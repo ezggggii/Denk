@@ -1,0 +1,195 @@
+import { createHash } from 'node:crypto';
+import { anaHesap } from './hesapPlani.ts';
+import type { Kurus } from './para.ts';
+
+export type Rol = 'sahip' | 'calisan' | 'mali-musavir' | 'salt-okunur' | 'asistan' | 'sistem';
+
+export interface Kullanici { id: string; ad: string; rol: Rol }
+
+export interface FisSatiri {
+  hesap: string;
+  borc: Kurus;
+  alacak: Kurus;
+  aciklama?: string;
+}
+
+export interface FisGirdisi {
+  tarih: string; // ISO YYYY-MM-DD
+  aciklama: string;
+  satirlar: FisSatiri[];
+  /** Fişi doğuran belge: fatura no, banka hareketi vb. */
+  kaynakBelge?: string;
+  /** Asistan önerisinden geldiyse güven skoru (0-100). */
+  asistanGuveni?: number;
+}
+
+export interface Fis extends FisGirdisi {
+  yevmiyeNo: number;
+  kaydeden: string;
+  kayitZamani: string;
+  /** Bu fiş başka bir fişi iptal ediyorsa onun yevmiye no'su. */
+  tersKayitOlduguFis?: number;
+  /** Bu fişi iptal eden fişin yevmiye no'su. */
+  iptalEdenFis?: number;
+  oncekiOzet: string;
+  ozet: string;
+}
+
+export interface DenetimKaydi {
+  zaman: string;
+  kim: string;
+  islem: string;
+  ayrinti: string;
+}
+
+/** Saklama katmanı. Şimdilik bellek; sonra SQLite (masaüstü) ve PostgreSQL (bulut) aynı arayüzü uygular. */
+export interface Depo {
+  fisler(): readonly Fis[];
+  fisEkle(f: Fis): void;
+  fisIsaretle(yevmiyeNo: number, iptalEden: number): void;
+  kilitliDonemler(): ReadonlySet<string>;
+  donemKilitle(donem: string): void;
+  donemAc(donem: string): void;
+  denetimEkle(k: DenetimKaydi): void;
+  denetimKayitlari(): readonly DenetimKaydi[];
+}
+
+export class BellekDepo implements Depo {
+  private f: Fis[] = [];
+  private kilit = new Set<string>();
+  private d: DenetimKaydi[] = [];
+  fisler() { return this.f; }
+  fisEkle(f: Fis) { this.f.push(f); }
+  fisIsaretle(no: number, iptalEden: number) { const f = this.f.find(x => x.yevmiyeNo === no); if (f) f.iptalEdenFis = iptalEden; }
+  kilitliDonemler() { return this.kilit; }
+  donemKilitle(d: string) { this.kilit.add(d); }
+  donemAc(d: string) { this.kilit.delete(d); }
+  denetimEkle(k: DenetimKaydi) { this.d.push(k); }
+  denetimKayitlari() { return this.d; }
+}
+
+export class DefterHatasi extends Error {
+  readonly kod: string;
+  constructor(kod: string, mesaj: string) { super(mesaj); this.kod = kod; this.name = 'DefterHatasi'; }
+}
+
+const BASLANGIC_OZETI = '0'.repeat(64);
+const donemi = (tarih: string) => tarih.slice(0, 7);
+
+function ozetle(onceki: string, f: Omit<Fis, 'ozet' | 'iptalEdenFis'>): string {
+  const govde = JSON.stringify({
+    onceki, no: f.yevmiyeNo, tarih: f.tarih, aciklama: f.aciklama, kaynak: f.kaynakBelge ?? null,
+    ters: f.tersKayitOlduguFis ?? null, kaydeden: f.kaydeden, zaman: f.kayitZamani,
+    satirlar: f.satirlar.map(s => [s.hesap, s.borc.toString(), s.alacak.toString(), s.aciklama ?? '']),
+  });
+  return createHash('sha256').update(govde).digest('hex');
+}
+
+const YAZABILIR: ReadonlySet<Rol> = new Set(['sahip', 'calisan', 'mali-musavir', 'sistem']);
+
+/**
+ * Yevmiye defteri. Kurallar:
+ * - Her fişte borç toplamı = alacak toplamı, en az iki satır, tutarlar pozitif.
+ * - Fiş silinmez, değiştirilmez; yanlış fiş ters kayıtla iptal edilir.
+ * - Kilitli döneme fiş girilemez; dönemi yalnız mali müşavir açar, gerekçe zorunlu.
+ * - Her fiş bir öncekinin özetini içerir; zincir bozulursa dogrula() bulur.
+ * - Asistan doğrudan fiş kaydedemez; önerisi bir kişi tarafından kaydedilir.
+ */
+export class Defter {
+  private readonly depo: Depo;
+  private readonly saat: () => Date;
+
+  constructor(depo: Depo = new BellekDepo(), saat: () => Date = () => new Date()) {
+    this.depo = depo;
+    this.saat = saat;
+  }
+
+  private denetim(kim: Kullanici, islem: string, ayrinti: string) {
+    this.depo.denetimEkle({ zaman: this.saat().toISOString(), kim: `${kim.ad} (${kim.rol})`, islem, ayrinti });
+  }
+
+  private dogrula_(g: FisGirdisi) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(g.tarih) || Number.isNaN(Date.parse(g.tarih))) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${g.tarih}`);
+    if (!g.aciklama.trim()) throw new DefterHatasi('ACIKLAMA', 'Fiş açıklaması boş olamaz');
+    if (g.satirlar.length < 2) throw new DefterHatasi('SATIR', 'Fişte en az iki satır olmalı');
+    let borc = 0n, alacak = 0n;
+    for (const s of g.satirlar) {
+      if (!anaHesap(s.hesap)) throw new DefterHatasi('HESAP', `Hesap planında yok: ${s.hesap}`);
+      if (s.borc < 0n || s.alacak < 0n) throw new DefterHatasi('NEGATIF', `Negatif tutar: ${s.hesap}`);
+      if ((s.borc === 0n) === (s.alacak === 0n)) throw new DefterHatasi('TARAF', `Satır ya borç ya alacak olmalı: ${s.hesap}`);
+      borc += s.borc; alacak += s.alacak;
+    }
+    if (borc !== alacak) throw new DefterHatasi('DENGE', `Borç (${borc}) ve alacak (${alacak}) eşit değil`);
+    if (this.depo.kilitliDonemler().has(donemi(g.tarih))) throw new DefterHatasi('KILITLI', `${donemi(g.tarih)} dönemi kilitli`);
+  }
+
+  private yaz(g: FisGirdisi, kim: Kullanici, tersKayitOlduguFis?: number): Fis {
+    const onceki = this.depo.fisler().at(-1);
+    const taslak = {
+      ...g,
+      satirlar: g.satirlar.map(s => ({ ...s })),
+      yevmiyeNo: (onceki?.yevmiyeNo ?? 0) + 1,
+      kaydeden: kim.id,
+      kayitZamani: this.saat().toISOString(),
+      tersKayitOlduguFis,
+      oncekiOzet: onceki?.ozet ?? BASLANGIC_OZETI,
+    };
+    const fis: Fis = { ...taslak, ozet: ozetle(taslak.oncekiOzet, taslak) };
+    this.depo.fisEkle(fis);
+    return fis;
+  }
+
+  kaydet(g: FisGirdisi, kim: Kullanici): Fis {
+    if (!YAZABILIR.has(kim.rol)) throw new DefterHatasi('YETKI', `${kim.rol} rolü fiş kaydedemez`);
+    this.dogrula_(g);
+    const f = this.yaz(g, kim);
+    this.denetim(kim, 'fiş kaydı', `#${f.yevmiyeNo} ${f.aciklama}${g.asistanGuveni !== undefined ? ` · asistan önerisi, güven %${g.asistanGuveni}` : ''}`);
+    return f;
+  }
+
+  /** Bir fişi silmeden iptal eder: borç ve alacakları yer değiştirmiş yeni bir fiş yazar. */
+  tersKayit(yevmiyeNo: number, tarih: string, gerekce: string, kim: Kullanici): Fis {
+    if (!YAZABILIR.has(kim.rol)) throw new DefterHatasi('YETKI', `${kim.rol} rolü ters kayıt yapamaz`);
+    if (!gerekce.trim()) throw new DefterHatasi('GEREKCE', 'Ters kayıt için gerekçe zorunlu');
+    const asil = this.depo.fisler().find(f => f.yevmiyeNo === yevmiyeNo);
+    if (!asil) throw new DefterHatasi('BULUNAMADI', `#${yevmiyeNo} yok`);
+    if (asil.iptalEdenFis) throw new DefterHatasi('ZATEN_IPTAL', `#${yevmiyeNo} zaten #${asil.iptalEdenFis} ile iptal edildi`);
+    if (asil.tersKayitOlduguFis) throw new DefterHatasi('TERSIN_TERSI', 'Ters kayıt fişi tekrar ters kayıtla iptal edilemez; yeni doğru fiş girilmeli');
+    const g: FisGirdisi = {
+      tarih, aciklama: `İptal: #${yevmiyeNo} · ${gerekce}`, kaynakBelge: asil.kaynakBelge,
+      satirlar: asil.satirlar.map(s => ({ hesap: s.hesap, borc: s.alacak, alacak: s.borc, aciklama: s.aciklama })),
+    };
+    this.dogrula_(g);
+    const f = this.yaz(g, kim, yevmiyeNo);
+    this.depo.fisIsaretle(yevmiyeNo, f.yevmiyeNo);
+    this.denetim(kim, 'ters kayıt', `#${yevmiyeNo} → #${f.yevmiyeNo} · ${gerekce}`);
+    return f;
+  }
+
+  donemKilitle(donem: string, kim: Kullanici, gerekce: string) {
+    if (!/^\d{4}-\d{2}$/.test(donem)) throw new DefterHatasi('DONEM', `Geçersiz dönem: ${donem}`);
+    if (kim.rol !== 'mali-musavir' && kim.rol !== 'sistem') throw new DefterHatasi('YETKI', 'Dönemi yalnız mali müşavir veya sistem kilitler');
+    this.depo.donemKilitle(donem);
+    this.denetim(kim, 'dönem kilidi', `${donem} · ${gerekce}`);
+  }
+
+  donemAc(donem: string, kim: Kullanici, gerekce: string) {
+    if (kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Kilitli dönemi yalnız mali müşavir açabilir');
+    if (!gerekce.trim()) throw new DefterHatasi('GEREKCE', 'Dönem açmak için gerekçe zorunlu');
+    this.depo.donemAc(donem);
+    this.denetim(kim, 'dönem açma', `${donem} · ${gerekce}`);
+  }
+
+  fisler(): readonly Fis[] { return this.depo.fisler(); }
+  denetimKayitlari(): readonly DenetimKaydi[] { return this.depo.denetimKayitlari(); }
+
+  /** Özet zincirini baştan sona kontrol eder. Bozuk ilk fişin numarasını döndürür; sağlamsa null. */
+  dogrula(): number | null {
+    let onceki = BASLANGIC_OZETI;
+    for (const f of this.depo.fisler()) {
+      if (f.oncekiOzet !== onceki || ozetle(onceki, f) !== f.ozet) return f.yevmiyeNo;
+      onceki = f.ozet;
+    }
+    return null;
+  }
+}
