@@ -32,6 +32,11 @@ const liste: Mevzuat[] = [
   { kimlik: 'TTK-KIYMETLI-EVRAK', ad: 'TTK kıymetli evrak hükümleri (bono, çek)', kisa: 'TTK çek-bono', belirledigi: 'Çek ve senedin şekil şartları, ibraz ve vade', dogrulandi: false },
   { kimlik: 'VERGI-TAKVIMI', ad: 'GİB vergi takvimi ve süre duyuruları', kisa: 'Vergi takvimi', belirledigi: 'Beyan, ödeme ve berat yükleme tarihleri', dogrulandi: false },
 
+  { kimlik: 'DAMGA', ad: '488 sayılı Damga Vergisi Kanunu', kisa: 'DVK', belirledigi: 'Damga vergisi ve beyanı', dogrulandi: false },
+  { kimlik: 'OTV', ad: '4760 sayılı Özel Tüketim Vergisi Kanunu', kisa: 'ÖTVK', belirledigi: 'ÖTV, (IV) sayılı liste beyanı', dogrulandi: false },
+  { kimlik: 'GEKAP', ad: '2872 sayılı Çevre Kanunu ek madde 11', kisa: 'GEKAP', belirledigi: 'Geri kazanım katılım payı beyanı', dogrulandi: false },
+  { kimlik: 'DBS-532', ad: 'VUK Genel Tebliği Sıra No 532', kisa: 'VUK GT 532', belirledigi: 'Defter Beyan Sisteminde kayıt süreleri', dogrulandi: false },
+
   // Katma Değer Vergisi Kanunu (3065)
   { kimlik: 'KDVK', ad: '3065 sayılı Katma Değer Vergisi Kanunu', kisa: 'KDVK', belirledigi: 'KDV doğuşu, matrah, indirim ve beyan', dogrulandi: false },
   { kimlik: 'KDVK-9', ad: 'KDVK madde 9', kisa: 'KDVK 9', belirledigi: 'KDV tevkifatı (sorumlu sıfatıyla beyan)', dogrulandi: false },

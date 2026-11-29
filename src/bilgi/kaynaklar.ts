@@ -56,6 +56,12 @@ const liste: Kaynak[] = [
   { kimlik: 'mihsap-ozellik', ad: 'Mihsap: Tüm özellikler', adres: 'https://mihsap.com/mali-musavirler', tur: 'rakip', okundu: OKUNDU },
   { kimlik: 'mihsap-fiyat', ad: 'Mihsap: Fiyat', adres: 'https://mihsap.com/fiyat', tur: 'rakip', okundu: OKUNDU },
   { kimlik: 'mihsap-hesaplayici', ad: 'Mihsap: Müşavir hesapları', adres: 'https://mihsap.com/musavir-hesaplari', tur: 'rakip', okundu: OKUNDU },
+  { kimlik: 'mihsap-ana', ad: 'Mihsap: Ana sayfa', adres: 'https://mihsap.com/', tur: 'rakip', okundu: '2026-11-29' },
+  { kimlik: 'mihsap-entegrasyon', ad: 'Mihsap: Entegrasyonlar', adres: 'https://mihsap.com/entegrasyonlar', tur: 'rakip', okundu: '2026-11-29' },
+  { kimlik: 'mihsap-dijital-kopru', ad: 'Mihsap: QNB Dijital Köprü', adres: 'https://mihsap.com/dijital-kopru', tur: 'rakip', okundu: '2026-11-29' },
+  { kimlik: 'mihsap-dbs', ad: 'Mihsap: Defter-Beyan Sistemi rehberi', adres: 'https://mihsap.com/defter-beyan-sistemi', tur: 'rakip', okundu: '2026-11-29' },
+  { kimlik: 'mihsap-gelistirici', ad: 'Mihsap: Geliştiriciler / API', adres: 'https://mihsap.com/gelistiriciler', tur: 'rakip', okundu: '2026-11-29' },
+  { kimlik: 'mihsap-sss', ad: 'Mihsap: Sık sorulan sorular', adres: 'https://mihsap.com/sss', tur: 'rakip', okundu: '2026-11-29' },
 ];
 
 export const KAYNAKLAR: ReadonlyMap<string, Kaynak> = new Map(liste.map(k => [k.kimlik, k]));

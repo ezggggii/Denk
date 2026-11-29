@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
+Toplam 58 hizmet: 36 temel muhasebe işlevi, 22 Nizam farkı.
 
 ### Defter
 
@@ -111,7 +111,7 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Kim kullanır:** mali müşavir, müşavir ofis çalışanı
 - **Ne için:** Alt hesap açmak; Varsayılan satış, gider ve KDV hesaplarını belirlemek
 - **Otomasyon:** Cari, banka ve stok kartı açılınca alt hesabı kendisi açar; Planda olmayan hesaba kaydı reddeder
-- **Kurallar:** Ana hesaplar Tekdüzen Hesap Planına uygun olmalı; Alt hesap ana hesabın altında açılır
+- **Kurallar:** Ana hesaplar Tekdüzen Hesap Planına uygun olmalı; Alt hesap ana hesabın altında açılır; Varsayılan hesap değişikliği geçmiş kayıtları değiştirmez, yalnız sonrakilere uygulanır; Üst hesabı olmayan veya çakışan hesap kayda izin vermez
 - **Mevzuat:** MSUGT
 - **Nasıl çalışır:** Ana hesaplar sabit tablo; alt hesaplar firmaya özel ve mali müşavirin programıyla çakışma kontrolünden geçer.
 - **Yeri:** Ayarlar > Varsayılan hesaplar · Faz 1 · çalışıyor
@@ -324,7 +324,7 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Ne için:** Ekstreyi yükleyip ayın bankasını kapatmak; Kayıt gerektirmeyen hareketi yok saymak
 - **Otomasyon:** Ekstre veya açık bankacılıktan hareket çeker; Tutar, tarih ve açıklamayla eşleştirir; Banka masrafını ana tutardan ayırır
 - **Yapay zekâ:** Eşleşmeyen hareketin açıklamasından hesap önerir.
-- **Kurallar:** Masraf ve komisyon ayrı satır; Eşleşme insan onayıyla kesinleşir
+- **Kurallar:** Masraf ve komisyon ayrı satır; Eşleşme insan onayıyla kesinleşir; Onaylanmış hareketi olan ekstre silinemez; önce ters kayıt
 - **Mevzuat:** MSUGT, KDVK 29, 34
 - **Nasıl çalışır:** Kural (açıklama eşleştirme) > geçmiş > yapay zekâ; toplu onay.
 - **Yeri:** Kasa ve Banka > Hareketler · Faz 2 · demoda, kodu yazılacak
@@ -425,7 +425,7 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Amaç:** Beyannameden önce cezaya yol açabilecek hataları yakalamak.
 - **Kim kullanır:** mali müşavir, müşavir ofis çalışanı
 - **Ne için:** Ay kapanmadan kontrol; Eksik veya hatalı belgeyi bulmak
-- **Otomasyon:** Sıra no atlaması; Alış-satış ve KDV oranı uyumu; Tevkifat kontrolü; 7 gün fatura süresi; Mükerrer belge
+- **Otomasyon:** Sıra no atlaması; Alış-satış ve KDV oranı uyumu; Tevkifat kontrolü; 7 gün fatura süresi; Mükerrer belge; Eksik veya yanlış tarihli faturayı bulma (entegratördeki ile defterdeki karşılaştırılır); KDV raporunun neden oluşmadığını açıklama
 - **Yapay zekâ:** Bulduğu her sorunu sade dille açıklar ve çözüm önerir.
 - **Kurallar:** Fatura 7 gün içinde; NACE koduna göre KDV oranı kontrolü
 - **Mevzuat:** VUK 231/5, VUK 353, KDVK 9, KDVK 28, NACE kontrolü
@@ -472,9 +472,9 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Amaç:** Yasal defterleri GİB'e uygun biçimde oluşturmak ve süresinde beratlamak.
 - **Kim kullanır:** mali müşavir
 - **Ne için:** Aylık e-Defter berat yüklemesi; İşletme defteri tutanlarda DBS kaydı
-- **Otomasyon:** Berat takvimini izler ve uyarır; Berat sonrası dönemi kilitlemeyi önerir
+- **Otomasyon:** Berat takvimini izler ve uyarır; Berat sonrası dönemi kilitlemeyi önerir; DBS'ye işletme, çiftçi işletme, serbest meslek, amortisman, envanter ve damga vergisi defter kayıtlarını matrah, KDV, stopaj ve tevkifat satırlarıyla gönderir; onaysız gönderim yok; Fatura, perakende satış fişi, Z raporu ve günlük hasılatı DBS'ye toplu aktarır; DBS alt kullanıcılarını ve mükellef bazlı yetkileri izler
 - **Kurallar:** Berat yükleme süreleri ve uzatmalar; Defter türü (işletme / bilanço) sınırlara göre
-- **Mevzuat:** e-Defter GT, DBS, VUK 177, VUK sirküler
+- **Mevzuat:** e-Defter GT, DBS, VUK GT 532, VUK 177, VUK sirküler
 - **Nasıl çalışır:** Doğrudan veya mali müşavirin programı üzerinden; çift yükleme engellenir.
 - **Yeri:** Mali Müşavirim ve Müşavir Paneli > Dönem kontrol · Faz 4 · planlı
 
@@ -502,12 +502,12 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 
 #### Beyanname hazırlığı ve gönderimi
 
-- **Amaç:** KDV, muhtasar ve diğer beyannameleri hazırlayıp mali müşavirin onayıyla gönderime hazır hale getirmek.
+- **Amaç:** KDV, muhtasar ve prim hizmet, geçici vergi, yıllık gelir ve kurumlar vergisi, damga vergisi, ÖTV (IV sayılı liste) ve GEKAP beyannamelerini hazırlayıp mali müşavirin onayıyla gönderime hazır hale getirmek.
 - **Kim kullanır:** mali müşavir
-- **Ne için:** Beyannameyi defterden doldurmak; e-Beyanname dosyası almak
+- **Ne için:** Beyannameyi defterden doldurmak; e-Beyanname dosyası almak; Defter Beyan Sistemi üzerinden beyan
 - **Otomasyon:** Beyanname alanlarını defterden doldurur; Tutarsızlığı göndermeden önce gösterir
 - **Kurallar:** Beyanname mali müşavir onayı olmadan gönderilmez
-- **Mevzuat:** KDVK, MUHSGK, VUK
+- **Mevzuat:** KDVK, MUHSGK, VUK, GVK, KVK, DVK, ÖTVK, GEKAP, DBS
 - **Nasıl çalışır:** Önce dosya üretimi, doğrudan gönderim sonraki aşamada (Luca'da tek tıkla gönderim var).
 - **Yeri:** Raporlar > Vergi > Beyanname hazırlığı · Faz 4 · planlı
 
@@ -565,7 +565,7 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Ne için:** Mükellef bazında alış ve satış limiti koymak; Anormal tutarda durdurmak
 - **Otomasyon:** Limit içindeki ve güveni yüksek belgeyi otomatik onaylar; Anormal tutarı insana yönlendirir
 - **Yapay zekâ:** Kendi güvenini ölçer; eşik altındaysa onaya bırakır.
-- **Kurallar:** Varsayılan: otomatik onay kapalı; Her otomatik onay AI onay raporunda görünür
+- **Kurallar:** Varsayılan: otomatik onay kapalı; Her otomatik onay AI onay raporunda görünür; Demirbaş, yatırım ve özel kalemler otomatik onaylanmaz, kullanıcıya ayrılır; Kullanıcının geçmiş sınıflandırma kararlarından öğrenir, benzer belgeye uygular
 - **Mevzuat:** VUK
 - **Nasıl çalışır:** Limit + güven skoru + anormallik kontrolü üçü birden sağlanmalı.
 - **Yeri:** Müşavir Paneli > AI onay ayarları · Faz 3 · demoda, kodu yazılacak
@@ -604,7 +604,7 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Kim kullanır:** işletme sahibi, mali müşavir
 - **Ne için:** İlk kurulum; Şube eklemek; NACE kodu ve defter türünü girmek
 - **Otomasyon:** VKN ile bilgileri doldurur (GİB / TÜRMOB KPS); Ciroya göre defter türü sınırına yaklaşınca uyarır
-- **Kurallar:** Defter türü bilanço esası sınırlarına göre; NACE koduna göre KDV oranı kontrolü
+- **Kurallar:** Defter türü bilanço esası sınırlarına göre: bilanço, işletme, çiftçi işletme, serbest meslek kazanç defteri; NACE koduna göre KDV oranı kontrolü
 - **Mevzuat:** VUK 177, VUK GT 509, NACE kontrolü
 - **Nasıl çalışır:** Firma bilgisi tüm kuralların girdisidir; değişiklik denetim izine yazılır.
 - **Yeri:** Ayarlar > Firma, Şubeler · Faz 1 · demoda, kodu yazılacak
@@ -626,7 +626,7 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Kim kullanır:** işletme sahibi, mali müşavir
 - **Ne için:** Yedekten geri dönmek; İki adımlı giriş; Kişisel veri talebine cevap vermek
 - **Otomasyon:** Saatlik yerel, gecelik bulut yedeği; Aylık geri yükleme testi; Saklama süresi dolmadan silmeyi engeller
-- **Kurallar:** Kişisel veri şifreli ve Türkiye'de; Saklama: VUK 5 yıl, TTK ve SGK 10 yıl
+- **Kurallar:** Kişisel veri şifreli ve Türkiye'de; Saklama: VUK 5 yıl, TTK ve SGK 10 yıl (rakip Mihsap planına göre 2-5 yıl arşivliyor, biz yasal süre kadar); Aktarımda TLS 1.3, depolamada AES-256 ve alan bazlı şifreleme; OWASP ASVS seviye 2 ve bağımsız güvenlik testi; 7/24 erişim, yüksek erişilebilirlik
 - **Mevzuat:** KVKK, VUK 253, TTK, 5510
 - **Nasıl çalışır:** Yedek her gün doğrulanır; geri yükleme testi başarısızsa uyarı.
 - **Yeri:** Ayarlar > Güvenlik · Faz 2 · demoda, kodu yazılacak
@@ -636,7 +636,7 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Amaç:** Programı entegratör, banka, muhasebe programı ve diğer araçlarla bağlamak; her cihazdan erişmek.
 - **Kim kullanır:** işletme sahibi, mali müşavir
 - **Ne için:** Entegratör bağlamak; Banka bağlamak; API anahtarı almak; Telefona uygulamayı kurmak
-- **Otomasyon:** Bağlantı koptuğunda uyarır; Masaüstü çevrimdışı çalışır, bağlanınca eşitler
+- **Otomasyon:** Bağlantı koptuğunda veya entegratör / program şifresi hatalı olduğunda uyarır, şifre güncelleme ekranı açar; Masaüstü çevrimdışı çalışır, bağlanınca eşitler; Masaüstü Windows ve Mac için, mobil iOS, Android ve Huawei AppGallery için dağıtılır; Web uygulaması güncel tarayıcılarda çalışır
 - **Kurallar:** Belge numarası ve yevmiye sırası bulutta kesinleşir
 - **Mevzuat:** Özel entegratör, KVKK
 - **Nasıl çalışır:** Masaüstü ana ürün (yerel veritabanı), bulut eşitleme; mobil ve web ek kanal.
@@ -648,7 +648,7 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Kim kullanır:** işletme sahibi, mali müşavir
 - **Ne için:** Kontör almak; Plan değiştirmek
 - **Otomasyon:** Kontör azalınca uyarır
-- **Nasıl çalışır:** Fiyat modeli henüz belirlenmedi (en sona bırakıldı).
+- **Nasıl çalışır:** Fiyat modeli henüz belirlenmedi (en sona bırakıldı). Rakip modeli: plan başına evrak kotası, arşiv süresi, evrak başı aşım ücreti, yalnız yüklenen evraka göre ödeme, 3 gün ücretsiz deneme.
 - **Yeri:** Ayarlar > Abonelik · Faz 5 · demoda, kodu yazılacak
 
 ### Genel
@@ -692,6 +692,39 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Otomasyon:** Olayları türüne göre sınıflar; Önemliyi öne çıkarır
 - **Nasıl çalışır:** Başlıktaki zil; mükellef bildirimleri müşavir tarafına da düşer.
 - **Yeri:** Başlıktaki zil > Bildirimler · Faz 2 · demoda, kodu yazılacak
+
+#### Geliştirici API'si (fark)
+
+- **Amaç:** Başka yazılımların belge okuma, muhasebeleştirme ve banka ekstresi okuma servislerimizi kullanabilmesi.
+- **Kim kullanır:** mali müşavir, işletme sahibi
+- **Ne için:** Kendi yazılımından belge gönderip muhasebe verisi almak; Fiş ve fatura OCR; Banka ekstresi PDF'ini hareket listesine çevirmek
+- **Otomasyon:** Belge yükle (JPEG, PNG, PDF, XML, HTML) → matrah, KDV, tevkifat, tarih alanlarını JSON döndürür; Banka ekstresi PDF'ini (Akbank, Garanti, Halkbank, İş Bankası, QNB, Vakıfbank, Ziraat Katılım ve diğerleri) hareket bazında veriye çevirir; Anahtarla kimlik doğrulama, istek kaydı, kullanım sınırı
+- **Kurallar:** API anahtarı kullanıcı başına, yetkisi sınırlı; API'den gelen kayıt da onay kuyruğuna düşer; Kişisel veri KVKK kurallarına göre
+- **Mevzuat:** KVKK
+- **Nasıl çalışır:** Programın kendi kullandığı servislerin aynısı dışarı açılır; örnek koleksiyon ve belge sayfası yayımlanır.
+- **Yeri:** Ayarlar > Bağlantılar > API · Faz 5 · demoda, kodu yazılacak
+
+#### Ücretsiz deneme ve canlı demo (fark)
+
+- **Amaç:** Yeni kullanıcının satın almadan önce programı kendi belgesiyle denemesi.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Siteden kayıt olmadan bir belgeyi okutup sonucu görmek; Belirli süre ücretsiz kullanmak
+- **Otomasyon:** Deneme süresi bitmeden hatırlatır; Denemede girilen veri satın alınca korunur
+- **Kurallar:** Demoya yüklenen belge saklanmaz ve kişisel veri maskelenir
+- **Mevzuat:** KVKK
+- **Nasıl çalışır:** Rakipte 3 gün deneme ve IP başına 30 günde 1 belge web demosu var; süre ve kota fiyatla birlikte belirlenecek.
+- **Yeri:** Web sitesi ve ilk kurulum · Faz 5 · planlı
+
+#### Destek ve yardım merkezi
+
+- **Amaç:** Kullanıcının takıldığı yerde hızlıca cevap bulması.
+- **Kim kullanır:** işletme sahibi, çalışan, mali müşavir, müşavir ofis çalışanı
+- **Ne için:** Sık sorulan soruları okumak; Destek ekibine yazmak; Bağlantı hatasını çözmek
+- **Otomasyon:** Asistan önce ürün yardımıyla cevap verir, çözemezse destek kaydı açar; Hata mesajına göre ilgili yardım sayfasını gösterir
+- **Kurallar:** Destek ekibi kullanıcı verisine yalnız izinle ve kayıtlı erişir
+- **Mevzuat:** KVKK
+- **Nasıl çalışır:** Sık sorulan sorular bu katalogdan üretilir; her hizmetin "nasıl" cevabı hazır.
+- **Yeri:** Asistan ve Ayarlar > Destek · Faz 3 · demoda, kodu yazılacak
 
 ## Yasal yükümlülükler
 
@@ -763,7 +796,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 
 ## Rakiplerin yaptıklarının karşılığı
 
-Mihsap'ın 73 özelliği ile Logo GO 3, Paraşüt, Luca, Logo İşbaşı ve Evobulut'un 30 çekirdek özelliğinin her biri bizde en az bir hizmete bağlı.
+Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfalarından (fiyat tablosu, ana sayfa, entegrasyonlar, DBS, API, SSS) 104 madde ile Logo GO 3, Paraşüt, Luca, Logo İşbaşı ve Evobulut'un 30 çekirdek özelliğinin her biri bizde en az bir hizmete bağlı.
 
 | Rakip | Özellik | Bizdeki hizmet |
 | --- | --- | --- |
@@ -840,6 +873,110 @@ Mihsap'ın 73 özelliği ile Logo GO 3, Paraşüt, Luca, Logo İşbaşı ve Evob
 | Mihsap | Gelir vergisi hesaplama | Vergi hesaplayıcıları |
 | Mihsap | Finansman gider kısıtlaması | Vergi hesaplayıcıları |
 | Mihsap | Binek otomobil gider kısıtlaması | Vergi hesaplayıcıları, Gider şablonları |
+| Mihsap (Fiyat karşılaştırma tablosu) | Fiş, fatura, Z raporu otomatik muhasebeleştirme (OCR/IDP) | Belge yükleme ve okuma, Onay bekleyen belgeler |
+| Mihsap (Fiyat karşılaştırma tablosu) | GİB e-Arşiv / satış entegrasyonu | e-Fatura, e-Arşiv ve diğer e-belgeler |
+| Mihsap (Fiyat karşılaştırma tablosu) | e-Fatura / e-Arşiv entegrasyonu | e-Fatura, e-Arşiv ve diğer e-belgeler |
+| Mihsap (Fiyat karşılaştırma tablosu) | Mükellefe özel mobil ve web uygulama | Bağlantılar ve uygulamalar |
+| Mihsap (Fiyat karşılaştırma tablosu) | Mükellef bildirim özelliği | Bildirimler |
+| Mihsap (Fiyat karşılaştırma tablosu) | Mali müşavir yazılımları entegrasyonu | Muhasebe programına aktarım |
+| Mihsap (Fiyat karşılaştırma tablosu) | Sınırsız mükellef ekleme | Müşavir paneli ve mükellefler |
+| Mihsap (Fiyat karşılaştırma tablosu) | Sınırsız kullanıcı ekleme | Kullanıcılar ve roller |
+| Mihsap (Fiyat karşılaştırma tablosu) | Yapay zekâ banka anlamlandırma | Banka hareketleri ve eşleştirme |
+| Mihsap (Fiyat karşılaştırma tablosu) | Banka virman robotiği | Virmanlar |
+| Mihsap (Fiyat karşılaştırma tablosu) | Envantere uygun e-Fatura (ayrıntılı stok kayıt) | Stok takibi |
+| Mihsap (Fiyat karşılaştırma tablosu) | Toplu fatura onaylama | Onay bekleyen belgeler |
+| Mihsap (Fiyat karşılaştırma tablosu) | Yapay zekâ ile diğer mükellef belgeleri | Diğer belgeler arşivi |
+| Mihsap (Fiyat karşılaştırma tablosu) | Akıllı müşavir asistanı (aylık soru kotası) | Asistan |
+| Mihsap (Fiyat karşılaştırma tablosu) | AI Onay (mükellef ve fatura limitli) | Yapay zekâ onay ayarları |
+| Mihsap (Fiyat karşılaştırma tablosu) | MCP bağlantısı | Bağlantılar ve uygulamalar |
+| Mihsap (Fiyat karşılaştırma tablosu) | Evrak sınırı (plan başına kota) | Abonelik ve kontör |
+| Mihsap (Fiyat karşılaştırma tablosu) | Dijital evrak arşivleme (2-5 yıl) | Diğer belgeler arşivi, Güvenlik, yedek ve KVKK |
+| Mihsap (Fiyat karşılaştırma tablosu) | Paket aşım ücreti (evrak başına) | Abonelik ve kontör |
+| Mihsap (Fiyat karşılaştırma tablosu) | DBS entegrasyonu (ek modül) | e-Defter ve Defter Beyan Sistemi |
+| Mihsap (Ana sayfa) | Fatura, dekont, e-belge otomatik tanıma | Belge yükleme ve okuma |
+| Mihsap (Ana sayfa) | Yapay zekâ ile rapor ve analiz üretimi | Asistan, Gelir-gider ve nakit akış |
+| Mihsap (Ana sayfa) | Tek panelden tüm mükellefler | Müşavir paneli ve mükellefler |
+| Mihsap (Ana sayfa) | Sadece yüklenen evraklara göre ödeme | Abonelik ve kontör |
+| Mihsap (Ana sayfa) | Telefon veya tablet üzerinden yükleme | Belge gönderme kanalları |
+| Mihsap (Ana sayfa) | Yüklenen evrakların paket programa otomatik aktarımı | Muhasebe programına aktarım |
+| Mihsap (Ana sayfa) | Evrak tasnifi, tek tıkla görüntüleme, temassız arşivleme | Diğer belgeler arşivi, Belge yükleme ve okuma |
+| Mihsap (Ana sayfa) | Mükellef bazında, toplu ve ay bazlı raporlama | Müşavir paneli ve mükellefler, Mizan, gelir tablosu, bilanço |
+| Mihsap (Ana sayfa) | Makine öğrenimi ile sürekli gelişim | Onay bekleyen belgeler |
+| Mihsap (Ana sayfa) | Uçtan uca şifreleme (TLS 1.3, AES-256, alan bazlı) | Güvenlik, yedek ve KVKK |
+| Mihsap (Ana sayfa) | 7/24 kesintisiz erişim | Güvenlik, yedek ve KVKK |
+| Mihsap (Ana sayfa) | Bağımsız güvenlik testleri, OWASP ASVS L2 | Güvenlik, yedek ve KVKK |
+| Mihsap (Ana sayfa) | 100+ e-Fatura, banka ve muhasebe yazılımı entegrasyonu | e-Fatura, e-Arşiv ve diğer e-belgeler, Banka hareketleri ve eşleştirme, Muhasebe programına aktarım |
+| Mihsap (Ana sayfa) | Dashboard ve doğal dilde rapor / sohbet | Asistan, Gelir-gider ve nakit akış |
+| Mihsap (Ana sayfa) | Web sitesinde canlı demo (belge okutma) | Ücretsiz deneme ve canlı demo |
+| Mihsap (Entegrasyonlar sayfası) | Mevcut muhasebe programını değiştirmeden otomasyon | Muhasebe programına aktarım |
+| Mihsap (Entegrasyonlar sayfası) | Masaüstü uygulamasıyla programa doğrudan veri aktarımı | Muhasebe programına aktarım, Bağlantılar ve uygulamalar |
+| Mihsap (Entegrasyonlar sayfası) | Mobil uygulama (App Store, Google Play, AppGallery) | Bağlantılar ve uygulamalar |
+| Mihsap (Entegrasyonlar sayfası) | Masaüstü uygulama (Mac App Store, Microsoft Store) | Bağlantılar ve uygulamalar |
+| Mihsap (Entegrasyonlar sayfası) | 3 gün ücretsiz deneme | Ücretsiz deneme ve canlı demo |
+| Mihsap (Defter-Beyan Sistemi sayfası) | Tüm entegratörlerden ve mobil / web kanalından faturaları tek yerde toplama | e-Fatura, e-Arşiv ve diğer e-belgeler, Belge gönderme kanalları |
+| Mihsap (Defter-Beyan Sistemi sayfası) | Belgeleri mükellefe göre otomatik ayırma | Belge yükleme ve okuma, Müşavir paneli ve mükellefler |
+| Mihsap (Defter-Beyan Sistemi sayfası) | Belgeyi matrah, KDV, stopaj, tevkifat satırlarına ayırma | Belge yükleme ve okuma, KDV tevkifatı, Stopaj ve muhtasar listesi |
+| Mihsap (Defter-Beyan Sistemi sayfası) | Onaylanan kayıtları DBS'ye gönderme, onaysız gönderim yok | e-Defter ve Defter Beyan Sistemi |
+| Mihsap (Defter-Beyan Sistemi sayfası) | AI Onay: demirbaş, yatırım ve özel kalemleri otomatik onaylamaz | Yapay zekâ onay ayarları, Demirbaş ve amortisman |
+| Mihsap (Defter-Beyan Sistemi sayfası) | AI Onay: geçmiş kararlardan öğrenme ve anomali kontrolü | Yapay zekâ onay ayarları |
+| Mihsap (Defter-Beyan Sistemi sayfası) | DBS defter türleri: işletme, çiftçi işletme, serbest meslek, amortisman, envanter, damga | e-Defter ve Defter Beyan Sistemi, Firma ve şube bilgileri |
+| Mihsap (Defter-Beyan Sistemi sayfası) | DBS beyannameleri: yıllık gelir, MUHSGK, KDV, geçici, damga, ÖTV IV, GEKAP | Beyanname hazırlığı ve gönderimi |
+| Mihsap (Defter-Beyan Sistemi sayfası) | Fatura, perakende fiş, Z raporu ve günlük hasılatın DBS'ye toplu aktarımı | e-Defter ve Defter Beyan Sistemi, Excel içe ve dışa aktarım |
+| Mihsap (Defter-Beyan Sistemi sayfası) | DBS alt kullanıcı ve toplu yetkilendirme | e-Defter ve Defter Beyan Sistemi, Kullanıcılar ve roller |
+| Mihsap (Defter-Beyan Sistemi sayfası) | e-SMM ve e-Arşiv faturalarını görüntüleme | e-Fatura, e-Arşiv ve diğer e-belgeler |
+| Mihsap (Geliştiriciler / API) | Belge yükle, muhasebe verisini JSON al | Geliştirici API'si |
+| Mihsap (Geliştiriciler / API) | Fiş ve fatura OCR servisi | Geliştirici API'si, Belge yükleme ve okuma |
+| Mihsap (Geliştiriciler / API) | Banka ekstresi PDF okuma servisi | Geliştirici API'si, Banka hareketleri ve eşleştirme |
+| Mihsap (Geliştiriciler / API) | Kimlik doğrulama, örnek koleksiyon ve belge sayfası | Geliştirici API'si |
+| Mihsap (QNB Dijital Köprü) | Banka pazar yerinde satış ve banka müşterisine indirim | Ücretsiz deneme ve canlı demo |
+| Mihsap (Sık sorulan sorular) | Hangi muhasebe programlarıyla çalışır | Muhasebe programına aktarım |
+| Mihsap (Sık sorulan sorular) | Fatura kesilebilir mi | Satış faturası |
+| Mihsap (Sık sorulan sorular) | Kimler hesap açabilir | Kullanıcılar ve roller, Müşavir paneli ve mükellefler |
+| Mihsap (Sık sorulan sorular) | Faturalar otomatik okunur mu (OCR) | Belge yükleme ve okuma |
+| Mihsap (Sık sorulan sorular) | Desteklenen dosya formatları | Belge yükleme ve okuma |
+| Mihsap (Sık sorulan sorular) | Dosya boyutu ve yükleme sınırı | Belge yükleme ve okuma, Abonelik ve kontör |
+| Mihsap (Sık sorulan sorular) | Telefondan fatura veya Z raporu yükleme | Belge gönderme kanalları |
+| Mihsap (Sık sorulan sorular) | Fiş ve faturaları toplu onaylama | Onay bekleyen belgeler |
+| Mihsap (Sık sorulan sorular) | Onaylanmış faturayı silme veya geri alma | Ters kayıtla düzeltme, Çöp kutusu |
+| Mihsap (Sık sorulan sorular) | İlk akaryakıt faturasında otomatik sınıflandırma | Gider şablonları |
+| Mihsap (Sık sorulan sorular) | Varsayılan hesap ayarı geçmiş faturaları değiştirir mi | Tekdüzen hesap planı |
+| Mihsap (Sık sorulan sorular) | Yüklenen belgenin nerede olduğunu görme | Belge işlem durumu |
+| Mihsap (Sık sorulan sorular) | Banka hareketlerini hesaplara işleme | Banka hareketleri ve eşleştirme |
+| Mihsap (Sık sorulan sorular) | Banka virman ajanı ne yapar | Virmanlar |
+| Mihsap (Sık sorulan sorular) | Onaylı hareketi olan ekstreyi silme | Banka hareketleri ve eşleştirme, Ters kayıtla düzeltme |
+| Mihsap (Sık sorulan sorular) | AI fatura onayı nasıl çalışır | Yapay zekâ onay ayarları |
+| Mihsap (Sık sorulan sorular) | Yapay zekâ asistanı ve ürün desteği | Asistan, Destek ve yardım merkezi |
+| Mihsap (Sık sorulan sorular) | Ofis takibi için raporlar | Müşavir paneli ve mükellefler |
+| Mihsap (Sık sorulan sorular) | e-Fatura entegratörü bağlama | e-Fatura, e-Arşiv ve diğer e-belgeler, Bağlantılar ve uygulamalar |
+| Mihsap (Sık sorulan sorular) | Otomatik fatura çekimi ve zamanı | e-Fatura, e-Arşiv ve diğer e-belgeler |
+| Mihsap (Sık sorulan sorular) | Entegratör kullanıcı adı veya şifre hatası | Bağlantılar ve uygulamalar, Destek ve yardım merkezi |
+| Mihsap (Sık sorulan sorular) | Muhasebe programı bağlantı şifresini güncelleme | Bağlantılar ve uygulamalar |
+| Mihsap (Sık sorulan sorular) | Doğrudan aktarım için masaüstü uygulama gerekli mi | Muhasebe programına aktarım, Bağlantılar ve uygulamalar |
+| Mihsap (Sık sorulan sorular) | Çakışan veya üst hesabı olmayan hesapları düzeltme | Tekdüzen hesap planı, Muhasebe programına aktarım |
+| Mihsap (Sık sorulan sorular) | Programda olup listede olmayan mükellef | Müşavir paneli ve mükellefler |
+| Mihsap (Sık sorulan sorular) | Defter-Beyan bağlantısını kurma | e-Defter ve Defter Beyan Sistemi |
+| Mihsap (Sık sorulan sorular) | Oluşmayan KDV raporunu düzeltme | KDV hesabı ve listeleri, Dijital denetim |
+| Mihsap (Sık sorulan sorular) | Çalışanı belirli mükelleflerle sınırlama | Müşavir paneli ve mükellefler, Kullanıcılar ve roller |
+| Mihsap (Sık sorulan sorular) | Kalan kontör ve yenileme tarihi | Abonelik ve kontör |
+| Mihsap (Sık sorulan sorular) | Mükellef ayarlarını açma | Müşavir paneli ve mükellefler, Firma ve şube bilgileri |
+| Mihsap (Sık sorulan sorular) | Desteklenen tarayıcılar | Bağlantılar ve uygulamalar |
+| Mihsap (Sık sorulan sorular) | Destekle iletişim | Destek ve yardım merkezi |
+| Mihsap (Sık sorulan sorular) | Veriler güvende mi | Güvenlik, yedek ve KVKK |
+| Mihsap (Sık sorulan sorular) | Ücretsiz deneme nasıl işler | Ücretsiz deneme ve canlı demo |
+| Mihsap (Sık sorulan sorular) | Web tabanlı muhasebe programı entegrasyonu | Muhasebe programına aktarım |
+| Mihsap (Sık sorulan sorular) | Listede görünmeyen mükellefler | Müşavir paneli ve mükellefler |
+| Mihsap (Sık sorulan sorular) | Mükellef eklemenin kaç yolu var | Müşavir paneli ve mükellefler, Excel içe ve dışa aktarım |
+| Mihsap (Sık sorulan sorular) | Mükellefin faturalarını yükleme | Belge yükleme ve okuma |
+| Mihsap (Sık sorulan sorular) | Yüklenen faturalar nereye gider, nasıl işlenir | Onay bekleyen belgeler, Belge işlem durumu |
+| Mihsap (Sık sorulan sorular) | Muhasebeleşen belgeleri görme | Yevmiye defteri, Belge işlem durumu |
+| Mihsap (Sık sorulan sorular) | Eksik veya yanlış tarihli faturaları bulma | Dijital denetim |
+| Mihsap (Sık sorulan sorular) | Yanlış aktarılan faturayı geri alma | Muhasebe programına aktarım, Ters kayıtla düzeltme |
+| Mihsap (Sık sorulan sorular) | Banka ekstresi ekleme | Banka hareketleri ve eşleştirme |
+| Mihsap (Sık sorulan sorular) | Mükellefin kendi belgesini yüklemesi | Belge gönderme kanalları, Mali Müşavirim |
+| Mihsap (Sık sorulan sorular) | Her seferinde aynı hesap kodunu otomatik doldurma | Banka eşleştirme kuralları, Onay bekleyen belgeler |
+| Mihsap (Sık sorulan sorular) | Sıralı cari hesap açılışını otomatikleştirme | Cari hesaplar, Tekdüzen hesap planı |
+| Mihsap (Sık sorulan sorular) | Muhasebe programı bağlantısını kurma | Muhasebe programına aktarım |
+| Mihsap (Sık sorulan sorular) | İşlenmiş belgeleri Excel ile alma | Excel içe ve dışa aktarım |
 | Logo GO 3 | Cari hesaplar | Cari hesaplar |
 | Logo GO 3 | Stok (seri/lot, çoklu birim) | Stok takibi |
 | Logo GO 3 | Sipariş, irsaliye, fatura döngüsü tek tıkla | Teklif, sipariş ve irsaliye |
@@ -870,6 +1007,12 @@ Mihsap'ın 73 özelliği ile Logo GO 3, Paraşüt, Luca, Logo İşbaşı ve Evob
 | Logo İşbaşı | Kasa, banka, cari, stok, teklif, sipariş | Kasa, banka hesapları ve fiş serileri, Cari hesaplar, Stok takibi, Teklif, sipariş ve irsaliye |
 | Logo İşbaşı | Sesli komutla fatura | Asistan |
 | Evobulut | e-Defter, mizan, bilanço | e-Defter ve Defter Beyan Sistemi, Mizan, gelir tablosu, bilanço |
+
+### Entegrasyon hedefleri
+
+- e-Belge sağlayıcıları: Nilvera, Nesbilgi, Kolaysoft, İce Teknoloji, Hızlı Bilişim, Mysoft, EDM, Doğan e-Dönüşüm, İzibiz, Logo İşbaşı, Ödeal, e-Faturam Cepte, QNB eFinans, Dijital Smart, Uyumsoft, Türkkep, Süper Entegratör, Protel, GAİ, Sovos, Sysmond, Türk Fatura, GİB e-Arşiv Portal
+- Bankalar: Akbank, Garanti BBVA, Halkbank, İş Bankası, QNB, Vakıfbank, Ziraat Katılım
+- Muhasebe programları: Luca, Zirve, Logo, Mikro, ETA, Kalfa, Defter Beyan Sistemi
 
 ### Bize özgü
 
@@ -926,6 +1069,12 @@ Mihsap'ın 73 özelliği ile Logo GO 3, Paraşüt, Luca, Logo İşbaşı ve Evob
 - [Mihsap: Tüm özellikler](https://mihsap.com/mali-musavirler) (okundu 2026-11-28)
 - [Mihsap: Fiyat](https://mihsap.com/fiyat) (okundu 2026-11-28)
 - [Mihsap: Müşavir hesapları](https://mihsap.com/musavir-hesaplari) (okundu 2026-11-28)
+- [Mihsap: Ana sayfa](https://mihsap.com/) (okundu 2026-11-29)
+- [Mihsap: Entegrasyonlar](https://mihsap.com/entegrasyonlar) (okundu 2026-11-29)
+- [Mihsap: QNB Dijital Köprü](https://mihsap.com/dijital-kopru) (okundu 2026-11-29)
+- [Mihsap: Defter-Beyan Sistemi rehberi](https://mihsap.com/defter-beyan-sistemi) (okundu 2026-11-29)
+- [Mihsap: Geliştiriciler / API](https://mihsap.com/gelistiriciler) (okundu 2026-11-29)
+- [Mihsap: Sık sorulan sorular](https://mihsap.com/sss) (okundu 2026-11-29)
 
 ## Mevzuat listesi
 
@@ -956,6 +1105,10 @@ Hiçbiri henüz resmî metinle doğrulanmadı.
 | KVK 15 | KVK madde 15 | Kurumların yaptığı ödemelerde vergi kesintisi |
 | TTK çek-bono | TTK kıymetli evrak hükümleri (bono, çek) | Çek ve senedin şekil şartları, ibraz ve vade |
 | Vergi takvimi | GİB vergi takvimi ve süre duyuruları | Beyan, ödeme ve berat yükleme tarihleri |
+| DVK | 488 sayılı Damga Vergisi Kanunu | Damga vergisi ve beyanı |
+| ÖTVK | 4760 sayılı Özel Tüketim Vergisi Kanunu | ÖTV, (IV) sayılı liste beyanı |
+| GEKAP | 2872 sayılı Çevre Kanunu ek madde 11 | Geri kazanım katılım payı beyanı |
+| VUK GT 532 | VUK Genel Tebliği Sıra No 532 | Defter Beyan Sisteminde kayıt süreleri |
 | KDVK | 3065 sayılı Katma Değer Vergisi Kanunu | KDV doğuşu, matrah, indirim ve beyan |
 | KDVK 9 | KDVK madde 9 | KDV tevkifatı (sorumlu sıfatıyla beyan) |
 | KDVK 28 | KDVK madde 28 ve Cumhurbaşkanı kararları | KDV oranları |

@@ -7,10 +7,10 @@ import { KAYNAKLAR, type Kaynak } from './kaynaklar.ts';
 import { YUKUMLULUKLER, type Yukumluluk } from './yukumlulukler.ts';
 import { REFERANS_VERILER } from './referans.ts';
 import { ARASTIRMA_KUYRUGU } from './arastirma.ts';
-import { MIHSAP, DIGER_RAKIPLER, BIZE_OZGU } from './rakipler.ts';
+import { MIHSAP, MIHSAP_SITE, DIGER_RAKIPLER, BIZE_OZGU, ENTEGRASYON_HEDEFLERI } from './rakipler.ts';
 import { KURAL_TABLOLARI } from '../cekirdek/kurallar.ts';
 
-export { AMAC, HIZMETLER, MEVZUAT, KAYNAKLAR, YUKUMLULUKLER, REFERANS_VERILER, ARASTIRMA_KUYRUGU, MIHSAP, DIGER_RAKIPLER, BIZE_OZGU };
+export { AMAC, HIZMETLER, MEVZUAT, KAYNAKLAR, YUKUMLULUKLER, REFERANS_VERILER, ARASTIRMA_KUYRUGU, MIHSAP, MIHSAP_SITE, DIGER_RAKIPLER, BIZE_OZGU, ENTEGRASYON_HEDEFLERI };
 export type { Hizmet, Mevzuat, Kaynak, Yukumluluk };
 
 /** Bir hizmetin uymak zorunda olduğu yasal yükümlülükler. */
@@ -144,9 +144,10 @@ export function katalogMarkdown(): string {
   for (const r of REFERANS_VERILER) out.push(`| ${r.ad} | ${r.icerik} | ${r.resmiKaynak} | ${r.guncelleme} | ${r.durum === 'kismi' ? 'kısmi tablo var' : 'yüklenmedi'} |`);
   out.push('');
   out.push('## Araştırma kuyruğu', '', ...ARASTIRMA_KUYRUGU.map(a => `${a.no}. ${a.konu} (${a.durum === 'acik' ? 'açık' : a.durum})`), '');
-  out.push('## Rakiplerin yaptıklarının karşılığı', '', `Mihsap'ın ${MIHSAP.length} özelliği ile Logo GO 3, Paraşüt, Luca, Logo İşbaşı ve Evobulut'un ${DIGER_RAKIPLER.length} çekirdek özelliğinin her biri bizde en az bir hizmete bağlı.`, '');
+  out.push('## Rakiplerin yaptıklarının karşılığı', '', `Mihsap'ın Tüm Özellikler sayfasındaki ${MIHSAP.length} maddesi, sitenin diğer sayfalarından (fiyat tablosu, ana sayfa, entegrasyonlar, DBS, API, SSS) ${MIHSAP_SITE.length} madde ile Logo GO 3, Paraşüt, Luca, Logo İşbaşı ve Evobulut'un ${DIGER_RAKIPLER.length} çekirdek özelliğinin her biri bizde en az bir hizmete bağlı.`, '');
   out.push('| Rakip | Özellik | Bizdeki hizmet |', '| --- | --- | --- |');
-  for (const x of [...MIHSAP, ...DIGER_RAKIPLER]) out.push(`| ${x.rakip} | ${x.ozellik} | ${x.hizmetler.map(k => hizmet(k)!.ad).join(', ')} |`);
+  for (const x of [...MIHSAP, ...MIHSAP_SITE, ...DIGER_RAKIPLER]) out.push(`| ${x.rakip}${x.grup.includes('sayfa') || x.grup.includes('API') || x.grup.includes('sorular') || x.grup.includes('tablosu') || x.grup.includes('Köprü') ? ` (${x.grup})` : ''} | ${x.ozellik} | ${x.hizmetler.map(k => hizmet(k)!.ad).join(', ')} |`);
+  out.push('', '### Entegrasyon hedefleri', '', `- e-Belge sağlayıcıları: ${ENTEGRASYON_HEDEFLERI.eBelge.join(', ')}`, `- Bankalar: ${ENTEGRASYON_HEDEFLERI.bankalar.join(', ')}`, `- Muhasebe programları: ${ENTEGRASYON_HEDEFLERI.muhasebeProgramlari.join(', ')}`);
   out.push('', '### Bize özgü', '', ...BIZE_OZGU.map(b => `- ${b.ozellik}`), '');
   out.push('## Kaynaklar', '');
   for (const t of ['resmi', 'ikincil', 'rakip'] as const) {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  HIZMETLER, MEVZUAT, KAYNAKLAR, YUKUMLULUKLER, REFERANS_VERILER, ARASTIRMA_KUYRUGU, MIHSAP, DIGER_RAKIPLER, BIZE_OZGU,
+  HIZMETLER, MEVZUAT, KAYNAKLAR, YUKUMLULUKLER, REFERANS_VERILER, ARASTIRMA_KUYRUGU, MIHSAP, MIHSAP_SITE, DIGER_RAKIPLER, BIZE_OZGU,
   hizmet, hizmetinYukumlulukleri, yukumlulukDegeri, hizmetiAnlat, asistanBaglami,
 } from '../src/bilgi/index.ts';
 import { KURAL_TABLOLARI } from '../src/cekirdek/kurallar.ts';
@@ -79,7 +79,7 @@ test('bağ: rehberde okunan 24 sayfa ve rakip kaynakları kayıtlı, adresleri g
 test('bağ: rakiplerin her özelliği bizde bir hizmete bağlı (Mihsap 70 + 3 hesaplayıcı)', () => {
   assert.equal(MIHSAP.filter(x => x.grup !== 'Müşavir hesaplayıcıları').length, 70);
   assert.equal(MIHSAP.filter(x => x.grup === 'Müşavir hesaplayıcıları').length, 3);
-  for (const x of [...MIHSAP, ...DIGER_RAKIPLER]) {
+  for (const x of [...MIHSAP, ...MIHSAP_SITE, ...DIGER_RAKIPLER]) {
     assert.ok(x.hizmetler.length > 0, `${x.rakip}: ${x.ozellik} karşılıksız`);
     x.hizmetler.forEach(varMi);
     assert.ok(KAYNAKLAR.has(x.kaynak), x.kaynak);
@@ -96,8 +96,18 @@ test('bağ: asistan hizmeti anlatırken yasal yükümlülüğünü de söyler', 
 });
 
 test('bağ: her hizmet en az bir kaynağa izlenebilir (mevzuat, yükümlülük veya rakip)', () => {
-  const rakipte = new Set([...MIHSAP, ...DIGER_RAKIPLER].flatMap(x => x.hizmetler));
+  const rakipte = new Set([...MIHSAP, ...MIHSAP_SITE, ...DIGER_RAKIPLER].flatMap(x => x.hizmetler));
   for (const h of HIZMETLER) {
     assert.ok(h.mevzuat.length || hizmetinYukumlulukleri(h.kod).length || rakipte.has(h.kod), `${h.kod}: kaynaksız hizmet`);
   }
+});
+
+test('bağ: Mihsap sitesinin diğer sayfaları da eksiksiz eşlendi (fiyat tablosu 20, SSS 48)', () => {
+  const say = (g: string) => MIHSAP_SITE.filter(x => x.grup === g).length;
+  assert.equal(say('Fiyat karşılaştırma tablosu'), 20);
+  assert.equal(say('Sık sorulan sorular'), 48);
+  assert.ok(say('Defter-Beyan Sistemi sayfası') >= 10);
+  assert.ok(say('Geliştiriciler / API') >= 4);
+  const ozellikler = new Set(MIHSAP_SITE.map(x => x.grup + x.ozellik));
+  assert.equal(ozellikler.size, MIHSAP_SITE.length, 'tekrar eden satır');
 });
