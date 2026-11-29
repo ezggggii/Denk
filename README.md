@@ -27,6 +27,11 @@ Bilgi katmanı (`src/bilgi`): programın kendi amacını ve her hizmetini bilmes
 | `amac.ts` | Misyon, kime hizmet ettiği, normal bir muhasebe programının işleri, bizim farklarımız, hedefler, ilkeler |
 | `hizmetler.ts` | Hizmet kataloğu: her hizmetin amacı, kim ne için kullanır, neyi otomatikleştirir, yapay zekânın rolü, kurallar, mevzuat, strateji, ekranı ve fazı |
 | `mevzuat.ts` | Dayanılan kanun, madde ve tebliğler (henüz doğrulanmadı) |
+| `yukumlulukler.ts` | Programın uymak zorunda olduğu yasal kurallar; her biri hizmete, mevzuata, kaynağa, kural tablosuna ve araştırma maddesine bağlı |
+| `kaynaklar.ts` | Resmî kaynaklar ve rehberde okunan 24 sayfa |
+| `referans.ts` | Sisteme yüklenecek 15 referans veri ve resmî kaynağı |
+| `arastirma.ts` | Kesinleşmesi gereken 13 konu (araştırma kuyruğu) |
+| `rakipler.ts` | Mihsap'ın 73 maddesi ve Logo, Paraşüt, Luca çekirdeğinin bizdeki karşılığı |
 | `index.ts` | Soruyu ilgili hizmete eşleştirme, asistan bağlamı, "ne yaparsın" cevabı, katalog belgesi |
 
 Okunur hali: [docs/HIZMETLER.md](docs/HIZMETLER.md) (`npm run katalog` ile üretilir). Yeni bir özellik önce kataloğa yazılır; testler eksik alanı, tanımsız mevzuatı ve güncel olmayan belgeyi yakalar.

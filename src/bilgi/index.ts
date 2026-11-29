@@ -3,9 +3,25 @@ import { HIZMETLER } from './hizmetler.ts';
 import { MEVZUAT } from './mevzuat.ts';
 import type { Hizmet, Mevzuat } from './tipler.ts';
 import { URUN } from '../urun.ts';
+import { KAYNAKLAR, type Kaynak } from './kaynaklar.ts';
+import { YUKUMLULUKLER, type Yukumluluk } from './yukumlulukler.ts';
+import { REFERANS_VERILER } from './referans.ts';
+import { ARASTIRMA_KUYRUGU } from './arastirma.ts';
+import { MIHSAP, DIGER_RAKIPLER, BIZE_OZGU } from './rakipler.ts';
+import { KURAL_TABLOLARI } from '../cekirdek/kurallar.ts';
 
-export { AMAC, HIZMETLER, MEVZUAT };
-export type { Hizmet, Mevzuat };
+export { AMAC, HIZMETLER, MEVZUAT, KAYNAKLAR, YUKUMLULUKLER, REFERANS_VERILER, ARASTIRMA_KUYRUGU, MIHSAP, DIGER_RAKIPLER, BIZE_OZGU };
+export type { Hizmet, Mevzuat, Kaynak, Yukumluluk };
+
+/** Bir hizmetin uymak zorunda olduğu yasal yükümlülükler. */
+export function hizmetinYukumlulukleri(kod: string): Yukumluluk[] {
+  return YUKUMLULUKLER.filter(y => y.hizmetler.includes(kod));
+}
+
+/** Bir yükümlülüğün güncel değeri (kural tablosu varsa), verilen tarihte. */
+export function yukumlulukDegeri(y: Yukumluluk, tarih: string): unknown {
+  return y.kuralTablosu ? KURAL_TABLOLARI[y.kuralTablosu].gecerli(tarih).deger : undefined;
+}
 
 export function hizmet(kod: string): Hizmet | undefined {
   return HIZMETLER.find(h => h.kod === kod);
@@ -54,6 +70,7 @@ export function hizmetiAnlat(h: Hizmet): string {
     h.kurallar.length ? `Kurallar: ${h.kurallar.join('; ')}` : '',
     m.length ? `Dayanak: ${m.join(', ')}` : '',
     `Nasıl çalışır: ${h.strateji}`,
+    ...hizmetinYukumlulukleri(h.kod).map(y => `Yasal yükümlülük: ${y.kural} Programda: ${y.programdaKarsiligi}`),
   ].filter(Boolean).join('\n');
 }
 
@@ -68,6 +85,7 @@ export function asistanBaglami(soru?: string): string {
     'Uyacağın ilkeler:', ...AMAC.ilkeler.map(i => `- ${i}`),
     'Programın hizmetleri:', ...HIZMETLER.map(h => `- ${h.ad} [${h.kod}]: ${h.amac}`),
   ];
+  satirlar.push('Uymak zorunda olduğun yasal yükümlülükler:', ...YUKUMLULUKLER.map(y => `- ${y.kural}`));
   if (soru) {
     const ilgili = hizmetBul(soru);
     if (ilgili.length) satirlar.push('Soruyla ilgili hizmetler:', ...ilgili.map(hizmetiAnlat));
@@ -113,6 +131,28 @@ export function katalogMarkdown(): string {
       out.push(`- **Nasıl çalışır:** ${h.strateji}`);
       out.push(`- **Yeri:** ${h.ekran} · Faz ${h.faz} · ${durumYazi[h.durum]}`, '');
     }
+  }
+  out.push('## Yasal yükümlülükler', '', 'Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural tablolarında durur; hepsi ikincil kaynaktan, teyit bekliyor.', '');
+  out.push('| Kural | Programda karşılığı | Hizmetler | Kural tablosu | Kaynak | Durum |', '| --- | --- | --- | --- | --- | --- |');
+  for (const y of YUKUMLULUKLER) {
+    const kay = y.kaynaklar.map(k => { const x = KAYNAKLAR.get(k)!; return `[${x.ad}](${x.adres})`; }).join(', ');
+    const ar = y.arastirma?.length ? ` (araştırma ${y.arastirma.join(', ')})` : '';
+    out.push(`| ${y.kural} | ${y.programdaKarsiligi} | ${y.hizmetler.map(k => hizmet(k)!.ad).join(', ')} | ${y.kuralTablosu ?? ''} | ${kay} | ${y.uygulama === 'kodda' ? 'kodda' : 'planlı'}${ar} |`);
+  }
+  out.push('');
+  out.push('## Referans veriler', '', '| Veri | İçerik | Resmî kaynak | Güncelleme | Durum |', '| --- | --- | --- | --- | --- |');
+  for (const r of REFERANS_VERILER) out.push(`| ${r.ad} | ${r.icerik} | ${r.resmiKaynak} | ${r.guncelleme} | ${r.durum === 'kismi' ? 'kısmi tablo var' : 'yüklenmedi'} |`);
+  out.push('');
+  out.push('## Araştırma kuyruğu', '', ...ARASTIRMA_KUYRUGU.map(a => `${a.no}. ${a.konu} (${a.durum === 'acik' ? 'açık' : a.durum})`), '');
+  out.push('## Rakiplerin yaptıklarının karşılığı', '', `Mihsap'ın ${MIHSAP.length} özelliği ile Logo GO 3, Paraşüt, Luca, Logo İşbaşı ve Evobulut'un ${DIGER_RAKIPLER.length} çekirdek özelliğinin her biri bizde en az bir hizmete bağlı.`, '');
+  out.push('| Rakip | Özellik | Bizdeki hizmet |', '| --- | --- | --- |');
+  for (const x of [...MIHSAP, ...DIGER_RAKIPLER]) out.push(`| ${x.rakip} | ${x.ozellik} | ${x.hizmetler.map(k => hizmet(k)!.ad).join(', ')} |`);
+  out.push('', '### Bize özgü', '', ...BIZE_OZGU.map(b => `- ${b.ozellik}`), '');
+  out.push('## Kaynaklar', '');
+  for (const t of ['resmi', 'ikincil', 'rakip'] as const) {
+    out.push(`### ${{ resmi: 'Resmî kaynaklar (kuralların asıl yeri)', ikincil: 'Okunan ikincil kaynaklar', rakip: 'Rakip kaynakları' }[t]}`, '');
+    for (const k of KAYNAKLAR.values()) if (k.tur === t) out.push(`- [${k.ad}](${k.adres})${k.okundu ? ` (okundu ${k.okundu})` : ''}`);
+    out.push('');
   }
   out.push('## Mevzuat listesi', '', 'Hiçbiri henüz resmî metinle doğrulanmadı.', '', '| Kısa | Düzenleme | Programda belirlediği |', '| --- | --- | --- |');
   for (const m of MEVZUAT.values()) out.push(`| ${m.kisa} | ${m.ad} | ${m.belirledigi} |`);

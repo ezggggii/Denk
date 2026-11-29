@@ -1,0 +1,61 @@
+/**
+ * Kaynaklar. İki tür var:
+ * - okunan: Muhasebe Altyapı Rehberi hazırlanırken açılıp okunan sayfalar (28.11.2026). Çoğu ikincil kaynak.
+ * - resmi: kuralların asıl indirileceği resmî yerler. Bir kural ancak resmî kaynaktan teyit edilince "doğrulandı" sayılabilir.
+ * Rehber: https://claude.ai/artifact/KcSY1ErR68HxGMHW7JiHuC
+ */
+export interface Kaynak {
+  kimlik: string;
+  ad: string;
+  adres: string;
+  tur: 'resmi' | 'ikincil' | 'rakip';
+  /** Okunduğu tarih; resmî kaynaklarda henüz indirilmediyse boş. */
+  okundu?: string;
+}
+
+const OKUNDU = '2026-11-28';
+
+const liste: Kaynak[] = [
+  // Resmî kaynaklar (kuralların asıl yeri)
+  { kimlik: 'resmi-gazete', ad: 'Resmî Gazete', adres: 'https://www.resmigazete.gov.tr', tur: 'resmi' },
+  { kimlik: 'gib-mevzuat', ad: 'GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)', adres: 'https://www.gib.gov.tr/mevzuat', tur: 'resmi' },
+  { kimlik: 'gib-ebelge', ad: 'GİB e-Belge portalı (UBL-TR paketi, kod listeleri, kılavuzlar)', adres: 'https://ebelge.gib.gov.tr', tur: 'resmi' },
+  { kimlik: 'gib-edefter', ad: 'e-Defter portalı (XBRL GL şeması, berat ve envanter kılavuzu)', adres: 'https://edefter.gov.tr', tur: 'resmi' },
+  { kimlik: 'tcmb-kur', ad: 'TCMB gösterge niteliğindeki kurlar (XML)', adres: 'https://www.tcmb.gov.tr/kurlar/today.xml', tur: 'resmi' },
+  { kimlik: 'tuik', ad: 'TÜİK (Yİ-ÜFE endeksleri, NACE)', adres: 'https://www.tuik.gov.tr', tur: 'resmi' },
+  { kimlik: 'mevzuat-gov', ad: 'Mevzuat Bilgi Sistemi (kanunların güncel metni)', adres: 'https://www.mevzuat.gov.tr', tur: 'resmi' },
+  { kimlik: 'kvkk', ad: 'Kişisel Verileri Koruma Kurumu', adres: 'https://www.kvkk.gov.tr', tur: 'resmi' },
+
+  // Rehberde okunan ikincil kaynaklar
+  { kimlik: 'sovos-2026-takvim', ad: 'Sovos: 2026 e-dönüşüm takvimi', adres: 'https://sovos.com/tr/blog/kdv/sirketler-icin-2026-e-donusum-takvimi-ve-zorunluluklar/', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'sovos-ozel-entegrator', ad: 'Sovos: Özel entegratör nedir', adres: 'https://sovos.com/tr/blog/kdv/ozel-entegrator-nedir/', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'pwc-2026-08-nace', ad: 'PwC 2026/08: NACE koduna uygun KDV oranı', adres: 'https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/e-donusum-bultenleri/2026/nace-koduna-uygun-kdv-oranlarina-iliskin-e-fatura-duzenlemeleri-hakkinda-duyuru-yayimlanmistir.html', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'pwc-2026-03-ubl', ad: 'PwC 2026/03: UBL-TR 1.2.1 paketi', adres: 'https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/e-donusum-bultenleri/2026/ubl-tr-1-2-1-paketi-guncellenmistir.html', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'musavirler-kulubu-iso', ad: 'Müşavirler Kulübü: Özel entegrasyon kılavuzu ve ISO şartı', adres: 'https://musavirlerkulubu.com.tr/makale/e-fatura-ozel-entegrasyon-kilavuzu-guncellendi-iso-belgesi-sarti-geldi', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'pwc-2025-28-envanter', ad: 'PwC 2025/28: e-Defter envanter kılavuzu', adres: 'https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/e-donusum-bultenleri/2025/e-defter-paketi-ve-e-defter-uygulamasi-envanter-defteri-kilavuzu-yayimlanmistir.html', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'alomaliye-edefter-uzatma', ad: 'alomaliye: e-Defter süre uzatması (VUK-198)', adres: 'https://www.alomaliye.com/2026/05/11/e-defter-olusturma-imzalama-ve-berat-yukleme-sureleri-uzatildi/amp/', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'alomaliye-berat-donem', ad: 'alomaliye: Berat yükleme dönemi tercihi', adres: 'https://www.alomaliye.com/2026/01/20/e-defter-ve-berat-dosyalarinin-aylik-veya-gecici-vergi-donemleri-bazinda-yuklenebilmesi/', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'alomaliye-dbs', ad: 'alomaliye: 2026 DBS defter işlemleri', adres: 'https://www.alomaliye.com/wp-content/uploads/2025/12/2026-defter-islemleri-dbs.pdf', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'alomaliye-kdv-gut-57', ad: 'alomaliye: KDV GUT Seri 57', adres: 'https://www.alomaliye.com/2026/01/31/katma-deger-vergisi-genel-uygulama-tebligi-seri-no-57/amp/', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'pwc-2026-13-kdv-gut', ad: 'PwC 2026/13: KDV GUT değişikliği (Seri 58)', adres: 'https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/kdv-otv-bultenleri/2026/kdv-genel-uygulama-tebliginde-degisiklik1.html', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'pwc-2026-02-maktu', ad: 'PwC 2026/2: Yeniden değerleme ile maktu tutarlar', adres: 'https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/kdv-otv-bultenleri/2026/yeniden-degerleme-oranina-gore-2026-yili-maktu.html', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'yontem-tevkifat', ad: 'Yöntem YMM: Kısmi tevkifat tablosu', adres: 'https://www.yontemymm.com.tr/pratik-bilgiler/kdvde-kismi-tevkifat-tablosu', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'alomaliye-7-gun', ad: 'alomaliye: 7 gün süresi karışıklığı', adres: 'https://www.alomaliye.com/2026/01/08/vergi-usul-kanunu-kapsaminda-fatura-duzenlenmesinde-7-gun-suresi-karmasasi/amp/', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'alomaliye-vuk-588', ad: 'alomaliye: VUK Genel Tebliği 588', adres: 'https://www.alomaliye.com/2025/12/31/vergi-usul-kanunu-genel-tebligi-sira-no-588-vuk-588/amp/', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'pwc-fatura-siniri', ad: 'PwC: Fatura düzenleme sınırı', adres: 'https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/vergi-portali/pratik-bilgiler/hadler-ve-tutarlar/fatura-duzenleme-siniri.html', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'muhasebetr-had', ad: 'muhasebetr: 2026 had ve miktarlar', adres: 'https://www.muhasebetr.com/appp/had-ve-miktarlar/', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'turmob-saklama', ad: 'TÜRMOB: Defter ve belge saklama süreleri', adres: 'https://www.turmob.org.tr/BasinOdasi/BasinArsiv/Detay/9682a497-ca2e-487e-abb6-fe3440cdfa69/vuk-a-gore-defter-ve-belgelerin-saklanma-sureleri-ve-ozellikli-durumlar', tur: 'ikincil', okundu: OKUNDU },
+
+  // Rakip kaynakları
+  { kimlik: 'logo-go3', ad: 'Logo GO 3 tanıtım broşürü', adres: 'https://cdn.logo.com.tr/files/logocomtr/Uploads/Documents/logo-go-3-tan%C4%B1t%C4%B1m-bro%C5%9F%C3%BCr%C3%BC-tr.pdf', tur: 'rakip', okundu: OKUNDU },
+  { kimlik: 'parasut-ozellik', ad: 'Paraşüt özellikleri', adres: 'https://www.parasut.com/kullanim-kilavuzu/parasut-on-muhasebe-programi-ozellikleri', tur: 'rakip', okundu: OKUNDU },
+  { kimlik: 'parasut-ai', ad: 'Paraşüt yapay zekâ özellikleri', adres: 'https://www.parasut.com/yapay-zeka-ozellikleri', tur: 'rakip', okundu: OKUNDU },
+  { kimlik: 'luca-brosur', ad: 'Luca genel broşür', adres: 'https://www.turmobeimza.com.tr/upload/docs/genel_brosur_luca.pdf', tur: 'rakip', okundu: OKUNDU },
+  { kimlik: 'karekod-liste', ad: 'Karekod: 2026 ön muhasebe listesi', adres: 'https://www.karekod.org/blog/en-iyi-on-muhasebe-programlari/', tur: 'rakip', okundu: OKUNDU },
+  { kimlik: 'ikas-liste', ad: 'ikas: Ön muhasebe programları', adres: 'https://ikas.com/tr/blog/en-iyi-on-muhasebe-programlari', tur: 'rakip', okundu: OKUNDU },
+  { kimlik: 'mihsap-ozellik', ad: 'Mihsap: Tüm özellikler', adres: 'https://mihsap.com/mali-musavirler', tur: 'rakip', okundu: OKUNDU },
+  { kimlik: 'mihsap-fiyat', ad: 'Mihsap: Fiyat', adres: 'https://mihsap.com/fiyat', tur: 'rakip', okundu: OKUNDU },
+  { kimlik: 'mihsap-hesaplayici', ad: 'Mihsap: Müşavir hesapları', adres: 'https://mihsap.com/musavir-hesaplari', tur: 'rakip', okundu: OKUNDU },
+];
+
+export const KAYNAKLAR: ReadonlyMap<string, Kaynak> = new Map(liste.map(k => [k.kimlik, k]));

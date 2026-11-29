@@ -25,7 +25,8 @@ export type Alan =
   | 'e-Belgeler'
   | 'Mali Müşavir'
   | 'Asistan'
-  | 'Ayarlar ve Güvenlik';
+  | 'Ayarlar ve Güvenlik'
+  | 'Genel';
 
 export interface Hizmet {
   /** Kalıcı kimlik, örn. "fatura.satis". Değişmez, başka yerlerden buna bağlanılır. */

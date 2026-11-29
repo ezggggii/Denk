@@ -23,6 +23,15 @@ const liste: Mevzuat[] = [
   { kimlik: 'DBS', ad: 'Defter Beyan Sistemi düzenlemeleri', kisa: 'DBS', belirledigi: 'İşletme defteri ve serbest meslek kazanç defteri tutanların kayıt ve beyan sistemi', dogrulandi: false },
   { kimlik: 'UBL-TR', ad: 'GİB UBL-TR 1.2.1 paket ve kılavuzları', kisa: 'UBL-TR', belirledigi: 'e-Fatura ve e-Arşiv XML formatı, doğrulama kuralları, yuvarlama', dogrulandi: false },
 
+  { kimlik: 'VUK-313', ad: 'VUK madde 313-321', kisa: 'VUK 313', belirledigi: 'Amortisman ve doğrudan gider yazma sınırı', dogrulandi: false },
+  { kimlik: 'VUK-MUK-298', ad: 'VUK mükerrer madde 298', kisa: 'VUK mük. 298', belirledigi: 'Enflasyon düzeltmesi (Yİ-ÜFE)', dogrulandi: false },
+  { kimlik: 'VUK-SIRKULER', ad: 'VUK sirkülerleri (ör. VUK-198/2026-4)', kisa: 'VUK sirküler', belirledigi: 'Süre uzatmaları ve uygulama açıklamaları', dogrulandi: false },
+  { kimlik: 'NACE-KDV', ad: 'GİB duyurusu: NACE koduna uygun KDV oranı ve alıcı sicil kontrolü', kisa: 'NACE kontrolü', belirledigi: 'e-Faturada faaliyet koduna göre KDV oranı kontrolü (01.04.2026), istisna için 555 kodu', dogrulandi: false },
+  { kimlik: 'MUHSGK', ad: 'Muhtasar ve prim hizmet beyannamesi düzenlemeleri', kisa: 'MUHSGK', belirledigi: 'Stopaj ve SGK prim bildirimlerinin aylık beyanı', dogrulandi: false },
+  { kimlik: 'KVK-15', ad: 'KVK madde 15', kisa: 'KVK 15', belirledigi: 'Kurumların yaptığı ödemelerde vergi kesintisi', dogrulandi: false },
+  { kimlik: 'TTK-KIYMETLI-EVRAK', ad: 'TTK kıymetli evrak hükümleri (bono, çek)', kisa: 'TTK çek-bono', belirledigi: 'Çek ve senedin şekil şartları, ibraz ve vade', dogrulandi: false },
+  { kimlik: 'VERGI-TAKVIMI', ad: 'GİB vergi takvimi ve süre duyuruları', kisa: 'Vergi takvimi', belirledigi: 'Beyan, ödeme ve berat yükleme tarihleri', dogrulandi: false },
+
   // Katma Değer Vergisi Kanunu (3065)
   { kimlik: 'KDVK', ad: '3065 sayılı Katma Değer Vergisi Kanunu', kisa: 'KDVK', belirledigi: 'KDV doğuşu, matrah, indirim ve beyan', dogrulandi: false },
   { kimlik: 'KDVK-9', ad: 'KDVK madde 9', kisa: 'KDVK 9', belirledigi: 'KDV tevkifatı (sorumlu sıfatıyla beyan)', dogrulandi: false },
