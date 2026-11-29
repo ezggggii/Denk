@@ -137,7 +137,7 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Kurallar:** Doğrudan gider sınırı yıllık tutardan; Amortisman oranları ilgili listeden; Amortismana tabi varlık belgesi itfadan sonra 5 yıl saklanır
 - **Mevzuat:** VUK 313, VUK GT 588, VUK 253
 - **Nasıl çalışır:** Sabit kıymet kartı + amortisman planı; fiş yıl sonu veya dönem sonu.
-- **Yeri:** Muhasebe > Demirbaşlar · Faz 3 · planlı
+- **Yeri:** Raporlar > Muhasebe > Demirbaş ve amortisman · Faz 3 · planlı
 
 #### Enflasyon düzeltmesi
 
@@ -148,7 +148,7 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Kurallar:** Uygulanıp uygulanmayacağı ve dönemleri mevzuata göre (2026 uygulaması teyit edilecek)
 - **Mevzuat:** VUK mük. 298
 - **Nasıl çalışır:** Katsayılar referans veri tablosunda; düzeltme fişi ayrı ve geri alınabilir.
-- **Yeri:** Muhasebe > Enflasyon düzeltmesi · Faz 4 · planlı
+- **Yeri:** Raporlar > Muhasebe > Enflasyon düzeltmesi · Faz 4 · planlı
 
 ### Faturalar
 
@@ -208,7 +208,7 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Kurallar:** İrsaliyeli teslimde fatura 7 gün içinde; e-İrsaliye eşiği ve başlangıcı kural tablosundan
 - **Mevzuat:** VUK 231/5, VUK GT 509, UBL-TR
 - **Nasıl çalışır:** Belgeler aynı satırları taşır, dönüşümde yeniden giriş yok (Logo'daki döngü).
-- **Yeri:** Faturalar > Teklif, Sipariş, İrsaliye · Faz 2 · planlı
+- **Yeri:** Faturalar > Teklif, Sipariş, İrsaliye · Faz 2 · demoda, kodu yazılacak
 
 ### Giderler ve Fişler
 
@@ -370,7 +370,7 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Kurallar:** Çek ve senet şekil şartları; Her durum değişikliği bir fişle defterde
 - **Mevzuat:** TTK çek-bono, MSUGT
 - **Nasıl çalışır:** 101 / 103 / 121 / 321 hesapları; çekin yaşam döngüsü durum makinesi olarak.
-- **Yeri:** Kasa ve Banka > Çek ve senet · Faz 2 · planlı
+- **Yeri:** Kasa ve Banka > Çek ve senet · Faz 2 · demoda, kodu yazılacak
 
 #### Kredi kartı ve POS
 
@@ -381,7 +381,7 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Kurallar:** Komisyon ayrı gider satırı
 - **Mevzuat:** MSUGT, KDVK 29, 34
 - **Nasıl çalışır:** Kart bir banka hesabı gibi; ödeme günü virmanla kapanır.
-- **Yeri:** Kasa ve Banka > Hesaplar · Faz 2 · demoda, kodu yazılacak
+- **Yeri:** Kasa ve Banka > Kredi kartı · Faz 2 · demoda, kodu yazılacak
 
 ### Stok
 
@@ -487,7 +487,7 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Kurallar:** Stopaj oranları yıllık kararlardan; Kesilen vergi 360 hesabında izlenir
 - **Mevzuat:** GVK 94, KVK 15, MUHSGK
 - **Nasıl çalışır:** Stopaj oranı tablosu kural motorunda; liste beyanname alanlarıyla.
-- **Yeri:** Raporlar > Vergi > Muhtasar · Faz 3 · planlı
+- **Yeri:** Raporlar > Vergi > Muhtasar ve stopaj listesi · Faz 3 · planlı
 
 #### Vergi takvimi
 
@@ -498,7 +498,7 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Kurallar:** Tarihler ve uzatmalar resmî duyuruya göre
 - **Mevzuat:** Vergi takvimi, VUK sirküler, e-Defter GT
 - **Nasıl çalışır:** Takvim referans veri tablosu; firma türüne göre süzülür.
-- **Yeri:** Ana Sayfa ve Bildirimler · Faz 3 · planlı
+- **Yeri:** Raporlar > Vergi > Vergi takvimi; Bildirimler · Faz 3 · planlı
 
 #### Beyanname hazırlığı ve gönderimi
 
@@ -509,7 +509,7 @@ Toplam 55 hizmet: 35 temel muhasebe işlevi, 20 Nizam farkı.
 - **Kurallar:** Beyanname mali müşavir onayı olmadan gönderilmez
 - **Mevzuat:** KDVK, MUHSGK, VUK
 - **Nasıl çalışır:** Önce dosya üretimi, doğrudan gönderim sonraki aşamada (Luca'da tek tıkla gönderim var).
-- **Yeri:** Raporlar > Vergi > Beyannameler · Faz 4 · planlı
+- **Yeri:** Raporlar > Vergi > Beyanname hazırlığı · Faz 4 · planlı
 
 ### e-Belgeler
 
