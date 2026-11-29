@@ -1,0 +1,50 @@
+import type { Mevzuat } from './tipler.ts';
+
+/**
+ * Programın dayandığı mevzuat. Madde numaraları ikincil kaynaklardan derlendi;
+ * hepsi resmî metinle karşılaştırılana kadar dogrulandi: false kalır.
+ * Rakamlar burada değil, src/cekirdek/kurallar.ts içindeki yürürlük tarihli tablolarda durur.
+ */
+const liste: Mevzuat[] = [
+  // Vergi Usul Kanunu (213)
+  { kimlik: 'VUK', ad: '213 sayılı Vergi Usul Kanunu', kisa: 'VUK', belirledigi: 'Defter tutma, belge düzeni, değerleme, saklama ve cezalar', dogrulandi: false },
+  { kimlik: 'VUK-177', ad: 'VUK madde 177', kisa: 'VUK 177', belirledigi: 'Bilanço esasına tabi olma sınırları (işletme defteri mi bilanço mu)', dogrulandi: false },
+  { kimlik: 'VUK-229-232', ad: 'VUK madde 229-232', kisa: 'VUK 229-232', belirledigi: 'Fatura tanımı, zorunlu bilgileri ve fatura düzenleme sınırı', dogrulandi: false },
+  { kimlik: 'VUK-231-5', ad: 'VUK madde 231/5', kisa: 'VUK 231/5', belirledigi: 'Faturanın teslimden itibaren 7 gün içinde düzenlenmesi', dogrulandi: false },
+  { kimlik: 'VUK-253', ad: 'VUK madde 253', kisa: 'VUK 253', belirledigi: 'Defter ve belgelerin 5 yıl saklanması', dogrulandi: false },
+  { kimlik: 'VUK-323', ad: 'VUK madde 323', kisa: 'VUK 323', belirledigi: 'Şüpheli alacak karşılığı', dogrulandi: false },
+  { kimlik: 'VUK-353', ad: 'VUK madde 353', kisa: 'VUK 353', belirledigi: 'Belge düzenini bozan durumlarda özel usulsüzlük cezası', dogrulandi: false },
+  { kimlik: 'VUK-MUK-242', ad: 'VUK mükerrer madde 242 ve 257', kisa: 'VUK mük. 242', belirledigi: 'Elektronik belge, defter ve kayıt düzenleme yetkisi', dogrulandi: false },
+  { kimlik: 'VUK-280', ad: 'VUK madde 280', kisa: 'VUK 280', belirledigi: 'Dövizli işlemlerin değerlemesi ve kur farkı', dogrulandi: false },
+  { kimlik: 'VUK-GT-509', ad: 'VUK Genel Tebliği Sıra No 509', kisa: 'VUK GT 509', belirledigi: 'e-Fatura, e-Arşiv, e-İrsaliye, e-SMM, e-Müstahsil zorunlulukları ve uygulama esasları', dogrulandi: false },
+  { kimlik: 'VUK-GT-588', ad: 'VUK Genel Tebliği Sıra No 588', kisa: 'VUK GT 588', belirledigi: '2026 yılı had ve tutarları (fatura sınırı, doğrudan gider, şüpheli alacak vb.)', dogrulandi: false },
+  { kimlik: 'VUK-GT-396', ad: 'VUK Genel Tebliği Sıra No 396 ve değişiklikleri', kisa: 'Ba-Bs', belirledigi: 'Mal ve hizmet alış-satış bildirim formları (Ba-Bs)', dogrulandi: false },
+  { kimlik: 'E-DEFTER', ad: 'Elektronik Defter Genel Tebliği (Sıra No 1) ve e-Defter uygulama kılavuzları', kisa: 'e-Defter GT', belirledigi: 'e-Defter oluşturma, berat yükleme süreleri ve saklama', dogrulandi: false },
+  { kimlik: 'DBS', ad: 'Defter Beyan Sistemi düzenlemeleri', kisa: 'DBS', belirledigi: 'İşletme defteri ve serbest meslek kazanç defteri tutanların kayıt ve beyan sistemi', dogrulandi: false },
+  { kimlik: 'UBL-TR', ad: 'GİB UBL-TR 1.2.1 paket ve kılavuzları', kisa: 'UBL-TR', belirledigi: 'e-Fatura ve e-Arşiv XML formatı, doğrulama kuralları, yuvarlama', dogrulandi: false },
+
+  // Katma Değer Vergisi Kanunu (3065)
+  { kimlik: 'KDVK', ad: '3065 sayılı Katma Değer Vergisi Kanunu', kisa: 'KDVK', belirledigi: 'KDV doğuşu, matrah, indirim ve beyan', dogrulandi: false },
+  { kimlik: 'KDVK-9', ad: 'KDVK madde 9', kisa: 'KDVK 9', belirledigi: 'KDV tevkifatı (sorumlu sıfatıyla beyan)', dogrulandi: false },
+  { kimlik: 'KDVK-28', ad: 'KDVK madde 28 ve Cumhurbaşkanı kararları', kisa: 'KDVK 28', belirledigi: 'KDV oranları', dogrulandi: false },
+  { kimlik: 'KDVK-29-34', ad: 'KDVK madde 29 ve 34', kisa: 'KDVK 29, 34', belirledigi: 'İndirilecek KDV ve indirim için belge şartı, indirim süresi', dogrulandi: false },
+  { kimlik: 'KDV-GUT', ad: 'KDV Genel Uygulama Tebliği', kisa: 'KDV GUT', belirledigi: 'Tevkifat oranları ve iş türleri, iade ve istisna uygulaması', dogrulandi: false },
+
+  // Gelir ve Kurumlar Vergisi
+  { kimlik: 'GVK', ad: '193 sayılı Gelir Vergisi Kanunu', kisa: 'GVK', belirledigi: 'Ticari kazanç, giderler, gelir vergisi tarifesi', dogrulandi: false },
+  { kimlik: 'GVK-40', ad: 'GVK madde 40 ve 68', kisa: 'GVK 40, 68', belirledigi: 'İndirilecek giderler; binek otomobil gider kısıtlaması', dogrulandi: false },
+  { kimlik: 'GVK-41', ad: 'GVK madde 41', kisa: 'GVK 41', belirledigi: 'Kabul edilmeyen giderler; finansman gider kısıtlaması', dogrulandi: false },
+  { kimlik: 'GVK-94', ad: 'GVK madde 94', kisa: 'GVK 94', belirledigi: 'Vergi kesintisi (stopaj): kira, serbest meslek ödemeleri vb.', dogrulandi: false },
+  { kimlik: 'GVK-103', ad: 'GVK madde 103', kisa: 'GVK 103', belirledigi: 'Gelir vergisi tarifesi', dogrulandi: false },
+  { kimlik: 'KVK', ad: '5520 sayılı Kurumlar Vergisi Kanunu', kisa: 'KVK', belirledigi: 'Kurum kazancı; KVK 11 kabul edilmeyen indirimler (binek oto, finansman gideri)', dogrulandi: false },
+
+  // Ticaret, sosyal güvenlik, kişisel veri
+  { kimlik: 'TTK', ad: '6102 sayılı Türk Ticaret Kanunu', kisa: 'TTK', belirledigi: 'Ticari defterler (md. 64-65) ve 10 yıl saklama (md. 82)', dogrulandi: false },
+  { kimlik: 'SGK-5510', ad: '5510 sayılı Sosyal Sigortalar ve Genel Sağlık Sigortası Kanunu', kisa: '5510', belirledigi: 'Bildirge ve belgelerin 10 yıl saklanması', dogrulandi: false },
+  { kimlik: 'KVKK', ad: '6698 sayılı Kişisel Verilerin Korunması Kanunu', kisa: 'KVKK', belirledigi: 'Kişisel verinin işlenmesi, saklanması, yurt dışına aktarımı', dogrulandi: false },
+  { kimlik: 'THP', ad: 'Muhasebe Sistemi Uygulama Genel Tebliği (Tekdüzen Hesap Planı)', kisa: 'MSUGT', belirledigi: 'Hesap planı ve hesapların işleyişi', dogrulandi: false },
+  { kimlik: 'TCMB-KUR', ad: 'TCMB gösterge niteliğindeki döviz kurları', kisa: 'TCMB kuru', belirledigi: 'Dövizli işlemlerde ve değerlemede kullanılan kur', dogrulandi: false },
+  { kimlik: 'OZEL-ENTEGRATOR', ad: 'GİB özel entegrasyon izni kılavuzu', kisa: 'Özel entegratör', belirledigi: 'e-Belge entegratörlerinin teknik ve güvenlik şartları', dogrulandi: false },
+];
+
+export const MEVZUAT: ReadonlyMap<string, Mevzuat> = new Map(liste.map(m => [m.kimlik, m]));

@@ -10,6 +10,8 @@ export interface Kural<T> {
   deger: T;
   /** Resmî kaynak: Resmî Gazete, karar no, tebliğ. */
   kaynak: string;
+  /** Bilgi katmanındaki mevzuat kimliği (src/bilgi/mevzuat.ts). */
+  mevzuat?: string;
   /** Resmî metinle karşılaştırılıp danışman SMMM tarafından onaylandı mı? */
   dogrulandi: boolean;
 }
@@ -17,6 +19,9 @@ export interface Kural<T> {
 export class KuralTablosu<T> {
   readonly ad: string;
   private readonly kurallar: Kural<T>[];
+
+  /** Tablodaki tüm kurallar (bilgi katmanı ve testler için). */
+  tumu(): readonly Kural<T>[] { return this.kurallar; }
 
   constructor(ad: string, kurallar: Kural<T>[]) {
     this.ad = ad;
@@ -42,7 +47,7 @@ export class KuralTablosu<T> {
  * DURUM: Bilgi amaçlı derlendi, resmî karar metniyle doğrulanacak (araştırma kuyruğu madde 1).
  */
 export const KDV_ORANLARI = new KuralTablosu<readonly bigint[]>('KDV oranları', [
-  { baslangic: '2023-07-10', deger: [1n, 10n, 20n], kaynak: 'Cumhurbaşkanı Kararı (doğrulanacak)', dogrulandi: false },
+  { baslangic: '2023-07-10', deger: [1n, 10n, 20n], kaynak: 'Cumhurbaşkanı Kararı (doğrulanacak)', mevzuat: 'KDVK-28', dogrulandi: false },
 ]);
 
 /**
@@ -50,7 +55,7 @@ export const KDV_ORANLARI = new KuralTablosu<readonly bigint[]>('KDV oranları',
  * Kaynak: VUK Genel Tebliği Sıra No 588 (RG 31.12.2025); ikincil kaynaktan okundu, resmî metinle doğrulanacak.
  */
 export const VUK_TUTARLARI = new KuralTablosu<{ faturaSiniri: bigint; dogrudanGiderSiniri: bigint; supheliAlacakSiniri: bigint }>('VUK tutarları', [
-  { baslangic: '2026-01-01', bitis: '2026-12-31', deger: { faturaSiniri: 1_200_000n, dogrudanGiderSiniri: 1_200_000n, supheliAlacakSiniri: 2_500_000n }, kaynak: 'VUK GT 588 (PwC ve muhasebetr üzerinden)', dogrulandi: false },
+  { baslangic: '2026-01-01', bitis: '2026-12-31', deger: { faturaSiniri: 1_200_000n, dogrudanGiderSiniri: 1_200_000n, supheliAlacakSiniri: 2_500_000n }, kaynak: 'VUK GT 588 (PwC ve muhasebetr üzerinden)', mevzuat: 'VUK-GT-588', dogrulandi: false },
 ]);
 
 /** Verilen tarihte KDV oranının geçerli olup olmadığını kontrol eder. */

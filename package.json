@@ -4,7 +4,8 @@
   "description": "Nizam: Türkiye için yapay zekâ destekli muhasebe programı",
   "scripts": {
     "test": "node --test test/*.test.ts",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "katalog": "node scripts/katalog.ts"
   },
   "author": "",
   "license": "UNLICENSED",
