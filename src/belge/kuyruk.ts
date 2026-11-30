@@ -130,11 +130,11 @@ export function belgeOnayla(depo: TamDepo, defter: Defter, id: string, g: OnayGi
   const o = b.okunan!;
   const tarih = o.tarih;
   if (!tarih) throw new DefterHatasi('ALAN', 'Belge tarihi okunmadı; düzeltin');
-  for (const x of o.kdvGruplari) if (!kdvOraniGecerliMi(o.tarih, x.oran)) throw new DefterHatasi('KDV_ORANI', `%${x.oran} KDV oranı geçerli değil; düzeltin`);
+  for (const x of o.kdvGruplari) if (!kdvOraniGecerliMi(tarih, x.oran)) throw new DefterHatasi('KDV_ORANI', `%${x.oran} KDV oranı geçerli değil; düzeltin`);
   const hesap = g.giderHesabi ?? b.oneri!.giderHesabi;
   if (!anaHesap(hesap)) throw new DefterHatasi('HESAP', `Hesap planında yok: ${hesap}`);
   const uyarilar: string[] = [];
-  const sinir = VUK_TUTARLARI.gecerli(o.tarih).deger.dogrudanGiderSiniri;
+  const sinir = VUK_TUTARLARI.gecerli(tarih).deger.dogrudanGiderSiniri;
   const matrahT = o.kdvGruplari.reduce((a, x) => a + x.matrah, 0n);
   if (hesap.startsWith('7') && matrahT > sinir) uyarilar.push(`Tutar doğrudan gider sınırını (${tlYaz(sinir)} TL) aşıyor; demirbaş ise 255 hesabına alınıp amortismana tabi tutulmalı`);
 
