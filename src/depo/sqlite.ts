@@ -1,0 +1,243 @@
+import { DatabaseSync } from 'node:sqlite';
+import { BellekDepo, type DenetimKaydi, type Depo, type Fis } from '../cekirdek/defter.ts';
+
+/**
+ * Bilgisayardaki yerel veritabanı (SQLite). Defterin kurallarını veritabanı seviyesinde de korur:
+ * - Fiş ve satırları silinemez, değiştirilemez (tetikleyiciler reddeder). Tek istisna: bir fişin
+ *   "iptal eden fiş" alanı bir kez, boşken doldurulabilir.
+ * - Satırda borç ve alacak negatif olamaz, ikisi birden dolu ya da boş olamaz (CHECK).
+ * - Fiş ve satırları tek işlemde yazılır; yarım fiş kalmaz.
+ * - Denetim kayıtları silinemez, değiştirilemez.
+ * Tutarlar kuruş cinsinden 64 bit tam sayı olarak saklanır ve BigInt olarak okunur.
+ */
+const SEMA = `
+PRAGMA foreign_keys = ON;
+PRAGMA journal_mode = WAL;
+
+CREATE TABLE IF NOT EXISTS sema_surumu (surum INTEGER NOT NULL);
+
+CREATE TABLE IF NOT EXISTS fis (
+  yevmiye_no INTEGER PRIMARY KEY,
+  tarih TEXT NOT NULL CHECK (tarih GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  aciklama TEXT NOT NULL CHECK (length(trim(aciklama)) > 0),
+  kaynak_belge TEXT,
+  asistan_guveni INTEGER CHECK (asistan_guveni BETWEEN 0 AND 100),
+  kaydeden TEXT NOT NULL,
+  kayit_zamani TEXT NOT NULL,
+  ters_kayit_oldugu_fis INTEGER REFERENCES fis(yevmiye_no),
+  iptal_eden_fis INTEGER REFERENCES fis(yevmiye_no),
+  onceki_ozet TEXT NOT NULL,
+  ozet TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS fis_satir (
+  yevmiye_no INTEGER NOT NULL REFERENCES fis(yevmiye_no),
+  sira INTEGER NOT NULL,
+  hesap TEXT NOT NULL,
+  borc INTEGER NOT NULL CHECK (borc >= 0),
+  alacak INTEGER NOT NULL CHECK (alacak >= 0),
+  aciklama TEXT,
+  doviz_birim TEXT CHECK (doviz_birim IS NULL OR (length(doviz_birim) = 3 AND doviz_birim <> 'TRY')),
+  doviz_tutar INTEGER CHECK (doviz_tutar IS NULL OR doviz_tutar > 0),
+  kur TEXT,
+  CHECK ((doviz_birim IS NULL) = (doviz_tutar IS NULL) AND (doviz_birim IS NULL) = (kur IS NULL)),
+  PRIMARY KEY (yevmiye_no, sira),
+  CHECK ((borc = 0) <> (alacak = 0))
+);
+CREATE INDEX IF NOT EXISTS fis_satir_hesap ON fis_satir(hesap);
+
+CREATE TRIGGER IF NOT EXISTS fis_silinemez BEFORE DELETE ON fis
+BEGIN SELECT RAISE(ABORT, 'Fiş silinemez; ters kayıt kullanın'); END;
+CREATE TRIGGER IF NOT EXISTS fis_satir_silinemez BEFORE DELETE ON fis_satir
+BEGIN SELECT RAISE(ABORT, 'Fiş satırı silinemez'); END;
+CREATE TRIGGER IF NOT EXISTS fis_satir_degismez BEFORE UPDATE ON fis_satir
+BEGIN SELECT RAISE(ABORT, 'Fiş satırı değiştirilemez'); END;
+CREATE TRIGGER IF NOT EXISTS fis_degismez BEFORE UPDATE ON fis
+WHEN OLD.iptal_eden_fis IS NOT NULL
+  OR NEW.yevmiye_no IS NOT OLD.yevmiye_no OR NEW.tarih IS NOT OLD.tarih OR NEW.aciklama IS NOT OLD.aciklama
+  OR NEW.kaynak_belge IS NOT OLD.kaynak_belge OR NEW.asistan_guveni IS NOT OLD.asistan_guveni
+  OR NEW.kaydeden IS NOT OLD.kaydeden OR NEW.kayit_zamani IS NOT OLD.kayit_zamani
+  OR NEW.ters_kayit_oldugu_fis IS NOT OLD.ters_kayit_oldugu_fis
+  OR NEW.onceki_ozet IS NOT OLD.onceki_ozet OR NEW.ozet IS NOT OLD.ozet
+BEGIN SELECT RAISE(ABORT, 'Kesinleşmiş fiş değiştirilemez'); END;
+
+CREATE TABLE IF NOT EXISTS kilitli_donem (donem TEXT PRIMARY KEY CHECK (donem GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'));
+
+CREATE TABLE IF NOT EXISTS denetim (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  zaman TEXT NOT NULL, kim TEXT NOT NULL, islem TEXT NOT NULL, ayrinti TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS denetim_silinemez BEFORE DELETE ON denetim
+BEGIN SELECT RAISE(ABORT, 'Denetim kaydı silinemez'); END;
+CREATE TRIGGER IF NOT EXISTS denetim_degismez BEFORE UPDATE ON denetim
+BEGIN SELECT RAISE(ABORT, 'Denetim kaydı değiştirilemez'); END;
+
+CREATE TABLE IF NOT EXISTS kart (
+  tur TEXT NOT NULL,
+  anahtar TEXT NOT NULL,
+  veri TEXT NOT NULL,
+  PRIMARY KEY (tur, anahtar)
+);
+
+CREATE TABLE IF NOT EXISTS seri (
+  ad TEXT PRIMARY KEY,
+  son_no INTEGER NOT NULL CHECK (son_no >= 0)
+);
+CREATE TRIGGER IF NOT EXISTS seri_geri_gitmez BEFORE UPDATE ON seri
+WHEN NEW.son_no <> OLD.son_no + 1
+BEGIN SELECT RAISE(ABORT, 'Belge numarası atlayamaz ve geri gidemez'); END;
+CREATE TRIGGER IF NOT EXISTS seri_silinemez BEFORE DELETE ON seri
+BEGIN SELECT RAISE(ABORT, 'Numara serisi silinemez'); END;
+`;
+
+const SEMA_SURUMU = 1;
+
+/** Kartlar (firma, cari, kasa/banka hesabı) ve numara serileri için saklama arayüzü. */
+export interface KartDepo {
+  kart<T>(tur: string, anahtar: string): T | undefined;
+  kartlar<T>(tur: string): T[];
+  kartYaz<T>(tur: string, anahtar: string, veri: T): void;
+  /** Serinin bir sonraki numarasını atomik olarak verir; numara atlamaz, tekrar etmez. */
+  seriSonraki(ad: string): number;
+  seriSon(ad: string): number;
+  /** Verilen işi tek işlem olarak yapar; hata olursa numara dahil her şey geri alınır. */
+  islemde<T>(f: () => T): T;
+}
+
+/** Hem defteri hem kartları saklayan depo. */
+export type TamDepo = Depo & KartDepo;
+
+const json = (v: unknown) => JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? { $bigint: x.toString() } : x));
+const coz = <T>(s: string): T => JSON.parse(s, (_, x) => (x && typeof x === 'object' && '$bigint' in x ? BigInt(x.$bigint) : x));
+
+export class SqliteDepo implements Depo, KartDepo {
+  readonly db: DatabaseSync;
+
+  /** @param yol veritabanı dosyası; ':memory:' testler içindir. */
+  constructor(yol: string) {
+    this.db = new DatabaseSync(yol);
+    this.db.exec(SEMA);
+    const s = this.db.prepare('SELECT surum FROM sema_surumu').get() as { surum: number } | undefined;
+    if (!s) this.db.prepare('INSERT INTO sema_surumu (surum) VALUES (?)').run(SEMA_SURUMU);
+    else if (s.surum > SEMA_SURUMU) throw new Error(`Veritabanı daha yeni bir sürümle oluşturulmuş (${s.surum}); programı güncelleyin`);
+  }
+
+  kapat() { this.db.close(); }
+
+  private derinlik = 0;
+  /** İç içe kullanılabilen işlem: hata olursa içindeki her şey (fiş, numara, kart) birlikte geri alınır. */
+  islemde<T>(f: () => T): T {
+    const ad = `n${++this.derinlik}`;
+    this.db.exec(this.derinlik === 1 ? 'BEGIN IMMEDIATE' : `SAVEPOINT ${ad}`);
+    try {
+      const r = f();
+      this.db.exec(this.derinlik === 1 ? 'COMMIT' : `RELEASE ${ad}`);
+      return r;
+    } catch (e) {
+      this.db.exec(this.derinlik === 1 ? 'ROLLBACK' : `ROLLBACK TO ${ad}; RELEASE ${ad}`);
+      throw e;
+    } finally { this.derinlik--; }
+  }
+
+  // ── Depo (defter) ──
+  fisler(): readonly Fis[] {
+    const fq = this.db.prepare('SELECT * FROM fis ORDER BY yevmiye_no');
+    const sq = this.db.prepare('SELECT * FROM fis_satir ORDER BY yevmiye_no, sira');
+    sq.setReadBigInts(true);
+    const satirlar = new Map<number, Fis['satirlar']>();
+    for (const r of sq.all() as any[]) {
+      const no = Number(r.yevmiye_no);
+      const l = satirlar.get(no) ?? [];
+      l.push({
+        hesap: r.hesap, borc: r.borc, alacak: r.alacak, ...(r.aciklama !== null ? { aciklama: r.aciklama } : {}),
+        ...(r.doviz_birim !== null ? { doviz: { birim: r.doviz_birim, tutar: r.doviz_tutar, kur: r.kur } } : {}),
+      });
+      satirlar.set(no, l);
+    }
+    return (fq.all() as any[]).map(r => {
+      const f: Fis = {
+        yevmiyeNo: r.yevmiye_no, tarih: r.tarih, aciklama: r.aciklama, kaydeden: r.kaydeden, kayitZamani: r.kayit_zamani,
+        oncekiOzet: r.onceki_ozet, ozet: r.ozet, satirlar: satirlar.get(r.yevmiye_no) ?? [],
+      };
+      if (r.kaynak_belge !== null) f.kaynakBelge = r.kaynak_belge;
+      if (r.asistan_guveni !== null) f.asistanGuveni = r.asistan_guveni;
+      if (r.ters_kayit_oldugu_fis !== null) f.tersKayitOlduguFis = r.ters_kayit_oldugu_fis;
+      if (r.iptal_eden_fis !== null) f.iptalEdenFis = r.iptal_eden_fis;
+      return f;
+    });
+  }
+
+  fisEkle(f: Fis): void {
+    this.islemde(() => {
+      this.db.prepare(`INSERT INTO fis (yevmiye_no, tarih, aciklama, kaynak_belge, asistan_guveni, kaydeden, kayit_zamani, ters_kayit_oldugu_fis, onceki_ozet, ozet)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        f.yevmiyeNo, f.tarih, f.aciklama, f.kaynakBelge ?? null, f.asistanGuveni ?? null, f.kaydeden, f.kayitZamani,
+        f.tersKayitOlduguFis ?? null, f.oncekiOzet, f.ozet);
+      const s = this.db.prepare('INSERT INTO fis_satir (yevmiye_no, sira, hesap, borc, alacak, aciklama, doviz_birim, doviz_tutar, kur) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      f.satirlar.forEach((x, i) => s.run(f.yevmiyeNo, i + 1, x.hesap, x.borc, x.alacak, x.aciklama ?? null, x.doviz?.birim ?? null, x.doviz?.tutar ?? null, x.doviz?.kur ?? null));
+      // Veritabanı seviyesinde de denge kontrolü: dengesiz fiş işlemle birlikte geri alınır.
+      const t = this.db.prepare('SELECT SUM(borc) b, SUM(alacak) a FROM fis_satir WHERE yevmiye_no = ?');
+      t.setReadBigInts(true);
+      const { b, a } = t.get(f.yevmiyeNo) as { b: bigint; a: bigint };
+      if (b !== a) throw new Error(`#${f.yevmiyeNo}: borç ve alacak eşit değil`);
+    });
+  }
+
+  fisIsaretle(yevmiyeNo: number, iptalEden: number): void {
+    this.db.prepare('UPDATE fis SET iptal_eden_fis = ? WHERE yevmiye_no = ?').run(iptalEden, yevmiyeNo);
+  }
+
+  kilitliDonemler(): ReadonlySet<string> {
+    return new Set((this.db.prepare('SELECT donem FROM kilitli_donem').all() as { donem: string }[]).map(r => r.donem));
+  }
+  donemKilitle(d: string) { this.db.prepare('INSERT OR IGNORE INTO kilitli_donem (donem) VALUES (?)').run(d); }
+  donemAc(d: string) { this.db.prepare('DELETE FROM kilitli_donem WHERE donem = ?').run(d); }
+
+  denetimEkle(k: DenetimKaydi) {
+    this.db.prepare('INSERT INTO denetim (zaman, kim, islem, ayrinti) VALUES (?, ?, ?, ?)').run(k.zaman, k.kim, k.islem, k.ayrinti);
+  }
+  denetimKayitlari(): readonly DenetimKaydi[] {
+    return this.db.prepare('SELECT zaman, kim, islem, ayrinti FROM denetim ORDER BY id').all() as unknown as DenetimKaydi[];
+  }
+
+  // ── KartDepo ──
+  kart<T>(tur: string, anahtar: string): T | undefined {
+    const r = this.db.prepare('SELECT veri FROM kart WHERE tur = ? AND anahtar = ?').get(tur, anahtar) as { veri: string } | undefined;
+    return r ? coz<T>(r.veri) : undefined;
+  }
+  kartlar<T>(tur: string): T[] {
+    return (this.db.prepare('SELECT veri FROM kart WHERE tur = ? ORDER BY anahtar').all(tur) as { veri: string }[]).map(r => coz<T>(r.veri));
+  }
+  kartYaz<T>(tur: string, anahtar: string, veri: T): void {
+    this.db.prepare('INSERT INTO kart (tur, anahtar, veri) VALUES (?, ?, ?) ON CONFLICT(tur, anahtar) DO UPDATE SET veri = excluded.veri').run(tur, anahtar, json(veri));
+  }
+  seriSonraki(ad: string): number {
+    return this.islemde(() => {
+      this.db.prepare('INSERT OR IGNORE INTO seri (ad, son_no) VALUES (?, 0)').run(ad);
+      return (this.db.prepare('UPDATE seri SET son_no = son_no + 1 WHERE ad = ? RETURNING son_no').get(ad) as { son_no: number }).son_no;
+    });
+  }
+  seriSon(ad: string): number {
+    return (this.db.prepare('SELECT son_no FROM seri WHERE ad = ?').get(ad) as { son_no: number } | undefined)?.son_no ?? 0;
+  }
+}
+
+/** Bellekte çalışan tam depo (testler ve geçici kullanım). */
+export class BellekKartDepo extends BellekDepo implements KartDepo {
+  private k = new Map<string, string>();
+  private s = new Map<string, number>();
+  islemde<T>(f: () => T): T {
+    const k = new Map(this.k), s = new Map(this.s), n = this.fisler().length;
+    try { return f(); }
+    catch (e) {
+      this.k = k; this.s = s;
+      if (this.fisler().length !== n) throw new Error('Bellek deposunda fiş geri alınamaz');
+      throw e;
+    }
+  }
+  kart<T>(tur: string, anahtar: string) { const v = this.k.get(`${tur}\u0000${anahtar}`); return v ? coz<T>(v) : undefined; }
+  kartlar<T>(tur: string) { return [...this.k.entries()].filter(([a]) => a.startsWith(`${tur}\u0000`)).sort(([a], [b]) => a.localeCompare(b)).map(([, v]) => coz<T>(v)); }
+  kartYaz<T>(tur: string, anahtar: string, veri: T) { this.k.set(`${tur}\u0000${anahtar}`, json(veri)); }
+  seriSonraki(ad: string) { const n = (this.s.get(ad) ?? 0) + 1; this.s.set(ad, n); return n; }
+  seriSon(ad: string) { return this.s.get(ad) ?? 0; }
+}

@@ -9,6 +9,8 @@ const liste: Mevzuat[] = [
   // Vergi Usul Kanunu (213)
   { kimlik: 'VUK', ad: '213 sayılı Vergi Usul Kanunu', kisa: 'VUK', belirledigi: 'Defter tutma, belge düzeni, değerleme, saklama ve cezalar', dogrulandi: false },
   { kimlik: 'VUK-177', ad: 'VUK madde 177', kisa: 'VUK 177', belirledigi: 'Bilanço esasına tabi olma sınırları (işletme defteri mi bilanço mu)', dogrulandi: false },
+  { kimlik: 'VUK-178-180', ad: 'VUK madde 178-180', kisa: 'VUK 178-180', belirledigi: 'İkinci sınıf tüccarlar, işletme hesabı esası ve sınıf değiştirme', dogrulandi: false },
+  { kimlik: 'VUK-210', ad: 'VUK madde 210', kisa: 'VUK 210', belirledigi: 'Serbest meslek kazanç defteri', dogrulandi: false },
   { kimlik: 'VUK-229-232', ad: 'VUK madde 229-232', kisa: 'VUK 229-232', belirledigi: 'Fatura tanımı, zorunlu bilgileri ve fatura düzenleme sınırı', dogrulandi: false },
   { kimlik: 'VUK-231-5', ad: 'VUK madde 231/5', kisa: 'VUK 231/5', belirledigi: 'Faturanın teslimden itibaren 7 gün içinde düzenlenmesi', dogrulandi: false },
   { kimlik: 'VUK-253', ad: 'VUK madde 253', kisa: 'VUK 253', belirledigi: 'Defter ve belgelerin 5 yıl saklanması', dogrulandi: false },

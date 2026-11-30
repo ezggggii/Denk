@@ -171,15 +171,25 @@ export const HIZMETLER: readonly Hizmet[] = [
     ekran: 'Giderler ve Fişler > Çöp kutusu', faz: 2, durum: 'demoda',
   },
 
+  {
+    kod: 'defter.isletme', ad: 'İşletme defteri ve serbest meslek kazanç defteri', alan: 'Defter', tur: 'temel',
+    amac: 'Bilanço esasına tabi olmayan işletmelerin (ikinci sınıf tüccar, serbest meslek, çiftçi) yasal defterini tutmak.',
+    kimKullanir: [S, M, O], neIcinKullanilir: ['Şahıs işletmesinin gider ve hasılatını işletme defterine yazmak', 'Serbest meslek makbuzlarını kazanç defterine işlemek', 'DBS\'ye defter kaydı göndermek'],
+    otomasyon: ['Fatura ve gideri işletme defterinin gider/hasılat sütununa atar', 'KDV ve stopajı ayrı sütunda tutar', 'Yıl sonu kâr hesabını çıkarır'],
+    kurallar: ['İşletme defteri çift taraflı değildir; gider ve hasılat sütunları', 'Sınır aşılınca ertesi yıl bilanço esasına geçiş', 'Kesin kayıt silinmez, düzeltme kaydıyla değişir'],
+    mevzuat: ['VUK-178-180', 'VUK-210', 'VUK-177', 'DBS'], strateji: 'Belge ve onay akışı bilanço ile aynı; yalnız defter biçimi farklı. Firma kartındaki defter türü hangi defterin tutulacağını belirler.',
+    ekran: 'Muhasebe > İşletme defteri', faz: 2, durum: 'planli', anahtarKelimeler: ['işletme defteri', 'serbest meslek', 'şahıs', 'ikinci sınıf'],
+  },
+
   // ───────────── Cari, Kasa-Banka, Stok ─────────────
   {
     kod: 'cari.hesap', ad: 'Cari hesaplar', alan: 'Cari Hesaplar', tur: 'temel',
     amac: 'Müşteri ve tedarikçi bazında alacak ve borcu izlemek.',
     kimKullanir: [S, C, M], neIcinKullanilir: ['Kime ne borçlu olduğunu görmek', 'Ekstre göndermek', 'Excel\'den cari aktarmak'],
-    otomasyon: ['VKN\'den unvan ve adresi doldurur', 'Fatura ve tahsilatla bakiyeyi günceller'],
-    kurallar: ['Her cari bir alt hesaba bağlıdır (120 / 320)'],
+    otomasyon: ['Cari açılınca 120 ve/veya 320 altında sıradaki alt hesabı kendisi açar', 'Bakiyeyi ve yürüyen bakiyeli ekstreyi defterden hesaplar', 'Aynı vergi numarasıyla ikinci cari açılmasını engeller', 'VKN\'den unvan ve adresi doldurur (GİB sorgusu planlı)'],
+    kurallar: ['Her cari bir alt hesaba bağlıdır (120 / 320)', 'VKN ve TCKN kontrol hanesiyle denetlenir', 'Cari silinmez, pasife alınır; bakiyesi olan cari pasife alınamaz', 'Gerçek kişi cari kişisel veridir (KVKK)'],
     mevzuat: ['THP', 'KVKK'], strateji: 'Cari kart = alt hesap; bakiye her zaman defterden hesaplanır, ayrı tutulmaz.',
-    ekran: 'Cari Hesaplar', faz: 1, durum: 'demoda', anahtarKelimeler: ['müşteri', 'tedarikçi', 'bakiye', 'ekstre', 'borç'],
+    ekran: 'Cari Hesaplar', faz: 1, durum: 'cekirdekte', anahtarKelimeler: ['müşteri', 'tedarikçi', 'bakiye', 'ekstre', 'borç'],
   },
   {
     kod: 'cari.tahsilat', ad: 'Tahsilat takibi ve hatırlatma', alan: 'Cari Hesaplar', tur: 'fark',
@@ -222,10 +232,10 @@ export const HIZMETLER: readonly Hizmet[] = [
     kod: 'banka.hesap', ad: 'Kasa, banka hesapları ve fiş serileri', alan: 'Kasa ve Banka', tur: 'temel',
     amac: 'Kasa, banka ve döviz hesaplarını ve belge numaralarını yönetmek.',
     kimKullanir: [S, M], neIcinKullanilir: ['Yeni banka hesabı açmak', 'Fiş serisi ve numarasını belirlemek'],
-    otomasyon: ['Hesaba alt hesap açar', 'Numarayı sırayla verir'],
-    kurallar: ['Belge numarası atlamaz ve tekrar etmez'],
+    otomasyon: ['Kasaya 100, bankaya 102 altında alt hesap açar', 'Tahsil ve tediye fişine hesabın yıllık serisinden sıradaki numarayı verir', 'IBAN\'dan banka kodunu çıkarır'],
+    kurallar: ['Belge numarası atlamaz ve tekrar etmez', 'Banka hesabı için geçerli IBAN zorunlu, aynı IBAN iki kez açılmaz', 'Döviz hesabında her hareket döviz tutarı ve kuruyla', 'Kasa eksi bakiye veremez'],
     mevzuat: ['VUK-229-232', 'THP'], strateji: 'Numara bulutta kesinleşir, çevrimdışında geçici numara verilir.',
-    ekran: 'Kasa ve Banka > Hesaplar', faz: 1, durum: 'demoda',
+    ekran: 'Kasa ve Banka > Hesaplar', faz: 1, durum: 'cekirdekte',
   },
   {
     kod: 'stok.kart', ad: 'Stok takibi', alan: 'Stok', tur: 'temel',
@@ -380,10 +390,10 @@ export const HIZMETLER: readonly Hizmet[] = [
     kod: 'ayar.firma', ad: 'Firma ve şube bilgileri', alan: 'Ayarlar ve Güvenlik', tur: 'temel',
     amac: 'Firmanın vergi kimliğini, defter türünü ve e-belge durumunu doğru tanımlamak.',
     kimKullanir: [S, M], neIcinKullanilir: ['İlk kurulum', 'Şube eklemek', 'NACE kodu ve defter türünü girmek'],
-    otomasyon: ['VKN ile bilgileri doldurur (GİB / TÜRMOB KPS)', 'Ciroya göre defter türü sınırına yaklaşınca uyarır'],
+    otomasyon: ['VKN ve TCKN kontrol hanesini denetler', 'Hukuki yapıya göre yasal olmayan defter türü seçimini engeller', 'Ciroya göre defter türü sınırına yaklaşınca ve aşınca uyarır', 'Her değişikliği hangi alanın değiştiğiyle denetim izine yazar', 'VKN ile bilgileri doldurur (GİB / TÜRMOB KPS, planlı)'],
     kurallar: ['Defter türü bilanço esası sınırlarına göre: bilanço, işletme, çiftçi işletme, serbest meslek kazanç defteri', 'NACE koduna göre KDV oranı kontrolü'],
-    mevzuat: ['VUK-177', 'VUK-GT-509', 'NACE-KDV'], strateji: 'Firma bilgisi tüm kuralların girdisidir; değişiklik denetim izine yazılır.',
-    ekran: 'Ayarlar > Firma, Şubeler', faz: 1, durum: 'demoda', anahtarKelimeler: ['vkn', 'nace', 'şube', 'firma'],
+    mevzuat: ['VUK-177', 'VUK-178-180', 'VUK-GT-509', 'NACE-KDV'], strateji: 'Firma bilgisi tüm kuralların girdisidir; değişiklik denetim izine yazılır.',
+    ekran: 'Ayarlar > Firma, Şubeler', faz: 1, durum: 'cekirdekte', anahtarKelimeler: ['vkn', 'nace', 'şube', 'firma'],
   },
   {
     kod: 'ayar.kullanici', ad: 'Kullanıcılar ve roller', alan: 'Ayarlar ve Güvenlik', tur: 'temel',

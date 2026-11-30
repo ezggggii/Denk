@@ -78,8 +78,13 @@ export const FATURA_SURESI = new KuralTablosu<{ gun: number; uyariGunu: number }
 ]);
 
 /** Bilanço esasına geçiş sınırları (kuruş): yıllık alış veya yıllık satış. */
-export const BILANCO_SINIRLARI = new KuralTablosu<{ alis: bigint; satis: bigint }>('Bilanço esası sınırları', [
-  { baslangic: Y2026, bitis: '2026-12-31', deger: { alis: 250_000_000n, satis: 350_000_000n }, kaynak: 'VUK 177, VUK GT 588 (muhasebetr)', mevzuat: 'VUK-177', dogrulandi: false },
+/**
+ * VUK 177: alış/satış sınırı (alım-satım ve imalat), gayrisafi iş hasılatı sınırı (hizmet).
+ * Karma faaliyette hizmet hasılatının 5 katı ile satış toplamı satış sınırıyla karşılaştırılır.
+ * Hizmet sınırı henüz kaynaktan doğrulanmadığı için boş (araştırma kuyruğu madde 14); boşken program tahmin yürütmez.
+ */
+export const BILANCO_SINIRLARI = new KuralTablosu<{ alis: bigint; satis: bigint; hizmet: bigint | null }>('Bilanço esası sınırları', [
+  { baslangic: Y2026, bitis: '2026-12-31', deger: { alis: 250_000_000n, satis: 350_000_000n, hizmet: null }, kaynak: 'VUK 177, VUK GT 588 (muhasebetr)', mevzuat: 'VUK-177', dogrulandi: false },
 ]);
 
 /** Saklama süreleri (yıl). Amortismana tabi varlık belgesi: itfadan sonra ayrıca 5 yıl. */

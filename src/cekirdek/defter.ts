@@ -1,16 +1,33 @@
 import { createHash } from 'node:crypto';
 import { anaHesap } from './hesapPlani.ts';
-import type { Kurus } from './para.ts';
+import { oranla, type Kurus } from './para.ts';
 
 export type Rol = 'sahip' | 'calisan' | 'mali-musavir' | 'salt-okunur' | 'asistan' | 'sistem';
 
 export interface Kullanici { id: string; ad: string; rol: Rol }
+
+/** Dövizli satırın döviz bilgisi. Defter tutarı her zaman TL'dir; döviz tutarı ve kur yanında saklanır (VUK 215, 280). */
+export interface DovizBilgisi {
+  /** ISO 4217 kodu: USD, EUR, GBP... (TRY olamaz) */
+  birim: string;
+  /** Döviz tutarı, dövizin kuruşu (sent) cinsinden. */
+  tutar: bigint;
+  /** Kur, ondalık metin: "34.5678". Kayan nokta kullanılmaz. */
+  kur: string;
+}
 
 export interface FisSatiri {
   hesap: string;
   borc: Kurus;
   alacak: Kurus;
   aciklama?: string;
+  doviz?: DovizBilgisi;
+}
+
+/** Döviz tutarı × kur, yarım kuruş sıfırdan uzağa yuvarlanmış TL kuruş. */
+export function dovizTL(d: DovizBilgisi): Kurus {
+  const [tam, kesir = ''] = d.kur.split('.');
+  return oranla(d.tutar, BigInt(tam! + kesir), 10n ** BigInt(kesir.length));
 }
 
 export interface FisGirdisi {
@@ -52,6 +69,8 @@ export interface Depo {
   donemAc(donem: string): void;
   denetimEkle(k: DenetimKaydi): void;
   denetimKayitlari(): readonly DenetimKaydi[];
+  /** Varsa: fiş ve denetim kaydı tek işlemde yazılır, biri olmadan öteki kalmaz. */
+  islemde?<T>(f: () => T): T;
 }
 
 export class BellekDepo implements Depo {
@@ -80,7 +99,8 @@ function ozetle(onceki: string, f: Omit<Fis, 'ozet' | 'iptalEdenFis'>): string {
   const govde = JSON.stringify({
     onceki, no: f.yevmiyeNo, tarih: f.tarih, aciklama: f.aciklama, kaynak: f.kaynakBelge ?? null,
     ters: f.tersKayitOlduguFis ?? null, kaydeden: f.kaydeden, zaman: f.kayitZamani,
-    satirlar: f.satirlar.map(s => [s.hesap, s.borc.toString(), s.alacak.toString(), s.aciklama ?? '']),
+    satirlar: f.satirlar.map(s => [s.hesap, s.borc.toString(), s.alacak.toString(), s.aciklama ?? '',
+      ...(s.doviz ? [s.doviz.birim, s.doviz.tutar.toString(), s.doviz.kur] : [])]),
   });
   return createHash('sha256').update(govde).digest('hex');
 }
@@ -117,6 +137,14 @@ export class Defter {
       if (!anaHesap(s.hesap)) throw new DefterHatasi('HESAP', `Hesap planında yok: ${s.hesap}`);
       if (s.borc < 0n || s.alacak < 0n) throw new DefterHatasi('NEGATIF', `Negatif tutar: ${s.hesap}`);
       if ((s.borc === 0n) === (s.alacak === 0n)) throw new DefterHatasi('TARAF', `Satır ya borç ya alacak olmalı: ${s.hesap}`);
+      if (s.doviz) {
+        const d = s.doviz;
+        if (!/^[A-Z]{3}$/.test(d.birim) || d.birim === 'TRY') throw new DefterHatasi('DOVIZ', `Geçersiz döviz birimi: ${d.birim}`);
+        if (!/^\d{1,6}(\.\d{1,6})?$/.test(d.kur) || /^0+(\.0*)?$/.test(d.kur)) throw new DefterHatasi('DOVIZ', `Geçersiz kur: ${d.kur}`);
+        if (d.tutar <= 0n) throw new DefterHatasi('DOVIZ', `Döviz tutarı pozitif olmalı: ${s.hesap}`);
+        const tl = s.borc + s.alacak, hesaplanan = dovizTL(d);
+        if (tl - hesaplanan > 1n || hesaplanan - tl > 1n) throw new DefterHatasi('DOVIZ', `${s.hesap}: TL tutarı döviz × kur ile tutmuyor (${hesaplanan} beklenirdi)`);
+      }
       borc += s.borc; alacak += s.alacak;
     }
     if (borc !== alacak) throw new DefterHatasi('DENGE', `Borç (${borc}) ve alacak (${alacak}) eşit değil`);
@@ -127,7 +155,7 @@ export class Defter {
     const onceki = this.depo.fisler().at(-1);
     const taslak = {
       ...g,
-      satirlar: g.satirlar.map(s => ({ ...s })),
+      satirlar: g.satirlar.map(s => ({ ...s, ...(s.doviz ? { doviz: { ...s.doviz } } : {}) })),
       yevmiyeNo: (onceki?.yevmiyeNo ?? 0) + 1,
       kaydeden: kim.id,
       kayitZamani: this.saat().toISOString(),
@@ -139,12 +167,16 @@ export class Defter {
     return fis;
   }
 
+  private islemde<T>(f: () => T): T { return this.depo.islemde ? this.depo.islemde(f) : f(); }
+
   kaydet(g: FisGirdisi, kim: Kullanici): Fis {
     if (!YAZABILIR.has(kim.rol)) throw new DefterHatasi('YETKI', `${kim.rol} rolü fiş kaydedemez`);
     this.dogrula_(g);
-    const f = this.yaz(g, kim);
-    this.denetim(kim, 'fiş kaydı', `#${f.yevmiyeNo} ${f.aciklama}${g.asistanGuveni !== undefined ? ` · asistan önerisi, güven %${g.asistanGuveni}` : ''}`);
-    return f;
+    return this.islemde(() => {
+      const f = this.yaz(g, kim);
+      this.denetim(kim, 'fiş kaydı', `#${f.yevmiyeNo} ${f.aciklama}${g.asistanGuveni !== undefined ? ` · asistan önerisi, güven %${g.asistanGuveni}` : ''}`);
+      return f;
+    });
   }
 
   /** Bir fişi silmeden iptal eder: borç ve alacakları yer değiştirmiş yeni bir fiş yazar. */
@@ -157,13 +189,15 @@ export class Defter {
     if (asil.tersKayitOlduguFis) throw new DefterHatasi('TERSIN_TERSI', 'Ters kayıt fişi tekrar ters kayıtla iptal edilemez; yeni doğru fiş girilmeli');
     const g: FisGirdisi = {
       tarih, aciklama: `İptal: #${yevmiyeNo} · ${gerekce}`, kaynakBelge: asil.kaynakBelge,
-      satirlar: asil.satirlar.map(s => ({ hesap: s.hesap, borc: s.alacak, alacak: s.borc, aciklama: s.aciklama })),
+      satirlar: asil.satirlar.map(s => ({ hesap: s.hesap, borc: s.alacak, alacak: s.borc, ...(s.aciklama !== undefined ? { aciklama: s.aciklama } : {}), ...(s.doviz ? { doviz: { ...s.doviz } } : {}) })),
     };
     this.dogrula_(g);
-    const f = this.yaz(g, kim, yevmiyeNo);
-    this.depo.fisIsaretle(yevmiyeNo, f.yevmiyeNo);
-    this.denetim(kim, 'ters kayıt', `#${yevmiyeNo} → #${f.yevmiyeNo} · ${gerekce}`);
-    return f;
+    return this.islemde(() => {
+      const f = this.yaz(g, kim, yevmiyeNo);
+      this.depo.fisIsaretle(yevmiyeNo, f.yevmiyeNo);
+      this.denetim(kim, 'ters kayıt', `#${yevmiyeNo} → #${f.yevmiyeNo} · ${gerekce}`);
+      return f;
+    });
   }
 
   donemKilitle(donem: string, kim: Kullanici, gerekce: string) {

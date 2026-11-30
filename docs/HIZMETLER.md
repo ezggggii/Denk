@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 58 hizmet: 36 temel muhasebe işlevi, 22 Nizam farkı.
+Toplam 59 hizmet: 37 temel muhasebe işlevi, 22 Nizam farkı.
 
 ### Defter
 
@@ -126,6 +126,17 @@ Toplam 58 hizmet: 36 temel muhasebe işlevi, 22 Nizam farkı.
 - **Mevzuat:** KDVK 28, VUK GT 588
 - **Nasıl çalışır:** Her kural başlangıç ve bitiş tarihiyle saklanır; çakışan tarih aralığı kabul edilmez.
 - **Yeri:** Ayarlar > Asistan > Mevzuat uyarıları · Faz 1 · çalışıyor
+
+#### İşletme defteri ve serbest meslek kazanç defteri
+
+- **Amaç:** Bilanço esasına tabi olmayan işletmelerin (ikinci sınıf tüccar, serbest meslek, çiftçi) yasal defterini tutmak.
+- **Kim kullanır:** işletme sahibi, mali müşavir, müşavir ofis çalışanı
+- **Ne için:** Şahıs işletmesinin gider ve hasılatını işletme defterine yazmak; Serbest meslek makbuzlarını kazanç defterine işlemek; DBS'ye defter kaydı göndermek
+- **Otomasyon:** Fatura ve gideri işletme defterinin gider/hasılat sütununa atar; KDV ve stopajı ayrı sütunda tutar; Yıl sonu kâr hesabını çıkarır
+- **Kurallar:** İşletme defteri çift taraflı değildir; gider ve hasılat sütunları; Sınır aşılınca ertesi yıl bilanço esasına geçiş; Kesin kayıt silinmez, düzeltme kaydıyla değişir
+- **Mevzuat:** VUK 178-180, VUK 210, VUK 177, DBS
+- **Nasıl çalışır:** Belge ve onay akışı bilanço ile aynı; yalnız defter biçimi farklı. Firma kartındaki defter türü hangi defterin tutulacağını belirler.
+- **Yeri:** Muhasebe > İşletme defteri · Faz 2 · planlı
 
 #### Demirbaş ve amortisman
 
@@ -297,11 +308,11 @@ Toplam 58 hizmet: 36 temel muhasebe işlevi, 22 Nizam farkı.
 - **Amaç:** Müşteri ve tedarikçi bazında alacak ve borcu izlemek.
 - **Kim kullanır:** işletme sahibi, çalışan, mali müşavir
 - **Ne için:** Kime ne borçlu olduğunu görmek; Ekstre göndermek; Excel'den cari aktarmak
-- **Otomasyon:** VKN'den unvan ve adresi doldurur; Fatura ve tahsilatla bakiyeyi günceller
-- **Kurallar:** Her cari bir alt hesaba bağlıdır (120 / 320)
+- **Otomasyon:** Cari açılınca 120 ve/veya 320 altında sıradaki alt hesabı kendisi açar; Bakiyeyi ve yürüyen bakiyeli ekstreyi defterden hesaplar; Aynı vergi numarasıyla ikinci cari açılmasını engeller; VKN'den unvan ve adresi doldurur (GİB sorgusu planlı)
+- **Kurallar:** Her cari bir alt hesaba bağlıdır (120 / 320); VKN ve TCKN kontrol hanesiyle denetlenir; Cari silinmez, pasife alınır; bakiyesi olan cari pasife alınamaz; Gerçek kişi cari kişisel veridir (KVKK)
 - **Mevzuat:** MSUGT, KVKK
 - **Nasıl çalışır:** Cari kart = alt hesap; bakiye her zaman defterden hesaplanır, ayrı tutulmaz.
-- **Yeri:** Cari Hesaplar · Faz 1 · demoda, kodu yazılacak
+- **Yeri:** Cari Hesaplar · Faz 1 · çalışıyor
 
 #### Tahsilat takibi ve hatırlatma (fark)
 
@@ -355,11 +366,11 @@ Toplam 58 hizmet: 36 temel muhasebe işlevi, 22 Nizam farkı.
 - **Amaç:** Kasa, banka ve döviz hesaplarını ve belge numaralarını yönetmek.
 - **Kim kullanır:** işletme sahibi, mali müşavir
 - **Ne için:** Yeni banka hesabı açmak; Fiş serisi ve numarasını belirlemek
-- **Otomasyon:** Hesaba alt hesap açar; Numarayı sırayla verir
-- **Kurallar:** Belge numarası atlamaz ve tekrar etmez
+- **Otomasyon:** Kasaya 100, bankaya 102 altında alt hesap açar; Tahsil ve tediye fişine hesabın yıllık serisinden sıradaki numarayı verir; IBAN'dan banka kodunu çıkarır
+- **Kurallar:** Belge numarası atlamaz ve tekrar etmez; Banka hesabı için geçerli IBAN zorunlu, aynı IBAN iki kez açılmaz; Döviz hesabında her hareket döviz tutarı ve kuruyla; Kasa eksi bakiye veremez
 - **Mevzuat:** VUK 229-232, MSUGT
 - **Nasıl çalışır:** Numara bulutta kesinleşir, çevrimdışında geçici numara verilir.
-- **Yeri:** Kasa ve Banka > Hesaplar · Faz 1 · demoda, kodu yazılacak
+- **Yeri:** Kasa ve Banka > Hesaplar · Faz 1 · çalışıyor
 
 #### Çek ve senet
 
@@ -603,11 +614,11 @@ Toplam 58 hizmet: 36 temel muhasebe işlevi, 22 Nizam farkı.
 - **Amaç:** Firmanın vergi kimliğini, defter türünü ve e-belge durumunu doğru tanımlamak.
 - **Kim kullanır:** işletme sahibi, mali müşavir
 - **Ne için:** İlk kurulum; Şube eklemek; NACE kodu ve defter türünü girmek
-- **Otomasyon:** VKN ile bilgileri doldurur (GİB / TÜRMOB KPS); Ciroya göre defter türü sınırına yaklaşınca uyarır
+- **Otomasyon:** VKN ve TCKN kontrol hanesini denetler; Hukuki yapıya göre yasal olmayan defter türü seçimini engeller; Ciroya göre defter türü sınırına yaklaşınca ve aşınca uyarır; Her değişikliği hangi alanın değiştiğiyle denetim izine yazar; VKN ile bilgileri doldurur (GİB / TÜRMOB KPS, planlı)
 - **Kurallar:** Defter türü bilanço esası sınırlarına göre: bilanço, işletme, çiftçi işletme, serbest meslek kazanç defteri; NACE koduna göre KDV oranı kontrolü
-- **Mevzuat:** VUK 177, VUK GT 509, NACE kontrolü
+- **Mevzuat:** VUK 177, VUK 178-180, VUK GT 509, NACE kontrolü
 - **Nasıl çalışır:** Firma bilgisi tüm kuralların girdisidir; değişiklik denetim izine yazılır.
-- **Yeri:** Ayarlar > Firma, Şubeler · Faz 1 · demoda, kodu yazılacak
+- **Yeri:** Ayarlar > Firma, Şubeler · Faz 1 · çalışıyor
 
 #### Kullanıcılar ve roller
 
@@ -736,7 +747,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 | 2026 fatura düzenleme sınırı 12.000 TL. | Perakende fiş ile satışta sınır aşılınca fatura zorunluluğu uyarısı. | Satış faturası, Belge yükleme ve okuma | VUK_TUTARLARI | [PwC: Fatura düzenleme sınırı](https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/vergi-portali/pratik-bilgiler/hadler-ve-tutarlar/fatura-duzenleme-siniri.html), [alomaliye: VUK Genel Tebliği 588](https://www.alomaliye.com/2025/12/31/vergi-usul-kanunu-genel-tebligi-sira-no-588-vuk-588/amp/) | planlı |
 | Doğrudan gider yazılabilecek demirbaş sınırı 2026 için 12.000 TL. | Demirbaş alımında "gider mi, amortisman mı" önerisi; amortisman tablosu. | Demirbaş ve amortisman, Belge yükleme ve okuma, Alış ve gider faturası | VUK_TUTARLARI | [muhasebetr: 2026 had ve miktarlar](https://www.muhasebetr.com/appp/had-ve-miktarlar/) | planlı |
 | Şüpheli alacak sınırı 2026 için 25.000 TL. | Geciken alacakta şüpheli alacak şartları oluşunca uyarı ve karşılık fişi önerisi. | Tahsilat takibi ve hatırlatma | VUK_TUTARLARI | [muhasebetr: 2026 had ve miktarlar](https://www.muhasebetr.com/appp/had-ve-miktarlar/) | planlı |
-| Bilanço esası sınırları 2026: yıllık alış 2.500.000 TL veya satış 3.500.000 TL. | İşletme defteri kullananlar sınıra yaklaşınca uyarı; defter türü firma ayarında. | Firma ve şube bilgileri, e-Defter ve Defter Beyan Sistemi | BILANCO_SINIRLARI | [muhasebetr: 2026 had ve miktarlar](https://www.muhasebetr.com/appp/had-ve-miktarlar/) | planlı |
+| Bilanço esası sınırları 2026: yıllık alış 2.500.000 TL veya satış 3.500.000 TL. Sınırı aşan ertesi yıl bilanço esasına geçer. | Firma kartındaki defter türü ve yıllık iş hacmi karşılaştırılır; %90'da "yaklaşıyor", aşınca "ertesi yıl geçiş gerekli" uyarısı. Alım-satım ve imalat kodda; hizmet ve karma sınırı araştırma 14 kapanana kadar tahmin yürütülmez, "doğrulanamadı" denir. | Firma ve şube bilgileri, e-Defter ve Defter Beyan Sistemi, İşletme defteri ve serbest meslek kazanç defteri | BILANCO_SINIRLARI | [muhasebetr: 2026 had ve miktarlar](https://www.muhasebetr.com/appp/had-ve-miktarlar/) | kodda (araştırma 14) |
 | Defter ve belgeler VUK ile 5 yıl, TTK ile 10 yıl, SGK kayıtları 10 yıl saklanır; amortismana tabi varlık belgesi itfadan sonra 5 yıl daha. | Kesin kayıt silinmez; 10 yıl saklama ve arşiv; süresi dolmadan silme engellenir. | Yevmiye defteri, Ters kayıtla düzeltme, Diğer belgeler arşivi, Güvenlik, yedek ve KVKK, Demirbaş ve amortisman | SAKLAMA_SURELERI | [TÜRMOB: Defter ve belge saklama süreleri](https://www.turmob.org.tr/BasinOdasi/BasinArsiv/Detay/9682a497-ca2e-487e-abb6-fe3440cdfa69/vuk-a-gore-defter-ve-belgelerin-saklanma-sureleri-ve-ozellikli-durumlar) | planlı |
 | e-Fatura parasal sınırı 2026'da genel olarak kalktı; basit usul ve işletme esasında 3.000 TL'ye kadar kâğıt fatura 31.12.2026'ya kadar. 01.01.2027'den itibaren tutardan bağımsız e-belge bekleniyor. | Her fatura e-Fatura veya e-Arşiv olarak kesilir; kâğıt fatura modülü hiç yapılmaz. | Satış faturası, e-Fatura, e-Arşiv ve diğer e-belgeler | EBELGE_ESIKLERI | [Sovos: 2026 e-dönüşüm takvimi](https://sovos.com/tr/blog/kdv/sirketler-icin-2026-e-donusum-takvimi-ve-zorunluluklar/) | planlı (araştırma 4) |
 | e-İrsaliye: 2025 hasılatı 10 milyon TL ve üstü e-Fatura mükellefleri için 01.07.2026'dan zorunlu. | İrsaliye modülü baştan e-İrsaliye uyumlu. | Teklif, sipariş ve irsaliye, e-Fatura, e-Arşiv ve diğer e-belgeler | EBELGE_ESIKLERI | [Sovos: 2026 e-dönüşüm takvimi](https://sovos.com/tr/blog/kdv/sirketler-icin-2026-e-donusum-takvimi-ve-zorunluluklar/) | planlı |
@@ -751,7 +762,11 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 | Her işlem borç = alacak eşitliğiyle yevmiyeye kaydedilir; yevmiye sırası bozulamaz. | Borç ve alacak eşit değilse kayıt reddedilir; numara sıralı; zincirleme özet. | Yevmiye defteri, Denetim izi |  | [e-Defter portalı (XBRL GL şeması, berat ve envanter kılavuzu)](https://edefter.gov.tr) | kodda |
 | Kesinleşmiş kayıt değiştirilmez; düzeltme iptal fişi ve yeni fişle yapılır. | Ters kayıt; gerekçe zorunlu; denetim izinde iki fiş de görünür. | Ters kayıtla düzeltme, Denetim izi |  | [e-Defter portalı (XBRL GL şeması, berat ve envanter kılavuzu)](https://edefter.gov.tr) | kodda |
 | Beyanı verilmiş ve beratı alınmış döneme kayıt girilmez. | Dönem kilidi; açmak yalnız mali müşavir rolüyle ve gerekçeyle. | Dönem kilidi |  | [e-Defter portalı (XBRL GL şeması, berat ve envanter kılavuzu)](https://edefter.gov.tr) | kodda |
-| Dövizli işlem TCMB kuruyla TL'ye çevrilir, dönem sonunda değerlenir. | İşlem günü kuru ve TL karşılığı saklanır; değerleme ayrı fiş. | Dövizli fatura, Virmanlar |  | [TCMB gösterge niteliğindeki kurlar (XML)](https://www.tcmb.gov.tr/kurlar/today.xml) | planlı |
+| Dövizli işlem TCMB kuruyla TL'ye çevrilir, dönem sonunda değerlenir. | Fiş satırında döviz birimi, döviz tutarı ve kur TL tutarıyla birlikte saklanır; TL tutarı döviz × kur ile tutmazsa fiş reddedilir; döviz hesabına dövizsiz hareket girmez. TCMB kurunun otomatik çekilmesi ve dönem sonu değerleme fişi planlı. | Dövizli fatura, Virmanlar, Kasa, banka hesapları ve fiş serileri |  | [TCMB gösterge niteliğindeki kurlar (XML)](https://www.tcmb.gov.tr/kurlar/today.xml) | planlı |
+| Faturada ve kayıtta karşı tarafın vergi kimlik numarası (VKN) ya da T.C. kimlik numarası doğru yazılır. | Firma ve cari kartında VKN ve TCKN kontrol hanesiyle denetlenir; şirket TCKN ile kaydedilemez; aynı vergi numarasıyla ikinci cari açılmaz. GİB sorgusuyla varlık kontrolü planlı. | Firma ve şube bilgileri, Cari hesaplar, Satış faturası |  | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
+| Sermaye şirketleri, kollektif ve komandit şirketler, kooperatifler, iktisadi kamu kuruluşları ve dernek/vakıf iktisadi işletmeleri iş hacminden bağımsız bilanço esasında defter tutar. | Firma kartında bu hukuki yapılar için işletme defteri seçilemez; serbest meslek kazanç defteri yalnız serbest meslekte, çiftçi işletme defteri yalnız tarımda seçilir; e-Defter yalnız bilanço esasında ve e-Fatura kullanıcısında. | Firma ve şube bilgileri, İşletme defteri ve serbest meslek kazanç defteri |  | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
+| Kasa hesabı alacak bakiyesi veremez: kasada olmayan para ödenemez. Eksi kasa, vergi incelemesinde kayıt dışı işlem şüphesi doğurur. | Kasadan çıkış, hareket gününde ya da sonraki herhangi bir günde kasayı (TL ya da döviz) eksiye düşürüyorsa reddedilir; geçmiş tarihli çıkış da kontrol edilir. | Kasa, banka hesapları ve fiş serileri |  | [Resmî Gazete](https://www.resmigazete.gov.tr) | kodda (araştırma 6) |
+| Belgeler müteselsil sıra numarasıyla düzenlenir; numara atlamaz, tekrar etmez, geri gitmez. | Yevmiye numarası ve her kasa/banka hesabının yıllık tahsil ve tediye serileri veritabanı seviyesinde korunur; fiş yazılamazsa numara harcanmaz. Fatura serisi e-belge ile birlikte gelecek. | Kasa, banka hesapları ve fiş serileri, Yevmiye defteri, Satış faturası |  | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
 | Müşteri TCKN, telefon, adres kişisel veridir; şifreli saklanır, aydınlatma metni ve VERBİS kaydı gerekir; yurt dışına aktarım şarta bağlıdır. | Şifreli saklama, sunucu Türkiye'de, yapay zekâya giden veride gereksiz kişisel bilgi maskelenir. | Güvenlik, yedek ve KVKK, Asistan, Cari hesaplar |  | [Kişisel Verileri Koruma Kurumu](https://www.kvkk.gov.tr) | planlı (araştırma 10) |
 | e-Belge gönderimi GİB izinli özel entegratör üzerinden; entegratörde ISO 27001 ve TÜRKAK şartı aranır. | Kendimiz entegratör olmuyoruz; tek entegratör adaptörü, tekrar denenebilir, çift gönderim yok. | e-Fatura, e-Arşiv ve diğer e-belgeler, Bağlantılar ve uygulamalar |  | [Sovos: Özel entegratör nedir](https://sovos.com/tr/blog/kdv/ozel-entegrator-nedir/), [Müşavirler Kulübü: Özel entegrasyon kılavuzu ve ISO şartı](https://musavirlerkulubu.com.tr/makale/e-fatura-ozel-entegrasyon-kilavuzu-guncellendi-iso-belgesi-sarti-geldi) | planlı (araştırma 7) |
 | Kira, serbest meslek ve benzeri ödemelerde vergi kesintisi yapılır ve muhtasarla beyan edilir. | Ödeme türüne göre stopaj oranı tablodan; muhtasar listesi. | Stopaj ve muhtasar listesi, Gider şablonları |  | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | planlı (araştırma 8) |
@@ -793,6 +808,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 11. Zirve, Mikro ve ETA'nın demo sürümlerini açıp menü ağacını çıkarmak (açık)
 12. Mali müşavir programlarının (Luca, Zirve, Logo) içe aktarma formatları (açık)
 13. Bordro kapsamda mı: SGK, asgari ücret, AGİ istisnası (açık)
+14. VUK 177 ve 178-179: 2026 hizmet (gayrisafi iş hasılatı) sınırı, karma faaliyet hesabı, sınıf değiştirme şartları (kaç yıl üst üste sınırın altında/üstünde) ve çiftçi işletme defteri sınırları; GT 588 metninden (açık)
 
 ## Rakiplerin yaptıklarının karşılığı
 
@@ -1084,6 +1100,8 @@ Hiçbiri henüz resmî metinle doğrulanmadı.
 | --- | --- | --- |
 | VUK | 213 sayılı Vergi Usul Kanunu | Defter tutma, belge düzeni, değerleme, saklama ve cezalar |
 | VUK 177 | VUK madde 177 | Bilanço esasına tabi olma sınırları (işletme defteri mi bilanço mu) |
+| VUK 178-180 | VUK madde 178-180 | İkinci sınıf tüccarlar, işletme hesabı esası ve sınıf değiştirme |
+| VUK 210 | VUK madde 210 | Serbest meslek kazanç defteri |
 | VUK 229-232 | VUK madde 229-232 | Fatura tanımı, zorunlu bilgileri ve fatura düzenleme sınırı |
 | VUK 231/5 | VUK madde 231/5 | Faturanın teslimden itibaren 7 gün içinde düzenlenmesi |
 | VUK 253 | VUK madde 253 | Defter ve belgelerin 5 yıl saklanması |

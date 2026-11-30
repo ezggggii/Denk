@@ -14,11 +14,23 @@ Faz 1, defter çekirdeği (`src/cekirdek`):
 | --- | --- |
 | `para.ts` | Tutarlar kuruş cinsinden `bigint`; Türkçe tutar okuma/yazma, yarım kuruş yuvarlama, KDV ayırma |
 | `hesapPlani.ts` | Tekdüzen Hesap Planı ana hesapları ve alt hesap çözümleme |
-| `kurallar.ts` | Yürürlük tarihli kural tabloları (KDV oranları, VUK tutarları) |
-| `defter.ts` | Yevmiye defteri: borç = alacak, ters kayıt, dönem kilidi, rol yetkileri, zincirleme özetli denetim izi |
+| `kurallar.ts` | Yürürlük tarihli kural tabloları (KDV oranları, VUK tutarları, bilanço sınırları...) |
+| `defter.ts` | Yevmiye defteri: borç = alacak, ters kayıt, dönem kilidi, rol yetkileri, zincirleme özetli denetim izi, dövizli satır (döviz tutarı ve kur) |
+| `ekstre.ts` | Hesap ekstresi (devir, yürüyen bakiye) ve tarih itibarıyla bakiye; bakiye her zaman defterden hesaplanır |
 | `belgeler.ts` | Satış ve alış faturasından yevmiye fişi üretimi |
 | `mizan.ts` | Mizan raporu (ana hesap ve alt hesap düzeyinde) |
 | `../urun.ts` | Ürün adı ve marka bilgileri tek yerde (ad değişebilir) |
+
+Yerel veritabanı (`src/depo/sqlite.ts`): bilgisayarda SQLite dosyası. Defter kuralları veritabanında da korunur: fiş, satır ve denetim kaydı silinemez ve değiştirilemez, dengesiz fiş yarım kalmaz, belge numarası atlamaz ve geri gitmez, tutarlar kuruş hassasiyetinde 64 bit tam sayı. Aynı arayüzün bellek sürümü testlerde kullanılır.
+
+Kartlar (`src/kartlar`):
+
+| Dosya | Ne yapar |
+| --- | --- |
+| `kimlik.ts` | VKN, TCKN ve IBAN kontrol hanesi doğrulaması |
+| `firma.ts` | Firma kartı: hukuki yapıya göre yasal defter türü, e-Defter şartları, NACE, şubeler; bilanço sınırı uyarısı (VUK 177); değişiklikler denetim izine |
+| `cari.ts` | Cari kart: 120/320 altında otomatik alt hesap, tekrar eden vergi numarası engeli, bakiye ve ekstre defterden, silme yok pasife alma var, KVKK işareti |
+| `nakit.ts` | Kasa ve banka hesapları: IBAN zorunlu, döviz hesabı, hesap ve yıl bazında atlamayan tahsil/tediye serileri, kasa eksiye düşmez |
 
 Bilgi katmanı (`src/bilgi`): programın kendi amacını ve her hizmetini bilmesi.
 
@@ -30,7 +42,7 @@ Bilgi katmanı (`src/bilgi`): programın kendi amacını ve her hizmetini bilmes
 | `yukumlulukler.ts` | Programın uymak zorunda olduğu yasal kurallar; her biri hizmete, mevzuata, kaynağa, kural tablosuna ve araştırma maddesine bağlı |
 | `kaynaklar.ts` | Resmî kaynaklar ve rehberde okunan 24 sayfa |
 | `referans.ts` | Sisteme yüklenecek 15 referans veri ve resmî kaynağı |
-| `arastirma.ts` | Kesinleşmesi gereken 13 konu (araştırma kuyruğu) |
+| `arastirma.ts` | Kesinleşmesi gereken 14 konu (araştırma kuyruğu) |
 | `rakipler.ts` | Mihsap'ın 73 maddesi ve Logo, Paraşüt, Luca çekirdeğinin bizdeki karşılığı |
 | `index.ts` | Soruyu ilgili hizmete eşleştirme, asistan bağlamı, "ne yaparsın" cevabı, katalog belgesi |
 
@@ -52,4 +64,4 @@ npm run typecheck # tip kontrolü
 
 - Dil: TypeScript, her katmanda
 - Masaüstü: Tauri (sonraki adım)
-- Veritabanı: bilgisayarda SQLite, bulutta PostgreSQL; ikisi de `Depo` arayüzünü uygular
+- Veritabanı: bilgisayarda SQLite (Node'un yerleşik `node:sqlite` modülü, ek bağımlılık yok), bulutta PostgreSQL; ikisi de `Depo` ve `KartDepo` arayüzlerini uygular

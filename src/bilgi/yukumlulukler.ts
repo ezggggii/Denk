@@ -50,10 +50,10 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     kuralTablosu: 'VUK_TUTARLARI', uygulama: 'planli',
   },
   {
-    kimlik: 'bilanco-siniri', kural: 'Bilanço esası sınırları 2026: yıllık alış 2.500.000 TL veya satış 3.500.000 TL.',
-    programdaKarsiligi: 'İşletme defteri kullananlar sınıra yaklaşınca uyarı; defter türü firma ayarında.',
-    hizmetler: ['ayar.firma', 'vergi.edefter'], mevzuat: ['VUK-177', 'VUK-GT-588'], kaynaklar: ['muhasebetr-had'],
-    kuralTablosu: 'BILANCO_SINIRLARI', uygulama: 'planli',
+    kimlik: 'bilanco-siniri', kural: 'Bilanço esası sınırları 2026: yıllık alış 2.500.000 TL veya satış 3.500.000 TL. Sınırı aşan ertesi yıl bilanço esasına geçer.',
+    programdaKarsiligi: 'Firma kartındaki defter türü ve yıllık iş hacmi karşılaştırılır; %90\'da "yaklaşıyor", aşınca "ertesi yıl geçiş gerekli" uyarısı. Alım-satım ve imalat kodda; hizmet ve karma sınırı araştırma 14 kapanana kadar tahmin yürütülmez, "doğrulanamadı" denir.',
+    hizmetler: ['ayar.firma', 'vergi.edefter', 'defter.isletme'], mevzuat: ['VUK-177', 'VUK-178-180', 'VUK-GT-588'], kaynaklar: ['muhasebetr-had'],
+    kuralTablosu: 'BILANCO_SINIRLARI', arastirma: [14], uygulama: 'kodda',
   },
   {
     kimlik: 'saklama', kural: 'Defter ve belgeler VUK ile 5 yıl, TTK ile 10 yıl, SGK kayıtları 10 yıl saklanır; amortismana tabi varlık belgesi itfadan sonra 5 yıl daha.',
@@ -136,8 +136,28 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
   },
   {
     kimlik: 'dovizli-islem', kural: 'Dövizli işlem TCMB kuruyla TL\'ye çevrilir, dönem sonunda değerlenir.',
-    programdaKarsiligi: 'İşlem günü kuru ve TL karşılığı saklanır; değerleme ayrı fiş.',
-    hizmetler: ['fatura.dovizli', 'banka.virman'], mevzuat: ['VUK-280', 'TCMB-KUR'], kaynaklar: ['tcmb-kur'], uygulama: 'planli',
+    programdaKarsiligi: 'Fiş satırında döviz birimi, döviz tutarı ve kur TL tutarıyla birlikte saklanır; TL tutarı döviz × kur ile tutmazsa fiş reddedilir; döviz hesabına dövizsiz hareket girmez. TCMB kurunun otomatik çekilmesi ve dönem sonu değerleme fişi planlı.',
+    hizmetler: ['fatura.dovizli', 'banka.virman', 'banka.hesap'], mevzuat: ['VUK-280', 'TCMB-KUR'], kaynaklar: ['tcmb-kur'], uygulama: 'planli',
+  },
+  {
+    kimlik: 'vergi-kimligi', kural: 'Faturada ve kayıtta karşı tarafın vergi kimlik numarası (VKN) ya da T.C. kimlik numarası doğru yazılır.',
+    programdaKarsiligi: 'Firma ve cari kartında VKN ve TCKN kontrol hanesiyle denetlenir; şirket TCKN ile kaydedilemez; aynı vergi numarasıyla ikinci cari açılmaz. GİB sorgusuyla varlık kontrolü planlı.',
+    hizmetler: ['ayar.firma', 'cari.hesap', 'fatura.satis'], mevzuat: ['VUK-229-232'], kaynaklar: ['gib-mevzuat'], uygulama: 'kodda',
+  },
+  {
+    kimlik: 'zorunlu-bilanco', kural: 'Sermaye şirketleri, kollektif ve komandit şirketler, kooperatifler, iktisadi kamu kuruluşları ve dernek/vakıf iktisadi işletmeleri iş hacminden bağımsız bilanço esasında defter tutar.',
+    programdaKarsiligi: 'Firma kartında bu hukuki yapılar için işletme defteri seçilemez; serbest meslek kazanç defteri yalnız serbest meslekte, çiftçi işletme defteri yalnız tarımda seçilir; e-Defter yalnız bilanço esasında ve e-Fatura kullanıcısında.',
+    hizmetler: ['ayar.firma', 'defter.isletme'], mevzuat: ['VUK-177', 'VUK-210'], kaynaklar: ['gib-mevzuat'], uygulama: 'kodda',
+  },
+  {
+    kimlik: 'kasa-alacak-bakiye', kural: 'Kasa hesabı alacak bakiyesi veremez: kasada olmayan para ödenemez. Eksi kasa, vergi incelemesinde kayıt dışı işlem şüphesi doğurur.',
+    programdaKarsiligi: 'Kasadan çıkış, hareket gününde ya da sonraki herhangi bir günde kasayı (TL ya da döviz) eksiye düşürüyorsa reddedilir; geçmiş tarihli çıkış da kontrol edilir.',
+    hizmetler: ['banka.hesap'], mevzuat: ['THP', 'VUK'], kaynaklar: ['resmi-gazete'], arastirma: [6], uygulama: 'kodda',
+  },
+  {
+    kimlik: 'belge-numarasi', kural: 'Belgeler müteselsil sıra numarasıyla düzenlenir; numara atlamaz, tekrar etmez, geri gitmez.',
+    programdaKarsiligi: 'Yevmiye numarası ve her kasa/banka hesabının yıllık tahsil ve tediye serileri veritabanı seviyesinde korunur; fiş yazılamazsa numara harcanmaz. Fatura serisi e-belge ile birlikte gelecek.',
+    hizmetler: ['banka.hesap', 'defter.yevmiye', 'fatura.satis'], mevzuat: ['VUK-229-232', 'VUK'], kaynaklar: ['gib-mevzuat'], uygulama: 'kodda',
   },
   {
     kimlik: 'kvkk', kural: 'Müşteri TCKN, telefon, adres kişisel veridir; şifreli saklanır, aydınlatma metni ve VERBİS kaydı gerekir; yurt dışına aktarım şarta bağlıdır.',
