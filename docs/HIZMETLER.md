@@ -813,6 +813,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 13. Bordro kapsamda mı: SGK, asgari ücret, AGİ istisnası (açık)
 14. VUK 177 ve 178-179: 2026 hizmet (gayrisafi iş hasılatı) sınırı, karma faaliyet hesabı, sınıf değiştirme şartları (kaç yıl üst üste sınırın altında/üstünde) ve çiftçi işletme defteri sınırları; GT 588 metninden (açık)
 15. Dövizli işlemde hangi günün ve hangi TCMB kurunun (döviz alış / satış) kullanılacağı: fatura, tahsilat-ödeme ve dönem sonu değerleme için ayrı ayrı (VUK 280, KDVK 24 ve GİB e-Fatura kılavuzu) (açık)
+16. VUK 274 stok maliyet yöntemleri (ağırlıklı ortalama, FIFO), yöntem seçimi ve değiştirme şartı; aralıklı ve sürekli envanterin hangi işletmede kullanılacağı (açık)
 
 ## Rakiplerin yaptıklarının karşılığı
 

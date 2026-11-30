@@ -27,4 +27,5 @@ export const ARASTIRMA_KUYRUGU: readonly ArastirmaMaddesi[] = [
   { no: 13, konu: 'Bordro kapsamda mı: SGK, asgari ücret, AGİ istisnası', durum: 'acik', hizmetler: ['genel.bordro'] },
   { no: 14, konu: 'VUK 177 ve 178-179: 2026 hizmet (gayrisafi iş hasılatı) sınırı, karma faaliyet hesabı, sınıf değiştirme şartları (kaç yıl üst üste sınırın altında/üstünde) ve çiftçi işletme defteri sınırları; GT 588 metninden', durum: 'acik', hizmetler: ['ayar.firma', 'defter.isletme'] },
   { no: 15, konu: 'Dövizli işlemde hangi günün ve hangi TCMB kurunun (döviz alış / satış) kullanılacağı: fatura, tahsilat-ödeme ve dönem sonu değerleme için ayrı ayrı (VUK 280, KDVK 24 ve GİB e-Fatura kılavuzu)', durum: 'acik', hizmetler: ['fatura.dovizli', 'banka.hesap', 'banka.virman'] },
+  { no: 16, konu: 'VUK 274 stok maliyet yöntemleri (ağırlıklı ortalama, FIFO), yöntem seçimi ve değiştirme şartı; aralıklı ve sürekli envanterin hangi işletmede kullanılacağı', durum: 'acik', hizmetler: ['stok.kart'] },
 ];

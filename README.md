@@ -36,6 +36,8 @@ Faturalar (`src/belge/fatura.ts`): satış faturası GİB biçiminde numaralanı
 
 Banka (`src/banka/hareket.ts`): ekstre (CSV) yükleme, tekrar eden hareket engeli, kural ve cari (vergi numarası, unvan, açık bakiye) ile karşı hesap önerisi, tek tek ya da toplu onay, masrafın ayrı satıra yazılması, gerekçeli yok sayma, ekstre-defter mutabakatı. Onaylanmış hareket veritabanında değiştirilemez ve silinemez.
 
+Stok (`src/stok/stok.ts`): stok kartı, 4 ondalık hassasiyetli miktar, ağırlıklı ortalama maliyet, eksi stok engeli (geçmiş tarihli çıkış dahil), kritik seviye uyarısı, aralıklı ya da sürekli envanter (sürekli envanterde 621/153 maliyet fişi). Faturayla otomatik stok hareketi henüz bağlanmadı.
+
 Döviz kurları (`src/kur/tcmb.ts`): TCMB'nin günlük bülteninden canlı kur. Her bülten veritabanında saklanır, internet yokken saklı kurla çalışılır. İşlem kuru, işlem gününden önceki son bültenden alınır; tatil ve hafta sonu atlanır. Doğru kur henüz yayımlanmadıysa eski kura düşülmez. 100 birimlik kurlar (JPY) yuvarlamadan 1 birime çevrilir, bülten numarası fiş satırına yazılır.
 
 Bilgi katmanı (`src/bilgi`): programın kendi amacını ve her hizmetini bilmesi.
