@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TEST VERİSİ: TCMB bülten biçiminde örnek. Rakamlar gerçek kur değildir. -->
+<?xml-stylesheet type="text/xsl" href="isokur.xsl"?>
+<Tarih_Date Tarih="27.11.2026" Date="11/27/2026"  Bulten_No="2026/230" >
+	<Currency CrossOrder="0" Kod="USD" CurrencyCode="USD">
+			<Unit>1</Unit>
+			<Isim>ABD DOLARI</Isim>
+			<CurrencyName>US DOLLAR</CurrencyName>
+			<ForexBuying>34.5678</ForexBuying>
+			<ForexSelling>34.6301</ForexSelling>
+			<BanknoteBuying>34.5436</BanknoteBuying>
+			<BanknoteSelling>34.6820</BanknoteSelling>
+			<CrossRateUSD/>
+			<CrossRateOther/>
+	</Currency>
+	<Currency CrossOrder="9" Kod="EUR" CurrencyCode="EUR">
+			<Unit>1</Unit>
+			<Isim>EURO</Isim>
+			<CurrencyName>EURO</CurrencyName>
+			<ForexBuying>36.5012</ForexBuying>
+			<ForexSelling>36.5670</ForexSelling>
+			<BanknoteBuying>36.4757</BanknoteBuying>
+			<BanknoteSelling>36.6218</BanknoteSelling>
+			<CrossRateUSD/>
+			<CrossRateOther>1.0560</CrossRateOther>
+	</Currency>
+	<Currency CrossOrder="12" Kod="JPY" CurrencyCode="JPY">
+			<Unit>100</Unit>
+			<Isim>JAPON YENİ</Isim>
+			<CurrencyName>JAPENESE YEN</CurrencyName>
+			<ForexBuying>22.5090</ForexBuying>
+			<ForexSelling>22.6580</ForexSelling>
+			<BanknoteBuying>22.3514</BanknoteBuying>
+			<BanknoteSelling>22.7432</BanknoteSelling>
+			<CrossRateUSD>153.57</CrossRateUSD>
+			<CrossRateOther/>
+	</Currency>
+	<Currency CrossOrder="17" Kod="XDR" CurrencyCode="XDR">
+			<Unit>1</Unit>
+			<Isim>ÖZEL ÇEKME HAKKI (SDR)                            </Isim>
+			<CurrencyName>SPECIAL DRAWING RIGHT (SDR)                       </CurrencyName>
+			<ForexBuying>45.6701</ForexBuying>
+			<ForexSelling/>
+			<BanknoteBuying/>
+			<BanknoteSelling/>
+			<CrossRateUSD/>
+			<CrossRateOther/>
+	</Currency>
+</Tarih_Date>

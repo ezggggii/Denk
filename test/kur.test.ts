@@ -1,0 +1,94 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Defter, type Kullanici } from '../src/cekirdek/defter.ts';
+import { SqliteDepo, BellekKartDepo } from '../src/depo/sqlite.ts';
+import { nakitHesapAc, nakitHareketiKaydet, nakitBakiyesi } from '../src/kartlar/nakit.ts';
+import { birimeBol, bulteniOku, KurServisi, KurHatasi, arsivAdresi, bugunAdresi, sonrakiYayin, istanbulTarihi, type Getirici } from '../src/kur/tcmb.ts';
+
+// Test verisi TCMB'nin XML biçimindedir; rakamlar gerçek kur değildir.
+const ORNEK = readFileSync(new URL('./veri/tcmb-ornek.xml', import.meta.url), 'utf8');
+const mert: Kullanici = { id: 'u1', ad: 'Mert Aydın', rol: 'sahip' };
+const hata = (kod: string) => (e: unknown) => e instanceof KurHatasi && e.kod === kod;
+const pazartesi = () => new Date('2026-11-30T10:00:00Z'); // 13:00 TSİ, bugünün bülteni henüz yok
+
+/** Sahte TCMB: yalnız verilen adresler var, gerisi 404. İstekleri sayar. */
+function sahte(sayfalar: Record<string, string>): Getirici & { istekler: string[] } {
+  const istekler: string[] = [];
+  const f = (async (adres: string) => { istekler.push(adres); return adres in sayfalar ? { durum: 200, metin: sayfalar[adres]! } : { durum: 404, metin: '' }; }) as Getirici & { istekler: string[] };
+  f.istekler = istekler;
+  return f;
+}
+
+test('kur: 100 birimlik kur ondalık kaydırılarak 1 birime çevrilir, yuvarlama yok', () => {
+  assert.equal(birimeBol('22.5090', 100), '0.225090');
+  assert.equal(birimeBol('34.5678', 1), '34.5678');
+  assert.equal(birimeBol('1', 1000), '0.001');
+  assert.equal(birimeBol('12', 10), '1.2');
+  assert.throws(() => birimeBol('1,5', 1));
+  assert.throws(() => birimeBol('1', 3));
+});
+
+test('kur: TCMB bülteni okunur; yayımlanmayan kur boş kalır', () => {
+  const b = bulteniOku(ORNEK, 'test', 'z');
+  assert.equal(b.tarih, '2026-11-27');
+  assert.equal(b.bultenNo, '2026/230');
+  assert.equal(b.kurlar.USD!.dovizAlis, '34.5678');
+  assert.equal(b.kurlar.EUR!.efektifSatis, '36.6218');
+  assert.equal(b.kurlar.JPY!.dovizAlis, '0.225090');
+  assert.equal(b.kurlar.XDR!.dovizSatis, undefined);
+  assert.equal(b.kurlar.XDR!.ad, 'ÖZEL ÇEKME HAKKI (SDR)');
+  assert.throws(() => bulteniOku('<html>bakım</html>', 'x', 'z'), /Tarih_Date/);
+  assert.equal(arsivAdresi('2026-11-27'), 'https://www.tcmb.gov.tr/kurlar/202611/27112026.xml');
+});
+
+test('kur: işlem kuru önceki son bültenden; tatil atlanır, bülten saklanır, ikinci kez indirilmez', async () => {
+  const depo = new BellekKartDepo();
+  const get = sahte({ [arsivAdresi('2026-11-27')]: ORNEK });
+  const s = new KurServisi(depo, get, pazartesi);
+  const k = await s.islemKuru('USD', '2026-11-30');
+  assert.deepEqual(k, { birim: 'USD', kur: '34.5678', tur: 'doviz-alis', bultenTarihi: '2026-11-27', bultenNo: '2026/230' });
+  assert.equal(get.istekler.length, 3, 'pazar, cumartesi, cuma');
+  assert.equal((await s.islemKuru('EUR', '2026-11-30', 'doviz-satis')).kur, '36.5670');
+  assert.equal(get.istekler.length, 3, 'saklı bülten ve tatil işareti kullanıldı');
+  assert.equal(s.islemKuruSakli('USD', '2026-11-28').kur, '34.5678', 'internetsiz de çalışır');
+  await assert.rejects(s.islemKuru('XDR', '2026-11-30', 'doviz-satis'), hata('KUR_YOK'));
+  await assert.rejects(s.islemKuru('ABC', '2026-11-30'), hata('BIRIM_YOK'));
+});
+
+test('kur: doğru kur henüz yayımlanmadıysa eski kura düşülmez', async () => {
+  const s = new KurServisi(new BellekKartDepo(), sahte({ [arsivAdresi('2026-11-27')]: ORNEK }), pazartesi);
+  await assert.rejects(s.islemKuru('USD', '2026-12-01'), hata('HENUZ_YOK'));
+  await assert.rejects(s.islemKuru('USD', '2026-12-10'), hata('HENUZ_YOK'));
+  assert.throws(() => new KurServisi(new BellekKartDepo()).islemKuruSakli('USD', '2026-11-30'), hata('BULTEN_YOK'));
+});
+
+test('kur: canlı kur; bağlantı yoksa saklı en yeni bülten, o da yoksa açık hata', async () => {
+  const depo = new BellekKartDepo();
+  const canli = await new KurServisi(depo, sahte({ [bugunAdresi()]: ORNEK }), pazartesi).guncel();
+  assert.equal(canli.canli, true);
+  assert.equal(canli.bulten.kurlar.USD!.dovizSatis, '34.6301');
+  const kopuk: Getirici = async () => { throw new Error('ağ yok'); };
+  const yedek = await new KurServisi(depo, kopuk, pazartesi).guncel();
+  assert.deepEqual([yedek.canli, yedek.bulten.tarih], [false, '2026-11-27']);
+  await assert.rejects(new KurServisi(new BellekKartDepo(), kopuk, pazartesi).guncel(), hata('BAGLANTI'));
+});
+
+test('kur: sonraki yayım hafta içi 15:30 Türkiye saati', () => {
+  assert.equal(sonrakiYayin(pazartesi()).toISOString(), '2026-11-30T12:30:00.000Z');
+  assert.equal(sonrakiYayin(new Date('2026-11-27T13:00:00Z')).toISOString(), '2026-11-30T12:30:00.000Z', 'cuma yayımdan sonra → pazartesi');
+  assert.equal(istanbulTarihi(new Date('2026-11-30T22:30:00Z')), '2026-12-01');
+});
+
+test('kur: dövizli banka hareketi TCMB kuruyla yazılır, kaynağı fişte saklanır', async () => {
+  const depo = new SqliteDepo(':memory:');
+  const defter = new Defter(depo, pazartesi);
+  const kur = new KurServisi(depo, sahte({ [arsivAdresi('2026-11-27')]: ORNEK }), pazartesi);
+  const usd = nakitHesapAc(depo, { tur: 'banka', ad: 'Vadesiz USD', paraBirimi: 'USD', iban: 'TR230001000000000000005678' }, mert);
+  const doviz = await kur.dovizBilgisi('USD', 100000n, '2026-11-30'); // 1.000,00 USD
+  nakitHareketiKaydet(depo, defter, { hesapKodu: usd.kod, tarih: '2026-11-30', yon: 'giris', karsiHesap: '120', tutar: 3456780n, doviz, aciklama: 'İhracat tahsilatı' }, mert);
+  const satir = defter.fisler()[0]!.satirlar[0]!;
+  assert.equal(satir.doviz?.kaynak, 'TCMB 2026/230 (2026-11-27) doviz-alis');
+  assert.deepEqual(nakitBakiyesi(defter.fisler(), usd), { tl: 3456780n, doviz: 100000n });
+  assert.equal(defter.dogrula(), null);
+});

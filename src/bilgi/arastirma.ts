@@ -26,4 +26,5 @@ export const ARASTIRMA_KUYRUGU: readonly ArastirmaMaddesi[] = [
   { no: 12, konu: 'Mali müşavir programlarının (Luca, Zirve, Logo) içe aktarma formatları', durum: 'acik', hizmetler: ['musavir.aktarim'] },
   { no: 13, konu: 'Bordro kapsamda mı: SGK, asgari ücret, AGİ istisnası', durum: 'acik', hizmetler: ['genel.bordro'] },
   { no: 14, konu: 'VUK 177 ve 178-179: 2026 hizmet (gayrisafi iş hasılatı) sınırı, karma faaliyet hesabı, sınıf değiştirme şartları (kaç yıl üst üste sınırın altında/üstünde) ve çiftçi işletme defteri sınırları; GT 588 metninden', durum: 'acik', hizmetler: ['ayar.firma', 'defter.isletme'] },
+  { no: 15, konu: 'Dövizli işlemde hangi günün ve hangi TCMB kurunun (döviz alış / satış) kullanılacağı: fatura, tahsilat-ödeme ve dönem sonu değerleme için ayrı ayrı (VUK 280, KDVK 24 ve GİB e-Fatura kılavuzu)', durum: 'acik', hizmetler: ['fatura.dovizli', 'banka.hesap', 'banka.virman'] },
 ];

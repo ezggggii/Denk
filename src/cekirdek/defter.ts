@@ -14,6 +14,8 @@ export interface DovizBilgisi {
   tutar: bigint;
   /** Kur, ondalık metin: "34.5678". Kayan nokta kullanılmaz. */
   kur: string;
+  /** Kurun nereden alındığı: "TCMB 2026/230 (2026-11-27) doviz-alis" gibi. Elle girilen kurda boş. */
+  kaynak?: string;
 }
 
 export interface FisSatiri {
@@ -100,7 +102,7 @@ function ozetle(onceki: string, f: Omit<Fis, 'ozet' | 'iptalEdenFis'>): string {
     onceki, no: f.yevmiyeNo, tarih: f.tarih, aciklama: f.aciklama, kaynak: f.kaynakBelge ?? null,
     ters: f.tersKayitOlduguFis ?? null, kaydeden: f.kaydeden, zaman: f.kayitZamani,
     satirlar: f.satirlar.map(s => [s.hesap, s.borc.toString(), s.alacak.toString(), s.aciklama ?? '',
-      ...(s.doviz ? [s.doviz.birim, s.doviz.tutar.toString(), s.doviz.kur] : [])]),
+      ...(s.doviz ? [s.doviz.birim, s.doviz.tutar.toString(), s.doviz.kur, ...(s.doviz.kaynak ? [s.doviz.kaynak] : [])] : [])]),
   });
   return createHash('sha256').update(govde).digest('hex');
 }
@@ -140,7 +142,7 @@ export class Defter {
       if (s.doviz) {
         const d = s.doviz;
         if (!/^[A-Z]{3}$/.test(d.birim) || d.birim === 'TRY') throw new DefterHatasi('DOVIZ', `Geçersiz döviz birimi: ${d.birim}`);
-        if (!/^\d{1,6}(\.\d{1,6})?$/.test(d.kur) || /^0+(\.0*)?$/.test(d.kur)) throw new DefterHatasi('DOVIZ', `Geçersiz kur: ${d.kur}`);
+        if (!/^\d{1,6}(\.\d{1,8})?$/.test(d.kur) || /^0+(\.0*)?$/.test(d.kur)) throw new DefterHatasi('DOVIZ', `Geçersiz kur: ${d.kur}`);
         if (d.tutar <= 0n) throw new DefterHatasi('DOVIZ', `Döviz tutarı pozitif olmalı: ${s.hesap}`);
         const tl = s.borc + s.alacak, hesaplanan = dovizTL(d);
         if (tl - hesaplanan > 1n || hesaplanan - tl > 1n) throw new DefterHatasi('DOVIZ', `${s.hesap}: TL tutarı döviz × kur ile tutmuyor (${hesaplanan} beklenirdi)`);

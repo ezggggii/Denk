@@ -32,6 +32,8 @@ Kartlar (`src/kartlar`):
 | `cari.ts` | Cari kart: 120/320 altında otomatik alt hesap, tekrar eden vergi numarası engeli, bakiye ve ekstre defterden, silme yok pasife alma var, KVKK işareti |
 | `nakit.ts` | Kasa ve banka hesapları: IBAN zorunlu, döviz hesabı, hesap ve yıl bazında atlamayan tahsil/tediye serileri, kasa eksiye düşmez |
 
+Döviz kurları (`src/kur/tcmb.ts`): TCMB'nin günlük bülteninden canlı kur. Her bülten veritabanında saklanır, internet yokken saklı kurla çalışılır. İşlem kuru, işlem gününden önceki son bültenden alınır; tatil ve hafta sonu atlanır. Doğru kur henüz yayımlanmadıysa eski kura düşülmez. 100 birimlik kurlar (JPY) yuvarlamadan 1 birime çevrilir, bülten numarası fiş satırına yazılır.
+
 Bilgi katmanı (`src/bilgi`): programın kendi amacını ve her hizmetini bilmesi.
 
 | Dosya | Ne yapar |
@@ -42,7 +44,7 @@ Bilgi katmanı (`src/bilgi`): programın kendi amacını ve her hizmetini bilmes
 | `yukumlulukler.ts` | Programın uymak zorunda olduğu yasal kurallar; her biri hizmete, mevzuata, kaynağa, kural tablosuna ve araştırma maddesine bağlı |
 | `kaynaklar.ts` | Resmî kaynaklar ve rehberde okunan 24 sayfa |
 | `referans.ts` | Sisteme yüklenecek 15 referans veri ve resmî kaynağı |
-| `arastirma.ts` | Kesinleşmesi gereken 14 konu (araştırma kuyruğu) |
+| `arastirma.ts` | Kesinleşmesi gereken 15 konu (araştırma kuyruğu) |
 | `rakipler.ts` | Mihsap'ın 73 maddesi ve Logo, Paraşüt, Luca çekirdeğinin bizdeki karşılığı |
 | `index.ts` | Soruyu ilgili hizmete eşleştirme, asistan bağlamı, "ne yaparsın" cevabı, katalog belgesi |
 

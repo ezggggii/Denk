@@ -204,7 +204,7 @@ Toplam 59 hizmet: 37 temel muhasebe işlevi, 22 Nizam farkı.
 - **Amaç:** Dövizli işlemi TL karşılığıyla doğru kaydetmek ve kur farkını izlemek.
 - **Kim kullanır:** işletme sahibi, mali müşavir
 - **Ne için:** İhracat veya dövizli satış; Dövizli alışı TL'ye çevirmek
-- **Otomasyon:** İşlem günü TCMB kurunu çeker ve saklar; Dönem sonu değerleme fişini önerir
+- **Otomasyon:** TCMB kurunu internetten canlı çeker, her bülteni saklar; internet yokken saklı kurla çalışır; İşlem kurunu ve bülten numarasını fiş satırına yazar; Dönem sonu değerleme fişini önerir
 - **Kurallar:** İşlem günü kuru ve TL karşılığı saklanır; Değerleme ayrı fişle yapılır
 - **Mevzuat:** VUK 280, TCMB kuru
 - **Nasıl çalışır:** Kur bir kez alınır, değiştirilemez; fark değerleme fişiyle oluşur.
@@ -366,7 +366,7 @@ Toplam 59 hizmet: 37 temel muhasebe işlevi, 22 Nizam farkı.
 - **Amaç:** Kasa, banka ve döviz hesaplarını ve belge numaralarını yönetmek.
 - **Kim kullanır:** işletme sahibi, mali müşavir
 - **Ne için:** Yeni banka hesabı açmak; Fiş serisi ve numarasını belirlemek
-- **Otomasyon:** Kasaya 100, bankaya 102 altında alt hesap açar; Tahsil ve tediye fişine hesabın yıllık serisinden sıradaki numarayı verir; IBAN'dan banka kodunu çıkarır
+- **Otomasyon:** Döviz hesabındaki harekete TCMB kurunu kendisi getirir; Kasaya 100, bankaya 102 altında alt hesap açar; Tahsil ve tediye fişine hesabın yıllık serisinden sıradaki numarayı verir; IBAN'dan banka kodunu çıkarır
 - **Kurallar:** Belge numarası atlamaz ve tekrar etmez; Banka hesabı için geçerli IBAN zorunlu, aynı IBAN iki kez açılmaz; Döviz hesabında her hareket döviz tutarı ve kuruyla; Kasa eksi bakiye veremez
 - **Mevzuat:** VUK 229-232, MSUGT
 - **Nasıl çalışır:** Numara bulutta kesinleşir, çevrimdışında geçici numara verilir.
@@ -762,7 +762,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 | Her işlem borç = alacak eşitliğiyle yevmiyeye kaydedilir; yevmiye sırası bozulamaz. | Borç ve alacak eşit değilse kayıt reddedilir; numara sıralı; zincirleme özet. | Yevmiye defteri, Denetim izi |  | [e-Defter portalı (XBRL GL şeması, berat ve envanter kılavuzu)](https://edefter.gov.tr) | kodda |
 | Kesinleşmiş kayıt değiştirilmez; düzeltme iptal fişi ve yeni fişle yapılır. | Ters kayıt; gerekçe zorunlu; denetim izinde iki fiş de görünür. | Ters kayıtla düzeltme, Denetim izi |  | [e-Defter portalı (XBRL GL şeması, berat ve envanter kılavuzu)](https://edefter.gov.tr) | kodda |
 | Beyanı verilmiş ve beratı alınmış döneme kayıt girilmez. | Dönem kilidi; açmak yalnız mali müşavir rolüyle ve gerekçeyle. | Dönem kilidi |  | [e-Defter portalı (XBRL GL şeması, berat ve envanter kılavuzu)](https://edefter.gov.tr) | kodda |
-| Dövizli işlem TCMB kuruyla TL'ye çevrilir, dönem sonunda değerlenir. | Fiş satırında döviz birimi, döviz tutarı ve kur TL tutarıyla birlikte saklanır; TL tutarı döviz × kur ile tutmazsa fiş reddedilir; döviz hesabına dövizsiz hareket girmez. TCMB kurunun otomatik çekilmesi ve dönem sonu değerleme fişi planlı. | Dövizli fatura, Virmanlar, Kasa, banka hesapları ve fiş serileri |  | [TCMB gösterge niteliğindeki kurlar (XML)](https://www.tcmb.gov.tr/kurlar/today.xml) | planlı |
+| Dövizli işlem TCMB kuruyla TL'ye çevrilir, dönem sonunda değerlenir. | Fiş satırında döviz birimi, döviz tutarı ve kur TL tutarıyla birlikte saklanır; TL tutarı döviz × kur ile tutmazsa fiş reddedilir; döviz hesabına dövizsiz hareket girmez. TCMB kuru internetten otomatik çekilir (işlem gününden önceki son bülten, varsayılan döviz alış), her bülten saklanır ve fişe bülten numarası yazılır; doğru kur henüz yayımlanmadıysa eski kura düşülmez. Dönem sonu değerleme fişi planlı. | Dövizli fatura, Virmanlar, Kasa, banka hesapları ve fiş serileri |  | [TCMB gösterge niteliğindeki kurlar (XML)](https://www.tcmb.gov.tr/kurlar/today.xml) | planlı (araştırma 15) |
 | Faturada ve kayıtta karşı tarafın vergi kimlik numarası (VKN) ya da T.C. kimlik numarası doğru yazılır. | Firma ve cari kartında VKN ve TCKN kontrol hanesiyle denetlenir; şirket TCKN ile kaydedilemez; aynı vergi numarasıyla ikinci cari açılmaz. GİB sorgusuyla varlık kontrolü planlı. | Firma ve şube bilgileri, Cari hesaplar, Satış faturası |  | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
 | Sermaye şirketleri, kollektif ve komandit şirketler, kooperatifler, iktisadi kamu kuruluşları ve dernek/vakıf iktisadi işletmeleri iş hacminden bağımsız bilanço esasında defter tutar. | Firma kartında bu hukuki yapılar için işletme defteri seçilemez; serbest meslek kazanç defteri yalnız serbest meslekte, çiftçi işletme defteri yalnız tarımda seçilir; e-Defter yalnız bilanço esasında ve e-Fatura kullanıcısında. | Firma ve şube bilgileri, İşletme defteri ve serbest meslek kazanç defteri |  | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
 | Kasa hesabı alacak bakiyesi veremez: kasada olmayan para ödenemez. Eksi kasa, vergi incelemesinde kayıt dışı işlem şüphesi doğurur. | Kasadan çıkış, hareket gününde ya da sonraki herhangi bir günde kasayı (TL ya da döviz) eksiye düşürüyorsa reddedilir; geçmiş tarihli çıkış da kontrol edilir. | Kasa, banka hesapları ve fiş serileri |  | [Resmî Gazete](https://www.resmigazete.gov.tr) | kodda (araştırma 6) |
@@ -785,7 +785,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 | UBL-TR paketi ve kod listeleri | XML şeması, fatura tipleri, senaryolar, istisna ve işlem kodları (555 dahil) | ebelge.gib.gov.tr | Yılda birkaç kez | yüklenmedi |
 | e-Defter paketi | XBRL GL şeması, berat kılavuzu, envanter kılavuzu | edefter.gov.tr | Yıllık | yüklenmedi |
 | Vergi takvimi | KDV, muhtasar ve prim hizmet, geçici vergi, berat yükleme tarihleri ve uzatmalar | GİB duyuruları ve sirkülerler | Aylık kontrol | yüklenmedi |
-| Döviz kurları | TCMB günlük alış, satış, efektif | TCMB XML servisi | Günlük | yüklenmedi |
+| Döviz kurları | TCMB günlük alış, satış, efektif | TCMB XML servisi | Günlük, hafta içi 15:30 (src/kur/tcmb.ts canlı çeker ve saklar) | kısmi tablo var |
 | Vergi daireleri, il/ilçe, ülke kodları | Kod listeleri | GİB | Nadiren | yüklenmedi |
 | NACE faaliyet kodları | KDV oranı kontrolü için | GİB / TÜİK | Nadiren | yüklenmedi |
 | e-Fatura mükellef listesi | Alıcı e-Fatura mükellefi mi (e-Fatura mı e-Arşiv mi) | Entegratör üzerinden GİB sorgusu | Anlık | yüklenmedi |
@@ -809,6 +809,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 12. Mali müşavir programlarının (Luca, Zirve, Logo) içe aktarma formatları (açık)
 13. Bordro kapsamda mı: SGK, asgari ücret, AGİ istisnası (açık)
 14. VUK 177 ve 178-179: 2026 hizmet (gayrisafi iş hasılatı) sınırı, karma faaliyet hesabı, sınıf değiştirme şartları (kaç yıl üst üste sınırın altında/üstünde) ve çiftçi işletme defteri sınırları; GT 588 metninden (açık)
+15. Dövizli işlemde hangi günün ve hangi TCMB kurunun (döviz alış / satış) kullanılacağı: fatura, tahsilat-ödeme ve dönem sonu değerleme için ayrı ayrı (VUK 280, KDVK 24 ve GİB e-Fatura kılavuzu) (açık)
 
 ## Rakiplerin yaptıklarının karşılığı
 

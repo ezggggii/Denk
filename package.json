@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc -p .",
-    "katalog": "node scripts/katalog.ts"
+    "katalog": "node scripts/katalog.ts",
+    "kur": "node scripts/kur.ts"
   },
   "author": "",
   "license": "UNLICENSED",

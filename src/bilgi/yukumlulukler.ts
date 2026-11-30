@@ -136,8 +136,8 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
   },
   {
     kimlik: 'dovizli-islem', kural: 'Dövizli işlem TCMB kuruyla TL\'ye çevrilir, dönem sonunda değerlenir.',
-    programdaKarsiligi: 'Fiş satırında döviz birimi, döviz tutarı ve kur TL tutarıyla birlikte saklanır; TL tutarı döviz × kur ile tutmazsa fiş reddedilir; döviz hesabına dövizsiz hareket girmez. TCMB kurunun otomatik çekilmesi ve dönem sonu değerleme fişi planlı.',
-    hizmetler: ['fatura.dovizli', 'banka.virman', 'banka.hesap'], mevzuat: ['VUK-280', 'TCMB-KUR'], kaynaklar: ['tcmb-kur'], uygulama: 'planli',
+    programdaKarsiligi: 'Fiş satırında döviz birimi, döviz tutarı ve kur TL tutarıyla birlikte saklanır; TL tutarı döviz × kur ile tutmazsa fiş reddedilir; döviz hesabına dövizsiz hareket girmez. TCMB kuru internetten otomatik çekilir (işlem gününden önceki son bülten, varsayılan döviz alış), her bülten saklanır ve fişe bülten numarası yazılır; doğru kur henüz yayımlanmadıysa eski kura düşülmez. Dönem sonu değerleme fişi planlı.',
+    hizmetler: ['fatura.dovizli', 'banka.virman', 'banka.hesap'], mevzuat: ['VUK-280', 'TCMB-KUR'], kaynaklar: ['tcmb-kur'], arastirma: [15], uygulama: 'planli',
   },
   {
     kimlik: 'vergi-kimligi', kural: 'Faturada ve kayıtta karşı tarafın vergi kimlik numarası (VKN) ya da T.C. kimlik numarası doğru yazılır.',

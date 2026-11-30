@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS fis_satir (
   doviz_birim TEXT CHECK (doviz_birim IS NULL OR (length(doviz_birim) = 3 AND doviz_birim <> 'TRY')),
   doviz_tutar INTEGER CHECK (doviz_tutar IS NULL OR doviz_tutar > 0),
   kur TEXT,
+  kur_kaynak TEXT,
   CHECK ((doviz_birim IS NULL) = (doviz_tutar IS NULL) AND (doviz_birim IS NULL) = (kur IS NULL)),
   PRIMARY KEY (yevmiye_no, sira),
   CHECK ((borc = 0) <> (alacak = 0))
@@ -150,7 +151,7 @@ export class SqliteDepo implements Depo, KartDepo {
       const l = satirlar.get(no) ?? [];
       l.push({
         hesap: r.hesap, borc: r.borc, alacak: r.alacak, ...(r.aciklama !== null ? { aciklama: r.aciklama } : {}),
-        ...(r.doviz_birim !== null ? { doviz: { birim: r.doviz_birim, tutar: r.doviz_tutar, kur: r.kur } } : {}),
+        ...(r.doviz_birim !== null ? { doviz: { birim: r.doviz_birim, tutar: r.doviz_tutar, kur: r.kur, ...(r.kur_kaynak !== null ? { kaynak: r.kur_kaynak } : {}) } } : {}),
       });
       satirlar.set(no, l);
     }
@@ -173,8 +174,8 @@ export class SqliteDepo implements Depo, KartDepo {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
         f.yevmiyeNo, f.tarih, f.aciklama, f.kaynakBelge ?? null, f.asistanGuveni ?? null, f.kaydeden, f.kayitZamani,
         f.tersKayitOlduguFis ?? null, f.oncekiOzet, f.ozet);
-      const s = this.db.prepare('INSERT INTO fis_satir (yevmiye_no, sira, hesap, borc, alacak, aciklama, doviz_birim, doviz_tutar, kur) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-      f.satirlar.forEach((x, i) => s.run(f.yevmiyeNo, i + 1, x.hesap, x.borc, x.alacak, x.aciklama ?? null, x.doviz?.birim ?? null, x.doviz?.tutar ?? null, x.doviz?.kur ?? null));
+      const s = this.db.prepare('INSERT INTO fis_satir (yevmiye_no, sira, hesap, borc, alacak, aciklama, doviz_birim, doviz_tutar, kur, kur_kaynak) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      f.satirlar.forEach((x, i) => s.run(f.yevmiyeNo, i + 1, x.hesap, x.borc, x.alacak, x.aciklama ?? null, x.doviz?.birim ?? null, x.doviz?.tutar ?? null, x.doviz?.kur ?? null, x.doviz?.kaynak ?? null));
       // Veritabanı seviyesinde de denge kontrolü: dengesiz fiş işlemle birlikte geri alınır.
       const t = this.db.prepare('SELECT SUM(borc) b, SUM(alacak) a FROM fis_satir WHERE yevmiye_no = ?');
       t.setReadBigInts(true);
