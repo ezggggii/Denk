@@ -68,6 +68,7 @@ export function miktarYaz(m: bigint): string {
   return k ? `${t}.${k}` : `${t}`;
 }
 
+export const stokHareketiOku = (depo: TamDepo, no: number) => depo.kart<StokHareketi>(HAREKET, String(no).padStart(9, '0'));
 export const stokOku = (depo: TamDepo, kod: string) => depo.kart<StokKarti>(KART, kod);
 export const stoklar = (depo: TamDepo) => depo.kartlar<StokKarti>(KART).filter(s => !s.pasif);
 export const stokHareketleri = (depo: TamDepo, kod?: string) =>
@@ -108,7 +109,7 @@ export interface StokHareketGirdisi {
   tarih: string;
   tur: 'giris' | 'cikis';
   miktar: bigint;
-  /** Girişte zorunlu: alış bedeli (KDV hariç, TL) */
+  /** Girişte zorunlu: alış bedeli (KDV hariç, TL). Çıkışta verilirse ortalama yerine bu maliyet kullanılır (iade, iptal). */
   tutar?: Kurus;
   belge: string;
   aciklama?: string;
@@ -133,7 +134,9 @@ export function stokHareketiKontrol(depo: TamDepo, g: StokHareketGirdisi): { kar
     kalan += h.tur === 'giris' ? h.miktar : -h.miktar;
     if (kalan < 0n) throw new DefterHatasi('STOK_EKSI', `${kart.ad}: bu çıkış ${h.tarih} tarihli hareketi eksiye düşürür`);
   }
-  const tutar = g.miktar === d.miktar ? d.tutar : oranla(d.tutar, g.miktar, d.miktar);
+  // Tutar verilmişse (alış iadesi, fatura iptali) o maliyetle çıkar; yoksa ortalama maliyetle.
+  if (g.tutar !== undefined && (g.tutar < 0n || g.tutar > d.tutar)) throw new DefterHatasi('TUTAR', `${kart.ad}: çıkış maliyeti eldeki stok tutarını aşamaz`);
+  const tutar = g.tutar ?? (g.miktar === d.miktar ? d.tutar : oranla(d.tutar, g.miktar, d.miktar));
   return { kart, tutar };
 }
 
