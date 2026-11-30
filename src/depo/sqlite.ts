@@ -86,6 +86,13 @@ BEGIN SELECT RAISE(ABORT, 'Kesinleşmiş belge değiştirilemez'); END;
 CREATE TRIGGER IF NOT EXISTS belge_silinemez BEFORE DELETE ON kart WHEN OLD.tur IN ('fatura', 'fatura-iptal', 'kur-bulteni')
 BEGIN SELECT RAISE(ABORT, 'Kesinleşmiş belge silinemez'); END;
 
+-- Onaylanmış (eşleşmiş) banka hareketi değiştirilemez ve silinemez; geri almak için fişi ters kayıtla iptal edilir.
+CREATE TRIGGER IF NOT EXISTS banka_hareketi_degismez BEFORE UPDATE ON kart
+WHEN OLD.tur = 'banka-hareket' AND json_extract(OLD.veri, '$.durum') = 'eslesti'
+BEGIN SELECT RAISE(ABORT, 'Onaylanmış banka hareketi değiştirilemez'); END;
+CREATE TRIGGER IF NOT EXISTS banka_hareketi_silinemez BEFORE DELETE ON kart WHEN OLD.tur = 'banka-hareket'
+BEGIN SELECT RAISE(ABORT, 'Banka hareketi silinemez'); END;
+
 CREATE TABLE IF NOT EXISTS seri (
   ad TEXT PRIMARY KEY,
   son_no INTEGER NOT NULL CHECK (son_no >= 0)

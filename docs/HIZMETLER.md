@@ -333,12 +333,12 @@ Toplam 59 hizmet: 37 temel muhasebe işlevi, 22 Nizam farkı.
 - **Amaç:** Banka hareketlerini fatura ve cariyle eşleştirip toplu muhasebeleştirmek.
 - **Kim kullanır:** işletme sahibi, mali müşavir, müşavir ofis çalışanı
 - **Ne için:** Ekstreyi yükleyip ayın bankasını kapatmak; Kayıt gerektirmeyen hareketi yok saymak
-- **Otomasyon:** Ekstre veya açık bankacılıktan hareket çeker; Tutar, tarih ve açıklamayla eşleştirir; Banka masrafını ana tutardan ayırır
+- **Otomasyon:** Ekstre dosyasını (CSV) okur; okunamayan satırı listeler, aynı ekstre ikinci kez yüklenirse tekrar eklemez; Açıklamadaki vergi numarası ya da unvandan cariyi bulur, tutar açık bakiyeye eşitse güveni yükseltir; Güvenilir önerileri toplu onaylar; Banka masrafını ana tutardan ayrı satıra yazar; Ekstre bakiyesiyle defter bakiyesini karşılaştırır (mutabakat); Açık bankacılıktan hareket çeker (planlı)
 - **Yapay zekâ:** Eşleşmeyen hareketin açıklamasından hesap önerir.
 - **Kurallar:** Masraf ve komisyon ayrı satır; Eşleşme insan onayıyla kesinleşir; Onaylanmış hareketi olan ekstre silinemez; önce ters kayıt
 - **Mevzuat:** MSUGT, KDVK 29, 34
 - **Nasıl çalışır:** Kural (açıklama eşleştirme) > geçmiş > yapay zekâ; toplu onay.
-- **Yeri:** Kasa ve Banka > Hareketler · Faz 2 · demoda, kodu yazılacak
+- **Yeri:** Kasa ve Banka > Hareketler · Faz 2 · çalışıyor
 
 #### Virmanlar
 
@@ -356,10 +356,11 @@ Toplam 59 hizmet: 37 temel muhasebe işlevi, 22 Nizam farkı.
 - **Amaç:** Tekrarlayan banka hareketlerini kullanıcının tanımladığı kurala göre otomatik hesaba atmak.
 - **Kim kullanır:** mali müşavir, işletme sahibi
 - **Ne için:** "POS komisyonu" geçen her hareketi 780'e atmak
-- **Otomasyon:** Açıklamaya göre hesabı seçer
+- **Otomasyon:** Açıklamada geçen metne ve yöne göre hesabı seçer; Türkçe harf ve büyük-küçük harf farkını gözetmez
+- **Kurallar:** Kural önerisi onaysız fiş yazmaz
 - **Mevzuat:** MSUGT
 - **Nasıl çalışır:** Kullanıcı kuralı her zaman yapay zekâ önerisinden önce gelir.
-- **Yeri:** Kasa ve Banka > Kurallar · Faz 2 · demoda, kodu yazılacak
+- **Yeri:** Kasa ve Banka > Kurallar · Faz 2 · çalışıyor
 
 #### Kasa, banka hesapları ve fiş serileri
 

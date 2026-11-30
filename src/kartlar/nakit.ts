@@ -96,6 +96,11 @@ export interface NakitHareketi {
   yon: 'giris' | 'cikis';
   /** Karşı hesap: 120.0001, 320.0002, 600, 770... */
   karsiHesap: string;
+  /**
+   * Birden fazla karşı satır gerekiyorsa (banka masrafı, BSMV ayrı satır): karsiHesap yerine bunlar kullanılır,
+   * toplamları tutara eşit olmalı.
+   */
+  karsiSatirlar?: { hesap: string; tutar: Kurus; aciklama?: string }[];
   /** TL tutar (kuruş). Dövizli hesapta döviz × kur ile tutmalı. */
   tutar: Kurus;
   doviz?: DovizBilgisi;
@@ -113,7 +118,10 @@ export function nakitHareketiKaydet(depo: TamDepo, defter: Defter, g: NakitHarek
   if (!h) throw new DefterHatasi('BULUNAMADI', `Kasa/banka hesabı yok: ${g.hesapKodu}`);
   if (h.pasif) throw new DefterHatasi('PASIF', `${h.kod} pasif hesaba hareket yazılamaz`);
   if (g.tutar <= 0n) throw new DefterHatasi('NEGATIF', 'Tutar pozitif olmalı');
-  if (hesabaDahil(g.karsiHesap, h.hesap)) throw new DefterHatasi('KARSI', 'Karşı hesap hareketin kendi hesabı olamaz');
+  const karsilar = g.karsiSatirlar ?? [{ hesap: g.karsiHesap, tutar: g.tutar }];
+  if (karsilar.some(k => hesabaDahil(k.hesap, h.hesap))) throw new DefterHatasi('KARSI', 'Karşı hesap hareketin kendi hesabı olamaz');
+  if (karsilar.some(k => k.tutar <= 0n)) throw new DefterHatasi('NEGATIF', 'Karşı satır tutarı pozitif olmalı');
+  if (karsilar.reduce((a, k) => a + k.tutar, 0n) !== g.tutar) throw new DefterHatasi('DENGE', 'Karşı satırların toplamı hareket tutarına eşit olmalı');
   if (h.paraBirimi === 'TRY' && g.doviz) throw new DefterHatasi('DOVIZ', `${h.kod} TL hesabıdır; döviz bilgisi verilmez`);
   if (h.paraBirimi !== 'TRY' && g.doviz?.birim !== h.paraBirimi) throw new DefterHatasi('DOVIZ', `${h.kod} ${h.paraBirimi} hesabıdır; her hareket ${h.paraBirimi} tutarı ve kuruyla yazılır`);
 
@@ -121,7 +129,7 @@ export function nakitHareketiKaydet(depo: TamDepo, defter: Defter, g: NakitHarek
 
   const giris = g.yon === 'giris';
   const nakitSatiri = { hesap: h.hesap, borc: giris ? g.tutar : 0n, alacak: giris ? 0n : g.tutar, ...(g.doviz ? { doviz: g.doviz } : {}) };
-  const karsiSatir = { hesap: g.karsiHesap, borc: giris ? 0n : g.tutar, alacak: giris ? g.tutar : 0n };
+  const karsiSatirlar = karsilar.map(k => ({ hesap: k.hesap, borc: giris ? 0n : k.tutar, alacak: giris ? k.tutar : 0n, ...(k.aciklama ? { aciklama: k.aciklama } : {}) }));
   const yil = g.tarih.slice(0, 4);
   const seri = `${h.kod}-${yil}-${giris ? 'TAH' : 'TED'}`;
 
@@ -129,7 +137,7 @@ export function nakitHareketiKaydet(depo: TamDepo, defter: Defter, g: NakitHarek
     const no = depo.seriSonraki(seri);
     return defter.kaydet({
       tarih: g.tarih, aciklama: g.aciklama, kaynakBelge: `${seri}-${String(no).padStart(6, '0')}`,
-      satirlar: giris ? [nakitSatiri, karsiSatir] : [karsiSatir, nakitSatiri],
+      satirlar: giris ? [nakitSatiri, ...karsiSatirlar] : [...karsiSatirlar, nakitSatiri],
     }, kim);
   });
 }

@@ -34,6 +34,8 @@ Kartlar (`src/kartlar`):
 
 Faturalar (`src/belge/fatura.ts`): satış faturası GİB biçiminde numaralanır (NZF2026000000001), alıcı e-Fatura kullanıcısıysa e-Fatura değilse e-Arşiv; KDV satır bazında, iskonto, ondalık miktar, %0'da istisna kodu, kısmi tevkifat (sınır altında uygulanmaz), dövizli fatura, 7 gün uyarısı, tarih sırası. Alış faturası mükerrer kayıt engeli ve KDV indirim süresi kontrolüyle. Kesinleşmiş fatura veritabanında değiştirilemez; iptal ters kayıtla, numara yeniden kullanılmaz.
 
+Banka (`src/banka/hareket.ts`): ekstre (CSV) yükleme, tekrar eden hareket engeli, kural ve cari (vergi numarası, unvan, açık bakiye) ile karşı hesap önerisi, tek tek ya da toplu onay, masrafın ayrı satıra yazılması, gerekçeli yok sayma, ekstre-defter mutabakatı. Onaylanmış hareket veritabanında değiştirilemez ve silinemez.
+
 Döviz kurları (`src/kur/tcmb.ts`): TCMB'nin günlük bülteninden canlı kur. Her bülten veritabanında saklanır, internet yokken saklı kurla çalışılır. İşlem kuru, işlem gününden önceki son bültenden alınır; tatil ve hafta sonu atlanır. Doğru kur henüz yayımlanmadıysa eski kura düşülmez. 100 birimlik kurlar (JPY) yuvarlamadan 1 birime çevrilir, bülten numarası fiş satırına yazılır.
 
 Bilgi katmanı (`src/bilgi`): programın kendi amacını ve her hizmetini bilmesi.
