@@ -24,6 +24,8 @@ export interface FisSatiri {
   alacak: Kurus;
   aciklama?: string;
   doviz?: DovizBilgisi;
+  /** KDV satırlarında (191, 391) bu KDV'nin matrahı: beyanname ve listeler defterden bire bir üretilir. */
+  kdvMatrahi?: Kurus;
 }
 
 /** Döviz tutarı × kur, yarım kuruş sıfırdan uzağa yuvarlanmış TL kuruş. */
@@ -102,7 +104,8 @@ function ozetle(onceki: string, f: Omit<Fis, 'ozet' | 'iptalEdenFis'>): string {
     onceki, no: f.yevmiyeNo, tarih: f.tarih, aciklama: f.aciklama, kaynak: f.kaynakBelge ?? null,
     ters: f.tersKayitOlduguFis ?? null, kaydeden: f.kaydeden, zaman: f.kayitZamani,
     satirlar: f.satirlar.map(s => [s.hesap, s.borc.toString(), s.alacak.toString(), s.aciklama ?? '',
-      ...(s.doviz ? [s.doviz.birim, s.doviz.tutar.toString(), s.doviz.kur, ...(s.doviz.kaynak ? [s.doviz.kaynak] : [])] : [])]),
+      ...(s.doviz ? [s.doviz.birim, s.doviz.tutar.toString(), s.doviz.kur, ...(s.doviz.kaynak ? [s.doviz.kaynak] : [])] : []),
+      ...(s.kdvMatrahi !== undefined ? ['M', s.kdvMatrahi.toString()] : [])]),
   });
   return createHash('sha256').update(govde).digest('hex');
 }
@@ -147,6 +150,7 @@ export class Defter {
         const tl = s.borc + s.alacak, hesaplanan = dovizTL(d);
         if (tl - hesaplanan > 1n || hesaplanan - tl > 1n) throw new DefterHatasi('DOVIZ', `${s.hesap}: TL tutarı döviz × kur ile tutmuyor (${hesaplanan} beklenirdi)`);
       }
+      if (s.kdvMatrahi !== undefined && (s.kdvMatrahi < 0n || !/^(191|391)(\.|$)/.test(s.hesap))) throw new DefterHatasi('KDV_MATRAHI', `KDV matrahı yalnız 191/391 satırında ve eksi olmadan yazılır: ${s.hesap}`);
       borc += s.borc; alacak += s.alacak;
     }
     if (borc !== alacak) throw new DefterHatasi('DENGE', `Borç (${borc}) ve alacak (${alacak}) eşit değil`);
@@ -191,7 +195,7 @@ export class Defter {
     if (asil.tersKayitOlduguFis) throw new DefterHatasi('TERSIN_TERSI', 'Ters kayıt fişi tekrar ters kayıtla iptal edilemez; yeni doğru fiş girilmeli');
     const g: FisGirdisi = {
       tarih, aciklama: `İptal: #${yevmiyeNo} · ${gerekce}`, kaynakBelge: asil.kaynakBelge,
-      satirlar: asil.satirlar.map(s => ({ hesap: s.hesap, borc: s.alacak, alacak: s.borc, ...(s.aciklama !== undefined ? { aciklama: s.aciklama } : {}), ...(s.doviz ? { doviz: { ...s.doviz } } : {}) })),
+      satirlar: asil.satirlar.map(s => ({ hesap: s.hesap, borc: s.alacak, alacak: s.borc, ...(s.aciklama !== undefined ? { aciklama: s.aciklama } : {}), ...(s.doviz ? { doviz: { ...s.doviz } } : {}), ...(s.kdvMatrahi !== undefined ? { kdvMatrahi: s.kdvMatrahi } : {}) })),
     };
     this.dogrula_(g);
     return this.islemde(() => {

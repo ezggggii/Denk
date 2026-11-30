@@ -239,26 +239,28 @@ const kdvHesabi = (ana: '191' | '391', oran: bigint) => `${ana}.${oran.toString(
 function satisFisSatirlari(f: Fatura, cari: Cari): FisSatiri[] {
   const d = (tutar: Kurus, tl: Kurus): Partial<FisSatiri> => (f.kur && tutar > 0n && tl > 0n ? { doviz: { birim: f.paraBirimi, tutar, kur: f.kur.kur, ...(f.kur.kaynak ? { kaynak: f.kur.kaynak } : {}) } } : {});
   const satirlar: FisSatiri[] = [{ hesap: cari.alacakHesabi!, borc: f.toplam.odenecekTL, alacak: 0n, aciklama: f.no, ...d(f.toplam.odenecek, f.toplam.odenecekTL) }];
-  const gelir = new Map<string, Kurus>(), kdv = new Map<bigint, Kurus>();
+  const gelir = new Map<string, Kurus>(), kdv = new Map<bigint, Kurus>(), mat = new Map<bigint, Kurus>();
   for (const k of f.kalemler) {
     gelir.set(k.hesap!, (gelir.get(k.hesap!) ?? 0n) + k.matrahTL);
     kdv.set(k.kdvOrani, (kdv.get(k.kdvOrani) ?? 0n) + k.kdvTL - k.tevkifatTL);
+    mat.set(k.kdvOrani, (mat.get(k.kdvOrani) ?? 0n) + k.matrahTL);
   }
   for (const [h, t] of gelir) satirlar.push({ hesap: h, borc: 0n, alacak: t, aciklama: f.no });
-  for (const [o, t] of kdv) if (t > 0n) satirlar.push({ hesap: kdvHesabi('391', o), borc: 0n, alacak: t, aciklama: `%${o} KDV` });
+  for (const [o, t] of kdv) if (t > 0n) satirlar.push({ hesap: kdvHesabi('391', o), borc: 0n, alacak: t, aciklama: `%${o} KDV`, kdvMatrahi: mat.get(o)! });
   return satirlar;
 }
 
 /** Alış: gider/stok (B) + 191 (B) / 320 (A). Tevkifatta tevkif edilen KDV 360'a (A), 320 o kadar az. */
 function alisFisSatirlari(f: Fatura, cari: Cari): FisSatiri[] {
-  const gider = new Map<string, Kurus>(), kdv = new Map<bigint, Kurus>();
+  const gider = new Map<string, Kurus>(), kdv = new Map<bigint, Kurus>(), mat = new Map<bigint, Kurus>();
   for (const k of f.kalemler) {
     gider.set(k.hesap!, (gider.get(k.hesap!) ?? 0n) + k.matrahTL);
     kdv.set(k.kdvOrani, (kdv.get(k.kdvOrani) ?? 0n) + k.kdvTL);
+    mat.set(k.kdvOrani, (mat.get(k.kdvOrani) ?? 0n) + k.matrahTL);
   }
   const satirlar: FisSatiri[] = [];
   for (const [h, t] of gider) satirlar.push({ hesap: h, borc: t, alacak: 0n, aciklama: f.no });
-  for (const [o, t] of kdv) if (t > 0n) satirlar.push({ hesap: kdvHesabi('191', o), borc: t, alacak: 0n, aciklama: `%${o} KDV` });
+  for (const [o, t] of kdv) if (t > 0n) satirlar.push({ hesap: kdvHesabi('191', o), borc: t, alacak: 0n, aciklama: `%${o} KDV`, kdvMatrahi: mat.get(o)! });
   satirlar.push({
     hesap: cari.borcHesabi!, borc: 0n, alacak: f.toplam.odenecekTL, aciklama: f.no,
     ...(f.kur ? { doviz: { birim: f.paraBirimi, tutar: f.toplam.odenecek, kur: f.kur.kur, ...(f.kur.kaynak ? { kaynak: f.kur.kaynak } : {}) } } : {}),

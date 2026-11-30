@@ -3,6 +3,7 @@ import { anaHesap } from '../cekirdek/hesapPlani.ts';
 import { BINEK_OTO, STOPAJ_ORANLARI, kdvOraniGecerliMi } from '../cekirdek/kurallar.ts';
 import { kdvAyir, oranla, tlYaz, type Kurus } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
+import { stopajKaydet } from '../vergi/muhtasar.ts';
 
 /**
  * Gider şablonları (hizmet: belge.sablon). Şablon = hazır gider hesabı + KDV + kısıtlama/stopaj kuralları.
@@ -14,7 +15,7 @@ import type { TamDepo } from '../depo/sqlite.ts';
  *   stopaj 360 Ödenecek Vergi ve Fonlar'a, net kira ödeme hesabına (kasa/banka/336) yazılır. KDV yok.
  * - Şablon yalnız fiş önerisi üretir; kayıt kullanıcı (ya da onaylı otomatik onay limiti) ile kesinleşir.
  */
-export type SablonTuru = 'genel' | 'akaryakit-binek' | 'binek-kira' | 'binek-gider' | 'isyeri-kirasi-stopajli' | 'elektrik-su-dogalgaz' | 'telefon-internet' | 'mutfak' | 'kirtasiye';
+export type SablonTuru = 'genel' | 'serbest-meslek-alimi' | 'akaryakit-binek' | 'binek-kira' | 'binek-gider' | 'isyeri-kirasi-stopajli' | 'elektrik-su-dogalgaz' | 'telefon-internet' | 'mutfak' | 'kirtasiye';
 
 export interface GiderSablonu {
   kod: string;
@@ -30,6 +31,7 @@ export const HAZIR_SABLONLAR: readonly GiderSablonu[] = [
   { kod: 'BINEK-KIRA', ad: 'Binek otomobil kirası', tur: 'binek-kira', giderHesabi: '770', kdvOrani: 20n, aciklama: 'Aylık kira sınırı ve %70 kuralı' },
   { kod: 'BINEK-BAKIM', ad: 'Binek otomobil bakım, sigorta, otopark', tur: 'binek-gider', giderHesabi: '770', kdvOrani: 20n, aciklama: 'Binek otomobil kısıtlaması uygulanır' },
   { kod: 'KIRA', ad: 'İşyeri kirası (gerçek kişiden)', tur: 'isyeri-kirasi-stopajli', giderHesabi: '770', kdvOrani: 0n, aciklama: 'Brüt kira üzerinden stopaj' },
+  { kod: 'AVUKAT-SMMM', ad: 'Serbest meslek hizmeti alımı (avukat, mali müşavir...)', tur: 'serbest-meslek-alimi', giderHesabi: '770', kdvOrani: 20n, aciklama: 'Brüt ücretten %20 stopaj kesilir' },
   { kod: 'ELEKTRIK', ad: 'Elektrik, su, doğalgaz', tur: 'elektrik-su-dogalgaz', giderHesabi: '770', kdvOrani: 20n, aciklama: '' },
   { kod: 'TELEFON', ad: 'Telefon ve internet', tur: 'telefon-internet', giderHesabi: '770', kdvOrani: 20n, aciklama: '' },
   { kod: 'MUTFAK', ad: 'Mutfak malzemesi (personel)', tur: 'mutfak', giderHesabi: '770', kdvOrani: 10n, aciklama: '' },
@@ -59,6 +61,8 @@ export interface SablonGirdisi {
   belgeNo: string;
   /** Binek kira şablonunda kiranın kaç aylık olduğu (sınır aylık uygulanır) */
   ay?: number;
+  /** Stopajlı ödemede alıcı (muhtasar listesi için) */
+  alici?: { ad: string; vkn?: string };
 }
 
 export interface SablonOnerisi { satirlar: FisSatiri[]; aciklama: string; kkeg: Kurus; stopaj: Kurus; notlar: string[] }
@@ -73,6 +77,20 @@ export function sablonUygula(depo: TamDepo, g: SablonGirdisi): SablonOnerisi {
   const notlar: string[] = [];
   const kdvH = `191.${s.kdvOrani.toString().padStart(2, '0')}`;
   const aciklama = `${s.ad} · ${g.belgeNo}`;
+
+  if (s.tur === 'serbest-meslek-alimi') {
+    // Tutar KDV hariç brüt ücrettir: gider (B) + 191 (B) / 360 stopaj (A) / ödeme hesabı net + KDV (A)
+    const oran = STOPAJ_ORANLARI.gecerli(g.tarih).deger.get('serbest-meslek')!;
+    const stopaj = oranla(g.tutar, BigInt(oran), 100n);
+    const kdv = oranla(g.tutar, s.kdvOrani, 100n);
+    notlar.push(`Brüt ${tlYaz(g.tutar)} TL üzerinden %${oran} stopaj ${tlYaz(stopaj)} TL muhtasarla beyan edilir`);
+    return { aciklama, kkeg: 0n, stopaj, notlar, satirlar: [
+      { hesap: s.giderHesabi, borc: g.tutar, alacak: 0n, aciklama: 'Brüt ücret' },
+      ...(kdv ? [{ hesap: kdvH, borc: kdv, alacak: 0n, aciklama: `%${s.kdvOrani} KDV`, kdvMatrahi: g.tutar }] : []),
+      { hesap: '360', borc: 0n, alacak: stopaj, aciklama: `Serbest meslek stopajı %${oran}` },
+      { hesap: g.karsiHesap, borc: 0n, alacak: g.tutar - stopaj + kdv, aciklama: 'Net ödeme' },
+    ] };
+  }
 
   if (s.tur === 'isyeri-kirasi-stopajli') {
     const oran = STOPAJ_ORANLARI.gecerli(g.tarih).deger.get('kira-isyeri')!;
@@ -101,12 +119,12 @@ export function sablonUygula(depo: TamDepo, g: SablonGirdisi): SablonOnerisi {
     notlar.push(`Binek otomobil: giderin %${b.giderOrani}'i indirilir; ${tlYaz(kkeg + kdvKkeg)} TL kanunen kabul edilmeyen gider (689)`);
     const satirlar: FisSatiri[] = [{ hesap: s.giderHesabi, borc: indirilen, alacak: 0n, aciklama: 'İndirilebilir kısım' }];
     if (kkeg + kdvKkeg > 0n) satirlar.push({ hesap: '689', borc: kkeg + kdvKkeg, alacak: 0n, aciklama: 'KKEG (binek oto kısıtlaması)' });
-    if (kdvIndirilen > 0n) satirlar.push({ hesap: kdvH, borc: kdvIndirilen, alacak: 0n, aciklama: `%${s.kdvOrani} KDV` });
+    if (kdvIndirilen > 0n) satirlar.push({ hesap: kdvH, borc: kdvIndirilen, alacak: 0n, aciklama: `%${s.kdvOrani} KDV`, kdvMatrahi: indirilen });
     satirlar.push({ hesap: g.karsiHesap, borc: 0n, alacak: g.tutar });
     return { aciklama, kkeg: kkeg + kdvKkeg, stopaj: 0n, notlar, satirlar };
   }
   const satirlar: FisSatiri[] = [{ hesap: s.giderHesabi, borc: matrah, alacak: 0n }];
-  if (kdv > 0n) satirlar.push({ hesap: kdvH, borc: kdv, alacak: 0n, aciklama: `%${s.kdvOrani} KDV` });
+  if (kdv > 0n) satirlar.push({ hesap: kdvH, borc: kdv, alacak: 0n, aciklama: `%${s.kdvOrani} KDV`, kdvMatrahi: matrah });
   satirlar.push({ hesap: g.karsiHesap, borc: 0n, alacak: g.tutar });
   return { aciklama, kkeg: 0n, stopaj: 0n, notlar, satirlar };
 }
@@ -114,6 +132,10 @@ export function sablonUygula(depo: TamDepo, g: SablonGirdisi): SablonOnerisi {
 /** Şablonu uygular ve fişi kaydeder. */
 export function sablonlaKaydet(depo: TamDepo, defter: Defter, g: SablonGirdisi, kim: Kullanici): { fis: Fis; oneri: SablonOnerisi } {
   const oneri = sablonUygula(depo, g);
-  const fis = defter.kaydet({ tarih: g.tarih, aciklama: oneri.aciklama, kaynakBelge: g.belgeNo, satirlar: oneri.satirlar }, kim);
-  return { fis, oneri };
+  const s = sablonOku(depo, g.sablon)!;
+  return depo.islemde(() => {
+    const fis = defter.kaydet({ tarih: g.tarih, aciklama: oneri.aciklama, kaynakBelge: g.belgeNo, satirlar: oneri.satirlar }, kim);
+    if (oneri.stopaj > 0n) stopajKaydet(depo, { tarih: g.tarih, tur: s.tur === 'isyeri-kirasi-stopajli' ? 'kira-isyeri' : 'serbest-meslek', aliciAd: g.alici?.ad ?? 'Belirtilmedi', ...(g.alici?.vkn ? { aliciVkn: g.alici.vkn } : {}), brut: g.tutar, stopaj: oneri.stopaj, yevmiyeNo: fis.yevmiyeNo });
+    return { fis, oneri };
+  });
 }

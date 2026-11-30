@@ -80,7 +80,7 @@ export function smmDuzenle(depo: TamDepo, defter: Defter, g: SmmGirdisi, kim: Ku
       { hesap: borcHesabi, borc: h.netTahsil, alacak: 0n, aciklama: no },
       ...(h.stopaj ? [{ hesap: '193', borc: h.stopaj, alacak: 0n, aciklama: `${no} gelir vergisi stopajı %${h.stopajOrani}` }] : []),
       { hesap: '600', borc: 0n, alacak: h.brut, aciklama: no },
-      ...(h.kdv ? [{ hesap: `391.${g.kdvOrani.toString().padStart(2, '0')}`, borc: 0n, alacak: h.kdv, aciklama: `%${g.kdvOrani} KDV` }] : []),
+      ...(h.kdv ? [{ hesap: `391.${g.kdvOrani.toString().padStart(2, '0')}`, borc: 0n, alacak: h.kdv, aciklama: `%${g.kdvOrani} KDV`, kdvMatrahi: h.brut }] : []),
     ];
     const fis = defter.kaydet({ tarih: g.tarih, aciklama: `Serbest meslek makbuzu ${no} · ${cari.unvan}`, kaynakBelge: no, satirlar }, kim);
     const smm: Smm = { no, cariKodu: cari.kod, cariUnvan: cari.unvan, tarih: g.tarih, aciklama: g.aciklama, brut: h.brut, stopaj: h.stopaj, kdv: h.kdv, netTahsil: h.netTahsil, yevmiyeNo: fis.yevmiyeNo, ...(g.tahsilHesabi ? { tahsilHesabi: g.tahsilHesabi } : {}) };

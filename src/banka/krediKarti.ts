@@ -70,7 +70,7 @@ export function kartHarcamasi(depo: TamDepo, defter: Defter, g: { kartKodu: stri
   const kdv = oranla(g.matrah, g.kdvOrani, 100n);
   return defter.kaydet({ tarih: g.tarih, aciklama: `${k.ad} · ${g.aciklama}`, kaynakBelge: g.belgeNo, satirlar: [
     { hesap: g.giderHesabi, borc: g.matrah, alacak: 0n },
-    ...(kdv ? [{ hesap: `191.${g.kdvOrani.toString().padStart(2, '0')}`, borc: kdv, alacak: 0n }] : []),
+    ...(kdv ? [{ hesap: `191.${g.kdvOrani.toString().padStart(2, '0')}`, borc: kdv, alacak: 0n, kdvMatrahi: g.matrah }] : []),
     { hesap: k.hesap, borc: 0n, alacak: g.matrah + kdv }] }, kim);
 }
 

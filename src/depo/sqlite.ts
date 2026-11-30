@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS fis_satir (
   doviz_tutar INTEGER CHECK (doviz_tutar IS NULL OR doviz_tutar > 0),
   kur TEXT,
   kur_kaynak TEXT,
+  kdv_matrahi INTEGER CHECK (kdv_matrahi IS NULL OR kdv_matrahi >= 0),
   CHECK ((doviz_birim IS NULL) = (doviz_tutar IS NULL) AND (doviz_birim IS NULL) = (kur IS NULL)),
   PRIMARY KEY (yevmiye_no, sira),
   CHECK ((borc = 0) <> (alacak = 0))
@@ -104,7 +105,7 @@ CREATE TRIGGER IF NOT EXISTS seri_silinemez BEFORE DELETE ON seri
 BEGIN SELECT RAISE(ABORT, 'Numara serisi silinemez'); END;
 `;
 
-const SEMA_SURUMU = 1;
+const SEMA_SURUMU = 2;
 
 /** Kartlar (firma, cari, kasa/banka hesabı) ve numara serileri için saklama arayüzü. */
 export interface KartDepo {
@@ -133,10 +134,22 @@ export class SqliteDepo implements Depo, KartDepo {
     this.db.exec(SEMA);
     const s = this.db.prepare('SELECT surum FROM sema_surumu').get() as { surum: number } | undefined;
     if (!s) this.db.prepare('INSERT INTO sema_surumu (surum) VALUES (?)').run(SEMA_SURUMU);
+    else if (s.surum < SEMA_SURUMU) this.yukselt(s.surum);
     else if (s.surum > SEMA_SURUMU) throw new Error(`Veritabanı daha yeni bir sürümle oluşturulmuş (${s.surum}); programı güncelleyin`);
   }
 
   kapat() { this.db.close(); }
+
+  /** Eski sürüm veritabanını yükseltir; veri değişmez, yalnız yeni sütun ve tablolar eklenir. */
+  private yukselt(surum: number) {
+    this.islemde(() => {
+      if (surum < 2) {
+        const var_ = (this.db.prepare("SELECT name FROM pragma_table_info('fis_satir')").all() as { name: string }[]).some(r => r.name === 'kdv_matrahi');
+        if (!var_) this.db.exec('ALTER TABLE fis_satir ADD COLUMN kdv_matrahi INTEGER CHECK (kdv_matrahi IS NULL OR kdv_matrahi >= 0)');
+      }
+      this.db.exec(`UPDATE sema_surumu SET surum = ${SEMA_SURUMU}`);
+    });
+  }
 
   private derinlik = 0;
   /** İç içe kullanılabilen işlem: hata olursa içindeki her şey (fiş, numara, kart) birlikte geri alınır. */
@@ -165,6 +178,7 @@ export class SqliteDepo implements Depo, KartDepo {
       l.push({
         hesap: r.hesap, borc: r.borc, alacak: r.alacak, ...(r.aciklama !== null ? { aciklama: r.aciklama } : {}),
         ...(r.doviz_birim !== null ? { doviz: { birim: r.doviz_birim, tutar: r.doviz_tutar, kur: r.kur, ...(r.kur_kaynak !== null ? { kaynak: r.kur_kaynak } : {}) } } : {}),
+        ...(r.kdv_matrahi !== null ? { kdvMatrahi: r.kdv_matrahi } : {}),
       });
       satirlar.set(no, l);
     }
@@ -187,8 +201,8 @@ export class SqliteDepo implements Depo, KartDepo {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
         f.yevmiyeNo, f.tarih, f.aciklama, f.kaynakBelge ?? null, f.asistanGuveni ?? null, f.kaydeden, f.kayitZamani,
         f.tersKayitOlduguFis ?? null, f.oncekiOzet, f.ozet);
-      const s = this.db.prepare('INSERT INTO fis_satir (yevmiye_no, sira, hesap, borc, alacak, aciklama, doviz_birim, doviz_tutar, kur, kur_kaynak) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-      f.satirlar.forEach((x, i) => s.run(f.yevmiyeNo, i + 1, x.hesap, x.borc, x.alacak, x.aciklama ?? null, x.doviz?.birim ?? null, x.doviz?.tutar ?? null, x.doviz?.kur ?? null, x.doviz?.kaynak ?? null));
+      const s = this.db.prepare('INSERT INTO fis_satir (yevmiye_no, sira, hesap, borc, alacak, aciklama, doviz_birim, doviz_tutar, kur, kur_kaynak, kdv_matrahi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      f.satirlar.forEach((x, i) => s.run(f.yevmiyeNo, i + 1, x.hesap, x.borc, x.alacak, x.aciklama ?? null, x.doviz?.birim ?? null, x.doviz?.tutar ?? null, x.doviz?.kur ?? null, x.doviz?.kaynak ?? null, x.kdvMatrahi ?? null));
       // Veritabanı seviyesinde de denge kontrolü: dengesiz fiş işlemle birlikte geri alınır.
       const t = this.db.prepare('SELECT SUM(borc) b, SUM(alacak) a FROM fis_satir WHERE yevmiye_no = ?');
       t.setReadBigInts(true);

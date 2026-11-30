@@ -154,7 +154,7 @@ export function belgeOnayla(depo: TamDepo, defter: Defter, id: string, g: OnayGi
       const satirlar: FisSatiri[] = [];
       for (const x of o.kdvGruplari) {
         satirlar.push({ hesap: satis ? '600' : hesap, borc: satis ? 0n : x.matrah, alacak: satis ? x.matrah : 0n });
-        if (x.kdv) satirlar.push({ hesap: `${satis ? '391' : '191'}.${x.oran.toString().padStart(2, '0')}`, borc: satis ? 0n : x.kdv, alacak: satis ? x.kdv : 0n });
+        if (x.kdv) satirlar.push({ hesap: `${satis ? '391' : '191'}.${x.oran.toString().padStart(2, '0')}`, borc: satis ? 0n : x.kdv, alacak: satis ? x.kdv : 0n, kdvMatrahi: x.matrah });
       }
       satirlar.push({ hesap: karsi, borc: satis ? o.toplam : 0n, alacak: satis ? 0n : o.toplam });
       fis = defter.kaydet({ tarih, aciklama: `${satis ? 'Z raporu' : 'Gider fişi'} ${o.no ?? b.dosyaAdi}`, kaynakBelge: o.no ?? b.id, satirlar: satis ? [satirlar.at(-1)!, ...satirlar.slice(0, -1)] : satirlar, ...(b.okunan!.guven < 100 ? { asistanGuveni: b.okunan!.guven } : {}) }, kim);

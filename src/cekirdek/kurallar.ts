@@ -164,7 +164,7 @@ export const BA_BS_SINIRI = new KuralTablosu<{ sinir: bigint; eBelgelerDahil: bo
  * Beyan ve ödeme günleri (VERGI-TAKVIMI). gun: ayın günü; 0 = ayın son günü. ayOfset: dönemi izleyen kaçıncı ay.
  * Son gün resmî tatile denk gelirse izleyen ilk iş gününe kayar (VUK 18).
  */
-export interface TakvimKurali { ad: string; donem: 'aylik' | 'ceyrek' | 'yillik'; ayOfset: number; gun: number; kimler: readonly ('bilanco' | 'isletme' | 'serbest-meslek' | 'kurum' | 'isveren' | 'e-defter' | 'hepsi')[]; mevzuat: string }
+export interface TakvimKurali { ad: string; donem: 'aylik' | 'ceyrek' | 'yillik'; ayOfset: number; gun: number; kimler: readonly ('bilanco' | 'isletme' | 'serbest-meslek' | 'kurum' | 'gercek-kisi' | 'isveren' | 'e-defter' | 'hepsi')[]; mevzuat: string }
 export const VERGI_TAKVIMI_KURALLARI = new KuralTablosu<readonly TakvimKurali[]>('Vergi takvimi kuralları', [
   { baslangic: Y2025, deger: [
     { ad: 'KDV beyannamesi ve ödemesi', donem: 'aylik', ayOfset: 1, gun: 28, kimler: ['hepsi'], mevzuat: 'KDVK' },
@@ -172,7 +172,7 @@ export const VERGI_TAKVIMI_KURALLARI = new KuralTablosu<readonly TakvimKurali[]>
     { ad: 'Ba-Bs formları', donem: 'aylik', ayOfset: 1, gun: 0, kimler: ['bilanco', 'kurum'], mevzuat: 'VUK-GT-396' },
     { ad: 'e-Defter berat yükleme', donem: 'aylik', ayOfset: 3, gun: 0, kimler: ['e-defter'], mevzuat: 'E-DEFTER' },
     { ad: 'Geçici vergi beyannamesi', donem: 'ceyrek', ayOfset: 2, gun: 17, kimler: ['bilanco', 'isletme', 'serbest-meslek', 'kurum'], mevzuat: 'GVK' },
-    { ad: 'Yıllık gelir vergisi beyannamesi', donem: 'yillik', ayOfset: 3, gun: 31, kimler: ['bilanco', 'isletme', 'serbest-meslek'], mevzuat: 'GVK' },
+    { ad: 'Yıllık gelir vergisi beyannamesi', donem: 'yillik', ayOfset: 3, gun: 31, kimler: ['gercek-kisi'], mevzuat: 'GVK' },
     { ad: 'Kurumlar vergisi beyannamesi', donem: 'yillik', ayOfset: 4, gun: 30, kimler: ['kurum'], mevzuat: 'KVK' },
     { ad: 'Defter Beyan Sistemi kayıtları', donem: 'aylik', ayOfset: 1, gun: 26, kimler: ['isletme', 'serbest-meslek'], mevzuat: 'DBS' },
   ], kaynak: 'GİB vergi takvimi (ikincil); geçici vergi 4. dönem kaldırıldı (7338), doğrulanacak', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false },
