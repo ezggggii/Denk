@@ -27,9 +27,9 @@ export interface Yukumluluk {
 export const YUKUMLULUKLER: readonly Yukumluluk[] = [
   {
     kimlik: 'fatura-7-gun', kural: 'Fatura, teslim veya hizmetten itibaren 7 gün içinde düzenlenir. Sayma yöntemi tartışmalı.',
-    programdaKarsiligi: 'İrsaliyesi kesilip faturası kesilmemiş teslimler için 5. günde uyarı; düzenleme tarihi ve imza zamanı ayrı alan; dijital denetimde 7 gün kontrolü.',
+    programdaKarsiligi: 'Satış faturasında teslim tarihi girilince süre kontrol edilir; 7 gün geçmişse fatura yine kesilir (satış kayıt dışı kalmasın) ama uyarı verilir. Planlı: irsaliyesi kesilip faturası kesilmemiş teslimler için 5. günde uyarı, düzenleme tarihi ile imza zamanı ayrı alan, dijital denetimde 7 gün kontrolü.',
     hizmetler: ['fatura.satis', 'satis.siparis-irsaliye', 'rapor.dijital-denetim', 'asistan.mevzuat-uyari'],
-    mevzuat: ['VUK-231-5'], kaynaklar: ['alomaliye-7-gun'], kuralTablosu: 'FATURA_SURESI', arastirma: [3], uygulama: 'planli',
+    mevzuat: ['VUK-231-5'], kaynaklar: ['alomaliye-7-gun'], kuralTablosu: 'FATURA_SURESI', arastirma: [3], uygulama: 'kodda',
   },
   {
     kimlik: 'fatura-siniri', kural: '2026 fatura düzenleme sınırı 12.000 TL.',
@@ -97,9 +97,9 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
   },
   {
     kimlik: 'tevkifat', kural: 'KDV kısmi tevkifat oranları (örn. temizlik 7/10, işgücü 9/10, yapım 3/10).',
-    programdaKarsiligi: 'Tevkifat kodu seçilince oran ve 360 hesabına kayıt otomatik. Tablo 2020 tarihli, teyit gerekli.',
+    programdaKarsiligi: 'Kalemde iş türü seçilince oran tablodan gelir. Satışta 120 ve 391 tevkifat kadar azalır; alışta 191 tam KDV, tevkif edilen 360\'a (2 No.lu KDV). KDV dahil tutar fatura sınırını aşmıyorsa tevkifat uygulanmaz. Tablo 2020 tarihli, teyit gerekli.',
     hizmetler: ['fatura.tevkifat', 'vergi.kdv', 'rapor.dijital-denetim'], mevzuat: ['KDVK-9', 'KDV-GUT'], kaynaklar: ['yontem-tevkifat'],
-    kuralTablosu: 'TEVKIFAT_ORANLARI', arastirma: [2], uygulama: 'planli',
+    kuralTablosu: 'TEVKIFAT_ORANLARI', arastirma: [2], uygulama: 'kodda',
   },
   {
     kimlik: 'kdv-gut-degisiklik', kural: 'KDV GUT değişiklikleri 2026\'da iki kez (Seri 57 ve 58) geldi.',
@@ -156,8 +156,18 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
   },
   {
     kimlik: 'belge-numarasi', kural: 'Belgeler müteselsil sıra numarasıyla düzenlenir; numara atlamaz, tekrar etmez, geri gitmez.',
-    programdaKarsiligi: 'Yevmiye numarası ve her kasa/banka hesabının yıllık tahsil ve tediye serileri veritabanı seviyesinde korunur; fiş yazılamazsa numara harcanmaz. Fatura serisi e-belge ile birlikte gelecek.',
+    programdaKarsiligi: 'Yevmiye numarası ve her kasa/banka hesabının yıllık tahsil ve tediye serileri veritabanı seviyesinde korunur; fiş yazılamazsa numara harcanmaz. Satış faturası GİB biçiminde (3 harf seri + yıl + 9 hane sıra) numaralanır; aynı serinin son faturasından önceki tarihe fatura kesilemez; iptal edilen numara yeniden kullanılmaz.',
     hizmetler: ['banka.hesap', 'defter.yevmiye', 'fatura.satis'], mevzuat: ['VUK-229-232', 'VUK'], kaynaklar: ['gib-mevzuat'], uygulama: 'kodda',
+  },
+  {
+    kimlik: 'kdv-indirim-suresi', kural: 'KDV indirim hakkı, vergiyi doğuran olayın olduğu yılı izleyen takvim yılı sonuna kadar kullanılabilir.',
+    programdaKarsiligi: 'Süresi geçmiş KDV\'li alış faturası indirime alınarak kaydedilmez; nasıl kaydedileceğine mali müşavir karar verir.',
+    hizmetler: ['fatura.alis', 'vergi.kdv'], mevzuat: ['KDVK-29-34'], kaynaklar: ['gib-mevzuat'], kuralTablosu: 'KDV_INDIRIM_SURESI', uygulama: 'kodda',
+  },
+  {
+    kimlik: 'mukerrer-belge', kural: 'Aynı belge iki kez kayda alınamaz; çift gider ve çift KDV indirimi vergi ziyaı doğurur.',
+    programdaKarsiligi: 'Alış faturası tedarikçinin vergi numarası ve fatura numarasıyla tekil; ikinci kayıt reddedilir. Kesinleşmiş fatura veritabanında değiştirilemez ve silinemez, iptal ters kayıtla.',
+    hizmetler: ['fatura.alis', 'fatura.satis', 'belge.yukle'], mevzuat: ['VUK', 'KDVK-29-34'], kaynaklar: ['gib-mevzuat'], uygulama: 'kodda',
   },
   {
     kimlik: 'kvkk', kural: 'Müşteri TCKN, telefon, adres kişisel veridir; şifreli saklanır, aydınlatma metni ve VERBİS kaydı gerekir; yurt dışına aktarım şarta bağlıdır.',

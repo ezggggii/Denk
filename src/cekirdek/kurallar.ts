@@ -110,7 +110,12 @@ export const CEZALAR = new KuralTablosu<{ hesapPlaniUyumsuzlugu: bigint }>('Ceza
 ]);
 
 /** Tüm kural tabloları, adlarıyla. Bilgi katmanı yükümlülükleri bu adlarla tablolara bağlar. */
+/** KDVK 29/3: indirim hakkı, vergiyi doğuran olayın olduğu takvim yılını izleyen yılın sonuna kadar kullanılabilir. */
+export const KDV_INDIRIM_SURESI = new KuralTablosu<{ izleyenYil: number }>('KDV indirim hakkı süresi', [
+  { baslangic: Y2026, deger: { izleyenYil: 1 }, kaynak: 'KDVK 29/3 (7104 sayılı Kanunla değişik metin, doğrulanacak)', mevzuat: 'KDVK-29-34', dogrulandi: false },
+]);
+
 export const KURAL_TABLOLARI = {
-  KDV_ORANLARI, VUK_TUTARLARI, FATURA_SURESI, BILANCO_SINIRLARI, SAKLAMA_SURELERI, EBELGE_ESIKLERI, TEVKIFAT_ORANLARI, CEZALAR,
+  KDV_INDIRIM_SURESI, KDV_ORANLARI, VUK_TUTARLARI, FATURA_SURESI, BILANCO_SINIRLARI, SAKLAMA_SURELERI, EBELGE_ESIKLERI, TEVKIFAT_ORANLARI, CEZALAR,
 } as const;
 export type KuralTablosuAdi = keyof typeof KURAL_TABLOLARI;

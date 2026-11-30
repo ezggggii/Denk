@@ -25,6 +25,8 @@ export interface Cari {
   iban?: string;
   /** Varsayılan vade (gün) */
   vadeGun?: number;
+  /** GİB e-Fatura kayıtlı kullanıcısı mı: evetse satış e-Fatura, değilse e-Arşiv ile kesilir. GİB listesinden sorgu planlı. */
+  eFatura?: boolean;
   /** 120.xxxx: müşteriden alacak */
   alacakHesabi?: string;
   /** 320.xxxx: tedarikçiye borç */

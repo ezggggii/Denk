@@ -1,0 +1,345 @@
+import { DefterHatasi, dovizTL, type Defter, type DovizBilgisi, type Fis, type FisSatiri, type Kullanici } from '../cekirdek/defter.ts';
+import { anaHesap } from '../cekirdek/hesapPlani.ts';
+import { EBELGE_ESIKLERI, FATURA_SURESI, KDV_INDIRIM_SURESI, TEVKIFAT_ORANLARI, VUK_TUTARLARI, kdvOraniGecerliMi } from '../cekirdek/kurallar.ts';
+import { oranla, tlYaz, type Kurus } from '../cekirdek/para.ts';
+import type { TamDepo } from '../depo/sqlite.ts';
+import { cariOku, type Cari } from '../kartlar/cari.ts';
+
+/**
+ * Satış ve alış faturası (hizmetler: fatura.satis, fatura.alis, fatura.tevkifat, fatura.dovizli).
+ *
+ * Kurallar:
+ * - Satış faturası numarası GİB biçiminde: 3 harf seri + 4 hane yıl + 9 hane sıra (NZF2026000000001).
+ *   Seri yıl içinde atlamaz, tekrar etmez; yeni faturanın tarihi aynı serideki son faturadan önce olamaz.
+ * - Fatura kesinleşince değiştirilemez ve silinemez (veritabanı tetikleyicisi); iptal ters kayıtla, numara yeniden kullanılmaz.
+ * - Alıcı e-Fatura kullanıcısıysa e-Fatura, değilse e-Arşiv. Kâğıt fatura modülü yoktur.
+ * - KDV satır bazında hesaplanır; oran tarihteki kural tablosundan doğrulanır. %0 satırda istisna kodu zorunlu.
+ * - Kısmi tevkifat oranı iş türüne göre tablodan; KDV dahil tutar fatura sınırının altındaysa uygulanmaz.
+ * - Teslimden itibaren 7 gün geçmişse fatura yine kesilir ama uyarı verilir (VUK 231/5: süresinde kesilmeyen fatura hiç kesilmemiş sayılır; satış kayıt dışı kalmasın diye kesim engellenmez).
+ * - Alış faturası aynı tedarikçiden aynı numarayla ikinci kez kaydedilemez. KDV indirim süresi (KDVK 29/3) geçmiş faturada
+ *   KDV indirime alınmaz: kayıt reddedilir, nasıl kaydedileceğine mali müşavir karar verir.
+ * - Dövizli faturada tutarlar döviz cinsinden girilir; TL karşılığı kurla hesaplanır, kur ve kaynağı fişe yazılır.
+ *   Ödenecek toplamın TL'si doğrudan toplam × kur'dur; kalem yuvarlamalarından doğan kuruş farkı en büyük kalemin matrahına yansıtılır.
+ */
+export type FaturaTuru = 'satis' | 'alis';
+export type EBelgeTuru = 'e-fatura' | 'e-arsiv';
+
+export interface FaturaKalemi {
+  aciklama: string;
+  /** Ondalık metin: "1", "2.5" (en fazla 4 hane) */
+  miktar: string;
+  /** UN/ECE birim kodu: C62 adet, KGM kg, LTR litre, MTR metre, HUR saat... */
+  birim: string;
+  /** KDV hariç birim fiyat; fatura para biriminin kuruşu */
+  birimFiyat: bigint;
+  /** İskonto yüzdesi, ondalık metin: "10" ya da "2.5" */
+  iskonto?: string;
+  kdvOrani: bigint;
+  /** KDV %0 ise zorunlu: GİB istisna / muafiyet kodu (301 ihracat gibi) */
+  istisnaKodu?: string;
+  /** Kısmi tevkifata tabi iş türü (tevkifat tablosundaki anahtar: temizlik, isgucu, yapim...) */
+  tevkifatIsTuru?: string;
+  /** Satışta gelir, alışta gider/stok hesabı. Satışta varsayılan 600. */
+  hesap?: string;
+  stokKodu?: string;
+}
+
+export interface FaturaGirdisi {
+  cariKodu: string;
+  tarih: string;
+  /** Mal tesliminin ya da hizmetin yapıldığı gün (7 gün kontrolü) */
+  teslimTarihi?: string;
+  vadeTarihi?: string;
+  /** TRY ya da ISO döviz kodu */
+  paraBirimi?: string;
+  /** Dövizli faturada kur ve kaynağı (KurServisi.islemKuru) */
+  kur?: { kur: string; kaynak?: string };
+  kalemler: FaturaKalemi[];
+  not?: string;
+}
+
+export interface SatisFaturasiGirdisi extends FaturaGirdisi { seri?: string }
+export interface AlisFaturasiGirdisi extends FaturaGirdisi { /** Tedarikçinin fatura numarası */ no: string }
+
+export interface HesaplanmisKalem extends FaturaKalemi {
+  matrah: Kurus;
+  kdv: Kurus;
+  tevkifat: Kurus;
+  /** TL karşılıkları (TRY faturada aynı) */
+  matrahTL: Kurus;
+  kdvTL: Kurus;
+  tevkifatTL: Kurus;
+}
+
+export interface Fatura {
+  no: string;
+  tur: FaturaTuru;
+  belgeTuru?: EBelgeTuru;
+  cariKodu: string;
+  cariUnvan: string;
+  cariVergiNo?: string;
+  tarih: string;
+  teslimTarihi?: string;
+  vadeTarihi?: string;
+  paraBirimi: string;
+  kur?: { kur: string; kaynak?: string };
+  kalemler: HesaplanmisKalem[];
+  toplam: { matrah: Kurus; kdv: Kurus; tevkifat: Kurus; odenecek: Kurus; matrahTL: Kurus; kdvTL: Kurus; tevkifatTL: Kurus; odenecekTL: Kurus };
+  yevmiyeNo: number;
+  kaydeden: string;
+  not?: string;
+}
+
+export interface FaturaSonucu { fatura: Fatura; fis: Fis; uyarilar: string[] }
+
+const KART = 'fatura', IPTAL = 'fatura-iptal', AYAR = 'fatura-ayar';
+const YAZABILIR = new Set(['sahip', 'calisan', 'mali-musavir', 'sistem']);
+const IPTAL_EDEBILIR = new Set(['sahip', 'mali-musavir']);
+
+export interface FaturaAyari { eFaturaSeri: string; eArsivSeri: string }
+export const VARSAYILAN_AYAR: FaturaAyari = { eFaturaSeri: 'NZF', eArsivSeri: 'NZA' };
+export const faturaAyari = (depo: TamDepo) => depo.kart<FaturaAyari>(AYAR, AYAR) ?? VARSAYILAN_AYAR;
+export function faturaAyariYaz(depo: TamDepo, a: FaturaAyari) {
+  for (const s of [a.eFaturaSeri, a.eArsivSeri]) if (!/^[A-Z0-9]{3}$/.test(s)) throw new DefterHatasi('SERI', `Seri 3 büyük harf ya da rakam olmalı: ${s}`);
+  if (a.eFaturaSeri === a.eArsivSeri) throw new DefterHatasi('SERI', 'e-Fatura ve e-Arşiv serileri ayrı olmalı');
+  depo.kartYaz(AYAR, AYAR, a);
+}
+
+export const faturaOku = (depo: TamDepo, no: string) => depo.kart<Fatura>(KART, no);
+export const faturalar = (depo: TamDepo, tur?: FaturaTuru) => depo.kartlar<Fatura>(KART).filter(f => !tur || f.tur === tur);
+export const faturaIptali = (depo: TamDepo, no: string) => depo.kart<{ no: string; tarih: string; gerekce: string; yevmiyeNo: number }>(IPTAL, no);
+
+// ───────────────────────── Hesaplama ─────────────────────────
+
+/** "2.5" → [25n, 10n] */
+function ondalik(metin: string, enFazla: number, ad: string): [bigint, bigint] {
+  if (!new RegExp(`^\\d{1,9}(\\.\\d{1,${enFazla}})?$`).test(metin)) throw new DefterHatasi('KALEM', `${ad} biçimi hatalı: ${metin}`);
+  const [t, k = ''] = metin.split('.');
+  return [BigInt(t! + k), 10n ** BigInt(k.length)];
+}
+
+const gunFarki = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+
+/** Kalemleri hesaplar. Döviz varsa TL karşılıkları kurla, satır satır. */
+export function kalemleriHesapla(g: FaturaGirdisi, tur: FaturaTuru): { kalemler: HesaplanmisKalem[]; uyarilar: string[] } {
+  if (!g.kalemler.length) throw new DefterHatasi('KALEM', 'Faturada en az bir kalem olmalı');
+  const doviz = (g.paraBirimi ?? 'TRY') !== 'TRY';
+  if (doviz && !g.kur) throw new DefterHatasi('DOVIZ', 'Dövizli faturada kur zorunlu');
+  if (!doviz && g.kur) throw new DefterHatasi('DOVIZ', 'TL faturada kur verilmez');
+  const tl = (t: Kurus) => (doviz ? dovizTL({ birim: g.paraBirimi!, tutar: t, kur: g.kur!.kur }) : t);
+  const uyarilar: string[] = [];
+  const tevkifatTablosu = TEVKIFAT_ORANLARI.gecerli(g.tarih).deger;
+  const kalemler = g.kalemler.map(k => {
+    if (!k.aciklama.trim()) throw new DefterHatasi('KALEM', 'Kalem açıklaması boş olamaz');
+    if (!/^[A-Z0-9]{2,3}$/.test(k.birim)) throw new DefterHatasi('KALEM', `Birim kodu hatalı: ${k.birim}`);
+    if (k.birimFiyat <= 0n) throw new DefterHatasi('KALEM', `Birim fiyat pozitif olmalı: ${k.aciklama}`);
+    const [mp, mq] = ondalik(k.miktar, 4, 'Miktar');
+    if (mp === 0n) throw new DefterHatasi('KALEM', `Miktar sıfır olamaz: ${k.aciklama}`);
+    const brut = oranla(k.birimFiyat, mp, mq);
+    let matrah = brut;
+    if (k.iskonto !== undefined) {
+      const [ip, iq] = ondalik(k.iskonto, 2, 'İskonto');
+      if (ip >= 100n * iq) throw new DefterHatasi('KALEM', `İskonto %100 ve üstü olamaz: ${k.aciklama}`);
+      matrah = brut - oranla(brut, ip, 100n * iq);
+    }
+    if (!kdvOraniGecerliMi(g.tarih, k.kdvOrani)) throw new DefterHatasi('KDV_ORANI', `%${k.kdvOrani} KDV oranı ${g.tarih} tarihinde geçerli değil`);
+    if (k.kdvOrani === 0n && !/^\d{3}$/.test(k.istisnaKodu ?? '')) throw new DefterHatasi('ISTISNA', `%0 KDV'li kalemde istisna kodu zorunlu: ${k.aciklama}`);
+    if (k.kdvOrani !== 0n && k.istisnaKodu) throw new DefterHatasi('ISTISNA', `KDV'li kalemde istisna kodu olmaz: ${k.aciklama}`);
+    const kdv = oranla(matrah, k.kdvOrani, 100n);
+    let tevkifat = 0n;
+    if (k.tevkifatIsTuru) {
+      const pay = tevkifatTablosu.get(k.tevkifatIsTuru);
+      if (pay === undefined) throw new DefterHatasi('TEVKIFAT', `Tevkifat tablosunda yok: ${k.tevkifatIsTuru}`);
+      if (kdv === 0n) throw new DefterHatasi('TEVKIFAT', `KDV'siz kalemde tevkifat olmaz: ${k.aciklama}`);
+      tevkifat = oranla(kdv, BigInt(pay), 10n);
+    }
+    const hesap = k.hesap ?? (tur === 'satis' ? '600' : undefined);
+    if (!hesap) throw new DefterHatasi('HESAP', `Alış kaleminde gider ya da stok hesabı zorunlu: ${k.aciklama}`);
+    if (!anaHesap(hesap)) throw new DefterHatasi('HESAP', `Hesap planında yok: ${hesap}`);
+    return { ...k, hesap, matrah, kdv, tevkifat, matrahTL: tl(matrah), kdvTL: tl(kdv), tevkifatTL: tl(tevkifat) };
+  });
+
+  // Kısmi tevkifat, KDV dahil toplam fatura sınırını aşmıyorsa uygulanmaz (KDV GUT I/C-2.1.3.1).
+  const tevkifatli = kalemler.some(k => k.tevkifat > 0n);
+  if (tevkifatli) {
+    const sinir = VUK_TUTARLARI.gecerli(g.tarih).deger.faturaSiniri;
+    const dahilTL = kalemler.reduce((a, k) => a + k.matrahTL + k.kdvTL, 0n);
+    if (dahilTL <= sinir) {
+      for (const k of kalemler) { k.tevkifat = 0n; k.tevkifatTL = 0n; }
+      uyarilar.push(`KDV dahil tutar ${tlYaz(dahilTL)} TL, ${tlYaz(sinir)} TL sınırını aşmadığı için tevkifat uygulanmadı`);
+    }
+  }
+  // Dövizde toplamın TL'si toplam × kur olmalı; kalem yuvarlama farkı en büyük kalemin matrahına.
+  if (doviz) {
+    const odenecek = kalemler.reduce((a, k) => a + k.matrah + k.kdv - k.tevkifat, 0n);
+    const odenecekTL = kalemler.reduce((a, k) => a + k.matrahTL + k.kdvTL - k.tevkifatTL, 0n);
+    const fark = tl(odenecek) - odenecekTL;
+    if (fark !== 0n) kalemler.reduce((b, k) => (k.matrahTL > b.matrahTL ? k : b)).matrahTL += fark;
+  }
+  return { kalemler, uyarilar };
+}
+
+function toplamlar(kalemler: HesaplanmisKalem[]): Fatura['toplam'] {
+  const t = { matrah: 0n, kdv: 0n, tevkifat: 0n, matrahTL: 0n, kdvTL: 0n, tevkifatTL: 0n };
+  for (const k of kalemler) { t.matrah += k.matrah; t.kdv += k.kdv; t.tevkifat += k.tevkifat; t.matrahTL += k.matrahTL; t.kdvTL += k.kdvTL; t.tevkifatTL += k.tevkifatTL; }
+  return { ...t, odenecek: t.matrah + t.kdv - t.tevkifat, odenecekTL: t.matrahTL + t.kdvTL - t.tevkifatTL };
+}
+
+/** KDV alt hesabı: %20 → 391.20 / 191.20 */
+const kdvHesabi = (ana: '191' | '391', oran: bigint) => `${ana}.${oran.toString().padStart(2, '0')}`;
+
+/** Satış: 120 (B) / 600 (A) + 391 (A). Tevkifatta 120 ve 391 tevkifat kadar az. */
+function satisFisSatirlari(f: Fatura, cari: Cari): FisSatiri[] {
+  const d = (tutar: Kurus, tl: Kurus): Partial<FisSatiri> => (f.kur && tutar > 0n && tl > 0n ? { doviz: { birim: f.paraBirimi, tutar, kur: f.kur.kur, ...(f.kur.kaynak ? { kaynak: f.kur.kaynak } : {}) } } : {});
+  const satirlar: FisSatiri[] = [{ hesap: cari.alacakHesabi!, borc: f.toplam.odenecekTL, alacak: 0n, aciklama: f.no, ...d(f.toplam.odenecek, f.toplam.odenecekTL) }];
+  const gelir = new Map<string, Kurus>(), kdv = new Map<bigint, Kurus>();
+  for (const k of f.kalemler) {
+    gelir.set(k.hesap!, (gelir.get(k.hesap!) ?? 0n) + k.matrahTL);
+    kdv.set(k.kdvOrani, (kdv.get(k.kdvOrani) ?? 0n) + k.kdvTL - k.tevkifatTL);
+  }
+  for (const [h, t] of gelir) satirlar.push({ hesap: h, borc: 0n, alacak: t, aciklama: f.no });
+  for (const [o, t] of kdv) if (t > 0n) satirlar.push({ hesap: kdvHesabi('391', o), borc: 0n, alacak: t, aciklama: `%${o} KDV` });
+  return satirlar;
+}
+
+/** Alış: gider/stok (B) + 191 (B) / 320 (A). Tevkifatta tevkif edilen KDV 360'a (A), 320 o kadar az. */
+function alisFisSatirlari(f: Fatura, cari: Cari): FisSatiri[] {
+  const gider = new Map<string, Kurus>(), kdv = new Map<bigint, Kurus>();
+  for (const k of f.kalemler) {
+    gider.set(k.hesap!, (gider.get(k.hesap!) ?? 0n) + k.matrahTL);
+    kdv.set(k.kdvOrani, (kdv.get(k.kdvOrani) ?? 0n) + k.kdvTL);
+  }
+  const satirlar: FisSatiri[] = [];
+  for (const [h, t] of gider) satirlar.push({ hesap: h, borc: t, alacak: 0n, aciklama: f.no });
+  for (const [o, t] of kdv) if (t > 0n) satirlar.push({ hesap: kdvHesabi('191', o), borc: t, alacak: 0n, aciklama: `%${o} KDV` });
+  satirlar.push({
+    hesap: cari.borcHesabi!, borc: 0n, alacak: f.toplam.odenecekTL, aciklama: f.no,
+    ...(f.kur ? { doviz: { birim: f.paraBirimi, tutar: f.toplam.odenecek, kur: f.kur.kur, ...(f.kur.kaynak ? { kaynak: f.kur.kaynak } : {}) } } : {}),
+  });
+  if (f.toplam.tevkifatTL > 0n) satirlar.push({ hesap: '360', borc: 0n, alacak: f.toplam.tevkifatTL, aciklama: `${f.no} tevkif edilen KDV (2 No.lu KDV)` });
+  return satirlar;
+}
+
+function ortakKontrol(depo: TamDepo, g: FaturaGirdisi, kim: Kullanici, simdi: Date): { cari: Cari; uyarilar: string[] } {
+  if (!YAZABILIR.has(kim.rol)) throw new DefterHatasi('YETKI', `${kim.rol} rolü fatura kaydedemez`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(g.tarih)) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${g.tarih}`);
+  if (g.tarih > simdi.toISOString().slice(0, 10)) throw new DefterHatasi('TARIH', 'İleri tarihli fatura kaydedilemez');
+  if (g.vadeTarihi && g.vadeTarihi < g.tarih) throw new DefterHatasi('TARIH', 'Vade fatura tarihinden önce olamaz');
+  const paraBirimi = g.paraBirimi ?? 'TRY';
+  if (!/^[A-Z]{3}$/.test(paraBirimi)) throw new DefterHatasi('DOVIZ', `Para birimi hatalı: ${paraBirimi}`);
+  const cari = cariOku(depo, g.cariKodu);
+  if (!cari) throw new DefterHatasi('BULUNAMADI', `Cari yok: ${g.cariKodu}`);
+  if (cari.pasif) throw new DefterHatasi('PASIF', `${cari.kod} pasif cariye fatura kesilemez`);
+  return { cari, uyarilar: [] };
+}
+
+// ───────────────────────── Satış ─────────────────────────
+
+/** Satış faturası keser: numara alır, kalemleri hesaplar, fişi yazar; hepsi tek işlemde. */
+export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasiGirdisi, kim: Kullanici, simdi = new Date()): FaturaSonucu {
+  const { cari, uyarilar } = ortakKontrol(depo, g, kim, simdi);
+  if (!cari.alacakHesabi) throw new DefterHatasi('CARI_TUR', `${cari.kod} müşteri değil; satış faturası için müşteri olarak tanımlanmalı`);
+  const belgeTuru: EBelgeTuru = cari.eFatura ? 'e-fatura' : 'e-arsiv';
+  if (belgeTuru === 'e-fatura' && !cari.vergiNo) throw new DefterHatasi('CARI', 'e-Fatura alıcısının vergi numarası zorunlu');
+  if (!cari.vergiNo) uyarilar.push('Alıcının vergi ya da T.C. kimlik numarası yok; e-Arşivde nihai tüketici olarak gönderilecek');
+  const ayar = faturaAyari(depo);
+  const seri = g.seri ?? (belgeTuru === 'e-fatura' ? ayar.eFaturaSeri : ayar.eArsivSeri);
+  if (!/^[A-Z0-9]{3}$/.test(seri)) throw new DefterHatasi('SERI', `Seri 3 büyük harf ya da rakam olmalı: ${seri}`);
+  const yil = g.tarih.slice(0, 4);
+
+  // Tarih sırası: aynı serinin son faturasından önce tarihli fatura kesilemez.
+  const son = faturalar(depo, 'satis').filter(f => f.no.startsWith(seri + yil)).sort((a, b) => a.no.localeCompare(b.no)).at(-1);
+  if (son && g.tarih < son.tarih) throw new DefterHatasi('TARIH_SIRASI', `${seri} serisinin son faturası ${son.no} ${son.tarih} tarihli; daha önceki tarihe fatura kesilemez`);
+
+  // 7 gün kuralı
+  if (g.teslimTarihi) {
+    if (g.teslimTarihi > g.tarih) uyarilar.push('Teslim tarihi fatura tarihinden sonra; teslim öncesi fatura düzenlenebilir ama 7 gün sayımı fatura tarihinden yapılmaz');
+    const sure = FATURA_SURESI.gecerli(g.tarih).deger.gun;
+    const gecen = gunFarki(g.teslimTarihi, g.tarih);
+    if (gecen > sure) uyarilar.push(`Teslimden ${gecen} gün sonra kesiliyor; ${sure} günlük süre geçti (VUK 231/5). Mali müşavirinize danışın.`);
+  }
+  // Kâğıt fatura istisnası bitince bile kesim e-belgedir; eşik yalnız bilgi amaçlı denetlenir.
+  EBELGE_ESIKLERI.gecerli(g.tarih);
+
+  const h = kalemleriHesapla(g, 'satis');
+  uyarilar.push(...h.uyarilar);
+  const toplam = toplamlar(h.kalemler);
+  if (toplam.odenecekTL <= 0n) throw new DefterHatasi('TUTAR', 'Fatura toplamı pozitif olmalı');
+
+  return depo.islemde(() => {
+    const sira = depo.seriSonraki(`fatura-${seri}-${yil}`);
+    if (sira > 999_999_999) throw new DefterHatasi('SERI', `${seri} serisi ${yil} için doldu`);
+    const no = `${seri}${yil}${String(sira).padStart(9, '0')}`;
+    const taslak: Omit<Fatura, 'yevmiyeNo'> = {
+      no, tur: 'satis', belgeTuru, cariKodu: cari.kod, cariUnvan: cari.unvan, ...(cari.vergiNo ? { cariVergiNo: cari.vergiNo } : {}),
+      tarih: g.tarih, ...(g.teslimTarihi ? { teslimTarihi: g.teslimTarihi } : {}), ...(g.vadeTarihi ? { vadeTarihi: g.vadeTarihi } : {}),
+      paraBirimi: g.paraBirimi ?? 'TRY', ...(g.kur ? { kur: g.kur } : {}), kalemler: h.kalemler, toplam, kaydeden: kim.id, ...(g.not ? { not: g.not } : {}),
+    };
+    const fis = defter.kaydet({ tarih: g.tarih, aciklama: `Satış faturası ${no} · ${cari.unvan}`, kaynakBelge: no, satirlar: satisFisSatirlari({ ...taslak, yevmiyeNo: 0 }, cari) }, kim);
+    const fatura: Fatura = { ...taslak, yevmiyeNo: fis.yevmiyeNo };
+    depo.kartYaz(KART, no, fatura);
+    return { fatura, fis, uyarilar };
+  });
+}
+
+// ───────────────────────── Alış ─────────────────────────
+
+/** Alış ya da gider faturası kaydeder. Aynı tedarikçinin aynı numaralı faturası ikinci kez girilemez. */
+export function alisFaturasiKaydet(depo: TamDepo, defter: Defter, g: AlisFaturasiGirdisi, kim: Kullanici, simdi = new Date()): FaturaSonucu {
+  const { cari, uyarilar } = ortakKontrol(depo, g, kim, simdi);
+  if (!cari.borcHesabi) throw new DefterHatasi('CARI_TUR', `${cari.kod} tedarikçi değil; alış faturası için tedarikçi olarak tanımlanmalı`);
+  const no = g.no.trim();
+  if (!/^[A-Za-z0-9\-/]{1,30}$/.test(no)) throw new DefterHatasi('NO', `Fatura numarası hatalı: ${g.no}`);
+  const anahtar = `alis:${cari.vergiNo ?? cari.kod}:${no}`;
+  if (faturaOku(depo, anahtar)) throw new DefterHatasi('MUKERRER', `${cari.unvan} firmasının ${no} numaralı faturası zaten kayıtlı`);
+
+  // KDV indirim süresi (KDVK 29/3)
+  const izleyen = KDV_INDIRIM_SURESI.gecerli(g.tarih).deger.izleyenYil;
+  const sonYil = Number(g.tarih.slice(0, 4)) + izleyen;
+  if (Number(simdi.toISOString().slice(0, 4)) > sonYil && g.kalemler.some(k => k.kdvOrani > 0n)) {
+    throw new DefterHatasi('KDV_SURESI', `${g.tarih} tarihli faturanın KDV indirim hakkı ${sonYil} sonunda bitti; KDV'nin gider olarak kaydı için mali müşavirinize danışın`);
+  }
+
+  const h = kalemleriHesapla(g, 'alis');
+  uyarilar.push(...h.uyarilar);
+  const toplam = toplamlar(h.kalemler);
+
+  return depo.islemde(() => {
+    const taslak: Omit<Fatura, 'yevmiyeNo'> = {
+      no, tur: 'alis', cariKodu: cari.kod, cariUnvan: cari.unvan, ...(cari.vergiNo ? { cariVergiNo: cari.vergiNo } : {}),
+      tarih: g.tarih, ...(g.vadeTarihi ? { vadeTarihi: g.vadeTarihi } : {}),
+      paraBirimi: g.paraBirimi ?? 'TRY', ...(g.kur ? { kur: g.kur } : {}), kalemler: h.kalemler, toplam, kaydeden: kim.id, ...(g.not ? { not: g.not } : {}),
+    };
+    const fis = defter.kaydet({ tarih: g.tarih, aciklama: `Alış faturası ${no} · ${cari.unvan}`, kaynakBelge: no, satirlar: alisFisSatirlari({ ...taslak, yevmiyeNo: 0 }, cari) }, kim);
+    const fatura: Fatura = { ...taslak, yevmiyeNo: fis.yevmiyeNo };
+    depo.kartYaz(KART, anahtar, fatura);
+    return { fatura, fis, uyarilar };
+  });
+}
+
+// ───────────────────────── İptal ─────────────────────────
+
+/**
+ * Faturayı iptal eder: fişini ters kayıtla kapatır, iptal kaydı ekler. Fatura ve numarası silinmez, yeniden kullanılmaz.
+ * e-Fatura ve e-Arşiv iptalinin GİB tarafındaki süre ve yöntemi araştırma kuyruğu madde 3'tedir.
+ * @param anahtar satışta fatura no, alışta faturalar() listesindeki kayıt anahtarı (alis:VKN:no)
+ */
+export function faturaIptalEt(depo: TamDepo, defter: Defter, anahtar: string, tarih: string, gerekce: string, kim: Kullanici) {
+  if (!IPTAL_EDEBILIR.has(kim.rol)) throw new DefterHatasi('YETKI', 'Faturayı yalnız işletme sahibi veya mali müşavir iptal eder');
+  const f = faturaOku(depo, anahtar);
+  if (!f) throw new DefterHatasi('BULUNAMADI', `Fatura yok: ${anahtar}`);
+  if (faturaIptali(depo, anahtar)) throw new DefterHatasi('ZATEN_IPTAL', `${f.no} zaten iptal edildi`);
+  return depo.islemde(() => {
+    const ters = defter.tersKayit(f.yevmiyeNo, tarih, `Fatura iptali ${f.no}: ${gerekce}`, kim);
+    const kayit = { no: f.no, tarih, gerekce, yevmiyeNo: ters.yevmiyeNo };
+    depo.kartYaz(IPTAL, anahtar, kayit);
+    return kayit;
+  });
+}
+
+/** Alış faturasının kayıt anahtarı. */
+export const alisAnahtari = (f: Pick<Fatura, 'no' | 'cariKodu' | 'cariVergiNo'>) => `alis:${f.cariVergiNo ?? f.cariKodu}:${f.no}`;
+
+/** Dövizli faturada kalem satırına yazılacak döviz bilgisi (rapor ve e-belge için). */
+export const kalemDovizi = (f: Fatura, tutar: Kurus): DovizBilgisi | undefined =>
+  f.kur ? { birim: f.paraBirimi, tutar, kur: f.kur.kur, ...(f.kur.kaynak ? { kaynak: f.kur.kaynak } : {}) } : undefined;

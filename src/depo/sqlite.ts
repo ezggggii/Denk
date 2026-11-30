@@ -80,6 +80,12 @@ CREATE TABLE IF NOT EXISTS kart (
   PRIMARY KEY (tur, anahtar)
 );
 
+-- Kesinleşmiş belgeler (fatura) kart olarak saklanır ama değiştirilemez ve silinemez; iptal ayrı kayıttır.
+CREATE TRIGGER IF NOT EXISTS belge_degismez BEFORE UPDATE ON kart WHEN OLD.tur IN ('fatura', 'fatura-iptal', 'kur-bulteni')
+BEGIN SELECT RAISE(ABORT, 'Kesinleşmiş belge değiştirilemez'); END;
+CREATE TRIGGER IF NOT EXISTS belge_silinemez BEFORE DELETE ON kart WHEN OLD.tur IN ('fatura', 'fatura-iptal', 'kur-bulteni')
+BEGIN SELECT RAISE(ABORT, 'Kesinleşmiş belge silinemez'); END;
+
 CREATE TABLE IF NOT EXISTS seri (
   ad TEXT PRIMARY KEY,
   son_no INTEGER NOT NULL CHECK (son_no >= 0)
