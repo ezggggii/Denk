@@ -1103,6 +1103,17 @@ Hiçbiri henüz resmî metinle doğrulanmadı.
 
 | Kısa | Düzenleme | Programda belirlediği |
 | --- | --- | --- |
+| 6183 m. 51 | 6183 sayılı Amme Alacaklarının Tahsil Usulü Hakkında Kanun madde 51 | Vadesinde ödenmeyen vergiye gecikme zammı |
+| GVK 67-68 | GVK madde 67-68 | Serbest meslek kazancının tahsil esasıyla tespiti ve indirilecek giderler |
+| TTK 64 | TTK madde 64-88 | Ticari defterler, envanter ve finansal tabloların düzenlenmesi |
+| VUK 274 | VUK madde 274-275 | Emtianın maliyet bedeliyle değerlenmesi ve maliyet yöntemleri |
+| VUK 186 | VUK madde 185-188 | Envanter çıkarma ve sayım |
+| 5464 / 6493 | 6493 sayılı Ödeme ve Menkul Kıymet Mutabakat Sistemleri Kanunu ve 5464 sayılı Banka Kartları ve Kredi Kartları Kanunu | POS, kredi kartı ve ödeme hizmetleri |
+| 5941 | 5941 sayılı Çek Kanunu | Çekin karşılıksız çıkması, ibraz süreleri ve karekodlu çek |
+| e-SMM | e-Serbest Meslek Makbuzu (VUK GT 509) | Serbest meslek makbuzunun elektronik düzenlenmesi |
+| e-İrsaliye | e-İrsaliye (VUK GT 509) | Sevk irsaliyesinin elektronik düzenlenmesi |
+| TTK 82 | TTK madde 82 | Ticari defter ve belgelerin 10 yıl saklanması |
+| VUK mük. 257 | VUK mükerrer madde 257 | Bilgi işlem ve elektronik kayıt düzeni; vergi incelemesinde verinin sunulması |
 | VUK | 213 sayılı Vergi Usul Kanunu | Defter tutma, belge düzeni, değerleme, saklama ve cezalar |
 | VUK 177 | VUK madde 177 | Bilanço esasına tabi olma sınırları (işletme defteri mi bilanço mu) |
 | VUK 178-180 | VUK madde 178-180 | İkinci sınıf tüccarlar, işletme hesabı esası ve sınıf değiştirme |
