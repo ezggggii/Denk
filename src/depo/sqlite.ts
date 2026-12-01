@@ -112,6 +112,8 @@ export interface KartDepo {
   kart<T>(tur: string, anahtar: string): T | undefined;
   kartlar<T>(tur: string): T[];
   kartYaz<T>(tur: string, anahtar: string, veri: T): void;
+  /** Kartı siler. Değişmez kart türleri (fatura, iptal, kur bülteni) veritabanı tetikleyicisiyle korunur. */
+  kartSil(tur: string, anahtar: string): void;
   /** Serinin bir sonraki numarasını atomik olarak verir; numara atlamaz, tekrar etmez. */
   seriSonraki(ad: string): number;
   seriSon(ad: string): number;
@@ -239,6 +241,9 @@ export class SqliteDepo implements Depo, KartDepo {
   kartYaz<T>(tur: string, anahtar: string, veri: T): void {
     this.db.prepare('INSERT INTO kart (tur, anahtar, veri) VALUES (?, ?, ?) ON CONFLICT(tur, anahtar) DO UPDATE SET veri = excluded.veri').run(tur, anahtar, json(veri));
   }
+  kartSil(tur: string, anahtar: string): void {
+    this.db.prepare('DELETE FROM kart WHERE tur = ? AND anahtar = ?').run(tur, anahtar);
+  }
   seriSonraki(ad: string): number {
     return this.islemde(() => {
       this.db.prepare('INSERT OR IGNORE INTO seri (ad, son_no) VALUES (?, 0)').run(ad);
@@ -266,6 +271,7 @@ export class BellekKartDepo extends BellekDepo implements KartDepo {
   kart<T>(tur: string, anahtar: string) { const v = this.k.get(`${tur}\u0000${anahtar}`); return v ? coz<T>(v) : undefined; }
   kartlar<T>(tur: string) { return [...this.k.entries()].filter(([a]) => a.startsWith(`${tur}\u0000`)).sort(([a], [b]) => a.localeCompare(b)).map(([, v]) => coz<T>(v)); }
   kartYaz<T>(tur: string, anahtar: string, veri: T) { this.k.set(`${tur}\u0000${anahtar}`, json(veri)); }
+  kartSil(tur: string, anahtar: string) { this.k.delete(`${tur}\u0000${anahtar}`); }
   seriSonraki(ad: string) { const n = (this.s.get(ad) ?? 0) + 1; this.s.set(ad, n); return n; }
   seriSon(ad: string) { return this.s.get(ad) ?? 0; }
 }
