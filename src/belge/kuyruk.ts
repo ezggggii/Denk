@@ -21,7 +21,7 @@ import { ublCoz, karekodCoz } from '../ebelge/ubl.ts';
  * - Okunan KDV oranı geçerli oranlardan biri değilse belge onaylanamaz; düzeltilmesi istenir.
  * - Doğrudan gider sınırını aşan demirbaş niteliğindeki alım gider yazılmadan önce uyarılır (VUK 313).
  */
-export type Kanal = 'yukleme' | 'eposta' | 'whatsapp' | 'klasor' | 'qr' | 'e-fatura' | 'mobil';
+export type Kanal = 'yukleme' | 'eposta' | 'whatsapp' | 'klasor' | 'qr' | 'e-fatura' | 'mobil' | 'api';
 export type BelgeTuru = 'alis-faturasi' | 'perakende-fis' | 'z-raporu' | 'dekont' | 'diger';
 export type KuyrukDurumu = 'okundu' | 'okunamadi' | 'mukerrer' | 'onaylandi' | 'silindi';
 
