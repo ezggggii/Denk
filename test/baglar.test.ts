@@ -64,7 +64,8 @@ test('bağ: referans veriler ve araştırma kuyruğu hizmetlere bağlı', () => 
     r.hizmetler.forEach(varMi);
     if (r.kuralTablosu) assert.ok(r.kuralTablosu in KURAL_TABLOLARI);
   }
-  assert.deepEqual(ARASTIRMA_KUYRUGU.map(a => a.no), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+  assert.deepEqual(ARASTIRMA_KUYRUGU.map(a => a.no), Array.from({ length: ARASTIRMA_KUYRUGU.length }, (_, i) => i + 1));
+  assert.ok(ARASTIRMA_KUYRUGU.length >= 28);
   for (const a of ARASTIRMA_KUYRUGU) a.hizmetler.forEach(varMi);
 });
 

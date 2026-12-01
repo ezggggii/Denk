@@ -35,19 +35,19 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     kimlik: 'fatura-siniri', kural: '2026 fatura düzenleme sınırı 12.000 TL.',
     programdaKarsiligi: 'Perakende fiş ile satışta sınır aşılınca fatura zorunluluğu uyarısı.',
     hizmetler: ['fatura.satis', 'belge.yukle'], mevzuat: ['VUK-229-232', 'VUK-GT-588'], kaynaklar: ['pwc-fatura-siniri', 'alomaliye-vuk-588'],
-    kuralTablosu: 'VUK_TUTARLARI', uygulama: 'planli',
+    kuralTablosu: 'VUK_TUTARLARI', uygulama: 'kodda',
   },
   {
     kimlik: 'dogrudan-gider', kural: 'Doğrudan gider yazılabilecek demirbaş sınırı 2026 için 12.000 TL.',
     programdaKarsiligi: 'Demirbaş alımında "gider mi, amortisman mı" önerisi; amortisman tablosu.',
     hizmetler: ['defter.sabit-kiymet', 'belge.yukle', 'fatura.alis'], mevzuat: ['VUK-313', 'VUK-GT-588'], kaynaklar: ['muhasebetr-had'],
-    kuralTablosu: 'VUK_TUTARLARI', uygulama: 'planli',
+    kuralTablosu: 'VUK_TUTARLARI', uygulama: 'kodda',
   },
   {
     kimlik: 'supheli-alacak', kural: 'Şüpheli alacak sınırı 2026 için 25.000 TL.',
     programdaKarsiligi: 'Geciken alacakta şüpheli alacak şartları oluşunca uyarı ve karşılık fişi önerisi.',
     hizmetler: ['cari.tahsilat'], mevzuat: ['VUK-323', 'VUK-GT-588'], kaynaklar: ['muhasebetr-had'],
-    kuralTablosu: 'VUK_TUTARLARI', uygulama: 'planli',
+    kuralTablosu: 'VUK_TUTARLARI', uygulama: 'kodda',
   },
   {
     kimlik: 'bilanco-siniri', kural: 'Bilanço esası sınırları 2026: yıllık alış 2.500.000 TL veya satış 3.500.000 TL. Sınırı aşan ertesi yıl bilanço esasına geçer.',
@@ -59,19 +59,19 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     kimlik: 'saklama', kural: 'Defter ve belgeler VUK ile 5 yıl, TTK ile 10 yıl, SGK kayıtları 10 yıl saklanır; amortismana tabi varlık belgesi itfadan sonra 5 yıl daha.',
     programdaKarsiligi: 'Kesin kayıt silinmez; 10 yıl saklama ve arşiv; süresi dolmadan silme engellenir.',
     hizmetler: ['defter.yevmiye', 'defter.ters-kayit', 'belge.diger', 'ayar.guvenlik', 'defter.sabit-kiymet'],
-    mevzuat: ['VUK-253', 'TTK', 'SGK-5510'], kaynaklar: ['turmob-saklama'], kuralTablosu: 'SAKLAMA_SURELERI', uygulama: 'planli',
+    mevzuat: ['VUK-253', 'TTK', 'SGK-5510'], kaynaklar: ['turmob-saklama'], kuralTablosu: 'SAKLAMA_SURELERI', uygulama: 'kodda',
   },
   {
     kimlik: 'ebelge-zorunlulugu', kural: 'e-Fatura parasal sınırı 2026\'da genel olarak kalktı; basit usul ve işletme esasında 3.000 TL\'ye kadar kâğıt fatura 31.12.2026\'ya kadar. 01.01.2027\'den itibaren tutardan bağımsız e-belge bekleniyor.',
     programdaKarsiligi: 'Her fatura e-Fatura veya e-Arşiv olarak kesilir; kâğıt fatura modülü hiç yapılmaz.',
     hizmetler: ['fatura.satis', 'ebelge.gonder-al'], mevzuat: ['VUK-GT-509', 'VUK-MUK-242'], kaynaklar: ['sovos-2026-takvim'],
-    kuralTablosu: 'EBELGE_ESIKLERI', arastirma: [4], uygulama: 'planli',
+    kuralTablosu: 'EBELGE_ESIKLERI', arastirma: [4], uygulama: 'kodda',
   },
   {
     kimlik: 'e-irsaliye', kural: 'e-İrsaliye: 2025 hasılatı 10 milyon TL ve üstü e-Fatura mükellefleri için 01.07.2026\'dan zorunlu.',
     programdaKarsiligi: 'İrsaliye modülü baştan e-İrsaliye uyumlu.',
     hizmetler: ['satis.siparis-irsaliye', 'ebelge.gonder-al'], mevzuat: ['VUK-GT-509', 'UBL-TR'], kaynaklar: ['sovos-2026-takvim'],
-    kuralTablosu: 'EBELGE_ESIKLERI', uygulama: 'planli',
+    kuralTablosu: 'EBELGE_ESIKLERI', uygulama: 'kodda',
   },
   {
     kimlik: 'nace-kdv', kural: 'e-Faturada alıcı sicil ve faaliyet kodu kontrolü 01.04.2026\'dan; NACE koduna göre KDV oranı kontrolü planlanıyor, istisna için 555 kodu.',
@@ -82,18 +82,18 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
   {
     kimlik: 'ubl-tr', kural: 'UBL-TR 1.2.1 paketi 12.01.2026\'da güncellendi (yatırım teşviki, vazgeçilen KDV alanı).',
     programdaKarsiligi: 'UBL-TR şeması ve kod listeleri dışarıdan güncellenebilir tablo; kodun içine gömülmez. Her belge GİB şemasıyla doğrulanır.',
-    hizmetler: ['ebelge.gonder-al', 'fatura.satis'], mevzuat: ['UBL-TR'], kaynaklar: ['pwc-2026-03-ubl', 'gib-ebelge'], uygulama: 'planli',
+    hizmetler: ['ebelge.gonder-al', 'fatura.satis'], mevzuat: ['UBL-TR'], kaynaklar: ['pwc-2026-03-ubl', 'gib-ebelge'], uygulama: 'kodda',
   },
   {
     kimlik: 'e-defter-berat', kural: 'e-Defter beratı aylık veya geçici vergi dönemi bazında yüklenir; süreler sirkülerle uzayabiliyor (VUK-198/2026-4).',
     programdaKarsiligi: 'Berat takvimi tablosu ve süre uzatma kaydı; süre yaklaşınca hatırlatma; berat sonrası dönem kilidi.',
     hizmetler: ['vergi.edefter', 'vergi.takvim', 'defter.donem-kilidi', 'asistan.mevzuat-uyari'], mevzuat: ['E-DEFTER', 'VUK-SIRKULER'],
-    kaynaklar: ['alomaliye-edefter-uzatma', 'alomaliye-berat-donem', 'pwc-2025-28-envanter'], arastirma: [9], uygulama: 'planli',
+    kaynaklar: ['alomaliye-edefter-uzatma', 'alomaliye-berat-donem', 'pwc-2025-28-envanter'], arastirma: [9], uygulama: 'kodda',
   },
   {
     kimlik: 'dbs', kural: '2026 Defter Beyan Sistemi\'nde karşılama ekranı onaylanmadan kayıt atılamıyor; işletme ve bilanço geçişleri ayrı adımlar.',
     programdaKarsiligi: 'DBS kullanan esnaf için aktarım ve geçiş kontrol listesi.',
-    hizmetler: ['vergi.edefter', 'musavir.aktarim'], mevzuat: ['DBS'], kaynaklar: ['alomaliye-dbs'], uygulama: 'planli',
+    hizmetler: ['vergi.edefter', 'musavir.aktarim'], mevzuat: ['DBS'], kaynaklar: ['alomaliye-dbs'], uygulama: 'kodda',
   },
   {
     kimlik: 'tevkifat', kural: 'KDV kısmi tevkifat oranları (örn. temizlik 7/10, işgücü 9/10, yapım 3/10).',
@@ -137,7 +137,7 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
   {
     kimlik: 'dovizli-islem', kural: 'Dövizli işlem TCMB kuruyla TL\'ye çevrilir, dönem sonunda değerlenir.',
     programdaKarsiligi: 'Fiş satırında döviz birimi, döviz tutarı ve kur TL tutarıyla birlikte saklanır; TL tutarı döviz × kur ile tutmazsa fiş reddedilir; döviz hesabına dövizsiz hareket girmez. TCMB kuru internetten otomatik çekilir (işlem gününden önceki son bülten, varsayılan döviz alış), her bülten saklanır ve fişe bülten numarası yazılır; doğru kur henüz yayımlanmadıysa eski kura düşülmez. Dönem sonu değerleme fişi planlı.',
-    hizmetler: ['fatura.dovizli', 'banka.virman', 'banka.hesap'], mevzuat: ['VUK-280', 'TCMB-KUR'], kaynaklar: ['tcmb-kur'], arastirma: [15], uygulama: 'planli',
+    hizmetler: ['fatura.dovizli', 'banka.virman', 'banka.hesap'], mevzuat: ['VUK-280', 'TCMB-KUR'], kaynaklar: ['tcmb-kur'], arastirma: [15], uygulama: 'kodda',
   },
   {
     kimlik: 'vergi-kimligi', kural: 'Faturada ve kayıtta karşı tarafın vergi kimlik numarası (VKN) ya da T.C. kimlik numarası doğru yazılır.',
@@ -183,12 +183,12 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
   {
     kimlik: 'stopaj', kural: 'Kira, serbest meslek ve benzeri ödemelerde vergi kesintisi yapılır ve muhtasarla beyan edilir.',
     programdaKarsiligi: 'Ödeme türüne göre stopaj oranı tablodan; muhtasar listesi.',
-    hizmetler: ['vergi.muhtasar', 'belge.sablon'], mevzuat: ['GVK-94', 'KVK-15', 'MUHSGK'], kaynaklar: ['gib-mevzuat'], arastirma: [8], uygulama: 'planli',
+    hizmetler: ['vergi.muhtasar', 'belge.sablon'], mevzuat: ['GVK-94', 'KVK-15', 'MUHSGK'], kaynaklar: ['gib-mevzuat'], arastirma: [8], uygulama: 'kodda',
   },
   {
     kimlik: 'enflasyon', kural: 'Şartları oluştuğunda mali tablolar Yİ-ÜFE ile enflasyon düzeltmesine tabi tutulur.',
     programdaKarsiligi: 'Katsayılar referans veride; düzeltme fişi ayrı.',
-    hizmetler: ['defter.enflasyon'], mevzuat: ['VUK-MUK-298'], kaynaklar: ['tuik'], arastirma: [6], uygulama: 'planli',
+    hizmetler: ['defter.enflasyon'], mevzuat: ['VUK-MUK-298'], kaynaklar: ['tuik'], arastirma: [6], uygulama: 'kodda',
   },
   {
     kimlik: 'kayit-dogrulama', kural: 'Program, mali müşavirin hazırladığı örnek işlem setinden kuruşu kuruşuna geçmeden yayına çıkmaz; ilk yayından önce SMMM kapsamlı inceleme yapar.',

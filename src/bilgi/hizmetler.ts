@@ -101,7 +101,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['TCMB kurunu internetten canlı çeker, her bülteni saklar; internet yokken saklı kurla çalışır', 'İşlem kurunu ve bülten numarasını fiş satırına yazar', 'Dönem sonu değerleme fişini önerir'],
     kurallar: ['İşlem günü kuru ve TL karşılığı saklanır', 'Değerleme ayrı fişle yapılır'],
     mevzuat: ['VUK-280', 'TCMB-KUR'], strateji: 'Kur bir kez alınır, değiştirilemez; fark değerleme fişiyle oluşur.',
-    ekran: 'Faturalar > Yeni fatura > Para birimi', faz: 2, durum: 'planli', anahtarKelimeler: ['döviz', 'euro', 'dolar', 'kur'],
+    ekran: 'Faturalar > Yeni fatura > Para birimi', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['döviz', 'euro', 'dolar', 'kur'],
   },
 
   // ───────────── Giderler ve Fişler ─────────────
@@ -132,7 +132,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     asistan: 'Öneri ve güven skoru üretir; kayıt kesinleşmeden insan onayı alınır.',
     kurallar: ['Asistan kaydı onaysız kesinleştirmez', 'Otomatik onay yalnız mali müşavirin belirlediği limit içinde'],
     mevzuat: ['VUK'], strateji: 'Güven skoru eşiği + mükerrer kontrolü + öğrenme; her onay denetim izine yazılır.',
-    ekran: 'Giderler ve Fişler > Onay bekleyen', faz: 2, durum: 'demoda', anahtarKelimeler: ['onay', 'toplu onay', 'mükerrer'],
+    ekran: 'Giderler ve Fişler > Onay bekleyen', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['onay', 'toplu onay', 'mükerrer'],
   },
   {
     kod: 'belge.durum', ad: 'Belge işlem durumu', alan: 'Giderler ve Fişler', tur: 'fark',
@@ -140,7 +140,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     kimKullanir: [S, O], neIcinKullanilir: ['Okunamayan belgeyi yeniden çekmek', 'Kanal kullanımını görmek'],
     otomasyon: ['Kanal ve durum bazında sayar', 'Okunamayanı sahibine geri bildirir'],
     kurallar: [], mevzuat: [], strateji: 'Belge yaşam döngüsü: geldi, okundu, onaylandı, kaydedildi.',
-    ekran: 'Giderler ve Fişler > İşlem durumu', faz: 2, durum: 'demoda',
+    ekran: 'Giderler ve Fişler > İşlem durumu', faz: 2, durum: 'cekirdekte',
   },
   {
     kod: 'belge.diger', ad: 'Diğer belgeler arşivi', alan: 'Giderler ve Fişler', tur: 'fark',
@@ -150,7 +150,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     asistan: 'Belgenin kısa özetini çıkarır, önemli tarihleri yakalar.',
     kurallar: ['VUK belgeleri 5 yıl, TTK ve SGK belgeleri 10 yıl saklanır'],
     mevzuat: ['VUK-253', 'TTK', 'SGK-5510'], strateji: 'Belge türüne göre saklama süresi kural tablosundan.',
-    ekran: 'Giderler ve Fişler > Diğer belgeler', faz: 3, durum: 'demoda', anahtarKelimeler: ['sözleşme', 'levha', 'bildirge', 'arşiv'],
+    ekran: 'Giderler ve Fişler > Diğer belgeler', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['sözleşme', 'levha', 'bildirge', 'arşiv'],
   },
   {
     kod: 'belge.sablon', ad: 'Gider şablonları', alan: 'Giderler ve Fişler', tur: 'fark',
@@ -159,7 +159,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Şablon hesabı, KDV\'yi ve stopajı uygular', 'Binek otomobil gider kısıtlamasını hesaplar'],
     kurallar: ['Binek otomobil giderlerinde kısıtlama', 'Kira ödemesinde stopaj'],
     mevzuat: ['GVK-40', 'GVK-94', 'KVK'], strateji: 'Şablon = hazır hesap + kural seti; mali müşavir firmaya özel şablon açabilir.',
-    ekran: 'Giderler ve Fişler > Şablonlar', faz: 2, durum: 'demoda', anahtarKelimeler: ['akaryakıt', 'kira', 'şablon', 'stopaj'],
+    ekran: 'Giderler ve Fişler > Şablonlar', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['akaryakıt', 'kira', 'şablon', 'stopaj'],
   },
   {
     kod: 'belge.cop', ad: 'Çöp kutusu', alan: 'Giderler ve Fişler', tur: 'temel',
@@ -168,7 +168,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Süresi dolan taslakları temizler'],
     kurallar: ['Yalnız taslaklar silinebilir; kesinleşmiş kayıt çöpe gitmez'],
     mevzuat: ['VUK'], strateji: 'Taslak ile kesin kayıt ayrı tutulur.',
-    ekran: 'Giderler ve Fişler > Çöp kutusu', faz: 2, durum: 'demoda',
+    ekran: 'Giderler ve Fişler > Çöp kutusu', faz: 2, durum: 'cekirdekte',
   },
 
   {
@@ -178,7 +178,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Fatura ve gideri işletme defterinin gider/hasılat sütununa atar', 'KDV ve stopajı ayrı sütunda tutar', 'Yıl sonu kâr hesabını çıkarır'],
     kurallar: ['İşletme defteri çift taraflı değildir; gider ve hasılat sütunları', 'Sınır aşılınca ertesi yıl bilanço esasına geçiş', 'Kesin kayıt silinmez, düzeltme kaydıyla değişir'],
     mevzuat: ['VUK-178-180', 'VUK-210', 'VUK-177', 'DBS'], strateji: 'Belge ve onay akışı bilanço ile aynı; yalnız defter biçimi farklı. Firma kartındaki defter türü hangi defterin tutulacağını belirler.',
-    ekran: 'Muhasebe > İşletme defteri', faz: 2, durum: 'planli', anahtarKelimeler: ['işletme defteri', 'serbest meslek', 'şahıs', 'ikinci sınıf'],
+    ekran: 'Muhasebe > İşletme defteri', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['işletme defteri', 'serbest meslek', 'şahıs', 'ikinci sınıf'],
   },
 
   // ───────────── Cari, Kasa-Banka, Stok ─────────────
@@ -199,7 +199,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     asistan: 'Hatırlatma mesajı taslağı yazar; gönderim kullanıcı onayıyla.',
     kurallar: ['Şüpheli alacak sınırı ve şartları'],
     mevzuat: ['VUK-323', 'VUK-GT-588'], strateji: 'Vade + ödeme geçmişi; mesaj asla onaysız gönderilmez.',
-    ekran: 'Ana Sayfa > Geciken tahsilat', faz: 3, durum: 'demoda', anahtarKelimeler: ['tahsilat', 'gecikme', 'hatırlatma', 'alacak'],
+    ekran: 'Ana Sayfa > Geciken tahsilat', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['tahsilat', 'gecikme', 'hatırlatma', 'alacak'],
   },
   {
     kod: 'banka.hareket', ad: 'Banka hareketleri ve eşleştirme', alan: 'Kasa ve Banka', tur: 'fark',
@@ -212,13 +212,31 @@ export const HIZMETLER: readonly Hizmet[] = [
     ekran: 'Kasa ve Banka > Hareketler', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['banka', 'ekstre', 'eşleştir', 'eft', 'havale'],
   },
   {
+    kod: 'belge.smm', ad: 'Serbest meslek makbuzu', alan: 'Faturalar', tur: 'temel',
+    amac: 'Serbest meslek erbabının (avukat, mühendis, danışman, doktor) makbuzunu stopaj ve KDV ile doğru düzenlemek.',
+    kimKullanir: [S, M], neIcinKullanilir: ['Şirkete kesilen makbuzda %20 stopaj', 'Kişiye kesilen makbuz', 'Netten brüte makbuz tutarı bulmak'],
+    otomasyon: ['Stopajı ve KDV\'yi hesaplar', 'Kesilen stopajı 193 peşin ödenen vergilere yazar', 'Netten brüte çevirir', 'Muhtasar için stopaj kaydı tutar'],
+    kurallar: ['Stopajı yalnız vergi kesintisi yapmakla yükümlü alıcı keser; şahsa kesilen makbuzda stopaj yok', 'Serbest meslek kazancı tahsil esasına göre'],
+    mevzuat: ['GVK-94', 'E-SMM', 'GVK-67-68'], strateji: 'Makbuz NZS serisiyle numaralanır; stopaj oranı kural tablosundan.',
+    ekran: 'Faturalar > Serbest meslek makbuzu', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['makbuz', 'serbest meslek', 'smm', 'stopaj', 'avukat'],
+  },
+  {
+    kod: 'banka.degerleme', ad: 'Dönem sonu döviz değerlemesi', alan: 'Kasa ve Banka', tur: 'temel',
+    amac: 'Dövizli kasa, banka, alacak ve borçları dönem sonunda TCMB kuruyla değerleyip kur farkını kaydetmek.',
+    kimKullanir: [M], neIcinKullanilir: ['Ay ve yıl sonu kur farkı', 'Geçici vergi dönemi değerlemesi'],
+    otomasyon: ['Döviz bakiyelerini bulur', 'TCMB kuruyla yeni TL karşılığını hesaplar', 'Kambiyo kârı (646) ve zararını (656) kaydeder'],
+    kurallar: ['Değerleme VUK 280\'e göre borsa rayici / TCMB döviz alış kuru (kur türü araştırma 15)', 'Fişi mali müşavir kaydeder'],
+    mevzuat: ['VUK-280', 'TCMB-KUR'], strateji: 'Döviz bakiyesi ve TL karşılığı fiş satırlarında birlikte durduğu için fark kuruşu kuruşuna hesaplanır.',
+    ekran: 'Kasa ve Banka > Dönem sonu değerleme', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['değerleme', 'kur farkı', 'kambiyo'],
+  },
+  {
     kod: 'banka.virman', ad: 'Virmanlar', alan: 'Kasa ve Banka', tur: 'temel',
     amac: 'Kendi hesaplar arası para transferini iki ucuyla doğru kaydetmek.',
     kimKullanir: [S, M], neIcinKullanilir: ['Bankadan kasaya para çekmek', 'Döviz hesabına transfer'],
     otomasyon: ['İki ucu eşleştirir', 'Dövizli virmanda TCMB kuru ve kur farkını hesaplar'],
     kurallar: ['Virman gelir veya gider değildir'],
     mevzuat: ['VUK-280', 'TCMB-KUR'], strateji: 'İki hareket tek fişte, ara hesap kullanmadan.',
-    ekran: 'Kasa ve Banka > Virmanlar', faz: 2, durum: 'demoda', anahtarKelimeler: ['virman', 'transfer'],
+    ekran: 'Kasa ve Banka > Virmanlar', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['virman', 'transfer'],
   },
   {
     kod: 'banka.kural', ad: 'Banka eşleştirme kuralları', alan: 'Kasa ve Banka', tur: 'fark',
@@ -245,7 +263,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     asistan: 'Fatura satırı ile stok kartını adından eşleştirir.',
     kurallar: ['Stok değerlemesi VUK değerleme hükümlerine göre'],
     mevzuat: ['VUK', 'THP'], strateji: 'Stok hareketi her zaman bir belgeye bağlı.',
-    ekran: 'Stok', faz: 2, durum: 'demoda', anahtarKelimeler: ['stok', 'ürün', 'envanter', 'depo'],
+    ekran: 'Stok', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['stok', 'ürün', 'envanter', 'depo'],
   },
 
   // ───────────── Raporlar ve Vergi ─────────────
@@ -265,7 +283,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Aylık satış, gider, tahsil edilecek, tahmini KDV kartları', '30 günlük nakit tahmini'],
     asistan: 'Vadeler ve geçmişe bakarak nakit tahmini ve yorum üretir.',
     kurallar: [], mevzuat: [], strateji: 'Ana Sayfada en çok sorulan dört sayı; ayrıntı raporlarda.',
-    ekran: 'Ana Sayfa ve Raporlar', faz: 3, durum: 'demoda', anahtarKelimeler: ['nakit', 'kazanç', 'satış', 'grafik'],
+    ekran: 'Ana Sayfa ve Raporlar', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['nakit', 'kazanç', 'satış', 'grafik'],
   },
   {
     kod: 'rapor.dijital-denetim', ad: 'Dijital denetim', alan: 'Raporlar', tur: 'fark',
@@ -275,7 +293,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     asistan: 'Bulduğu her sorunu sade dille açıklar ve çözüm önerir.',
     kurallar: ['Fatura 7 gün içinde', 'NACE koduna göre KDV oranı kontrolü'],
     mevzuat: ['VUK-231-5', 'VUK-353', 'KDVK-9', 'KDVK-28', 'NACE-KDV'], strateji: 'Kontroller kural tablosundan çalışır; her kontrolün mevzuat kaynağı gösterilir.',
-    ekran: 'Raporlar > Dijital denetim', faz: 3, durum: 'demoda', anahtarKelimeler: ['kontrol', 'hata', 'denetim', 'eksik'],
+    ekran: 'Raporlar > Dijital denetim', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['kontrol', 'hata', 'denetim', 'eksik'],
   },
   {
     kod: 'vergi.kdv', ad: 'KDV hesabı ve listeleri', alan: 'Vergi', tur: 'temel',
@@ -284,7 +302,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['391 ve 191 hesaplarından aylık KDV\'yi hesaplar', 'İndirim listesini çıkarır'],
     kurallar: ['İndirilecek KDV belge ve süre şartına bağlı'],
     mevzuat: ['KDVK', 'KDVK-29-34', 'KDVK-9', 'KDV-GUT'], strateji: 'Liste formatları GİB\'in beklediği alanlarla.',
-    ekran: 'Raporlar > Vergi', faz: 3, durum: 'demoda', anahtarKelimeler: ['kdv', 'beyanname', 'indirim listesi'],
+    ekran: 'Raporlar > Vergi', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['kdv', 'beyanname', 'indirim listesi'],
   },
   {
     kod: 'vergi.babs', ad: 'Ba-Bs ve fatura bilgileri', alan: 'Vergi', tur: 'temel',
@@ -293,7 +311,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Cari ve fatura bazında sınırı aşanları toplar'],
     kurallar: ['Bildirim sınırı ve kapsamı tebliğe göre'],
     mevzuat: ['VUK-GT-396'], strateji: 'Sınır kural tablosunda; e-belgeyle bildirimi kalkan işlemler ayrıca işaretlenir.',
-    ekran: 'Raporlar > Vergi > Ba-Bs özeti', faz: 3, durum: 'demoda', anahtarKelimeler: ['ba', 'bs', 'bildirim', 'mutabakat'],
+    ekran: 'Raporlar > Vergi > Ba-Bs özeti', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['ba', 'bs', 'bildirim', 'mutabakat'],
   },
   {
     kod: 'vergi.hesaplayici', ad: 'Vergi hesaplayıcıları', alan: 'Vergi', tur: 'fark',
@@ -302,7 +320,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Yılın tarifesini ve sınırlarını kural tablosundan alır'],
     kurallar: ['Tarife ve sınırlar ilgili yılın değeriyle'],
     mevzuat: ['GVK-103', 'GVK-41', 'GVK-40', 'KVK'], strateji: 'Hesaplayıcı defterle aynı kural motorunu kullanır.',
-    ekran: 'Raporlar > Hesaplayıcılar', faz: 3, durum: 'demoda', anahtarKelimeler: ['gelir vergisi', 'hesapla', 'binek', 'finansman'],
+    ekran: 'Raporlar > Hesaplayıcılar', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['gelir vergisi', 'hesapla', 'binek', 'finansman'],
   },
   {
     kod: 'vergi.edefter', ad: 'e-Defter ve Defter Beyan Sistemi', alan: 'Vergi', tur: 'temel',
@@ -311,7 +329,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Berat takvimini izler ve uyarır', 'Berat sonrası dönemi kilitlemeyi önerir', 'DBS\'ye işletme, çiftçi işletme, serbest meslek, amortisman, envanter ve damga vergisi defter kayıtlarını matrah, KDV, stopaj ve tevkifat satırlarıyla gönderir; onaysız gönderim yok', 'Fatura, perakende satış fişi, Z raporu ve günlük hasılatı DBS\'ye toplu aktarır', 'DBS alt kullanıcılarını ve mükellef bazlı yetkileri izler'],
     kurallar: ['Berat yükleme süreleri ve uzatmalar', 'Defter türü (işletme / bilanço) sınırlara göre'],
     mevzuat: ['E-DEFTER', 'DBS', 'DBS-532', 'VUK-177', 'VUK-SIRKULER'], strateji: 'Doğrudan veya mali müşavirin programı üzerinden; çift yükleme engellenir.',
-    ekran: 'Mali Müşavirim ve Müşavir Paneli > Dönem kontrol', faz: 4, durum: 'planli', anahtarKelimeler: ['e-defter', 'berat', 'dbs'],
+    ekran: 'Mali Müşavirim ve Müşavir Paneli > Dönem kontrol', faz: 4, durum: 'cekirdekte', anahtarKelimeler: ['e-defter', 'berat', 'dbs'],
   },
 
   // ───────────── e-Belgeler ─────────────
@@ -322,7 +340,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Her gece son 10 günün faturalarını çeker (GİB portalı e-Arşiv dahil)', 'Gönderimi tekrar dener, çift göndermez'],
     kurallar: ['UBL-TR formatı ve GİB doğrulama kuralları', 'e-Belge zorunluluk kapsamı', 'Kâğıt fatura modülü yok; her fatura e-Fatura veya e-Arşiv', 'UBL-TR şeması ve kod listeleri dışarıdan güncellenen tablo', 'Entegratör ISO 27001 ve TÜRKAK şartını taşımalı'],
     mevzuat: ['VUK-GT-509', 'VUK-MUK-242', 'UBL-TR', 'OZEL-ENTEGRATOR'], strateji: 'Tek entegratör adaptörü; birden fazla entegratörden çekim; her belge GİB şemasıyla doğrulanır.',
-    ekran: 'e-Belgeler', faz: 2, durum: 'demoda', anahtarKelimeler: ['e-fatura', 'e-arşiv', 'e-irsaliye', 'e-smm', 'e-müstahsil', 'kontör', 'entegratör'],
+    ekran: 'e-Belgeler', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['e-fatura', 'e-arşiv', 'e-irsaliye', 'e-smm', 'e-müstahsil', 'kontör', 'entegratör'],
   },
 
   // ───────────── Mali müşavir ─────────────
@@ -332,7 +350,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     kimKullanir: [S], neIcinKullanilir: ['Eksik belge isteğini görmek', 'Aktarım durumunu takip etmek', 'Müşavire mesaj atmak'],
     otomasyon: ['Eksik belge isteğini bildirime çevirir'],
     kurallar: [], mevzuat: ['KVKK'], strateji: 'İşletme ile müşavir aynı veriyi görür; e-posta ve telefon trafiği azalır.',
-    ekran: 'Mali Müşavirim', faz: 3, durum: 'demoda', anahtarKelimeler: ['muhasebeci', 'müşavir', 'mesaj', 'istek'],
+    ekran: 'Mali Müşavirim', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['muhasebeci', 'müşavir', 'mesaj', 'istek'],
   },
   {
     kod: 'musavir.panel', ad: 'Müşavir paneli ve mükellefler', alan: 'Mali Müşavir', tur: 'fark',
@@ -341,7 +359,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Excel\'den toplu mükellef ekler', 'TÜRMOB KPS ile bilgileri günceller', 'Hangi mükellefin hangi ayı eksik gösterir'],
     kurallar: ['Mükellef sayısı sınırsız', 'Çalışan yalnız atandığı mükellefi görür'],
     mevzuat: ['KVKK'], strateji: 'Ofis = çalışanlar + atamalar + şubeler; yetki rol bazlı.',
-    ekran: 'Müşavir Paneli > Mükellefler, Dönem kontrol, Ofis', faz: 3, durum: 'demoda', anahtarKelimeler: ['mükellef', 'ofis', 'panel'],
+    ekran: 'Müşavir Paneli > Mükellefler, Dönem kontrol, Ofis', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['mükellef', 'ofis', 'panel'],
   },
   {
     kod: 'musavir.aktarim', ad: 'Muhasebe programına aktarım', alan: 'Mali Müşavir', tur: 'fark',
@@ -350,7 +368,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Aynı günün faturalarını tek fişte birleştirebilir', 'Hesap planı çakışmasını önceden kontrol eder', 'Aktarılanı işaretler, tekrar aktarmaz'],
     kurallar: ['Hedef programın hesap planıyla uyum'],
     mevzuat: ['THP', 'DBS'], strateji: 'Her hedef program için ayrı adaptör; aktarım denetim izine yazılır.',
-    ekran: 'Müşavir Paneli > Aktarım', faz: 4, durum: 'demoda', anahtarKelimeler: ['aktar', 'luca', 'zirve', 'logo', 'mikro', 'eta'],
+    ekran: 'Müşavir Paneli > Aktarım', faz: 4, durum: 'cekirdekte', anahtarKelimeler: ['aktar', 'luca', 'zirve', 'logo', 'mikro', 'eta'],
   },
   {
     kod: 'musavir.ai-onay', ad: 'Yapay zekâ onay ayarları', alan: 'Mali Müşavir', tur: 'fark',
@@ -360,7 +378,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     asistan: 'Kendi güvenini ölçer; eşik altındaysa onaya bırakır.',
     kurallar: ['Varsayılan: otomatik onay kapalı', 'Her otomatik onay AI onay raporunda görünür', 'Demirbaş, yatırım ve özel kalemler otomatik onaylanmaz, kullanıcıya ayrılır', 'Kullanıcının geçmiş sınıflandırma kararlarından öğrenir, benzer belgeye uygular'],
     mevzuat: ['VUK'], strateji: 'Limit + güven skoru + anormallik kontrolü üçü birden sağlanmalı.',
-    ekran: 'Müşavir Paneli > AI onay ayarları', faz: 3, durum: 'demoda', anahtarKelimeler: ['otomatik onay', 'limit', 'eşik'],
+    ekran: 'Müşavir Paneli > AI onay ayarları', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['otomatik onay', 'limit', 'eşik'],
   },
 
   // ───────────── Asistan ─────────────
@@ -372,7 +390,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     asistan: 'Bu bilgi katmanını okuyarak programın ne yaptığını bilir; emin olmadığı mevzuatta kaynağını ve belirsizliği söyler.',
     kurallar: ['Kayıt kesinleştirmez, taslak hazırlar', 'Mevzuat cevabında kaynak gösterir', 'Kişisel veriyi gereksiz yere modele göndermez'],
     mevzuat: ['KVKK'], strateji: 'Bilgi katmanı + kullanıcının verisi + kural tabloları; cevap her zaman bir hizmete ve kaynağa bağlanır.',
-    ekran: 'Sağ panel (her ekranda)', faz: 3, durum: 'demoda', anahtarKelimeler: ['asistan', 'sohbet'],
+    ekran: 'Sağ panel (her ekranda)', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['asistan', 'sohbet'],
   },
   {
     kod: 'asistan.mevzuat-uyari', ad: 'Süre ve mevzuat uyarıları', alan: 'Asistan', tur: 'fark',
@@ -382,7 +400,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     asistan: 'Yeni düzenlemenin işletmeyi etkileyip etkilemediğini özetler; kural tablosuna geçmeden önce insan onayı ister.',
     kurallar: ['Yeni kural doğrulanmadan uygulanmaz'],
     mevzuat: ['VUK-231-5', 'E-DEFTER', 'VUK-GT-509', 'VERGI-TAKVIMI', 'VUK-SIRKULER'], strateji: 'İzleme otomatik, kural değişikliği onaylı.',
-    ekran: 'Bildirimler ve Ayarlar > Asistan', faz: 3, durum: 'demoda', anahtarKelimeler: ['uyarı', 'süre', 'bildirim', 'tebliğ', 'yeni kanun'],
+    ekran: 'Bildirimler ve Ayarlar > Asistan', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['uyarı', 'süre', 'bildirim', 'tebliğ', 'yeni kanun'],
   },
 
   // ───────────── Ayarlar ve güvenlik ─────────────
@@ -411,7 +429,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Saatlik yerel, gecelik bulut yedeği', 'Aylık geri yükleme testi', 'Saklama süresi dolmadan silmeyi engeller'],
     kurallar: ['Kişisel veri şifreli ve Türkiye\'de', 'Saklama: VUK 5 yıl, TTK ve SGK 10 yıl (rakip Mihsap planına göre 2-5 yıl arşivliyor, biz yasal süre kadar)', 'Aktarımda TLS 1.3, depolamada AES-256 ve alan bazlı şifreleme', 'OWASP ASVS seviye 2 ve bağımsız güvenlik testi', '7/24 erişim, yüksek erişilebilirlik'],
     mevzuat: ['KVKK', 'VUK-253', 'TTK', 'SGK-5510'], strateji: 'Yedek her gün doğrulanır; geri yükleme testi başarısızsa uyarı.',
-    ekran: 'Ayarlar > Güvenlik', faz: 2, durum: 'demoda', anahtarKelimeler: ['yedek', 'şifre', 'kvkk', 'güvenlik'],
+    ekran: 'Ayarlar > Güvenlik', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['yedek', 'şifre', 'kvkk', 'güvenlik'],
   },
   {
     kod: 'ayar.baglanti', ad: 'Bağlantılar ve uygulamalar', alan: 'Ayarlar ve Güvenlik', tur: 'fark',
@@ -420,7 +438,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Bağlantı koptuğunda veya entegratör / program şifresi hatalı olduğunda uyarır, şifre güncelleme ekranı açar', 'Masaüstü çevrimdışı çalışır, bağlanınca eşitler', 'Masaüstü Windows ve Mac için, mobil iOS, Android ve Huawei AppGallery için dağıtılır', 'Web uygulaması güncel tarayıcılarda çalışır'],
     kurallar: ['Belge numarası ve yevmiye sırası bulutta kesinleşir'],
     mevzuat: ['OZEL-ENTEGRATOR', 'KVKK'], strateji: 'Masaüstü ana ürün (yerel veritabanı), bulut eşitleme; mobil ve web ek kanal.',
-    ekran: 'Ayarlar > Bağlantılar, Uygulamalar', faz: 2, durum: 'demoda', anahtarKelimeler: ['api', 'mcp', 'banka bağla', 'mobil', 'cihaz'],
+    ekran: 'Ayarlar > Bağlantılar, Uygulamalar', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['api', 'mcp', 'banka bağla', 'mobil', 'cihaz'],
   },
   {
     kod: 'ayar.abonelik', ad: 'Abonelik ve kontör', alan: 'Ayarlar ve Güvenlik', tur: 'temel',
@@ -428,7 +446,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     kimKullanir: [S, M], neIcinKullanilir: ['Kontör almak', 'Plan değiştirmek'],
     otomasyon: ['Kontör azalınca uyarır'], kurallar: [], mevzuat: [],
     strateji: 'Fiyat modeli henüz belirlenmedi (en sona bırakıldı). Rakip modeli: plan başına evrak kotası, arşiv süresi, evrak başı aşım ücreti, yalnız yüklenen evraka göre ödeme, 3 gün ücretsiz deneme.',
-    ekran: 'Ayarlar > Abonelik', faz: 5, durum: 'demoda', anahtarKelimeler: ['abonelik', 'kontör', 'fiyat', 'plan'],
+    ekran: 'Ayarlar > Abonelik', faz: 5, durum: 'cekirdekte', anahtarKelimeler: ['abonelik', 'kontör', 'fiyat', 'plan'],
   },
 
   // ───────────── Rakiplerde olan temel modüller (Logo, Luca, Paraşüt) ─────────────
@@ -439,7 +457,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Belgeyi bir sonrakine tek tıkla dönüştürür', 'Faturası kesilmemiş irsaliye için 5. günde uyarır', 'Hasılat eşiğini geçen firmada e-İrsaliyeyi zorunlu tutar'],
     kurallar: ['İrsaliyeli teslimde fatura 7 gün içinde', 'e-İrsaliye eşiği ve başlangıcı kural tablosundan'],
     mevzuat: ['VUK-231-5', 'VUK-GT-509', 'UBL-TR'], strateji: 'Belgeler aynı satırları taşır, dönüşümde yeniden giriş yok (Logo\'daki döngü).',
-    ekran: 'Faturalar > Teklif, Sipariş, İrsaliye', faz: 2, durum: 'demoda', anahtarKelimeler: ['teklif', 'sipariş', 'irsaliye', 'sevk'],
+    ekran: 'Faturalar > Teklif, Sipariş, İrsaliye', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['teklif', 'sipariş', 'irsaliye', 'sevk'],
   },
   {
     kod: 'banka.cek-senet', ad: 'Çek ve senet', alan: 'Kasa ve Banka', tur: 'temel',
@@ -448,7 +466,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Vadesi yaklaşanı hatırlatır', 'Durum değişikliğinde (tahsil, ciro, karşılıksız) fişi üretir'],
     kurallar: ['Çek ve senet şekil şartları', 'Her durum değişikliği bir fişle defterde'],
     mevzuat: ['TTK-KIYMETLI-EVRAK', 'THP'], strateji: '101 / 103 / 121 / 321 hesapları; çekin yaşam döngüsü durum makinesi olarak.',
-    ekran: 'Kasa ve Banka > Çek ve senet', faz: 2, durum: 'demoda', anahtarKelimeler: ['çek', 'senet', 'bono', 'ciro', 'portföy'],
+    ekran: 'Kasa ve Banka > Çek ve senet', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['çek', 'senet', 'bono', 'ciro', 'portföy'],
   },
   {
     kod: 'banka.kredi-karti', ad: 'Kredi kartı ve POS', alan: 'Kasa ve Banka', tur: 'temel',
@@ -457,7 +475,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Ekstreyi okuyup harcamaları belgeyle eşler', 'POS komisyonunu ayırır'],
     kurallar: ['Komisyon ayrı gider satırı'],
     mevzuat: ['THP', 'KDVK-29-34'], strateji: 'Kart bir banka hesabı gibi; ödeme günü virmanla kapanır.',
-    ekran: 'Kasa ve Banka > Kredi kartı', faz: 2, durum: 'demoda', anahtarKelimeler: ['kredi kartı', 'pos', 'kart ekstresi'],
+    ekran: 'Kasa ve Banka > Kredi kartı', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['kredi kartı', 'pos', 'kart ekstresi'],
   },
   {
     kod: 'defter.sabit-kiymet', ad: 'Demirbaş ve amortisman', alan: 'Defter', tur: 'temel',
@@ -467,7 +485,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     asistan: 'Faturadaki kalemin demirbaş olup olmadığını fark eder.',
     kurallar: ['Doğrudan gider sınırı yıllık tutardan', 'Amortisman oranları ilgili listeden', 'Amortismana tabi varlık belgesi itfadan sonra 5 yıl saklanır'],
     mevzuat: ['VUK-313', 'VUK-GT-588', 'VUK-253'], strateji: 'Sabit kıymet kartı + amortisman planı; fiş yıl sonu veya dönem sonu.',
-    ekran: 'Raporlar > Muhasebe > Demirbaş ve amortisman', faz: 3, durum: 'planli', anahtarKelimeler: ['demirbaş', 'amortisman', 'sabit kıymet'],
+    ekran: 'Raporlar > Muhasebe > Demirbaş ve amortisman', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['demirbaş', 'amortisman', 'sabit kıymet'],
   },
   {
     kod: 'defter.enflasyon', ad: 'Enflasyon düzeltmesi', alan: 'Defter', tur: 'temel',
@@ -476,7 +494,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Yİ-ÜFE katsayılarını çeker', 'Parasal olmayan kalemleri düzeltir ve fişi önerir'],
     kurallar: ['Uygulanıp uygulanmayacağı ve dönemleri mevzuata göre (2026 uygulaması teyit edilecek)'],
     mevzuat: ['VUK-MUK-298'], strateji: 'Katsayılar referans veri tablosunda; düzeltme fişi ayrı ve geri alınabilir.',
-    ekran: 'Raporlar > Muhasebe > Enflasyon düzeltmesi', faz: 4, durum: 'planli', anahtarKelimeler: ['enflasyon', 'yi-üfe', 'düzeltme'],
+    ekran: 'Raporlar > Muhasebe > Enflasyon düzeltmesi', faz: 4, durum: 'cekirdekte', anahtarKelimeler: ['enflasyon', 'yi-üfe', 'düzeltme'],
   },
   {
     kod: 'vergi.muhtasar', ad: 'Stopaj ve muhtasar listesi', alan: 'Vergi', tur: 'temel',
@@ -485,7 +503,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Ödeme türüne göre stopaj oranını uygular', 'Muhtasar ve prim hizmet listesini çıkarır'],
     kurallar: ['Stopaj oranları yıllık kararlardan', 'Kesilen vergi 360 hesabında izlenir'],
     mevzuat: ['GVK-94', 'KVK-15', 'MUHSGK'], strateji: 'Stopaj oranı tablosu kural motorunda; liste beyanname alanlarıyla.',
-    ekran: 'Raporlar > Vergi > Muhtasar ve stopaj listesi', faz: 3, durum: 'planli', anahtarKelimeler: ['stopaj', 'muhtasar', 'kira stopajı'],
+    ekran: 'Raporlar > Vergi > Muhtasar ve stopaj listesi', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['stopaj', 'muhtasar', 'kira stopajı'],
   },
   {
     kod: 'vergi.takvim', ad: 'Vergi takvimi', alan: 'Vergi', tur: 'temel',
@@ -494,7 +512,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Takvimi GİB duyurularından günceller', 'Süre uzatmalarını kaydeder', 'Yaklaşan tarihi bildirir'],
     kurallar: ['Tarihler ve uzatmalar resmî duyuruya göre'],
     mevzuat: ['VERGI-TAKVIMI', 'VUK-SIRKULER', 'E-DEFTER'], strateji: 'Takvim referans veri tablosu; firma türüne göre süzülür.',
-    ekran: 'Raporlar > Vergi > Vergi takvimi; Bildirimler', faz: 3, durum: 'planli', anahtarKelimeler: ['takvim', 'son gün', 'beyan tarihi'],
+    ekran: 'Raporlar > Vergi > Vergi takvimi; Bildirimler', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['takvim', 'son gün', 'beyan tarihi'],
   },
   {
     kod: 'vergi.beyanname', ad: 'Beyanname hazırlığı ve gönderimi', alan: 'Vergi', tur: 'temel',
@@ -503,16 +521,16 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Beyanname alanlarını defterden doldurur', 'Tutarsızlığı göndermeden önce gösterir'],
     kurallar: ['Beyanname mali müşavir onayı olmadan gönderilmez'],
     mevzuat: ['KDVK', 'MUHSGK', 'VUK', 'GVK', 'KVK', 'DAMGA', 'OTV', 'GEKAP', 'DBS'], strateji: 'Önce dosya üretimi, doğrudan gönderim sonraki aşamada (Luca\'da tek tıkla gönderim var).',
-    ekran: 'Raporlar > Vergi > Beyanname hazırlığı', faz: 4, durum: 'planli', anahtarKelimeler: ['beyanname', 'e-beyanname', 'gönder'],
+    ekran: 'Raporlar > Vergi > Beyanname hazırlığı', faz: 4, durum: 'cekirdekte', anahtarKelimeler: ['beyanname', 'e-beyanname', 'gönder'],
   },
   {
     kod: 'genel.bordro', ad: 'Bordro', alan: 'Genel', tur: 'temel',
     amac: 'Personel maaş, SGK ve vergi kesintilerini hesaplamak.',
     kimKullanir: [M, S], neIcinKullanilir: ['Aylık maaş bordrosu', 'SGK bildirgesi'],
-    otomasyon: ['Asgari ücret, SGK tavan ve tabanını referans tablodan alır'],
-    kurallar: ['Kapsama alınıp alınmayacağı açık karar'],
-    mevzuat: ['SGK-5510', 'GVK-94', 'MUHSGK'], strateji: 'Kapsam kararı bekliyor (GEREKSINIMLER açık konular); şimdilik mali müşavirin programına bırakılır.',
-    ekran: 'Henüz yok', faz: 5, durum: 'planli', anahtarKelimeler: ['bordro', 'maaş', 'personel', 'sgk'],
+    otomasyon: ['Brütten nete ve netten brüte hesaplar', 'Asgari ücret gelir ve damga vergisi istisnasını uygular', 'Kümülatif vergi matrahını ay ay taşır', 'Tahakkuk fişini ve muhtasar stopaj kaydını kendisi yazar', 'Asgari ücret, SGK tavanı ve oranları kural tablosundan alır'],
+    kurallar: ['Brüt ücret asgari ücretin altında olamaz', 'SGK primi tavanla sınırlı', 'Hazine indirimi primlerin süresinde ödenmesi şartıyla', 'Bordroyu mali müşavir kesinleştirir'],
+    mevzuat: ['SGK-5510', 'GVK-94', 'GVK-103', 'MUHSGK', 'DAMGA'], strateji: 'Hesap motoru hazır (kural tablosundan); SGK bildirgesi ve teşvikler kapsam kararıyla genişletilecek (araştırma 13).',
+    ekran: 'Personel > Bordro', faz: 5, durum: 'cekirdekte', anahtarKelimeler: ['bordro', 'maaş', 'personel', 'sgk'],
   },
   {
     kod: 'genel.excel', ad: 'Excel içe ve dışa aktarım', alan: 'Genel', tur: 'temel',
@@ -521,7 +539,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Sütunları kendisi eşler', 'Hatalı satırları ayrı gösterir, içeri almaz'],
     kurallar: ['İçe alınan her kayıt normal doğrulamalardan geçer'],
     mevzuat: ['KVKK'], strateji: 'İçe aktarım taslak üretir, onaydan sonra kayda döner.',
-    ekran: 'Her listede Excel düğmesi; Ayarlar > Bağlantılar', faz: 2, durum: 'demoda', anahtarKelimeler: ['excel', 'içe aktar', 'dışa aktar', 'geçiş'],
+    ekran: 'Her listede Excel düğmesi; Ayarlar > Bağlantılar', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['excel', 'içe aktar', 'dışa aktar', 'geçiş'],
   },
   {
     kod: 'genel.kisayol', ad: 'Klavye kısayolları ve hızlı giriş', alan: 'Genel', tur: 'temel',
@@ -529,7 +547,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     kimKullanir: [C, O, M], neIcinKullanilir: ['F2 ile yeni fatura', 'Listede klavyeyle gezinmek'],
     otomasyon: ['VKN veya TCKN yazınca cari kartı doldurur'],
     kurallar: [], mevzuat: [], strateji: 'Rakiplerdeki tanıdık tuşlar korunur.',
-    ekran: 'Her ekranda', faz: 2, durum: 'demoda', anahtarKelimeler: ['kısayol', 'f2', 'klavye'],
+    ekran: 'Her ekranda', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['kısayol', 'f2', 'klavye'],
   },
   {
     kod: 'genel.bildirim', ad: 'Bildirimler', alan: 'Genel', tur: 'fark',
@@ -537,7 +555,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     kimKullanir: [S, M, O], neIcinKullanilir: ['Yeni gelen faturayı görmek', 'Sürenin dolduğunu öğrenmek'],
     otomasyon: ['Olayları türüne göre sınıflar', 'Önemliyi öne çıkarır'],
     kurallar: [], mevzuat: [], strateji: 'Başlıktaki zil; mükellef bildirimleri müşavir tarafına da düşer.',
-    ekran: 'Başlıktaki zil > Bildirimler', faz: 2, durum: 'demoda', anahtarKelimeler: ['bildirim', 'zil'],
+    ekran: 'Başlıktaki zil > Bildirimler', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['bildirim', 'zil'],
   },
 
   // ───────────── Mihsap sitesinin geri kalanından (Geliştiriciler, SSS, Entegrasyonlar, ana sayfa) ─────────────
@@ -548,7 +566,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Belge yükle (JPEG, PNG, PDF, XML, HTML) → matrah, KDV, tevkifat, tarih alanlarını JSON döndürür', 'Banka ekstresi PDF\'ini (Akbank, Garanti, Halkbank, İş Bankası, QNB, Vakıfbank, Ziraat Katılım ve diğerleri) hareket bazında veriye çevirir', 'Anahtarla kimlik doğrulama, istek kaydı, kullanım sınırı'],
     kurallar: ['API anahtarı kullanıcı başına, yetkisi sınırlı', 'API\'den gelen kayıt da onay kuyruğuna düşer', 'Kişisel veri KVKK kurallarına göre'],
     mevzuat: ['KVKK'], strateji: 'Programın kendi kullandığı servislerin aynısı dışarı açılır; örnek koleksiyon ve belge sayfası yayımlanır.',
-    ekran: 'Ayarlar > Bağlantılar > API', faz: 5, durum: 'demoda', anahtarKelimeler: ['api', 'geliştirici', 'entegrasyon', 'json'],
+    ekran: 'Ayarlar > Bağlantılar > API', faz: 5, durum: 'cekirdekte', anahtarKelimeler: ['api', 'geliştirici', 'entegrasyon', 'json'],
   },
   {
     kod: 'genel.deneme', ad: 'Ücretsiz deneme ve canlı demo', alan: 'Genel', tur: 'fark',
@@ -557,7 +575,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Deneme süresi bitmeden hatırlatır', 'Denemede girilen veri satın alınca korunur'],
     kurallar: ['Demoya yüklenen belge saklanmaz ve kişisel veri maskelenir'],
     mevzuat: ['KVKK'], strateji: 'Rakipte 3 gün deneme ve IP başına 30 günde 1 belge web demosu var; süre ve kota fiyatla birlikte belirlenecek.',
-    ekran: 'Web sitesi ve ilk kurulum', faz: 5, durum: 'planli', anahtarKelimeler: ['deneme', 'demo', 'ücretsiz'],
+    ekran: 'Web sitesi ve ilk kurulum', faz: 5, durum: 'cekirdekte', anahtarKelimeler: ['deneme', 'demo', 'ücretsiz'],
   },
   {
     kod: 'genel.destek', ad: 'Destek ve yardım merkezi', alan: 'Genel', tur: 'temel',
@@ -566,6 +584,6 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Asistan önce ürün yardımıyla cevap verir, çözemezse destek kaydı açar', 'Hata mesajına göre ilgili yardım sayfasını gösterir'],
     kurallar: ['Destek ekibi kullanıcı verisine yalnız izinle ve kayıtlı erişir'],
     mevzuat: ['KVKK'], strateji: 'Sık sorulan sorular bu katalogdan üretilir; her hizmetin "nasıl" cevabı hazır.',
-    ekran: 'Asistan ve Ayarlar > Destek', faz: 3, durum: 'demoda', anahtarKelimeler: ['destek', 'yardım', 'sss', 'iletişim'],
+    ekran: 'Asistan ve Ayarlar > Destek', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['destek', 'yardım', 'sss', 'iletişim'],
   },
 ];
