@@ -26,7 +26,7 @@ export const ANA_HESAPLAR: readonly AnaHesap[] = [
   A('126', 'Verilen Depozito ve Teminatlar'), A('128', 'Şüpheli Ticari Alacaklar'), A('129', 'Şüpheli Ticari Alacaklar Karşılığı (-)', 'alacak'),
   A('131', 'Ortaklardan Alacaklar'), A('135', 'Personelden Alacaklar'), A('136', 'Diğer Çeşitli Alacaklar'),
   A('150', 'İlk Madde ve Malzeme'), A('151', 'Yarı Mamuller'), A('152', 'Mamuller'), A('153', 'Ticari Mallar'),
-  A('157', 'Diğer Stoklar'), A('159', 'Verilen Sipariş Avansları'), A('180', 'Gelecek Aylara Ait Giderler'),
+  A('157', 'Diğer Stoklar'), A('159', 'Verilen Sipariş Avansları'), A('170', 'Yıllara Yaygın İnşaat ve Onarım Maliyetleri'), A('180', 'Gelecek Aylara Ait Giderler'),
   A('181', 'Gelir Tahakkukları'), A('190', 'Devreden KDV'), A('191', 'İndirilecek KDV'), A('192', 'Diğer KDV'),
   A('193', 'Peşin Ödenen Vergiler ve Fonlar'), A('195', 'İş Avansları'), A('196', 'Personel Avansları'),
   // 2 Duran varlıklar
@@ -45,7 +45,7 @@ export const ANA_HESAPLAR: readonly AnaHesap[] = [
   // 4 Uzun vadeli yabancı kaynaklar
   P('400', 'Banka Kredileri (uzun vadeli)'), P('420', 'Satıcılar (uzun vadeli)'), P('472', 'Kıdem Tazminatı Karşılığı'),
   // 5 Öz kaynaklar
-  P('500', 'Sermaye'), P('501', 'Ödenmemiş Sermaye (-)', 'borc'), P('520', 'Hisse Senedi İhraç Primleri'),
+  P('500', 'Sermaye'), P('501', 'Ödenmemiş Sermaye (-)', 'borc'), P('502', 'Sermaye Düzeltmesi Olumlu Farkları'), P('503', 'Sermaye Düzeltmesi Olumsuz Farkları (-)', 'borc'), P('520', 'Hisse Senedi İhraç Primleri'),
   P('522', 'MDV Yeniden Değerleme Artışları'), P('540', 'Yasal Yedekler'), P('549', 'Özel Fonlar'),
   P('570', 'Geçmiş Yıllar Kârları'), P('580', 'Geçmiş Yıllar Zararları (-)', 'borc'),
   P('590', 'Dönem Net Kârı'), P('591', 'Dönem Net Zararı (-)', 'borc'),
@@ -56,13 +56,13 @@ export const ANA_HESAPLAR: readonly AnaHesap[] = [
   G('622', 'Satılan Hizmet Maliyeti (-)', 'borc'), G('630', 'Araştırma ve Geliştirme Giderleri (-)', 'borc'),
   G('631', 'Pazarlama, Satış ve Dağıtım Giderleri (-)', 'borc'), G('632', 'Genel Yönetim Giderleri (-)', 'borc'),
   G('640', 'İştiraklerden Temettü Gelirleri', 'alacak'), G('642', 'Faiz Gelirleri', 'alacak'), G('643', 'Komisyon Gelirleri', 'alacak'),
-  G('646', 'Kambiyo Kârları', 'alacak'), G('649', 'Diğer Olağan Gelir ve Kârlar', 'alacak'),
-  G('653', 'Komisyon Giderleri (-)', 'borc'), G('654', 'Karşılık Giderleri (-)', 'borc'), G('656', 'Kambiyo Zararları (-)', 'borc'),
+  G('646', 'Kambiyo Kârları', 'alacak'), G('648', 'Enflasyon Düzeltmesi Kârları', 'alacak'), G('649', 'Diğer Olağan Gelir ve Kârlar', 'alacak'),
+  G('653', 'Komisyon Giderleri (-)', 'borc'), G('654', 'Karşılık Giderleri (-)', 'borc'), G('656', 'Kambiyo Zararları (-)', 'borc'), G('658', 'Enflasyon Düzeltmesi Zararları (-)', 'borc'),
   G('659', 'Diğer Olağan Gider ve Zararlar (-)', 'borc'), G('660', 'Kısa Vadeli Borçlanma Giderleri (-)', 'borc'),
   G('671', 'Önceki Dönem Gelir ve Kârları', 'alacak'), G('679', 'Diğer Olağandışı Gelir ve Kârlar', 'alacak'),
   G('681', 'Önceki Dönem Gider ve Zararları (-)', 'borc'), G('689', 'Diğer Olağandışı Gider ve Zararlar (-)', 'borc'),
   G('690', 'Dönem Kârı veya Zararı', 'alacak'), G('691', 'Dönem Kârı Vergi ve Diğer Yasal Yükümlülük Karşılıkları (-)', 'borc'),
-  G('692', 'Dönem Net Kârı veya Zararı', 'alacak'),
+  G('692', 'Dönem Net Kârı veya Zararı', 'alacak'), G('698', 'Enflasyon Düzeltme Hesabı', 'alacak'),
   // 7 Maliyet hesapları (7/A seçeneği)
   M('710', 'Direkt İlk Madde ve Malzeme Giderleri'), M('720', 'Direkt İşçilik Giderleri'), M('730', 'Genel Üretim Giderleri'),
   M('740', 'Hizmet Üretim Maliyeti'), M('750', 'Araştırma ve Geliştirme Giderleri'), M('760', 'Pazarlama, Satış ve Dağıtım Giderleri'),

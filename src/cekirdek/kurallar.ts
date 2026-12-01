@@ -204,6 +204,16 @@ export const BORDRO = new KuralTablosu<{
  * Enflasyon düzeltmesi uygulaması (VUK mük. 298). 7571 sayılı Kanunla 2025, 2026 ve 2027 hesap dönemlerinde
  * şartlar oluşsa da yapılmaz (istisnaları araştırma 6).
  */
+/** Yurt içi asgari kurumlar vergisi: indirim ve istisnalar düşülmeden önceki kurum kazancı üzerinden (7524 sayılı Kanun, KVK 32/C). */
+export const ASGARI_KURUMLAR_VERGISI = new KuralTablosu<{ oran: number }>('Asgari kurumlar vergisi', [
+  { baslangic: Y2025, deger: { oran: 10 }, kaynak: '7524 sayılı Kanun ile KVK 32/C (2025 hesap dönemi kazançlarından itibaren); istisnaları KV Genel Tebliği ile doğrulanacak', mevzuat: 'KVK-32-C', dogrulandi: false },
+]);
+
+/** Geçici vergi oranları: gerçek kişilerde tarifenin ilk dilimi (GVK 120), kurumlarda kurumlar vergisi oranı (KVK 32). */
+export const GECICI_VERGI = new KuralTablosu<{ gercekKisi: number; kurum: number }>('Geçici vergi oranları', [
+  { baslangic: '2023-01-01', deger: { gercekKisi: 15, kurum: 25 }, kaynak: 'GVK 120, KVK 32', mevzuat: 'GVK-120', dogrulandi: false },
+]);
+
 export const ENFLASYON_UYGULAMASI = new KuralTablosu<{ uygulanir: boolean }>('Enflasyon düzeltmesi uygulaması', [
   { baslangic: '2024-01-01', bitis: '2024-12-31', deger: { uygulanir: true }, kaynak: 'VUK mük. 298/A; 2024 geçici vergi dönemleri hariç (7491)', mevzuat: 'VUK-MUK-298', dogrulandi: false },
   { baslangic: Y2025, bitis: '2027-12-31', deger: { uygulanir: false }, kaynak: '7571 sayılı Kanun, VUK geçici 37 (RG 25.12.2025); Cumhurbaşkanı 3 döneme kadar uzatabilir', mevzuat: 'VUK-MUK-298', dogrulandi: false },
@@ -212,5 +222,6 @@ export const ENFLASYON_UYGULAMASI = new KuralTablosu<{ uygulanir: boolean }>('En
 export const KURAL_TABLOLARI = {
   KDV_INDIRIM_SURESI, KDV_ORANLARI, VUK_TUTARLARI, FATURA_SURESI, BILANCO_SINIRLARI, SAKLAMA_SURELERI, EBELGE_ESIKLERI, TEVKIFAT_ORANLARI, CEZALAR,
   STOPAJ_ORANLARI, GELIR_VERGISI_TARIFESI, KURUMLAR_VERGISI_ORANI, BINEK_OTO, BA_BS_SINIRI, VERGI_TAKVIMI_KURALLARI, AMORTISMAN, GECIKME_ZAMMI, BORDRO, ENFLASYON_UYGULAMASI,
+  ASGARI_KURUMLAR_VERGISI, GECICI_VERGI,
 } as const;
 export type KuralTablosuAdi = keyof typeof KURAL_TABLOLARI;

@@ -6,6 +6,8 @@ import type { Mevzuat } from './tipler.ts';
  * Rakamlar burada değil, src/cekirdek/kurallar.ts içindeki yürürlük tarihli tablolarda durur.
  */
 const liste: Mevzuat[] = [
+  { kimlik: 'KVK-32-C', ad: '5520 sayılı Kurumlar Vergisi Kanunu madde 32/C (7524 sayılı Kanunla eklendi)', kisa: 'KVK 32/C', belirledigi: 'Yurt içi asgari kurumlar vergisi', dogrulandi: false },
+  { kimlik: 'GVK-120', ad: 'GVK madde 120', kisa: 'GVK 120', belirledigi: 'Geçici vergi dönemleri, oranı ve mahsubu', dogrulandi: false },
   { kimlik: 'AATUHK-51', ad: '6183 sayılı Amme Alacaklarının Tahsil Usulü Hakkında Kanun madde 51', kisa: '6183 m. 51', belirledigi: 'Vadesinde ödenmeyen vergiye gecikme zammı', dogrulandi: false },
   { kimlik: 'GVK-67-68', ad: 'GVK madde 67-68', kisa: 'GVK 67-68', belirledigi: 'Serbest meslek kazancının tahsil esasıyla tespiti ve indirilecek giderler', dogrulandi: false },
   { kimlik: 'TTK-64', ad: 'TTK madde 64-88', kisa: 'TTK 64', belirledigi: 'Ticari defterler, envanter ve finansal tabloların düzenlenmesi', dogrulandi: false },

@@ -1103,6 +1103,8 @@ Hiçbiri henüz resmî metinle doğrulanmadı.
 
 | Kısa | Düzenleme | Programda belirlediği |
 | --- | --- | --- |
+| KVK 32/C | 5520 sayılı Kurumlar Vergisi Kanunu madde 32/C (7524 sayılı Kanunla eklendi) | Yurt içi asgari kurumlar vergisi |
+| GVK 120 | GVK madde 120 | Geçici vergi dönemleri, oranı ve mahsubu |
 | 6183 m. 51 | 6183 sayılı Amme Alacaklarının Tahsil Usulü Hakkında Kanun madde 51 | Vadesinde ödenmeyen vergiye gecikme zammı |
 | GVK 67-68 | GVK madde 67-68 | Serbest meslek kazancının tahsil esasıyla tespiti ve indirilecek giderler |
 | TTK 64 | TTK madde 64-88 | Ticari defterler, envanter ve finansal tabloların düzenlenmesi |
