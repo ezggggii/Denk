@@ -92,4 +92,5 @@ npm run katalog   # docs/HIZMETLER.md ve docs/SORULACAKLAR.md
 
 - Dil: TypeScript, her katmanda
 - Masaüstü: Tauri (sonraki adım)
+- Yapay zekâ: resmî Anthropic SDK'sı (`@anthropic-ai/sdk`, tek çalışma bağımlılığı), `src/asistan/anthropic.ts`. Anahtar ortamdan okunur, koda yazılmaz.
 - Veritabanı: bilgisayarda SQLite (Node'un yerleşik `node:sqlite` modülü, ek bağımlılık yok), bulutta PostgreSQL; ikisi de `Depo` ve `KartDepo` arayüzlerini uygular

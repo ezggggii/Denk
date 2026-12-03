@@ -21,7 +21,7 @@ import { stopajKayitlari } from '../vergi/muhtasar.ts';
  *     gönderilir. Bunun için işletme sahibinin yurt dışına aktarım onayı gerekir (KVKK 9; araştırma 10).
  *
  * Asistan hiçbir zaman kayıt kesinleştirmez: cevap düz metin ve isteğe bağlı taslaktır. Her soru günlüğe maskeli yazılır.
- * Model sağlayıcısı arayüzle soyutlanır; Anthropic bağlayıcısı resmî SDK ile ayrı pakette yazılacak (bağımlılık onayı bekliyor).
+ * Model sağlayıcısı arayüzle soyutlanır; Anthropic bağlayıcısı resmî SDK ile src/asistan/anthropic.ts içinde.
  */
 export interface YapayZekaMesaji { rol: 'kullanici' | 'asistan'; metin: string }
 export interface YapayZekaIstemcisi {

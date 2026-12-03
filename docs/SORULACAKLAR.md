@@ -4,18 +4,14 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 
 ## Onayınızı bekleyenler
 
-- **Gece yapılan işler claude/project-thread-sfshcf dalında (PR #2). main dalına birleştireyim mi? PR #1 (TCMB kur doğrulaması) da açık.** Şimdiki varsayım: Birleştirmedim; main değişmedi.
-- **Asistanın yapay zekâ bağlantısı için resmî Anthropic SDK'sı (@anthropic-ai/sdk) projeye bağımlılık olarak eklensin mi? Model claude-opus-5-5 varsayıldı.** Şimdiki varsayım: Bağımlılık eklenmedi; asistan arayüzle soyutlandı, yerel cevaplar internetsiz çalışıyor.
-- **Gece eklenen kararlar (fatura, banka, stok, vergi, bordro) mizan-demo GEREKSINIMLER.md dosyasına işlensin ve demo ekranları buna göre güncellensin mi?** Şimdiki varsayım: Kararlar nizam reposunda kod, test ve bilgi katmanında; demo reposuna dokunulmadı.
 
 ## Sizin kararınız
 
-- **Kişisel veriler maskelenerek yurt dışındaki yapay zekâya gönderilebilir mi; aydınlatma metni ve açık rıza metnini kim hazırlayacak?** Şimdiki varsayım: İşletme sahibinin açık onayı olmadan hiçbir şey gönderilmiyor; TCKN, IBAN, e-posta, telefon maskeleniyor.
+- **Yurt dışındaki yapay zekâya veri aktarımının yasal dayanağı: 2024 KVKK 9 değişikliğinden sonra sürekli aktarımda açık rıza yetmiyor; standart sözleşme (5 iş günü içinde Kurum'a bildirim), aydınlatma metni ve kullanıcılarla veri işleme sözleşmesi KVKK avukatıyla hazırlanacak.** Şimdiki varsayım: Satışa kadar gönderim kapalı; işletme sahibinin onayı ve maskeleme (TCKN, IBAN, e-posta, telefon) kilit olarak duruyor ama tek başına yasal dayanak sayılmıyor.
 - **Hangi özel entegratörle çalışılacak (e-Fatura, e-Arşiv, e-İrsaliye, e-SMM, e-Defter)? Sözleşme ve test hesabı gerekiyor.** Şimdiki varsayım: Entegratör arayüzü ve test entegratörü yazıldı; gerçek bağlayıcı seçimden sonra.
 - **Z raporu ve ÖKC (yeni nesil yazar kasa) bağlantısı için hangi markalarla başlansın?** Şimdiki varsayım: Z raporu belge kuyruğundan elle/okuyucuyla giriliyor.
 - **WhatsApp Business ve belge e-posta adresi (belge.nizam.app) için hesap ve alan adı açılsın mı?** Şimdiki varsayım: Kanal etiketleri kuyrukta var; gerçek WhatsApp/e-posta bağlantısı yapılmadı (tek "demoda" kalan hizmet).
 - **Bulut (PostgreSQL) eşitleme ve barındırma: hangi sağlayıcı ve bölge (KVKK için Türkiye içi mi)?** Şimdiki varsayım: Her şey yerel SQLite dosyasında; müşavir paneli mükellef dosyalarını ayrı ayrı açıyor. Bulut katmanı yazılmadı.
-- **Masaüstü arayüze (Tauri) şimdi mi başlanmalı? Rust ve Tauri araç zinciri gerekiyor.** Şimdiki varsayım: Altyapı ve iş kuralları tamamlandı, testli; ekranlar demo (mizan-demo) üzerinde.
 - **Bordro programda kalsın mı (SGK bildirgesi, teşvikler, e-Bildirge dahil genişletilsin mi)?** Şimdiki varsayım: Hesap motoru, tahakkuk fişi ve muhtasar kaydı yazıldı; SGK bildirge dosyası ve teşvikler yok.
 - **Deneme süresi kaç gün, belge kotası ne olsun? Paket fiyatları (en sona bırakıldı).** Şimdiki varsayım: Abonelik iskeleti fiyatsız; süre parametre; süre bitince veri silinmiyor, yalnız yeni kayıt kapanıyor.
 - **Geliştirici API'si yalnız bilgisayarın içinde (127.0.0.1) açık. İnternete açılsın mı?** Şimdiki varsayım: Dışarı açılmadı.
@@ -25,7 +21,6 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 ## Erişim ve hesap gerekenler
 
 - **e-Defter için mali mühür (ya da e-imza) ve GİB e-Defter test ortamı erişimi nasıl sağlanacak?** Şimdiki varsayım: Mühür ve berat yükleme arayüzle soyutlandı; XBRL GL üretimi ve ön kontroller hazır.
-- **TCMB kur bülteni bulut ortamından açılmıyor (403). Bağlantıyı kendi bilgisayarınızda "npm run kur" ile dener misiniz?** Şimdiki varsayım: Kur okuyucu ve doğrulama testli; gerçek bülten indirilemedi.
 
 ## SMMM incelemesine gidecekler (süreci bekletmez)
 
@@ -107,3 +102,4 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 26. e-Defter berat süreleri: kurumlar için geçici vergi dönemli yükleme seçeneği ve Aralık beratı istisnası; e-Defter paket şeması (XBRL GL) doğrulayıcısı
 27. Enflasyon düzeltmesinde 7571 ertelemesinin geçici vergi dönemlerini de kapsadığı ve uzatma yetkisi; düzeltmeye tabi kalem listesi (VUK GT 555)
 28. Stokta irsaliyeli satışta stok çıkışının irsaliye tarihinde mi fatura tarihinde mi yapılacağı (envanter ve maliyet etkisi)
+29. e-Defter hazırlayan yazılımlar için GİB uyumluluk/onay şartı var mı; varsa başvuru ve test adımları (e-Defter Uygulama Kılavuzu)

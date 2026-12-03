@@ -40,5 +40,6 @@ export const ARASTIRMA_KUYRUGU: readonly ArastirmaMaddesi[] = [
   { no: 26, konu: 'e-Defter berat süreleri: kurumlar için geçici vergi dönemli yükleme seçeneği ve Aralık beratı istisnası; e-Defter paket şeması (XBRL GL) doğrulayıcısı', durum: 'acik', hizmetler: ['vergi.edefter'] },
   { no: 27, konu: 'Enflasyon düzeltmesinde 7571 ertelemesinin geçici vergi dönemlerini de kapsadığı ve uzatma yetkisi; düzeltmeye tabi kalem listesi (VUK GT 555)', durum: 'acik', hizmetler: ['defter.enflasyon'] },
   { no: 28, konu: 'Stokta irsaliyeli satışta stok çıkışının irsaliye tarihinde mi fatura tarihinde mi yapılacağı (envanter ve maliyet etkisi)', durum: 'acik', hizmetler: ['satis.siparis-irsaliye', 'stok.kart'] },
+  { no: 29, konu: 'e-Defter hazırlayan yazılımlar için GİB uyumluluk/onay şartı var mı; varsa başvuru ve test adımları (e-Defter Uygulama Kılavuzu)', durum: 'acik', hizmetler: ['vergi.edefter'] },
 
 ];
