@@ -4,6 +4,7 @@ import { EBELGE_ESIKLERI, FATURA_SURESI, KDV_INDIRIM_SURESI, TEVKIFAT_ORANLARI, 
 import { oranla, tlYaz, type Kurus } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { cariOku, type Cari } from '../kartlar/cari.ts';
+import { miktarOku, stokHareketiKontrol, stokHareketiOku, stokHareketiYaz, stokOku } from '../stok/stok.ts';
 
 /**
  * Satış ve alış faturası (hizmetler: fatura.satis, fatura.alis, fatura.tevkifat, fatura.dovizli).
@@ -88,9 +89,55 @@ export interface Fatura {
   yevmiyeNo: number;
   kaydeden: string;
   not?: string;
+  /** Faturanın yazdığı stok hareketlerinin numaraları (iptalde tersine çevrilir) */
+  stokHareketleri?: number[];
 }
 
 export interface FaturaSonucu { fatura: Fatura; fis: Fis; uyarilar: string[] }
+
+// ───────────────────────── Stok bağlantısı ─────────────────────────
+
+interface StokPlani { stokKodu: string; miktar: bigint; tutar: Kurus }
+
+/**
+ * Stoklu kalemleri stok bazında toplar ve kontrol eder (işlem dışında, hiçbir şey yazmadan):
+ * kart var ve aktif, fatura birimi stok birimiyle aynı, satışta elde yeterli mal var.
+ * Alışta giriş maliyeti kalemin TL matrahıdır (iskonto düşülmüş, KDV hariç).
+ */
+function stokPlani(depo: TamDepo, kalemler: readonly HesaplanmisKalem[], tur: FaturaTuru, tarih: string, belge: string): StokPlani[] {
+  const m = new Map<string, StokPlani>();
+  for (const k of kalemler) {
+    if (!k.stokKodu) continue;
+    const kart = stokOku(depo, k.stokKodu);
+    if (!kart) throw new DefterHatasi('BULUNAMADI', `Stok yok: ${k.stokKodu}`);
+    if (kart.birim !== k.birim) throw new DefterHatasi('BIRIM', `${kart.ad} stokta ${kart.birim} biriminde; faturada ${k.birim} kullanılamaz`);
+    if (tur === 'alis' && k.hesap?.slice(0, 3) !== kart.stokHesabi.slice(0, 3)) throw new DefterHatasi('HESAP', `${kart.ad} stoklu kalemdir; ${kart.stokHesabi} hesabına alınmalı`);
+    if (tur === 'satis' && !['600', '601', '602'].includes(k.hesap!.slice(0, 3))) throw new DefterHatasi('HESAP', `${kart.ad} satışı 60x gelir hesabına yazılmalı`);
+    const p = m.get(kart.kod) ?? { stokKodu: kart.kod, miktar: 0n, tutar: 0n };
+    p.miktar += miktarOku(k.miktar); p.tutar += k.matrahTL;
+    m.set(kart.kod, p);
+  }
+  const plan = [...m.values()];
+  for (const p of plan) stokHareketiKontrol(depo, { stokKodu: p.stokKodu, tarih, tur: tur === 'satis' ? 'cikis' : 'giris', miktar: p.miktar, belge, ...(tur === 'alis' ? { tutar: p.tutar } : {}) });
+  return plan;
+}
+
+/** Planı işlem içinde yazar; sürekli envanterde satış maliyeti fişi stok modülünce yazılır. */
+function stokYaz(depo: TamDepo, defter: Defter, plan: StokPlani[], tur: FaturaTuru, tarih: string, belge: string, kim: Kullanici, uyarilar: string[]): number[] {
+  return plan.map(p => {
+    const r = stokHareketiYaz(depo, {
+      stokKodu: p.stokKodu, tarih, tur: tur === 'satis' ? 'cikis' : 'giris', miktar: p.miktar, belge,
+      aciklama: tur === 'satis' ? `Satış ${belge}` : `Alış ${belge}`, ...(tur === 'alis' ? { tutar: p.tutar } : {}),
+    }, kim, defter);
+    if (r.uyari) uyarilar.push(r.uyari);
+    return r.hareket.no;
+  });
+}
+
+/** Alışta stoklu kalemin hesabı verilmemişse stok kartındaki hesap kullanılır. */
+function stokHesaplariniDoldur(depo: TamDepo, g: FaturaGirdisi): FaturaGirdisi {
+  return { ...g, kalemler: g.kalemler.map(k => (k.stokKodu && !k.hesap ? { ...k, hesap: stokOku(depo, k.stokKodu)?.stokHesabi ?? k.hesap } : k)) };
+}
 
 const KART = 'fatura', IPTAL = 'fatura-iptal', AYAR = 'fatura-ayar';
 const YAZABILIR = new Set(['sahip', 'calisan', 'mali-musavir', 'sistem']);
@@ -192,26 +239,28 @@ const kdvHesabi = (ana: '191' | '391', oran: bigint) => `${ana}.${oran.toString(
 function satisFisSatirlari(f: Fatura, cari: Cari): FisSatiri[] {
   const d = (tutar: Kurus, tl: Kurus): Partial<FisSatiri> => (f.kur && tutar > 0n && tl > 0n ? { doviz: { birim: f.paraBirimi, tutar, kur: f.kur.kur, ...(f.kur.kaynak ? { kaynak: f.kur.kaynak } : {}) } } : {});
   const satirlar: FisSatiri[] = [{ hesap: cari.alacakHesabi!, borc: f.toplam.odenecekTL, alacak: 0n, aciklama: f.no, ...d(f.toplam.odenecek, f.toplam.odenecekTL) }];
-  const gelir = new Map<string, Kurus>(), kdv = new Map<bigint, Kurus>();
+  const gelir = new Map<string, Kurus>(), kdv = new Map<bigint, Kurus>(), mat = new Map<bigint, Kurus>();
   for (const k of f.kalemler) {
     gelir.set(k.hesap!, (gelir.get(k.hesap!) ?? 0n) + k.matrahTL);
     kdv.set(k.kdvOrani, (kdv.get(k.kdvOrani) ?? 0n) + k.kdvTL - k.tevkifatTL);
+    mat.set(k.kdvOrani, (mat.get(k.kdvOrani) ?? 0n) + k.matrahTL);
   }
   for (const [h, t] of gelir) satirlar.push({ hesap: h, borc: 0n, alacak: t, aciklama: f.no });
-  for (const [o, t] of kdv) if (t > 0n) satirlar.push({ hesap: kdvHesabi('391', o), borc: 0n, alacak: t, aciklama: `%${o} KDV` });
+  for (const [o, t] of kdv) if (t > 0n) satirlar.push({ hesap: kdvHesabi('391', o), borc: 0n, alacak: t, aciklama: `%${o} KDV`, kdvMatrahi: mat.get(o)! });
   return satirlar;
 }
 
 /** Alış: gider/stok (B) + 191 (B) / 320 (A). Tevkifatta tevkif edilen KDV 360'a (A), 320 o kadar az. */
 function alisFisSatirlari(f: Fatura, cari: Cari): FisSatiri[] {
-  const gider = new Map<string, Kurus>(), kdv = new Map<bigint, Kurus>();
+  const gider = new Map<string, Kurus>(), kdv = new Map<bigint, Kurus>(), mat = new Map<bigint, Kurus>();
   for (const k of f.kalemler) {
     gider.set(k.hesap!, (gider.get(k.hesap!) ?? 0n) + k.matrahTL);
     kdv.set(k.kdvOrani, (kdv.get(k.kdvOrani) ?? 0n) + k.kdvTL);
+    mat.set(k.kdvOrani, (mat.get(k.kdvOrani) ?? 0n) + k.matrahTL);
   }
   const satirlar: FisSatiri[] = [];
   for (const [h, t] of gider) satirlar.push({ hesap: h, borc: t, alacak: 0n, aciklama: f.no });
-  for (const [o, t] of kdv) if (t > 0n) satirlar.push({ hesap: kdvHesabi('191', o), borc: t, alacak: 0n, aciklama: `%${o} KDV` });
+  for (const [o, t] of kdv) if (t > 0n) satirlar.push({ hesap: kdvHesabi('191', o), borc: t, alacak: 0n, aciklama: `%${o} KDV`, kdvMatrahi: mat.get(o)! });
   satirlar.push({
     hesap: cari.borcHesabi!, borc: 0n, alacak: f.toplam.odenecekTL, aciklama: f.no,
     ...(f.kur ? { doviz: { birim: f.paraBirimi, tutar: f.toplam.odenecek, kur: f.kur.kur, ...(f.kur.kaynak ? { kaynak: f.kur.kaynak } : {}) } } : {}),
@@ -265,6 +314,7 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
   uyarilar.push(...h.uyarilar);
   const toplam = toplamlar(h.kalemler);
   if (toplam.odenecekTL <= 0n) throw new DefterHatasi('TUTAR', 'Fatura toplamı pozitif olmalı');
+  const plan = stokPlani(depo, h.kalemler, 'satis', g.tarih, 'kontrol');
 
   return depo.islemde(() => {
     const sira = depo.seriSonraki(`fatura-${seri}-${yil}`);
@@ -276,7 +326,8 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
       paraBirimi: g.paraBirimi ?? 'TRY', ...(g.kur ? { kur: g.kur } : {}), kalemler: h.kalemler, toplam, kaydeden: kim.id, ...(g.not ? { not: g.not } : {}),
     };
     const fis = defter.kaydet({ tarih: g.tarih, aciklama: `Satış faturası ${no} · ${cari.unvan}`, kaynakBelge: no, satirlar: satisFisSatirlari({ ...taslak, yevmiyeNo: 0 }, cari) }, kim);
-    const fatura: Fatura = { ...taslak, yevmiyeNo: fis.yevmiyeNo };
+    const sh = stokYaz(depo, defter, plan, 'satis', g.tarih, no, kim, uyarilar);
+    const fatura: Fatura = { ...taslak, yevmiyeNo: fis.yevmiyeNo, ...(sh.length ? { stokHareketleri: sh } : {}) };
     depo.kartYaz(KART, no, fatura);
     return { fatura, fis, uyarilar };
   });
@@ -300,9 +351,10 @@ export function alisFaturasiKaydet(depo: TamDepo, defter: Defter, g: AlisFaturas
     throw new DefterHatasi('KDV_SURESI', `${g.tarih} tarihli faturanın KDV indirim hakkı ${sonYil} sonunda bitti; KDV'nin gider olarak kaydı için mali müşavirinize danışın`);
   }
 
-  const h = kalemleriHesapla(g, 'alis');
+  const h = kalemleriHesapla(stokHesaplariniDoldur(depo, g), 'alis');
   uyarilar.push(...h.uyarilar);
   const toplam = toplamlar(h.kalemler);
+  const plan = stokPlani(depo, h.kalemler, 'alis', g.tarih, no);
 
   return depo.islemde(() => {
     const taslak: Omit<Fatura, 'yevmiyeNo'> = {
@@ -311,7 +363,8 @@ export function alisFaturasiKaydet(depo: TamDepo, defter: Defter, g: AlisFaturas
       paraBirimi: g.paraBirimi ?? 'TRY', ...(g.kur ? { kur: g.kur } : {}), kalemler: h.kalemler, toplam, kaydeden: kim.id, ...(g.not ? { not: g.not } : {}),
     };
     const fis = defter.kaydet({ tarih: g.tarih, aciklama: `Alış faturası ${no} · ${cari.unvan}`, kaynakBelge: no, satirlar: alisFisSatirlari({ ...taslak, yevmiyeNo: 0 }, cari) }, kim);
-    const fatura: Fatura = { ...taslak, yevmiyeNo: fis.yevmiyeNo };
+    const sh = stokYaz(depo, defter, plan, 'alis', g.tarih, no, kim, uyarilar);
+    const fatura: Fatura = { ...taslak, yevmiyeNo: fis.yevmiyeNo, ...(sh.length ? { stokHareketleri: sh } : {}) };
     depo.kartYaz(KART, anahtar, fatura);
     return { fatura, fis, uyarilar };
   });
@@ -329,8 +382,15 @@ export function faturaIptalEt(depo: TamDepo, defter: Defter, anahtar: string, ta
   const f = faturaOku(depo, anahtar);
   if (!f) throw new DefterHatasi('BULUNAMADI', `Fatura yok: ${anahtar}`);
   if (faturaIptali(depo, anahtar)) throw new DefterHatasi('ZATEN_IPTAL', `${f.no} zaten iptal edildi`);
+  // Stok hareketleri aynı maliyetle tersine çevrilir; alış iptalinde mal elde değilse iptal reddedilir.
+  const stokTersi = (f.stokHareketleri ?? []).map(n => stokHareketiOku(depo, n)!);
+  for (const sh of stokTersi) if (sh.tur === 'giris') stokHareketiKontrol(depo, { stokKodu: sh.stokKodu, tarih, tur: 'cikis', miktar: sh.miktar, tutar: sh.tutar, belge: f.no });
   return depo.islemde(() => {
     const ters = defter.tersKayit(f.yevmiyeNo, tarih, `Fatura iptali ${f.no}: ${gerekce}`, kim);
+    for (const sh of stokTersi) {
+      stokHareketiYaz(depo, { stokKodu: sh.stokKodu, tarih, tur: sh.tur === 'giris' ? 'cikis' : 'giris', miktar: sh.miktar, tutar: sh.tutar, belge: `İptal ${f.no}`, aciklama: gerekce }, kim);
+      if (sh.yevmiyeNo) defter.tersKayit(sh.yevmiyeNo, tarih, `Fatura iptali ${f.no}: satılan mal maliyeti`, kim);
+    }
     const kayit = { no: f.no, tarih, gerekce, yevmiyeNo: ters.yevmiyeNo };
     depo.kartYaz(IPTAL, anahtar, kayit);
     return kayit;

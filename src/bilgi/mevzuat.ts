@@ -6,6 +6,19 @@ import type { Mevzuat } from './tipler.ts';
  * Rakamlar burada değil, src/cekirdek/kurallar.ts içindeki yürürlük tarihli tablolarda durur.
  */
 const liste: Mevzuat[] = [
+  { kimlik: 'KVK-32-C', ad: '5520 sayılı Kurumlar Vergisi Kanunu madde 32/C (7524 sayılı Kanunla eklendi)', kisa: 'KVK 32/C', belirledigi: 'Yurt içi asgari kurumlar vergisi', dogrulandi: false },
+  { kimlik: 'GVK-120', ad: 'GVK madde 120', kisa: 'GVK 120', belirledigi: 'Geçici vergi dönemleri, oranı ve mahsubu', dogrulandi: false },
+  { kimlik: 'AATUHK-51', ad: '6183 sayılı Amme Alacaklarının Tahsil Usulü Hakkında Kanun madde 51', kisa: '6183 m. 51', belirledigi: 'Vadesinde ödenmeyen vergiye gecikme zammı', dogrulandi: false },
+  { kimlik: 'GVK-67-68', ad: 'GVK madde 67-68', kisa: 'GVK 67-68', belirledigi: 'Serbest meslek kazancının tahsil esasıyla tespiti ve indirilecek giderler', dogrulandi: false },
+  { kimlik: 'TTK-64', ad: 'TTK madde 64-88', kisa: 'TTK 64', belirledigi: 'Ticari defterler, envanter ve finansal tabloların düzenlenmesi', dogrulandi: false },
+  { kimlik: 'VUK-274-275', ad: 'VUK madde 274-275', kisa: 'VUK 274', belirledigi: 'Emtianın maliyet bedeliyle değerlenmesi ve maliyet yöntemleri', dogrulandi: false },
+  { kimlik: 'VUK-186', ad: 'VUK madde 185-188', kisa: 'VUK 186', belirledigi: 'Envanter çıkarma ve sayım', dogrulandi: false },
+  { kimlik: 'ILK-IS-ODEME', ad: '6493 sayılı Ödeme ve Menkul Kıymet Mutabakat Sistemleri Kanunu ve 5464 sayılı Banka Kartları ve Kredi Kartları Kanunu', kisa: '5464 / 6493', belirledigi: 'POS, kredi kartı ve ödeme hizmetleri', dogrulandi: false },
+  { kimlik: 'CEK-KANUNU', ad: '5941 sayılı Çek Kanunu', kisa: '5941', belirledigi: 'Çekin karşılıksız çıkması, ibraz süreleri ve karekodlu çek', dogrulandi: false },
+  { kimlik: 'E-SMM', ad: 'e-Serbest Meslek Makbuzu (VUK GT 509)', kisa: 'e-SMM', belirledigi: 'Serbest meslek makbuzunun elektronik düzenlenmesi', dogrulandi: false },
+  { kimlik: 'E-IRSALIYE', ad: 'e-İrsaliye (VUK GT 509)', kisa: 'e-İrsaliye', belirledigi: 'Sevk irsaliyesinin elektronik düzenlenmesi', dogrulandi: false },
+  { kimlik: 'TTK-ARSIV', ad: 'TTK madde 82', kisa: 'TTK 82', belirledigi: 'Ticari defter ve belgelerin 10 yıl saklanması', dogrulandi: false },
+  { kimlik: 'VUK-MUK-257', ad: 'VUK mükerrer madde 257', kisa: 'VUK mük. 257', belirledigi: 'Bilgi işlem ve elektronik kayıt düzeni; vergi incelemesinde verinin sunulması', dogrulandi: false },
   // Vergi Usul Kanunu (213)
   { kimlik: 'VUK', ad: '213 sayılı Vergi Usul Kanunu', kisa: 'VUK', belirledigi: 'Defter tutma, belge düzeni, değerleme, saklama ve cezalar', dogrulandi: false },
   { kimlik: 'VUK-177', ad: 'VUK madde 177', kisa: 'VUK 177', belirledigi: 'Bilanço esasına tabi olma sınırları (işletme defteri mi bilanço mu)', dogrulandi: false },

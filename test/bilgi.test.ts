@@ -62,3 +62,15 @@ test('bilgi: docs/HIZMETLER.md katalogla güncel (npm run katalog)', () => {
   const dosya = readFileSync(new URL('../docs/HIZMETLER.md', import.meta.url), 'utf8');
   assert.equal(dosya, katalogMarkdown());
 });
+
+test('bilgi: sorulacaklar listesi hizmetlere bağlı, kimlikler tekil, docs/SORULACAKLAR.md güncel', async () => {
+  const { SORULAR, sorularMarkdown, dogrulanacakKurallar } = await import('../src/bilgi/sorular.ts');
+  const kodlar = new Set(HIZMETLER.map(h => h.kod));
+  const kim = new Set<string>();
+  for (const s of SORULAR) {
+    assert.ok(!kim.has(s.kimlik), s.kimlik); kim.add(s.kimlik);
+    for (const h of s.hizmetler) assert.ok(kodlar.has(h), `${s.kimlik}: ${h}`);
+  }
+  assert.ok(dogrulanacakKurallar().length > 20);
+  assert.equal(readFileSync(new URL('../docs/SORULACAKLAR.md', import.meta.url), 'utf8'), sorularMarkdown());
+});

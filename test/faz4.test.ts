@@ -1,0 +1,123 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ortam, mert, mm, simdi, hata } from './yardim/ortam.ts';
+import { cariAc } from '../src/kartlar/cari.ts';
+import { satisFaturasiKes, type FaturaKalemi } from '../src/belge/fatura.ts';
+import { xbrlGlUret, onKontrol, edefterGonder, edefterKaydi, beratSonGunu, type MaliMuhur, type EDefterGonderici } from '../src/edefter/edefter.ts';
+import { geciciVergiTaslagi, geciciVergiKaydet, yillikBeyanTaslagi, aylikBeyanPaketi } from '../src/vergi/beyanname.ts';
+import { enflasyonDuzeltmesiHesapla, enflasyonDuzeltmesiKaydet, duzeltmeSarti } from '../src/defter/enflasyon.ts';
+import { aktarimHazirla, aktarildiIsaretle, aktarimGeriAl } from '../src/musavir/aktarim.ts';
+import { xmlOku, type XmlDugum } from '../src/ebelge/xml.ts';
+const hepsi = (d: XmlDugum, ad: string): XmlDugum[] => [...(d.ad === ad ? [d] : []), ...d.cocuk.flatMap(c => hepsi(c, ad))];
+import { mizanCikar } from '../src/cekirdek/mizan.ts';
+
+const kalem = (birimFiyat: bigint): FaturaKalemi => ({ aciklama: 'Hizmet', miktar: '1', birim: 'C62', birimFiyat, kdvOrani: 20n });
+
+function kur(firma = {}) {
+  const o = ortam(firma);
+  const c = cariAc(o.depo, { tur: 'musteri', unvan: 'Yıldız Ltd.', vergiNo: '9876543217', eFatura: true }, mert, simdi);
+  return { ...o, c };
+}
+
+test('e-Defter: kilitsiz dönem reddedilir, yevmiye ve kebir XBRL GL üretilir, mühür ve berat akışı', async () => {
+  const { depo, defter, c } = kur();
+  defter.kaydet({ tarih: '2026-10-01', aciklama: 'Sermaye', satirlar: [{ hesap: '102', borc: 1_000_000n, alacak: 0n }, { hesap: '500', borc: 0n, alacak: 1_000_000n }] }, mert);
+  satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-10-05', kalemler: [kalem(100_000n)] }, mert, simdi);
+  assert.equal(onKontrol(depo, '2026-10').gecti, false);
+  assert.throws(() => xbrlGlUret(depo, '2026-10', 'Y'), hata('EDEFTER'));
+  defter.donemKilitle('2026-10', mm, 'Ekim kapandı');
+  const y = xbrlGlUret(depo, '2026-10', 'Y', simdi);
+  assert.equal(y.maddeSayisi, 2);
+  assert.equal(y.gibOnayli, false);
+  const d = xmlOku(y.xml);
+  assert.equal(hepsi(d, 'entryHeader').length, 2);
+  assert.ok(hepsi(d, 'documentType').some(x => x.metin === 'invoice'));
+  const k = xbrlGlUret(depo, '2026-10', 'K', simdi);
+  assert.ok(hepsi(xmlOku(k.xml), 'entryHeader').length >= 4);
+  assert.equal(beratSonGunu({ defterTuru: 'bilanco', hukukiYapi: 'limited', eDefter: true }, '2026-10'), '2027-02-01'); // 31 Ocak 2027 pazar
+  const muhur: MaliMuhur = { sahibi: 'Lezzet', async imzala(x) { return `<imzali>${x.length}</imzali>`; } };
+  const gonderici: EDefterGonderici = { async yukle() { return { beratYevmiye: 'BY', beratKebir: 'BK', zaman: '2026-11-15T10:00:00Z' }; } };
+  const r = await edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi);
+  assert.equal(r.durum, 'berat-alindi');
+  assert.equal(edefterKaydi(depo, '2026-10')!.yevmiyeOzet, y.ozet);
+  await assert.rejects(edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi), hata('TEKRAR'));
+});
+
+test('geçici vergi: kümülatif matrah + KKEG, önceki çeyrek ve peşin vergi mahsubu; yıllık KV ve asgari KV', () => {
+  const { depo, defter, c } = kur();
+  satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-02-01', kalemler: [kalem(10_000_000n)] }, mert, simdi);
+  defter.kaydet({ tarih: '2026-02-10', aciklama: 'Ceza', satirlar: [{ hesap: '689', borc: 100_000n, alacak: 0n }, { hesap: '102', borc: 0n, alacak: 100_000n }] }, mert);
+  const q1 = geciciVergiTaslagi(depo, 2026, 1);
+  // kâr 100.000 − 1.000 = 99.000; + KKEG 1.000 = 100.000; %25 = 25.000
+  assert.equal(q1.matrah, 10_000_000n);
+  assert.equal(q1.hesaplanan, 2_500_000n);
+  assert.throws(() => geciciVergiKaydet(depo, q1, mert), hata('YETKI'));
+  geciciVergiKaydet(depo, q1, mm);
+  assert.throws(() => geciciVergiKaydet(depo, q1, mm), hata('TEKRAR'));
+  satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-05-01', kalemler: [kalem(4_000_000n)] }, mert, simdi);
+  defter.kaydet({ tarih: '2026-05-02', aciklama: 'Müşterinin kestiği stopaj', satirlar: [{ hesap: '193', borc: 200_000n, alacak: 0n }, { hesap: c.alacakHesabi!, borc: 0n, alacak: 200_000n }] }, mert);
+  defter.kaydet({ tarih: '2026-05-17', aciklama: 'Geçici vergi ödemesi 2026/1', satirlar: [{ hesap: '193', borc: 2_500_000n, alacak: 0n }, { hesap: '102', borc: 0n, alacak: 2_500_000n }] }, mert);
+  const q2 = geciciVergiTaslagi(depo, 2026, 2);
+  assert.equal(q2.hesaplanan, 3_500_000n);
+  assert.equal(q2.oncekiGeciciVergi, 2_500_000n);
+  assert.equal(q2.pesinOdenenVergi, 200_000n);
+  assert.equal(q2.odenecek, 800_000n);
+  const y = yillikBeyanTaslagi(depo, 2026, { istisnalar: 13_000_000n });
+  assert.equal(y.tur, 'kurumlar');
+  assert.equal(y.matrah, 1_000_000n);
+  assert.equal(y.hesaplanan, 250_000n);
+  assert.equal(y.asgari, 1_400_000n); // (13.900.000 + 100.000) × %10
+  assert.equal(y.tahakkukEden, 1_400_000n);
+  assert.ok(y.iade > 0n);
+  assert.equal(aylikBeyanPaketi(depo, '2026-02').kdv.odenecek, 2_000_000n);
+});
+
+test('gerçek kişi: geçici vergi %15, yıllık gelir vergisi tarifesi', () => {
+  const { depo, defter, c } = kur({ vergiNo: '10000000146', hukukiYapi: 'sahis', defterTuru: 'isletme', eDefter: false, eFatura: false });
+  satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-02-01', kalemler: [kalem(19_000_000n)] }, mert, simdi);
+  assert.equal(geciciVergiTaslagi(depo, 2026, 1).oran, 15);
+  const y = yillikBeyanTaslagi(depo, 2026);
+  assert.equal(y.tur, 'gelir');
+  assert.equal(y.hesaplanan, 2_850_000n);
+});
+
+test('enflasyon düzeltmesi: hesap ve şart; ertelenen yılda kayıt reddedilir, 2024 kaydı dengede', () => {
+  const { depo, defter } = kur();
+  const endeks = new Map([['2021-12', '1022.25'], ['2023-12', '3038.10'], ['2024-01', '3035.59'], ['2024-06', '3483.25'], ['2024-12', '3746.52'], ['2026-06', '5000.00'], ['2025-12', '4600.00'], ['2023-06', '2500.00']]);
+  defter.kaydet({ tarih: '2024-01-10', aciklama: 'Sermaye', satirlar: [{ hesap: '102', borc: 1_000_000n, alacak: 0n }, { hesap: '500', borc: 0n, alacak: 1_000_000n }] }, mert);
+  defter.kaydet({ tarih: '2024-06-15', aciklama: 'Demirbaş', satirlar: [{ hesap: '255', borc: 500_000n, alacak: 0n }, { hesap: '102', borc: 0n, alacak: 500_000n }] }, mert);
+  const r = enflasyonDuzeltmesiHesapla(defter.fisler(), '2024-12-31', endeks);
+  assert.equal(r.uygulanir, true);
+  const d255 = r.satirlar.find(s => s.hesap === '255')!;
+  assert.equal(d255.duzeltilmis, 537_791n); // 500.000 × 3746,52 / 3483,25
+  assert.equal(duzeltmeSarti(endeks, '2024-12-31').saglanir, true);
+  const f = enflasyonDuzeltmesiKaydet(depo, defter, '2024-12-31', endeks, mm)!;
+  assert.ok(f.satirlar.some(s => s.hesap === '502'));
+  assert.ok(f.satirlar.some(s => s.hesap === '658' || s.hesap === '648'));
+  assert.equal(mizanCikar(defter.fisler(), '2024-01-01', '2024-12-31').dengede, true);
+  assert.throws(() => enflasyonDuzeltmesiKaydet(depo, defter, '2026-06-30', endeks, mm), hata('ENFLASYON'));
+  assert.match(enflasyonDuzeltmesiHesapla(defter.fisler(), '2026-06-30', endeks).notlar[0]!, /7571/);
+  assert.throws(() => enflasyonDuzeltmesiHesapla(defter.fisler(), '2024-12-31', new Map([['2024-12', '1']])), hata('ENDEKS'));
+});
+
+test('aktarım: Luca dosyası, aktarılan tekrar gelmez, eksik hesap raporu, günlük birleştirme, geri alma', () => {
+  const { depo, defter, c } = kur();
+  satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-11-02', kalemler: [kalem(100_000n)] }, mert, simdi);
+  satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-11-02', kalemler: [kalem(50_000n)] }, mert, simdi);
+  defter.kaydet({ tarih: '2026-11-03', aciklama: 'Kira', satirlar: [{ hesap: '770', borc: 10_000n, alacak: 0n }, { hesap: '102', borc: 0n, alacak: 10_000n }] }, mert);
+  const p = aktarimHazirla(depo, 'luca', '2026-11-01', '2026-11-30');
+  assert.equal(p.fisler.length, 3);
+  assert.match(p.dosya, /^﻿Fiş No;Fiş Tarihi/);
+  assert.match(p.dosya, /02\.11\.2026/);
+  const eksik = aktarimHazirla(depo, 'zirve', '2026-11-01', '2026-11-30', { hedefHesaplar: new Set(['102', '770', '600']) });
+  assert.equal(eksik.dosya, '');
+  assert.ok(eksik.eksikHesaplar.includes('391.20'));
+  const b = aktarimHazirla(depo, 'genel', '2026-11-01', '2026-11-30', { gunlukBirlestir: true });
+  assert.equal(b.dosya.split('\r\n').filter(s => /satış faturaları \(2 adet\)/.test(s)).length, 3);
+  aktarildiIsaretle(depo, p, mm, simdi);
+  const p2 = aktarimHazirla(depo, 'luca', '2026-11-01', '2026-11-30');
+  assert.equal(p2.fisler.length, 0);
+  assert.equal(p2.atlanan.length, 3);
+  aktarimGeriAl(depo, 'luca', [p.fisler[0]!], mm);
+  assert.equal(aktarimHazirla(depo, 'luca', '2026-11-01', '2026-11-30').fisler.length, 1);
+});

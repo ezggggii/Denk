@@ -1,0 +1,90 @@
+import { Defter, DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
+import type { TamDepo } from '../depo/sqlite.ts';
+import { firmaKaydet, firmaOku } from '../kartlar/firma.ts';
+import { cariAc } from '../kartlar/cari.ts';
+import { nakitHesapAc } from '../kartlar/nakit.ts';
+import { stokKartiAc } from '../stok/stok.ts';
+import { satisFaturasiKes, alisFaturasiKaydet } from '../belge/fatura.ts';
+import { sablonlaKaydet } from '../belge/sablon.ts';
+import { belgeEkle } from '../belge/kuyruk.ts';
+
+/**
+ * Ücretsiz deneme ve canlı demo (hizmet: genel.deneme). Örnek işletme "Lezzet Durağı Kafe" ile dolu bir veritabanı kurar:
+ * kullanıcı programı boş ekranla değil, gerçeğe benzer verilerle dener. Örnek verideki kimlik numaraları kontrol hanesi
+ * geçerli ama uydurmadır; deneme veritabanı gerçek defterle karıştırılmasın diye firma unvanı "(DENEME)" ile işaretlenir.
+ *
+ * Deneme süresi ve belge kotası fiyatlandırmayla birlikte belirlenecek (karar bekliyor); burada süre parametredir.
+ */
+const SISTEM: Kullanici = { id: 'deneme', ad: 'Deneme verisi', rol: 'sahip' };
+const MM: Kullanici = { id: 'deneme-mm', ad: 'Deneme verisi', rol: 'mali-musavir' };
+
+export function denemeVerisiKur(depo: TamDepo, simdi = new Date('2026-11-30T09:00:00Z')): { cariler: number; faturalar: number; belgeler: number } {
+  if (depo.fisler().length || firmaOku(depo)) throw new DefterHatasi('DENEME', 'Deneme verisi yalnız boş veritabanına kurulur');
+  const defter = new Defter(depo, () => simdi);
+  return depo.islemde(() => {
+    firmaKaydet(depo, { vergiNo: '1234567890', unvan: 'Lezzet Durağı Gıda Ltd. Şti. (DENEME)', vergiDairesi: 'Kadıköy', hukukiYapi: 'limited', faaliyet: 'alim-satim', defterTuru: 'bilanco', nace: '56.10.03', adres: 'Moda Cd. 1', il: 'İstanbul', ilce: 'Kadıköy', eFatura: true, eArsiv: true, eDefter: true, eIrsaliye: false, subeler: [{ kod: 'MRK', ad: 'Moda' }] }, SISTEM, simdi);
+    const kasa = nakitHesapAc(depo, { tur: 'kasa', ad: 'Merkez kasa' }, SISTEM, simdi);
+    const banka = nakitHesapAc(depo, { tur: 'banka', ad: 'İş yeri hesabı', iban: 'TR330006100519786457841326' }, SISTEM, simdi);
+    const sirket = cariAc(depo, { tur: 'musteri', unvan: 'Yıldız Yazılım A.Ş.', vergiNo: '9876543217', eFatura: true, vadeGun: 30 }, SISTEM, simdi);
+    const kisi = cariAc(depo, { tur: 'musteri', unvan: 'Ayşe Demir', vergiNo: '10000000146' }, SISTEM, simdi);
+    const toptanci = cariAc(depo, { tur: 'tedarikci', unvan: 'Anadolu Gıda Toptan Ltd.', vergiNo: '4567890128' }, SISTEM, simdi);
+    stokKartiAc(depo, { ad: 'Filtre kahve (kg)', birim: 'KGM', kdvOrani: 1n, kritikSeviye: 20_000n }, SISTEM);
+    defter.kaydet({ tarih: '2026-01-02', aciklama: 'Açılış: sermaye', satirlar: [{ hesap: banka.hesap, borc: 50_000_000n, alacak: 0n }, { hesap: '500', borc: 0n, alacak: 50_000_000n }] }, SISTEM);
+    defter.kaydet({ tarih: '2026-01-02', aciklama: 'Kasaya para', satirlar: [{ hesap: kasa.hesap, borc: 1_000_000n, alacak: 0n }, { hesap: banka.hesap, borc: 0n, alacak: 1_000_000n }] }, SISTEM);
+    let faturalar = 0;
+    for (const [ay, tutar] of [['09', 1_250_000n], ['10', 1_480_000n], ['11', 1_390_000n]] as const) {
+      satisFaturasiKes(depo, defter, { cariKodu: sirket.kod, tarih: `2026-${ay}-05`, vadeTarihi: `2026-${ay}-28`, kalemler: [{ aciklama: 'Ofis kahvaltı ikramı', miktar: '1', birim: 'C62', birimFiyat: tutar, kdvOrani: 10n }] }, SISTEM, simdi);
+      satisFaturasiKes(depo, defter, { cariKodu: kisi.kod, tarih: `2026-${ay}-12`, kalemler: [{ aciklama: 'Doğum günü pastası', miktar: '1', birim: 'C62', birimFiyat: 180_000n, kdvOrani: 10n }] }, SISTEM, simdi);
+      alisFaturasiKaydet(depo, defter, { no: `AGT2026${ay}0001`, cariKodu: toptanci.kod, tarih: `2026-${ay}-03`, kalemler: [{ aciklama: 'Mutfak malzemesi', miktar: '1', birim: 'C62', birimFiyat: 420_000n, kdvOrani: 1n, hesap: '770' }] }, SISTEM, simdi);
+      sablonlaKaydet(depo, defter, { sablon: 'KIRA', tarih: `2026-${ay}-01`, tutar: 4_000_000n, karsiHesap: banka.hesap, belgeNo: `${ay}. ay kira`, alici: { ad: 'Hasan Kaya', vkn: '10000000146' } } as any, MM);
+      sablonlaKaydet(depo, defter, { sablon: 'ELEKTRIK', tarih: `2026-${ay}-20`, tutar: 360_000n, karsiHesap: banka.hesap, belgeNo: `EL-${ay}` } as any, SISTEM);
+      faturalar += 3;
+    }
+    belgeEkle(depo, { kanal: 'whatsapp', dosyaAdi: 'market-fisi.jpg' }, simdi);
+    belgeEkle(depo, { kanal: 'mobil', dosyaAdi: 'akaryakit.jpg' }, simdi);
+    return { cariler: 3, faturalar, belgeler: 2 };
+  });
+}
+
+// ── Abonelik iskeleti (ayar.abonelik): paketler ve kullanım ölçümü. Fiyatlar ve kotalar kullanıcı kararıyla en son girilecek. ──
+export type Paket = 'deneme' | 'esnaf' | 'kobi' | 'musavir';
+export interface PaketTanimi { paket: Paket; ad: string; kime: string; fiyatAylik: null; belgeKotasi: number | null; kullaniciSiniri: number | null; mukellefSiniri: number | null }
+export const PAKETLER: readonly PaketTanimi[] = [
+  { paket: 'deneme', ad: 'Deneme', kime: 'Satın almadan önce deneyen herkes', fiyatAylik: null, belgeKotasi: null, kullaniciSiniri: null, mukellefSiniri: null },
+  { paket: 'esnaf', ad: 'Esnaf', kime: 'Şahıs işletmesi, basit ve işletme defteri', fiyatAylik: null, belgeKotasi: null, kullaniciSiniri: null, mukellefSiniri: null },
+  { paket: 'kobi', ad: 'KOBİ', kime: 'Bilanço esasında şirket', fiyatAylik: null, belgeKotasi: null, kullaniciSiniri: null, mukellefSiniri: null },
+  { paket: 'musavir', ad: 'Mali Müşavir', kime: 'Mali müşavir ofisi, sınırsız mükellef', fiyatAylik: null, belgeKotasi: null, kullaniciSiniri: null, mukellefSiniri: null },
+];
+
+export interface Abonelik { paket: Paket; baslangic: string; bitis: string | null }
+const ABO = 'abonelik';
+export const abonelik = (depo: TamDepo) => depo.kart<Abonelik>(ABO, ABO);
+
+/** Deneme başlatır; süre (gün) fiyatlandırma kararıyla birlikte belirlenecek, şimdilik parametre. */
+export function denemeBaslat(depo: TamDepo, bugun: string, gun: number): Abonelik {
+  if (abonelik(depo)) throw new DefterHatasi('ABONELIK', 'Abonelik zaten var');
+  if (gun <= 0) throw new DefterHatasi('SURE', 'Deneme süresi pozitif olmalı');
+  const a: Abonelik = { paket: 'deneme', baslangic: bugun, bitis: new Date(Date.parse(bugun) + gun * 86_400_000).toISOString().slice(0, 10) };
+  depo.kartYaz(ABO, ABO, a);
+  return a;
+}
+
+/** Abonelik durumu: süre biterken uyarır; süre bitse de veri silinmez ve okunabilir kalır (yasal saklama). */
+export function abonelikDurumu(depo: TamDepo, bugun: string): { durum: 'yok' | 'aktif' | 'bitiyor' | 'bitti'; kalanGun?: number; yazmaAcik: boolean } {
+  const a = abonelik(depo);
+  if (!a) return { durum: 'yok', yazmaAcik: true };
+  if (!a.bitis) return { durum: 'aktif', yazmaAcik: true };
+  const kalan = Math.round((Date.parse(a.bitis) - Date.parse(bugun)) / 86_400_000);
+  if (kalan < 0) return { durum: 'bitti', kalanGun: kalan, yazmaAcik: false };
+  return { durum: kalan <= 3 ? 'bitiyor' : 'aktif', kalanGun: kalan, yazmaAcik: true };
+}
+
+/** Kullanım ölçümü (kota ve fiyat kararı için veri): ay bazında belge, fatura ve fiş sayısı. */
+export function kullanim(depo: TamDepo, ay: string) {
+  return {
+    ay,
+    fis: depo.fisler().filter(f => f.tarih.startsWith(ay)).length,
+    fatura: depo.kartlar<{ tarih: string }>('fatura').filter(f => f.tarih.startsWith(ay)).length,
+    belge: depo.kartlar<{ geldi: string }>('kuyruk').filter(b => b.geldi.startsWith(ay)).length,
+  };
+}

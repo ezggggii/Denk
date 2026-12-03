@@ -1,0 +1,77 @@
+import { KuralTablosu, VERGI_TAKVIMI_KURALLARI, type TakvimKurali } from '../cekirdek/kurallar.ts';
+import type { Firma } from '../kartlar/firma.ts';
+
+/**
+ * Vergi takvimi (hizmet: vergi.takvim). Firmanın türüne göre beyan ve ödeme günlerini üretir. Son gün hafta sonu ya da
+ * resmî tatile denk gelirse izleyen ilk iş gününe kayar (VUK 18). Resmî tatiller ve dini bayramlar yıllık tablodan
+ * (dini bayram tarihleri Diyanet takviminden doğrulanacak). Süre uzatma sirkülerleri (VUK sirkülerleri) ayrıca işlenir.
+ */
+export const RESMI_TATILLER = new KuralTablosu<readonly string[]>('Resmî tatiller', [
+  { baslangic: '2026-01-01', bitis: '2026-12-31', deger: [
+    '2026-01-01', '2026-03-20', '2026-03-21', '2026-03-22', '2026-04-23', '2026-05-01', '2026-05-19',
+    '2026-05-27', '2026-05-28', '2026-05-29', '2026-05-30', '2026-07-15', '2026-08-30', '2026-10-29',
+  ], kaynak: '2429 sayılı Kanun; dini bayramlar Diyanet 2026 takvimi (arife yarım günler hariç, doğrulanacak)', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false },
+  { baslangic: '2027-01-01', bitis: '2027-12-31', deger: [
+    '2027-01-01', '2027-03-09', '2027-03-10', '2027-03-11', '2027-04-23', '2027-05-01', '2027-05-16', '2027-05-17', '2027-05-18', '2027-05-19',
+    '2027-05-20', '2027-07-15', '2027-08-30', '2027-10-29',
+  ], kaynak: '2429 sayılı Kanun; dini bayramlar Diyanet 2027 takvimi (doğrulanacak)', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false },
+]);
+
+/** Süre uzatmaları: ad + dönem → yeni son gün (GİB sirküleri). */
+export interface SureUzatma { ad: string; donem: string; yeniSonGun: string; sirkuler: string }
+
+const tarih = (y: number, a: number, g: number) => new Date(Date.UTC(y, a - 1, g)).toISOString().slice(0, 10);
+const ayinSonGunu = (y: number, a: number) => new Date(Date.UTC(y, a, 0)).getUTCDate();
+
+export function isGunu(t: string): boolean {
+  const g = new Date(`${t}T00:00:00Z`).getUTCDay();
+  if (g === 0 || g === 6) return false;
+  try { return !RESMI_TATILLER.gecerli(t).deger.includes(t); } catch { return true; }
+}
+export function ilkIsGunu(t: string): string {
+  let x = t;
+  for (let i = 0; i < 15 && !isGunu(x); i++) x = new Date(Date.parse(x) + 86_400_000).toISOString().slice(0, 10);
+  return x;
+}
+
+export interface TakvimSatiri { ad: string; donem: string; sonGun: string; asilSonGun: string; mevzuat: string; uzatildi?: string }
+
+function firmaKimler(f: Pick<Firma, 'defterTuru' | 'hukukiYapi' | 'eDefter'>, isveren: boolean): Set<TakvimKurali['kimler'][number]> {
+  const s = new Set<TakvimKurali['kimler'][number]>(['hepsi']);
+  const kurum = !['sahis', 'serbest-meslek', 'adi-ortaklik'].includes(f.hukukiYapi);
+  s.add(kurum ? 'kurum' : 'gercek-kisi');
+  if (f.defterTuru === 'bilanco') s.add('bilanco'); else s.add(f.defterTuru === 'serbest-meslek' ? 'serbest-meslek' : 'isletme');
+  if (f.eDefter) s.add('e-defter');
+  if (isveren) s.add('isveren');
+  return s;
+}
+
+/** Bir yılın dönemleri için takvim; yıllık beyanlar o yılın hesap dönemi içindir (beyanı izleyen yılda). */
+export function vergiTakvimi(f: Pick<Firma, 'defterTuru' | 'hukukiYapi' | 'eDefter'>, yil: number, isveren = false, uzatmalar: SureUzatma[] = []): TakvimSatiri[] {
+  const kimler = firmaKimler(f, isveren);
+  const kurallar = VERGI_TAKVIMI_KURALLARI.gecerli(`${yil}-01-01`).deger;
+  const out: TakvimSatiri[] = [];
+  for (const k of kurallar) {
+    const uygun = k.kimler.some(x => kimler.has(x));
+    if (!uygun) continue;
+    const donemler: { donem: string; y: number; a: number }[] = k.donem === 'aylik' ? Array.from({ length: 12 }, (_, i) => ({ donem: `${yil}-${String(i + 1).padStart(2, '0')}`, y: yil, a: i + 1 }))
+      : k.donem === 'ceyrek' ? [3, 6, 9].map((a, i) => ({ donem: `${yil}-Ç${i + 1}`, y: yil, a })) // 4. dönem geçici vergi kaldırıldı
+      : [{ donem: `${yil}`, y: yil, a: 12 }];
+    for (const d of donemler) {
+      let a = d.a + k.ayOfset, y = d.y;
+      while (a > 12) { a -= 12; y++; }
+      const gun = k.gun === 0 ? ayinSonGunu(y, a) : Math.min(k.gun, ayinSonGunu(y, a));
+      const asil = tarih(y, a, gun);
+      const u = uzatmalar.find(x => x.ad === k.ad && x.donem === d.donem);
+      const son = ilkIsGunu(u?.yeniSonGun ?? asil);
+      out.push({ ad: k.ad, donem: d.donem, sonGun: son, asilSonGun: asil, mevzuat: k.mevzuat, ...(u ? { uzatildi: u.sirkuler } : {}) });
+    }
+  }
+  return out.sort((a, b) => a.sonGun.localeCompare(b.sonGun) || a.ad.localeCompare(b.ad));
+}
+
+/** Bugünden itibaren gün sayısı içindeki yükümlülükler. */
+export function yaklasanlar(t: TakvimSatiri[], bugun: string, gun = 10) {
+  const sinir = new Date(Date.parse(bugun) + gun * 86_400_000).toISOString().slice(0, 10);
+  return t.filter(x => x.sonGun >= bugun && x.sonGun <= sinir);
+}

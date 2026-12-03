@@ -36,7 +36,7 @@ Faturalar (`src/belge/fatura.ts`): satış faturası GİB biçiminde numaralanı
 
 Banka (`src/banka/hareket.ts`): ekstre (CSV) yükleme, tekrar eden hareket engeli, kural ve cari (vergi numarası, unvan, açık bakiye) ile karşı hesap önerisi, tek tek ya da toplu onay, masrafın ayrı satıra yazılması, gerekçeli yok sayma, ekstre-defter mutabakatı. Onaylanmış hareket veritabanında değiştirilemez ve silinemez.
 
-Stok (`src/stok/stok.ts`): stok kartı, 4 ondalık hassasiyetli miktar, ağırlıklı ortalama maliyet, eksi stok engeli (geçmiş tarihli çıkış dahil), kritik seviye uyarısı, aralıklı ya da sürekli envanter (sürekli envanterde 621/153 maliyet fişi). Faturayla otomatik stok hareketi henüz bağlanmadı.
+Stok (`src/stok/stok.ts`): stok kartı, 4 ondalık hassasiyetli miktar, ağırlıklı ortalama maliyet, eksi stok engeli (geçmiş tarihli çıkış dahil), kritik seviye uyarısı, aralıklı ya da sürekli envanter (sürekli envanterde 621/153 maliyet fişi). Stoklu fatura kalemi stok hareketini kendisi yazar, fatura iptali geri alır.
 
 Döviz kurları (`src/kur/tcmb.ts`): TCMB'nin günlük bülteninden canlı kur. Her bülten veritabanında saklanır, internet yokken saklı kurla çalışılır. İşlem kuru, işlem gününden önceki son bültenden alınır; tatil ve hafta sonu atlanır. Doğru kur henüz yayımlanmadıysa eski kura düşülmez. 100 birimlik kurlar (JPY) yuvarlamadan 1 birime çevrilir, bülten numarası fiş satırına yazılır.
 
@@ -50,11 +50,30 @@ Bilgi katmanı (`src/bilgi`): programın kendi amacını ve her hizmetini bilmes
 | `yukumlulukler.ts` | Programın uymak zorunda olduğu yasal kurallar; her biri hizmete, mevzuata, kaynağa, kural tablosuna ve araştırma maddesine bağlı |
 | `kaynaklar.ts` | Resmî kaynaklar ve rehberde okunan 24 sayfa |
 | `referans.ts` | Sisteme yüklenecek 15 referans veri ve resmî kaynağı |
-| `arastirma.ts` | Kesinleşmesi gereken 15 konu (araştırma kuyruğu) |
+| `arastirma.ts` | Kesinleşmesi gereken 28 konu (araştırma kuyruğu) |
+| `sorular.ts` | Kullanıcıya sorulacaklar, onay bekleyenler ve SMMM incelemesine gidecek varsayımlar ([docs/SORULACAKLAR.md](docs/SORULACAKLAR.md)) |
 | `rakipler.ts` | Mihsap'ın 73 maddesi ve Logo, Paraşüt, Luca çekirdeğinin bizdeki karşılığı |
 | `index.ts` | Soruyu ilgili hizmete eşleştirme, asistan bağlamı, "ne yaparsın" cevabı, katalog belgesi |
 
 Okunur hali: [docs/HIZMETLER.md](docs/HIZMETLER.md) (`npm run katalog` ile üretilir). Yeni bir özellik önce kataloğa yazılır; testler eksik alanı, tanımsız mevzuatı ve güncel olmayan belgeyi yakalar.
+
+Faz 2-5 (tamamı testli, `npm test`):
+
+| Alan | Dosyalar | Ne yapar |
+| --- | --- | --- |
+| Belgeler | `belge/kuyruk.ts`, `belge/sablon.ts`, `belge/smm.ts`, `belge/arsiv.ts` | Belge kuyruğu (UBL/karekod okuma, mükerrer kontrolü, hesap önerisi öğrenme, onay, otomatik onay limiti, çöp kutusu); gider şablonları (binek oto %70 ve KKEG, kira stopajı); serbest meslek makbuzu; diğer belgeler arşivi ve saklama süresi |
+| e-Belge | `ebelge/ubl.ts`, `ebelge/entegrator.ts`, `ebelge/xml.ts` | UBL-TR 1.2 fatura üretme ve okuma, ETTN, entegratör arayüzü ve test entegratörü, gelen fatura, ticari fatura yanıtı (8 gün) |
+| Satış | `satis/siparis.ts` | Teklif, sipariş, irsaliye, kısmi aktarım, irsaliyeden fatura, faturalanmamış irsaliye uyarısı |
+| Banka | `banka/virman.ts`, `banka/cekSenet.ts`, `banka/krediKarti.ts`, `kur/degerleme.ts` | Kur farklı virman, çek-senet yaşam döngüsü, POS ve firma kredi kartı, dönem sonu döviz değerlemesi |
+| Defter | `defter/isletme.ts`, `defter/sabitKiymet.ts`, `defter/enflasyon.ts` | İşletme ve serbest meslek kazanç defteri, demirbaş ve amortisman (normal, azalan, binek kıst ve sınırı), enflasyon düzeltmesi (7571 ertelemesine uyar) |
+| Vergi | `vergi/kdv.ts`, `vergi/muhtasar.ts`, `vergi/babs.ts`, `vergi/takvim.ts`, `vergi/hesaplayici.ts`, `vergi/beyanname.ts` | KDV beyanı ve mahsup fişi, stopaj ve muhtasar, Ba-Bs, vergi takvimi (tatil kaydırma, süre uzatma), gelir/kurumlar vergisi, finansman gideri, gecikme zammı, kira brüt-net; geçici ve yıllık beyan taslakları (asgari KV dahil) |
+| e-Defter | `edefter/edefter.ts` | Ön kontroller, XBRL GL yevmiye ve kebir, mali mühür ve berat akışı (arayüzle), berat son günü |
+| Raporlar | `rapor/maliTablolar.ts`, `rapor/ozet.ts`, `rapor/denetim.ts`, `kartlar/tahsilat.ts` | Gelir tablosu, bilanço, aylık özet, nakit akışı tahmini, dijital denetim (15 kontrol), açık faturalar, yaşlandırma, hatırlatma taslağı, şüpheli alacak |
+| Asistan | `asistan/asistan.ts`, `asistan/uyarilar.ts` | Yerel cevaplar (KDV, alacak, takvim, nasıl yapılır), maskeli yapay zekâ arayüzü ve KVKK onayı, süre ve mevzuat uyarıları, kural değişikliği önerisi ve müşavir onayı |
+| Mali müşavir | `musavir/panel.ts`, `musavir/talep.ts`, `musavir/aktarim.ts` | Çok mükellefli panel ve dönem tablosu, ofis çalışanı ataması, talepler ve mesajlar, Luca/Zirve/Logo/Mikro/ETA aktarım dosyası |
+| Genel | `genel/*.ts`, `guvenlik/guvenlik.ts`, `bordro/bordro.ts` | Excel (CSV) içe/dışa aktarım, bildirimler, kısayollar, bağlantılar, destek ve SSS, yerel API, deneme verisi ve abonelik iskeleti; şifreli yedek, KVKK maskeleme ve başvuru; bordro (asgari ücret istisnası, kümülatif vergi, tahakkuk) |
+
+Dışarıya bağlanan parçalar (yapay zekâ, özel entegratör, mali mühür, GİB, TÜRMOB, bulut) arayüzle soyutlandı ve testte sahte bağlayıcıyla çalışıyor; gerçek bağlayıcılar erişim ve karar bekliyor: [docs/SORULACAKLAR.md](docs/SORULACAKLAR.md).
 
 Hesap planı, KDV oranları ve 2026 tutarları **henüz resmî metinle doğrulanmadı** (`dogrulandi: false`). Danışman SMMM onayı olmadan üretime çıkmaz.
 
@@ -66,6 +85,7 @@ Node.js 22.18 veya üstü gerekir (TypeScript doğrudan çalışır).
 npm install
 npm test          # testler
 npm run typecheck # tip kontrolü
+npm run katalog   # docs/HIZMETLER.md ve docs/SORULACAKLAR.md
 ```
 
 ## Teknoloji

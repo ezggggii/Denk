@@ -28,4 +28,17 @@ export const ARASTIRMA_KUYRUGU: readonly ArastirmaMaddesi[] = [
   { no: 14, konu: 'VUK 177 ve 178-179: 2026 hizmet (gayrisafi iş hasılatı) sınırı, karma faaliyet hesabı, sınıf değiştirme şartları (kaç yıl üst üste sınırın altında/üstünde) ve çiftçi işletme defteri sınırları; GT 588 metninden', durum: 'acik', hizmetler: ['ayar.firma', 'defter.isletme'] },
   { no: 15, konu: 'Dövizli işlemde hangi günün ve hangi TCMB kurunun (döviz alış / satış) kullanılacağı: fatura, tahsilat-ödeme ve dönem sonu değerleme için ayrı ayrı (VUK 280, KDVK 24 ve GİB e-Fatura kılavuzu)', durum: 'acik', hizmetler: ['fatura.dovizli', 'banka.hesap', 'banka.virman'] },
   { no: 16, konu: 'VUK 274 stok maliyet yöntemleri (ağırlıklı ortalama, FIFO), yöntem seçimi ve değiştirme şartı; aralıklı ve sürekli envanterin hangi işletmede kullanılacağı', durum: 'acik', hizmetler: ['stok.kart'] },
+  { no: 17, konu: 'Tevkifat kodları (601-627 vb.) ve KDV istisna kodları (301, 350, 351...) listesini GİB e-Fatura kod listesinden indirmek; 0 KDV\'li alışta 350 kodunun doğruluğu', durum: 'acik', hizmetler: ['fatura.tevkifat', 'belge.onay', 'ebelge.gonder-al'] },
+  { no: 18, konu: 'DBS (Defter Beyan Sistemi) toplu yükleme dosya biçimi ve işletme hesabı özeti alanları', durum: 'acik', hizmetler: ['defter.isletme'] },
+  { no: 19, konu: 'Ba-Bs: e-Fatura ve e-Arşiv belgelerinin 2026\'da bildirime dahil olup olmadığı ve sınırın KDV hariç mi olduğu', durum: 'acik', hizmetler: ['vergi.babs'] },
+  { no: 20, konu: 'Gecikme zammı aylık oranı (Cumhurbaşkanı kararı) ve gecikme faizi ile farkı; güncel oranı Resmî Gazete\'den', durum: 'acik', hizmetler: ['vergi.hesaplayici'] },
+  { no: 21, konu: '2026 ve 2027 resmî tatil ve dini bayram günleri (arife yarım günü vergi süresini etkiler mi); Diyanet ve 2429 sayılı Kanun', durum: 'acik', hizmetler: ['vergi.takvim', 'asistan.mevzuat-uyari'] },
+  { no: 22, konu: 'Serbest meslek kazancında giderlerin ödeme esası (GVK 68) ve işletme defterinde tahakkuk/tahsil ayrımı', durum: 'acik', hizmetler: ['defter.isletme', 'belge.smm'] },
+  { no: 23, konu: 'Binek otomobil amortismanında kıst amortisman ve sınırın ÖTV-KDV dahil/haric seçimi; finansman gider kısıtlaması oranı (%10) güncelliği', durum: 'acik', hizmetler: ['defter.sabit-kiymet', 'vergi.hesaplayici'] },
+  { no: 24, konu: 'Asgari kurumlar vergisi (KVK 32/C): matraha eklenecek ve düşülebilecek kalemler, istisnalar', durum: 'acik', hizmetler: ['vergi.beyanname'] },
+  { no: 25, konu: 'Nakit yemek bedeli istisnasının SGK tarafı, bordroda SGK teşvikleri (5510 dışı) ve eksik gün kodları', durum: 'acik', hizmetler: ['genel.bordro'] },
+  { no: 26, konu: 'e-Defter berat süreleri: kurumlar için geçici vergi dönemli yükleme seçeneği ve Aralık beratı istisnası; e-Defter paket şeması (XBRL GL) doğrulayıcısı', durum: 'acik', hizmetler: ['vergi.edefter'] },
+  { no: 27, konu: 'Enflasyon düzeltmesinde 7571 ertelemesinin geçici vergi dönemlerini de kapsadığı ve uzatma yetkisi; düzeltmeye tabi kalem listesi (VUK GT 555)', durum: 'acik', hizmetler: ['defter.enflasyon'] },
+  { no: 28, konu: 'Stokta irsaliyeli satışta stok çıkışının irsaliye tarihinde mi fatura tarihinde mi yapılacağı (envanter ve maliyet etkisi)', durum: 'acik', hizmetler: ['satis.siparis-irsaliye', 'stok.kart'] },
+
 ];
