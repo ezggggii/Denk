@@ -6,7 +6,9 @@
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc -p .",
     "katalog": "node scripts/katalog.ts",
-    "kur": "node scripts/kur.ts"
+    "kur": "node scripts/kur.ts",
+    "arayuz": "node --disable-warning=ExperimentalWarning scripts/motor.ts --deneme --arayuz --port 5174",
+    "masaustu": "cd masaustu/src-tauri && cargo run"
   },
   "author": "",
   "license": "UNLICENSED",

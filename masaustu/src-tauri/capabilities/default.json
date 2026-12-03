@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Ana pencere: yalnız temel izinler. Dosya, kabuk ve ağ izinleri verilmedi; iş kuralları motordadır.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

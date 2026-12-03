@@ -94,3 +94,12 @@ npm run katalog   # docs/HIZMETLER.md ve docs/SORULACAKLAR.md
 - Masaüstü: Tauri (sonraki adım)
 - Yapay zekâ: resmî Anthropic SDK'sı (`@anthropic-ai/sdk`, tek çalışma bağımlılığı), `src/asistan/anthropic.ts`. Anahtar ortamdan okunur, koda yazılmaz.
 - Veritabanı: bilgisayarda SQLite (Node'un yerleşik `node:sqlite` modülü, ek bağımlılık yok), bulutta PostgreSQL; ikisi de `Depo` ve `KartDepo` arayüzlerini uygular
+
+## Masaüstü arayüz (başladı, 2026-12-03)
+
+- `masaustu/arayuz/`: ekranlar (düz HTML, CSS ve JavaScript, derleme adımı yok). Hazır olanlar: Ana Sayfa, Cari Hesaplar, Belgeler, Kasa ve Banka, Mizan, Asistan paneli. Diğer menüler "sırada" yazar.
+- `src/arayuz/motor.ts`: ekranların konuştuğu yerel motor. Yalnız 127.0.0.1'de dinler, her açılışta yeni bir oturum belirteci üretir, yerel olmayan Host başlığını ve Tauri dışındaki kökenleri reddeder. İş kuralları burada tekrar yazılmaz; çekirdek modüller çağrılır. Bu ilk sürüm yalnız okur.
+- `masaustu/src-tauri/`: Tauri 2 kabuğu. Pencereyi açar, motoru yan süreç olarak başlatır, kapanınca durdurur. Veritabanı kullanıcının uygulama veri klasöründe durur.
+- Tarayıcıda denemek için: `npm run arayuz` (Lezzet Durağı Kafe deneme verisiyle http://127.0.0.1:5174).
+- Masaüstü pencere için: `npm run masaustu` (Rust ve Tauri'nin işletim sistemi paketleri gerekir: https://tauri.app/start/prerequisites/).
+- Sonraki adım: motoru tek dosyalık çalıştırılabilir hâle getirip Tauri "sidecar" olarak paketlemek; müşterinin bilgisayarında Node kurulu olması beklenmez.
