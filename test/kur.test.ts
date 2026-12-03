@@ -92,3 +92,24 @@ test('kur: dövizli banka hareketi TCMB kuruyla yazılır, kaynağı fişte sakl
   assert.deepEqual(nakitBakiyesi(defter.fisler(), usd), { tl: 3456780n, doviz: 100000n });
   assert.equal(defter.dogrula(), null);
 });
+
+// Gerçek TCMB bülteni (30.11.2026, 2026/225), canlı bağlantıdan alındı. Değerler TCMB'nin yayımladığı kurlardır.
+const GERCEK = readFileSync(new URL('./veri/tcmb-2026-11-30.xml', import.meta.url), 'utf8');
+
+test('kur: gerçek TCMB bülteni eksiksiz okunur (22 döviz, 100 birimlik JPY, boş XDR alanları)', () => {
+  const b = bulteniOku(GERCEK, 'test', 'z');
+  assert.equal(b.tarih, '2026-11-30');
+  assert.equal(b.bultenNo, '2026/225');
+  assert.equal(Object.keys(b.kurlar).length, (GERCEK.match(/<Currency\b/g) ?? []).length);
+  assert.equal(Object.keys(b.kurlar).length, 22);
+  assert.deepEqual(b.kurlar.USD, { kod: 'USD', ad: 'ABD DOLARI', birim: 1, dovizAlis: '50.7195', dovizSatis: '50.8109', efektifAlis: '50.6840', efektifSatis: '50.8871' });
+  assert.equal(b.kurlar.EUR!.dovizAlis, '55.3346');
+  assert.equal(b.kurlar.JPY!.birim, 100);
+  assert.equal(b.kurlar.JPY!.dovizAlis, '0.316863');
+  assert.equal(b.kurlar.JPY!.efektifSatis, '0.320173');
+  assert.equal(b.kurlar.XDR!.dovizAlis, '68.0820');
+  assert.equal(b.kurlar.XDR!.ad, 'ÖZEL ÇEKME HAKKI (SDR)');
+  assert.equal(b.kurlar.XDR!.dovizSatis, undefined);
+  assert.equal(b.kurlar.XDR!.efektifAlis, undefined);
+  for (const d of Object.values(b.kurlar)) assert.match(d.dovizAlis!, /^\d+\.\d+$/);
+});
