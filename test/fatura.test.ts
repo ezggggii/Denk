@@ -70,10 +70,10 @@ test('tevkifat: satışta 120 ve 391 azalır; alışta 191 tam, tevkif edilen 36
   const { depo, defter, sirket } = kur();
   const temizlik = kalem(2_000_000n, { aciklama: 'Temizlik hizmeti', tevkifatIsTuru: 'temizlik', hesap: '600' }); // 20.000 TL + %20
   const s = satisFaturasiKes(depo, defter, { cariKodu: sirket.kod, tarih: '2026-11-04', kalemler: [temizlik] }, mert, simdi);
-  assert.equal(s.fatura.toplam.tevkifat, 280_000n); // 4.000 × 7/10
-  assert.deepEqual(s.fis.satirlar.map(x => [x.hesap, x.borc, x.alacak]), [['120.0002', 2_120_000n, 0n], ['600', 0n, 2_000_000n], ['391.20', 0n, 120_000n]]);
+  assert.equal(s.fatura.toplam.tevkifat, 360_000n); // 4.000 × 9/10
+  assert.deepEqual(s.fis.satirlar.map(x => [x.hesap, x.borc, x.alacak]), [['120.0002', 2_040_000n, 0n], ['600', 0n, 2_000_000n], ['391.20', 0n, 40_000n]]);
   const a = alisFaturasiKaydet(depo, defter, { no: 'TMZ2026000000077', cariKodu: sirket.kod, tarih: '2026-11-05', kalemler: [{ ...temizlik, hesap: '770' }] }, mert, simdi);
-  assert.deepEqual(a.fis.satirlar.map(x => [x.hesap, x.borc, x.alacak]), [['770', 2_000_000n, 0n], ['191.20', 400_000n, 0n], ['320.0001', 0n, 2_120_000n], ['360', 0n, 280_000n]]);
+  assert.deepEqual(a.fis.satirlar.map(x => [x.hesap, x.borc, x.alacak]), [['770', 2_000_000n, 0n], ['191.20', 400_000n, 0n], ['320.0001', 0n, 2_040_000n], ['360', 0n, 360_000n]]);
   const kucuk = satisFaturasiKes(depo, defter, { cariKodu: sirket.kod, tarih: '2026-11-06', kalemler: [kalem(500_000n, { tevkifatIsTuru: 'temizlik' })] }, mert, simdi);
   assert.equal(kucuk.fatura.toplam.tevkifat, 0n);
   assert.match(kucuk.uyarilar.join(), /sınırını aşmadığı için tevkifat uygulanmadı/);

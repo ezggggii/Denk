@@ -96,7 +96,7 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     hizmetler: ['vergi.edefter', 'musavir.aktarim'], mevzuat: ['DBS'], kaynaklar: ['alomaliye-dbs'], uygulama: 'kodda',
   },
   {
-    kimlik: 'tevkifat', kural: 'KDV kısmi tevkifat oranları (örn. temizlik 7/10, işgücü 9/10, yapım 3/10).',
+    kimlik: 'tevkifat', kural: 'KDV kısmi tevkifat oranları (örn. temizlik 9/10, işgücü 9/10, yapım 4/10; 1.3.2021\'den beri).',
     programdaKarsiligi: 'Kalemde iş türü seçilince oran tablodan gelir. Satışta 120 ve 391 tevkifat kadar azalır; alışta 191 tam KDV, tevkif edilen 360\'a (2 No.lu KDV). KDV dahil tutar fatura sınırını aşmıyorsa tevkifat uygulanmaz. Tablo 2020 tarihli, teyit gerekli.',
     hizmetler: ['fatura.tevkifat', 'vergi.kdv', 'rapor.dijital-denetim'], mevzuat: ['KDVK-9', 'KDV-GUT'], kaynaklar: ['yontem-tevkifat'],
     kuralTablosu: 'TEVKIFAT_ORANLARI', arastirma: [2], uygulama: 'kodda',

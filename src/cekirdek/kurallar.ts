@@ -101,7 +101,9 @@ export const EBELGE_ESIKLERI = new KuralTablosu<{ kagitFaturaIstisnasi: bigint |
 
 /** KDV kısmi tevkifat oranları (pay/10). Rehberdeki örnekler; tam tablo KDV GUT I/C-2.1.3'ten yüklenecek (kuyruk madde 2). */
 export const TEVKIFAT_ORANLARI = new KuralTablosu<ReadonlyMap<string, number>>('KDV tevkifat oranları', [
-  { baslangic: Y2026, deger: new Map([['temizlik', 7], ['isgucu', 9], ['yapim', 3]]), kaynak: 'KDV GUT I/C-2.1.3 (Yöntem YMM, 2020 tarihli tablo)', mevzuat: 'KDV-GUT', dogrulandi: false },
+  // Düzeltme 2026-12-06: önceki 7/10 ve 3/10 değerleri 2020 tarihli tablodan alınmıştı; 1.3.2021'den beri temizlik 9/10, yapım 4/10.
+  // Yapım işlerinde belirlenmiş alıcı dışındaki alıcılar için tevkifat yalnız KDV dahil 5 milyon TL ve üzeri işlerde (kullanıcı seçer).
+  { baslangic: Y2026, deger: new Map([['temizlik', 9], ['isgucu', 9], ['yapim', 4]]), kaynak: 'KDV GUT I/C-2.1.3 (vergimerkezi.com.tr 25.11.2026 tablosu: 2025 ve 2026\'da değişmedi), okundu 2026-12-06', mevzuat: 'KDV-GUT', dogrulandi: false },
 ]);
 
 /** Cezalar (kuruş). 110.000 TL'nin 352 mi 353 mü olduğu araştırma kuyruğu madde 5. */
@@ -188,7 +190,10 @@ export const AMORTISMAN = new KuralTablosu<{ azalanKatsayi: number; azalanAzamiO
 
 /** Gecikme zammı aylık oranı (yüzde, ondalık metin), 6183 sayılı Kanun 51. madde. */
 export const GECIKME_ZAMMI = new KuralTablosu<{ aylik: string }>('Gecikme zammı', [
-  { baslangic: '2024-05-15', deger: { aylik: '4.5' }, kaynak: 'CBK 8484 (doğrulanacak)', mevzuat: 'AATUHK-51', dogrulandi: false },
+  { baslangic: '2023-11-14', bitis: '2024-05-20', deger: { aylik: '3.5' }, kaynak: 'CBK 7782 (13.11.2023); PwC Vergi Bülteni 2025/33 üzerinden', mevzuat: 'AATUHK-51', dogrulandi: false },
+  { baslangic: '2024-05-21', bitis: '2025-11-12', deger: { aylik: '4.5' }, kaynak: 'CBK 8484 (20.05.2024); PwC Vergi Bülteni 2025/33 üzerinden', mevzuat: 'AATUHK-51', dogrulandi: false },
+  { baslangic: '2025-11-13', bitis: '2026-11-26', deger: { aylik: '3.7' }, kaynak: 'CBK 10556 (RG 13.11.2025, 33076); PwC Vergi Bülteni 2025/33 üzerinden', mevzuat: 'AATUHK-51', dogrulandi: false },
+  { baslangic: '2026-11-27', deger: { aylik: '3.2' }, kaynak: 'CBK 12028 (RG 27.11.2026, 33443; ayrı yürürlük maddesi yok, yayım günü); hukukcularevi ve Cottgroup üzerinden, okundu 2026-12-06', mevzuat: 'AATUHK-51', dogrulandi: false },
 ]);
 
 /** Bordro parametreleri (kuruş, yüzde). Asgari ücret ve SGK. */

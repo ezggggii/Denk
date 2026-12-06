@@ -9,6 +9,8 @@ import { muhtasarListesi } from '../src/vergi/muhtasar.ts';
 import { babs } from '../src/vergi/babs.ts';
 import { vergiTakvimi, ilkIsGunu, isGunu, yaklasanlar } from '../src/vergi/takvim.ts';
 import { gelirVergisi, kurumlarVergisi, finansmanGiderKisitlamasi, gecikmeZammi, kiraBrutNet } from '../src/vergi/hesaplayici.ts';
+import { oranla } from '../src/cekirdek/para.ts';
+const oranlaKontrol = (a: bigint, pay: bigint) => oranla(a * pay, 1n, 300_000n);
 import { hesapBakiyesi } from '../src/cekirdek/ekstre.ts';
 
 const kalem = (birimFiyat: bigint, d: Partial<FaturaKalemi> = {}): FaturaKalemi => ({ aciklama: 'Mal', miktar: '1', birim: 'C62', birimFiyat, kdvOrani: 20n, ...d });
@@ -103,7 +105,14 @@ test('hesaplayıcılar: gelir vergisi dilimleri, kurumlar, finansman gideri, gec
   assert.equal(fk.kkeg, 2n); // 30 × 200/300 = 20 isabet; %10 = 2
   const gz = gecikmeZammi(100_000n, '2026-01-26', '2026-03-12');
   assert.equal(gz.gun, 45);
-  assert.equal(gz.zam, 6_750n); // %4,5 × 1,5 ay
+  assert.equal(gz.zam, 5_427n); // %3,7 × (1 ay + 14/30 ay)
+  // Oran değişikliğini aşan borç: 10.11.2026 vadeli ilk ayın tamamı eski oranla (%3,7), sonrası %3,2 (CBK 12028, 27.11.2026)
+  const gz2 = gecikmeZammi(100_000n, '2026-11-10', '2027-01-15');
+  assert.equal(gz2.zam, 7_433n); // (3,7×30 + 3,2×30 + 3,2×5) / 3000
+  assert.deepEqual(gz2.parcalar.map(p => [p.oran, p.ay ?? 0, p.gun ?? 0]), [['3.7', 1, 0], ['3.2', 1, 0], ['3.2', 0, 5]]);
+  // 4,5 oranı 21.05.2024'te başladı (önceki kayıt 15.05 diyordu); 20.05.2024 vadeli borcun gün kesirleri günün oranıyla
+  const gz3 = gecikmeZammi(100_000n, '2024-05-18', '2024-05-23');
+  assert.equal(gz3.zam, oranlaKontrol(100_000n, 350n * 2n + 450n * 3n));
   assert.deepEqual(kiraBrutNet(1_000_000n, 'brutten-nete', '2026-01-01'), { brut: 1_000_000n, stopaj: 200_000n, net: 800_000n });
   assert.equal(kiraBrutNet(800_000n, 'netten-brute', '2026-01-01').brut, 1_000_000n);
 });

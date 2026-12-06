@@ -28,7 +28,7 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 - **KDV'si %0 alış faturası onaylanırken istisna kodu 350 (diğer) varsayılabilir mi?** Şimdiki varsayım: Kod 350 yazılıyor ve uyarı veriliyor (araştırma 17).
 - **UBL tevkifat kodları (601-627) eşleşmesi doğru mu?** Şimdiki varsayım: İkincil kaynaktan; doğrulanmadı (araştırma 17).
 - **Ba-Bs'ye e-Fatura ve e-Arşiv belgeleri dahil mi, sınır KDV hariç mi?** Şimdiki varsayım: Hepsi dahil, KDV hariç toplam üzerinden (araştırma 19).
-- **Gecikme zammı aylık %4,5 ve gün bazında kıst hesap doğru mu?** Şimdiki varsayım: Kural tablosunda %4,5, doğrulanmadı (araştırma 20).
+- **Gecikme zammı: oran geçmişi (%3,5, 21.05.2024'ten %4,5, 13.11.2025'ten %3,7, 27.11.2026'dan %3,2) ve ay içinde oran değişince o ayın tamamına eski oran, gün kesirlerine günün oranı uygulaması doğru mu?** Şimdiki varsayım: Tablo 2026-12-06'da ikincil kaynaklardan düzeltildi (önceki kayıt %4,5'i 15.05.2024'ten süresiz sayıyordu); resmî metinle doğrulanmadı (araştırma 20).
 - **2026-2027 resmî tatil ve bayram günleri, arife yarım günleri vergi süresini kaydırır mı?** Şimdiki varsayım: Tam gün tatiller kaydırıyor, arifeler kaydırmıyor (araştırma 21).
 - **İrsaliyeli satışta stok çıkışı irsaliye tarihinde mi yapılmalı?** Şimdiki varsayım: Stok çıkışı fatura anında; faturalanmamış irsaliye 7 günde uyarı (araştırma 28).
 - **Döviz değerlemesinde ve dövizli faturada hangi TCMB kuru (alış/efektif) ve hangi gün kullanılmalı?** Şimdiki varsayım: Döviz alış kuru, işlem gününden önceki iş günü bülteni (araştırma 15).
@@ -54,7 +54,7 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 | Saklama süreleri | 2026-01-01 | VUK 253, TTK 82, 5510 (TÜRMOB) |
 | e-Belge eşikleri | 2026-01-01 | VUK GT 509 değişiklikleri (Sovos 2026 takvimi) |
 | e-Belge eşikleri | 2027-01-01 | Beklenen düzenleme (Sovos), kesin metin bekleniyor |
-| KDV tevkifat oranları | 2026-01-01 | KDV GUT I/C-2.1.3 (Yöntem YMM, 2020 tarihli tablo) |
+| KDV tevkifat oranları | 2026-01-01 | KDV GUT I/C-2.1.3 (vergimerkezi.com.tr 25.11.2026 tablosu: 2025 ve 2026'da değişmedi), okundu 2026-12-06 |
 | Cezalar | 2026-01-01 | VUK 353/6 (muhasebetr) |
 | Stopaj oranları | 2025-01-01 | GVK 94 ve 2009/14592 sayılı BKK (güncel hali doğrulanacak) |
 | Gelir vergisi tarifesi | 2025-01-01 | GVK GT 324 (2025 tarifesi) |
@@ -65,7 +65,10 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 | Ba-Bs sınırı | 2019-01-01 | VUK GT 396 ve değişiklikleri |
 | Vergi takvimi kuralları | 2025-01-01 | GİB vergi takvimi (ikincil); geçici vergi 4. dönem kaldırıldı (7338), doğrulanacak |
 | Amortisman | 2025-01-01 | VUK 313-321, VUK GT 333/339/365/389 amortisman listesi (seçilmiş kalemler) |
-| Gecikme zammı | 2024-05-15 | CBK 8484 (doğrulanacak) |
+| Gecikme zammı | 2023-11-14 | CBK 7782 (13.11.2023); PwC Vergi Bülteni 2025/33 üzerinden |
+| Gecikme zammı | 2024-05-21 | CBK 8484 (20.05.2024); PwC Vergi Bülteni 2025/33 üzerinden |
+| Gecikme zammı | 2025-11-13 | CBK 10556 (RG 13.11.2025, 33076); PwC Vergi Bülteni 2025/33 üzerinden |
+| Gecikme zammı | 2026-11-27 | CBK 12028 (RG 27.11.2026, 33443; ayrı yürürlük maddesi yok, yayım günü); hukukcularevi ve Cottgroup üzerinden, okundu 2026-12-06 |
 | Bordro parametreleri | 2026-01-01 | Asgari Ücret Tespit Komisyonu 2026 kararı (brüt 33.030 TL); 5510 s.K. 81-82; 7566 (tavan 9 kat); 7577 (yemek 300 TL) — Kolay İK 2026 bordro parametreleri, okundu 2026-12-01 |
 | Enflasyon düzeltmesi uygulaması | 2024-01-01 | VUK mük. 298/A; 2024 geçici vergi dönemleri hariç (7491) |
 | Enflasyon düzeltmesi uygulaması | 2025-01-01 | 7571 sayılı Kanun, VUK geçici 37 (RG 25.12.2025); Cumhurbaşkanı 3 döneme kadar uzatabilir |
