@@ -192,7 +192,7 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
   },
   {
     kimlik: 'kayit-dogrulama', kural: 'Program, mali müşavirin hazırladığı örnek işlem setinden kuruşu kuruşuna geçmeden yayına çıkmaz; ilk yayından önce SMMM kapsamlı inceleme yapar.',
-    programdaKarsiligi: 'Örnek işlem seti otomatik testlere bağlanır; her kuralın dogrulandi işareti ancak resmî metin ve SMMM onayıyla açılır.',
-    hizmetler: ['defter.kural-motoru'], mevzuat: ['VUK'], kaynaklar: ['resmi-gazete', 'gib-mevzuat'], uygulama: 'planli',
+    programdaKarsiligi: 'Sınav düzeni kodda (src/dogrulama/ornekSet.ts, npm run ornek-set): mali müşavir ornek-set/ klasörüne işlemleri ve elle hesapladığı mizan, KDV ve bordro sonuçlarını yazar; program bunları boş defterde uygular, tek kuruş farkı gösterir, her test çalışmasında tekrarlanır. Yayın şartı: en az bir mali müşavir onaylı set ve bütün setlerin geçmesi. Şu an yalnız bizim elle hesapladığımız set var, onaylı set bekleniyor. Her kuralın dogrulandi işareti ancak resmî metin ve SMMM onayıyla açılır.',
+    hizmetler: ['defter.kural-motoru'], mevzuat: ['VUK'], kaynaklar: ['resmi-gazete', 'gib-mevzuat'], uygulama: 'kodda',
   },
 ];

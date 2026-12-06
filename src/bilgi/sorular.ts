@@ -41,7 +41,7 @@ export const SORULAR: readonly Soru[] = [
   { kimlik: 'edefter-sema', tur: 'smmm', soru: 'e-Defter XBRL GL paketi GİB şema doğrulayıcısından geçiyor mu; berat süreleri (Aralık istisnası) doğru mu?', varsayim: 'Basitleştirilmiş şema, üç ay sonu kuralı (araştırma 9 ve 26).', hizmetler: ['vergi.edefter'] },
   { kimlik: 'aktarim-format', tur: 'smmm', soru: 'Luca, Zirve, Logo, Mikro, ETA fiş aktarma şablonları gerçek dosyalarla tutuyor mu?', varsayim: 'Genel şablonlara göre yazıldı (araştırma 12); ilk aktarımda birkaç fişle denenecek.', hizmetler: ['musavir.aktarim'] },
   { kimlik: 'dbs-format', tur: 'smmm', soru: 'DBS (Defter Beyan Sistemi) toplu yükleme biçimi.', varsayim: 'Okunur döküm üretiliyor; resmî biçim araştırma 18.', hizmetler: ['defter.isletme'] },
-  { kimlik: 'ornek-islem', tur: 'smmm', soru: 'Program, mali müşavirin hazırlayacağı örnek işlem setinden kuruşu kuruşuna geçmeli (yayın öncesi şart).', varsayim: 'Örnek set bekleniyor; testler şimdilik bizim hesapladığımız örneklerle.', hizmetler: ['defter.kural-motoru'] },
+  { kimlik: 'ornek-islem', tur: 'smmm', soru: 'Program, mali müşavirin hazırlayacağı örnek işlem setinden kuruşu kuruşuna geçmeli (yayın öncesi şart).', varsayim: 'Sınav düzeni hazır (ornek-set/BENI-OKU.md). Mali müşavirden 3-5 gerçekçi ay bekleniyor: satış, alış, iade, tevkifat, bordro, KDV mahsubu ve elle hesaplanmış sonuçlar. Şimdilik yalnız bizim elle hesapladığımız basit set var.', hizmetler: ['defter.kural-motoru'] },
 ];
 
 /** Doğrulanmamış kural tablosu değerleri: her biri resmî metinle karşılaştırılmalı. */

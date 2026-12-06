@@ -40,7 +40,7 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 - **e-Defter XBRL GL paketi GİB şema doğrulayıcısından geçiyor mu; berat süreleri (Aralık istisnası) doğru mu?** Şimdiki varsayım: Basitleştirilmiş şema, üç ay sonu kuralı (araştırma 9 ve 26).
 - **Luca, Zirve, Logo, Mikro, ETA fiş aktarma şablonları gerçek dosyalarla tutuyor mu?** Şimdiki varsayım: Genel şablonlara göre yazıldı (araştırma 12); ilk aktarımda birkaç fişle denenecek.
 - **DBS (Defter Beyan Sistemi) toplu yükleme biçimi.** Şimdiki varsayım: Okunur döküm üretiliyor; resmî biçim araştırma 18.
-- **Program, mali müşavirin hazırlayacağı örnek işlem setinden kuruşu kuruşuna geçmeli (yayın öncesi şart).** Şimdiki varsayım: Örnek set bekleniyor; testler şimdilik bizim hesapladığımız örneklerle.
+- **Program, mali müşavirin hazırlayacağı örnek işlem setinden kuruşu kuruşuna geçmeli (yayın öncesi şart).** Şimdiki varsayım: Sınav düzeni hazır (ornek-set/BENI-OKU.md). Mali müşavirden 3-5 gerçekçi ay bekleniyor: satış, alış, iade, tevkifat, bordro, KDV mahsubu ve elle hesaplanmış sonuçlar. Şimdilik yalnız bizim elle hesapladığımız basit set var.
 
 ## Doğrulanmamış kural değerleri
 
