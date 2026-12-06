@@ -42,15 +42,34 @@ export function finansmanGiderKisitlamasi(g: { yabanciKaynak: Kurus; ozKaynak: K
   return { asan, isabetEden, kkeg: oranla(isabetEden, BigInt(g.oranYuzde ?? 10), 100n) };
 }
 
-/** Gecikme zammı (6183 m. 51): her ay ve ay kesri için aylık oran; ay kesri gün hesabıyla (doğrulanacak: kesir ay uygulaması). */
-export function gecikmeZammi(asil: Kurus, vade: string, odeme: string): { gun: number; zam: Kurus; oran: string } {
-  if (odeme <= vade) return { gun: 0, zam: 0n, oran: '0' };
+/**
+ * Gecikme zammı (6183 m. 51): vadeden itibaren her tam ay için o ayın başında geçerli aylık oran, ay kesri için gün hesabıyla
+ * (aylık oran × gün / 30) her güne o gün geçerli oran. Bir aylık süre içinde oran değişirse o ayın tamamına eski oran uygulanır
+ * (PwC Vergi Bülteni 2025/33'teki genel kural; doğrulanacak). Yeni oran geçmişe yürümez. Tek yuvarlama en sonda yapılır.
+ */
+export function gecikmeZammi(asil: Kurus, vade: string, odeme: string): { gun: number; zam: Kurus; oran: string; parcalar: { bas: string; bit: string; oran: string; ay?: number; gun?: number }[] } {
+  if (odeme <= vade) return { gun: 0, zam: 0n, oran: '0', parcalar: [] };
   const gun = Math.round((Date.parse(odeme) - Date.parse(vade)) / 86_400_000);
-  const oran = GECIKME_ZAMMI.gecerli(vade).deger.aylik;
-  const [t, k = ''] = oran.split('.');
-  // aylık oran × gün / 30
-  const zam = oranla(asil * BigInt(gun), BigInt(t! + k), 30n * 100n * 10n ** BigInt(k.length));
-  return { gun, zam, oran };
+  const yuzBin = (t: string) => { const [a, b = ''] = GECIKME_ZAMMI.gecerli(t).deger.aylik.split('.'); return BigInt(a!) * 100n + BigInt((b + '00').slice(0, 2)); }; // %4,5 → 450
+  const ayEkle = (t: string) => {
+    const [y, a, g] = t.split('-').map(Number);
+    const son = new Date(Date.UTC(y!, a! + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(y!, a!, Math.min(g!, son))).toISOString().slice(0, 10);
+  };
+  const gunEkle = (t: string, n: number) => new Date(Date.parse(`${t}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const parcalar: { bas: string; bit: string; oran: string; ay?: number; gun?: number }[] = [];
+  let pay = 0n, bas = vade;
+  for (let sonraki = ayEkle(bas); sonraki <= odeme; bas = sonraki, sonraki = ayEkle(bas)) {
+    pay += yuzBin(bas) * 30n;
+    parcalar.push({ bas, bit: sonraki, oran: GECIKME_ZAMMI.gecerli(bas).deger.aylik, ay: 1 });
+  }
+  for (let t = bas; t < odeme; t = gunEkle(t, 1)) {
+    const gunlukGun = gunEkle(t, 1); // gecikmenin işlediği gün
+    pay += yuzBin(gunlukGun);
+    const o = GECIKME_ZAMMI.gecerli(gunlukGun).deger.aylik, son = parcalar.at(-1);
+    if (son && son.gun !== undefined && son.oran === o) { son.gun++; son.bit = gunlukGun; } else parcalar.push({ bas: t, bit: gunlukGun, oran: o, gun: 1 });
+  }
+  return { gun, zam: oranla(asil * pay, 1n, 30n * 100n * 100n), oran: GECIKME_ZAMMI.gecerli(odeme).deger.aylik, parcalar };
 }
 
 /** Kira stopajı: netten brüte ve brütten nete (işyeri kirası). */

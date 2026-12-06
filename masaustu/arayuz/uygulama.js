@@ -1,0 +1,178 @@
+// Nizam masaüstü arayüzü. İş kuralları burada değil, motorda (src/arayuz/motor.ts). Bu dosya yalnız gösterir.
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/** Kuruş (metin) → "1.234,56 ₺". Hesap yapılmaz; motorun verdiği kuruş biçimlenir. */
+function tl(kurus) {
+  if (kurus === undefined || kurus === null) return '–';
+  let k = BigInt(kurus); const eksi = k < 0n; if (eksi) k = -k;
+  const lira = (k / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${eksi ? '−' : ''}${lira},${(k % 100n).toString().padStart(2, '0')} ₺`;
+}
+const tarih = t => (t ? t.slice(0, 10).split('-').reverse().join('.') : '');
+
+// ── Oturum: Tauri'de pencere motordan port ve belirteci komutla alır; geliştirmede sayfaya gömülüdür. ──
+async function oturum() {
+  if (window.__NIZAM__) return window.__NIZAM__;
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (!invoke) throw new Error('Motor bilgisi yok');
+  const m = await invoke('motor_bilgisi');
+  return { adres: `http://127.0.0.1:${m.port}`, belirtec: m.belirtec };
+}
+let OT, OTURUM = '';
+async function api(yol, govde) {
+  OT ??= await oturum();
+  const h = { 'x-nizam-belirtec': OT.belirtec, ...(OTURUM ? { 'x-nizam-oturum': OTURUM } : {}) };
+  // Kayıt yazan her isteğe yeni kimlik: çift tıklamada motor işlemi ikinci kez yapmaz.
+  if (govde) Object.assign(h, { 'content-type': 'application/json', 'x-nizam-istek': crypto.randomUUID().replace(/-/g, '') });
+  const r = await fetch(`${OT.adres}/api${yol}`, govde ? { method: 'POST', headers: h, body: JSON.stringify(govde) } : { headers: h });
+  const v = await r.json();
+  if (!r.ok) { const e = new Error(v.hata ?? `Hata ${r.status}`); e.kod = v.kod; throw e; }
+  return v;
+}
+
+// ── Giriş ve ilk kurulum (sade; arayüz çalışmasında yeniden tasarlanacak) ──
+async function girisEkrani() {
+  const o = await api('/oturum');
+  if (o.kullanici) return true;
+  const kurulum = o.kurulumGerekli;
+  $('#sayfa').innerHTML = `<div class="card" style="max-width:380px;margin:40px auto;padding:20px">
+    <h1>${kurulum ? 'İlk kurulum' : 'Giriş'}</h1>
+    <p class="sub">${kurulum ? 'İşletme sahibi hesabını oluşturun. Parola en az 10 karakter.' : 'Kullanıcı adınız ve parolanızla girin.'}</p>
+    <form id="girisFormu"><label>Kullanıcı adı<input name="ad" autocomplete="username" required></label>
+    <label>Parola<input name="parola" type="password" autocomplete="${kurulum ? 'new-password' : 'current-password'}" required></label>
+    ${kurulum ? '' : '<label>İki adımlı kod (açıksa)<input name="kod" inputmode="numeric" autocomplete="one-time-code"></label>'}
+    <button class="btn pri" type="submit">${kurulum ? 'Hesabı oluştur' : 'Giriş yap'}</button><div class="err" id="girisHata" hidden></div></form></div>`;
+  return new Promise(ok => $('#girisFormu').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    if (!f.kod) delete f.kod;
+    try { const r = await api(kurulum ? '/kurulum' : '/giris', f); OTURUM = r.oturum; ok(true); }
+    catch (er) { $('#girisHata').hidden = false; $('#girisHata').textContent = er.message; }
+  }));
+}
+
+// ── Menü: alışılmış ön muhasebe programlarının sırası. Hazır olmayan ekranlar açıkça "sırada" yazar. ──
+const MENU = [
+  ['Genel', [['ana', 'Ana Sayfa'], ['faturalar', 'Faturalar', true], ['belgeler', 'Belgeler']]],
+  ['Hesaplar', [['cariler', 'Cari Hesaplar'], ['kasa', 'Kasa & Banka'], ['stok', 'Stok', true]]],
+  ['Raporlar', [['mizan', 'Mizan'], ['vergi', 'Vergi & Beyanname', true], ['bordro', 'Personel & Bordro', true]]],
+  ['Sistem', [['ayarlar', 'Ayarlar', true]]],
+];
+let rozet = {};
+function menuCiz(aktif) {
+  $('#menu').innerHTML = MENU.map(([g, ogeler]) => `<div class="grp">${g}</div>` + ogeler.map(([k, ad, sirada]) =>
+    `<button class="nav" data-git="${k}" ${sirada ? 'disabled' : ''} ${k === aktif ? 'aria-current="page"' : ''}>${ad}${sirada ? '<span class="soon">sırada</span>' : rozet[k] ? `<span class="badge">${rozet[k]}</span>` : ''}</button>`).join('')).join('')
+    + `<div class="foot">Kayıtlar bu bilgisayarda.<br>Tutarlar doğrulanmamış kural tablolarına dayanır; mali müşavir incelemesi bekleniyor.</div>`;
+}
+$('#menu').addEventListener('click', e => { const b = e.target.closest('[data-git]'); if (b && !b.disabled) git(b.dataset.git); });
+
+// ── Sayfalar ──
+const SAYFALAR = {
+  async ana() {
+    const o = await api('/ana-sayfa');
+    $('#firma').textContent = o.firma?.unvan ?? 'Firma tanımlı değil';
+    $('#tarih').textContent = tarih(o.bugun);
+    rozet.belgeler = o.bekleyenBelge || '';
+    const ay = o.gelirGider.filter(x => BigInt(x.gelir) || BigInt(x.gider));
+    const enBuyuk = ay.reduce((m, x) => { const a = BigInt(x.gelir), b = BigInt(x.gider); return a > m ? a : b > m ? b : m; }, 1n);
+    const yuzde = v => Number((BigInt(v) * 100n) / enBuyuk);
+    const AYLAR = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+    return `<div class="head"><div><h1>Ana Sayfa</h1><div class="sub">${esc(o.firma?.unvan ?? '')}</div></div></div>
+    <div class="grid kpis">
+      <div class="card kpi"><div class="l">Kasa ve banka</div><div class="v">${tl(o.nakitToplam)}</div><div class="d">${o.nakit.map(h => `${esc(h.ad)}: ${tl(h.bakiye)}`).join(' · ')}</div></div>
+      <div class="card kpi"><div class="l">Müşterilerden alacak</div><div class="v">${tl(o.alacak)}</div><div class="d ${BigInt(o.vadesiGecen) ? 'down' : ''}">Vadesi geçen ${tl(o.vadesiGecen)}</div></div>
+      <div class="card kpi"><div class="l">Tedarikçilere borç</div><div class="v">${tl(o.borc)}</div></div>
+      <div class="card kpi"><div class="l">${o.kdv ? `${esc(o.kdv.donem)} KDV (taslak)` : 'KDV'}</div><div class="v">${o.kdv ? tl(o.kdv.odenecek) : '–'}</div><div class="d">${o.kdv && BigInt(o.kdv.devreden) ? `Sonraki aya devreden ${tl(o.kdv.devreden)}` : 'Ödenecek tutar'}</div></div>
+    </div>
+    <div class="grid two">
+      <div class="card"><h2>Aylık gelir ve gider</h2>
+        ${ay.length ? `<div class="bars" role="img" aria-label="Aylık gelir ve gider">${ay.map(x => `<div class="bar"><div class="pair"><div class="g" style="height:${yuzde(x.gelir)}%" title="Gelir ${tl(x.gelir)}"></div><div class="x" style="height:${yuzde(x.gider)}%" title="Gider ${tl(x.gider)}"></div></div><span>${AYLAR[Number(x.ay.slice(5)) - 1]}</span></div>`).join('')}</div>
+        <div class="legend"><span><i style="background:var(--ink)"></i>Gelir</span><span><i style="background:var(--line)"></i>Gider</span></div>` : '<div class="empty">Bu yıl kayıt yok.</div>'}
+      </div>
+      <div class="card"><h2>Yaklaşan vergi günleri</h2><div class="list">
+        ${o.takvim.length ? o.takvim.map(t => `<div class="row"><div>${esc(t.ad)}<small>${esc(t.donem)} · ${esc(t.mevzuat)}</small></div><span class="pill p-ink">${tarih(t.sonGun)}</span></div>`).join('') : '<div class="empty">30 gün içinde yok.</div>'}
+      </div></div>
+    </div>
+    <div class="card" style="margin-top:14px"><h2>Uyarılar</h2><div class="list">
+      ${o.uyarilar.length ? o.uyarilar.map(u => `<div class="row"><div>${esc(u.baslik)}<small>${esc(u.metin)}</small></div><span class="pill ${u.onem === 'kritik' ? 'p-bad' : u.onem === 'uyari' ? 'p-warn' : 'p-ink'}">${u.onem === 'kritik' ? 'Acil' : u.onem === 'uyari' ? 'Uyarı' : 'Bilgi'}</span></div>`).join('') : '<div class="empty">Uyarı yok.</div>'}
+    </div></div>`;
+  },
+
+  async cariler() {
+    const c = await api('/cariler');
+    const TUR = { musteri: 'Müşteri', tedarikci: 'Tedarikçi', 'musteri-tedarikci': 'Müşteri ve tedarikçi' };
+    return `<div class="head"><div><h1>Cari Hesaplar</h1><div class="sub">${c.length} kayıt</div></div></div>
+    <div class="card tbl-wrap"><table><thead><tr><th>Kod</th><th>Unvan</th><th>Tür</th><th>Vergi no</th><th>Fatura</th><th class="r">Alacak</th><th class="r">Borç</th><th class="r">Vadesi geçen</th></tr></thead><tbody>
+    ${c.map(x => `<tr><td class="num">${esc(x.kod)}</td><td>${esc(x.unvan)}</td><td>${TUR[x.tur] ?? esc(x.tur)}</td><td class="num">${x.kisiselVeri ? '<span title="Kişisel veri: T.C. kimlik no gizli">•••</span>' : esc(x.vergiNo ?? '')}</td><td>${x.eFatura ? '<span class="pill p-ok">e-Fatura</span>' : '<span class="pill p-ink">e-Arşiv</span>'}</td><td class="r num">${tl(x.alacak)}</td><td class="r num">${tl(x.borc)}</td><td class="r num ${BigInt(x.vadesiGecen) ? 'down' : ''}">${tl(x.vadesiGecen)}</td></tr>`).join('')}
+    </tbody></table></div>`;
+  },
+
+  async belgeler() {
+    const b = await api('/belgeler');
+    const DURUM = { okundu: ['Onay bekliyor', 'p-warn'], okunamadi: ['Okunamadı', 'p-bad'], mukerrer: ['Mükerrer', 'p-bad'], onaylandi: ['Kaydedildi', 'p-ok'] };
+    const KANAL = { yukleme: 'Yükleme', eposta: 'E-posta', whatsapp: 'WhatsApp', klasor: 'Klasör', qr: 'QR', 'e-fatura': 'e-Fatura', mobil: 'Mobil', api: 'API' };
+    return `<div class="head"><div><h1>Belgeler</h1><div class="sub">Gelen fiş ve faturalar. Hiçbiri onayınız olmadan deftere yazılmaz.</div></div></div>
+    <div class="card tbl-wrap"><table><thead><tr><th>Geldi</th><th>Kanal</th><th>Dosya</th><th>Satıcı</th><th class="r">Tutar</th><th>Durum</th><th>Not</th></tr></thead><tbody>
+    ${b.length ? b.map(x => `<tr><td class="num">${tarih(x.geldi)}</td><td>${KANAL[x.kanal] ?? esc(x.kanal)}</td><td>${esc(x.dosyaAdi)}</td><td>${esc(x.unvan ?? '–')}</td><td class="r num">${x.toplam ? tl(x.toplam) : '–'}</td><td><span class="pill ${(DURUM[x.durum] ?? ['', 'p-ink'])[1]}">${(DURUM[x.durum] ?? [esc(x.durum)])[0]}</span></td><td class="sub">${esc(x.hata ?? x.uyarilar?.[0] ?? '')}</td></tr>`).join('') : '<tr><td colspan="7" class="empty">Belge yok.</td></tr>'}
+    </tbody></table></div>`;
+  },
+
+  async kasa() {
+    const h = await api('/kasa-banka');
+    return `<div class="head"><div><h1>Kasa & Banka</h1></div></div>
+    <div class="card tbl-wrap"><table><thead><tr><th>Kod</th><th>Hesap</th><th>Tür</th><th>Muhasebe hesabı</th><th class="r">Bakiye</th></tr></thead><tbody>
+    ${h.map(x => `<tr><td class="num">${esc(x.kod)}</td><td>${esc(x.ad)}</td><td>${x.tur === 'kasa' ? 'Kasa' : 'Banka'}</td><td class="num">${esc(x.hesap)}</td><td class="r num">${tl(x.bakiye)}</td></tr>`).join('')}
+    </tbody></table></div>`;
+  },
+
+  async mizan() {
+    const m = await api('/mizan');
+    return `<div class="head"><div><h1>Mizan</h1><div class="sub">${tarih(m.bas)} – ${tarih(m.bit)} · ${m.dengede ? '<span class="pill p-ok">Dengede</span>' : '<span class="pill p-bad">Denge bozuk</span>'}</div></div></div>
+    <div class="card tbl-wrap"><table><thead><tr><th>Hesap</th><th>Adı</th><th class="r">Borç</th><th class="r">Alacak</th><th class="r">Borç bakiye</th><th class="r">Alacak bakiye</th></tr></thead><tbody>
+    ${m.satirlar.map(s => `<tr><td class="num">${esc(s.hesap)}</td><td>${esc(s.ad)}</td><td class="r num">${tl(s.borc)}</td><td class="r num">${tl(s.alacak)}</td><td class="r num">${tl(s.borcBakiye)}</td><td class="r num">${tl(s.alacakBakiye)}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td colspan="2">Toplam</td><td class="r num">${tl(m.toplam.borc)}</td><td class="r num">${tl(m.toplam.alacak)}</td><td class="r num">${tl(m.toplam.borcBakiye)}</td><td class="r num">${tl(m.toplam.alacakBakiye)}</td></tr></tfoot></table></div>`;
+  },
+};
+
+let aktif = 'ana';
+async function git(k) {
+  aktif = k; menuCiz(k);
+  $('#sayfa').innerHTML = '<div class="empty">Yükleniyor…</div>';
+  try { $('#sayfa').innerHTML = await SAYFALAR[k](); menuCiz(k); }
+  catch (e) {
+    if (e.kod === 'GIRIS') { await girisEkrani(); return git(k); }
+    $('#sayfa').innerHTML = `<div class="err">Motora ulaşılamadı: ${esc(e.message)}</div>`;
+  }
+}
+
+// ── Asistan ──
+function mesaj(sinif, metin, not) {
+  const d = document.createElement('div'); d.className = `msg ${sinif}`; d.textContent = metin;
+  if (not) { const s = document.createElement('span'); s.className = 'not'; s.textContent = not; d.append(s); }
+  $('#mesajlar').append(d); d.scrollIntoView({ block: 'end' });
+}
+mesaj('o', 'Merhaba. Bu ay KDV ne kadar, kim borçlu, beyanname ne zaman gibi soruları kendi kayıtlarınızdan cevaplarım. Hiçbir kaydı sizin onayınız olmadan değiştirmem.');
+$('#soruFormu').addEventListener('submit', async e => {
+  e.preventDefault();
+  const soru = $('#soru').value.trim(); if (!soru) return;
+  $('#soru').value = ''; mesaj('ben', soru);
+  try { const c = await api('/asistan', { soru }); mesaj('o', c.cevap, [c.kaynak === 'yerel' ? 'Kendi kayıtlarınızdan' : 'Yapay zekâ', ...c.notlar].join(' · ')); }
+  catch (er) { mesaj('o', `Cevap alınamadı: ${er.message}`); }
+});
+const asistanGoster = a => { $('#govde').classList.toggle('ai-closed', !a); $('#asistan').hidden = !a; };
+$('#asistanKapat').addEventListener('click', () => asistanGoster(false));
+$('#asistanAc').addEventListener('click', () => asistanGoster($('#asistan').hidden));
+
+// ── Tema: beyaz varsayılan, koyu mod düğmeyle; tercih bu bilgisayarda hatırlanır. ──
+function tema(t) {
+  document.documentElement.dataset.theme = t;
+  $('#tema').setAttribute('aria-pressed', t === 'dark');
+  $('#tema').textContent = t === 'dark' ? '☀ Açık' : '☾ Koyu';
+  try { localStorage.setItem('nizam-tema', t); } catch {}
+}
+let kayitli = 'light'; try { kayitli = localStorage.getItem('nizam-tema') || 'light'; } catch {}
+tema(kayitli);
+$('#tema').addEventListener('click', () => tema(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+
+girisEkrani().then(() => git('ana')).catch(e => { $('#sayfa').innerHTML = `<div class="err">Motora ulaşılamadı: ${esc(e.message)}</div>`; });

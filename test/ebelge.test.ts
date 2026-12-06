@@ -102,3 +102,58 @@ test('kuyruk: okunamayan belge, düzeltme, Z raporu, çöp kutusu ve durum sayı
   assert.deepEqual(d.durum, { onaylandi: 1, silindi: 1 });
   assert.equal(d.kanal.mobil, 1);
 });
+
+test('e-belge çift gönderim koruması: bağlantı kopunca belirsiz, entegratöre sorulur, aynı ETTN, geçici hatada artan aralıkla deneme', async () => {
+  const { TestEntegratoru: E, ebelgeGonder: gonder, yenidenDene, ebelgeOku: oku, YENIDEN_DENEME_DAKIKA } = await import('../src/ebelge/entegrator.ts');
+  const { depo, defter } = ortam();
+  const ent = new E();
+  const k = cariAc(depo, { tur: 'musteri', unvan: 'Ayşe Demir', vergiNo: '10000000146' }, mert, simdi);
+  const kalem = [{ aciklama: 'x', miktar: '1', birim: 'C62', birimFiyat: 1000n, kdvOrani: 20n }];
+  const kes = (t: string) => satisFaturasiKes(depo, defter, { cariKodu: k.kod, tarih: t, kalemler: kalem }, mert, simdi).fatura.no;
+
+  // 1) Gönderildi ama cevap gelmedi: belirsiz; yeniden denemede entegratör biliyor, ikinci kez gönderilmez.
+  const a = kes('2026-11-02');
+  ent.ariza = 'cevapsiz';
+  const ettn = (await gonder(depo, ent, a, mert, simdi)).ettn;
+  assert.equal(oku(depo, a)!.durum, 'belirsiz');
+  ent.ariza = undefined;
+  assert.deepEqual(await yenidenDene(depo, ent, mert, simdi), { denenen: 1, basarili: 1 });
+  assert.equal(oku(depo, a)!.durum, 'teslim');
+  assert.equal(oku(depo, a)!.ettn, ettn, 'ETTN değişmez');
+  assert.equal(ent.gonderimSayisi, 1, 'belge entegratöre bir kez gitti');
+
+  // 2) Hiç gitmedi: belirsiz; entegratör bilmiyor, aynı ETTN ile gönderilir.
+  const b = kes('2026-11-03');
+  ent.ariza = 'kopuk';
+  const ettnB = (await gonder(depo, ent, b, mert, simdi)).ettn;
+  assert.equal(oku(depo, b)!.durum, 'belirsiz');
+  ent.ariza = undefined;
+  await yenidenDene(depo, ent, mert, simdi);
+  assert.equal(oku(depo, b)!.durum, 'gonderildi');
+  assert.ok(ent.giden.has(ettnB));
+  assert.equal(ent.giden.size, 2);
+
+  // 3) Entegratör meşgul: geçici hata, zamanı gelmeden denenmez, zamanı gelince denenir.
+  const c = kes('2026-11-04');
+  ent.ariza = 'mesgul';
+  const h = await gonder(depo, ent, c, mert, simdi);
+  assert.equal(h.durum, 'hata'); assert.equal(h.geciciHata, true);
+  assert.equal(h.sonrakiDeneme, new Date(simdi.getTime() + YENIDEN_DENEME_DAKIKA[0] * 60_000).toISOString());
+  ent.ariza = undefined;
+  assert.equal((await yenidenDene(depo, ent, mert, simdi)).denenen, 0);
+  await yenidenDene(depo, ent, mert, new Date(simdi.getTime() + 2 * 60_000));
+  assert.equal(oku(depo, c)!.durum, 'gonderildi');
+
+  // 4) Eşzamanlı iki gönderim: ikincisi reddedilir; program gönderirken kapanırsa açılışta belirsiz sayılır.
+  const d = kes('2026-11-05');
+  const p1 = gonder(depo, ent, d, mert, simdi);
+  await assert.rejects(gonder(depo, ent, d, mert, simdi), hata('GONDERILIYOR'));
+  await p1;
+  assert.equal(ent.giden.size, 4);
+  const e = kes('2026-11-06');
+  ebelgeHazirla(depo, e, mert, simdi);
+  depo.kartYaz('ebelge', e, { ...oku(depo, e)!, durum: 'gonderiliyor' });
+  await yenidenDene(depo, ent, mert, simdi);
+  assert.equal(oku(depo, e)!.durum, 'gonderildi');
+  assert.ok(oku(depo, e)!.gecmis.some(g => g.durum === 'belirsiz'));
+});

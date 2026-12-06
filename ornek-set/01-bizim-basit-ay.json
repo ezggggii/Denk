@@ -1,0 +1,39 @@
+{
+  "ad": "Basit bir ay: satış, alış, tahsilat, KDV mahsubu",
+  "hazirlayan": "Nizam geliştirme (elle hesaplandı)",
+  "onay": null,
+  "bugun": "2026-12-01",
+  "cariler": [
+    { "ref": "M1", "tur": "musteri", "unvan": "Deneme Müşteri A.Ş.", "vergiNo": "9876543217" },
+    { "ref": "T1", "tur": "tedarikci", "unvan": "Deneme Tedarikçi Ltd.", "vergiNo": "1111111114" }
+  ],
+  "islemler": [
+    { "tur": "satis-faturasi", "cari": "M1", "tarih": "2026-11-05", "kalemler": [
+      { "aciklama": "Defter", "miktar": "10", "birimFiyat": "100,00", "kdvOrani": 20 },
+      { "aciklama": "Kahve", "miktar": "4", "birim": "KGM", "birimFiyat": "50,00", "iskonto": "10", "kdvOrani": 10 }
+    ] },
+    { "tur": "alis-faturasi", "cari": "T1", "no": "TED2026000000001", "tarih": "2026-11-10", "kalemler": [
+      { "aciklama": "Kırtasiye gideri", "miktar": "5", "birimFiyat": "100,00", "kdvOrani": 20, "hesap": "770" }
+    ] },
+    { "tur": "fis", "tarih": "2026-11-20", "aciklama": "Müşteriden havale", "satirlar": [
+      { "hesap": "102", "borc": "1.398,00" },
+      { "hesap": "120", "alacak": "1.398,00" }
+    ] },
+    { "tur": "kdv-mahsup", "donem": "2026-11" }
+  ],
+  "beklenen": {
+    "kdv": [
+      { "donem": "2026-11", "hesaplanan": "218,00", "indirilecek": "100,00", "odenecek": "118,00", "sonrakiDevreden": "0" }
+    ],
+    "mizan": { "bit": "2026-11-30", "hesaplar": {
+      "102": "1.398,00 B",
+      "120": "0",
+      "191": "0",
+      "320": "600,00 A",
+      "360": "118,00 A",
+      "391": "0",
+      "600": "1.180,00 A",
+      "770": "500,00 B"
+    } }
+  }
+}

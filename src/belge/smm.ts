@@ -4,6 +4,7 @@ import { oranla, type Kurus } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { cariOku } from '../kartlar/cari.ts';
 import { nakitHesapOku } from '../kartlar/nakit.ts';
+import { PESIN_KESINTI } from '../vergi/beyanname.ts';
 
 /**
  * Serbest meslek makbuzu ve e-SMM (hizmet: belge.smm; VUK 236, GVK 65-68, GVK 94, VUK GT 509).
@@ -11,7 +12,7 @@ import { nakitHesapOku } from '../kartlar/nakit.ts';
  * - Makbuz ücret tahsil edildiğinde düzenlenir (tahsil esası, GVK 67); bu yüzden tahsil hesabı (kasa/banka) zorunludur,
  *   ya da müşteri carisine borç yazılır ve tahsil ayrıca kaydedilir (kazanç defteri bunu uyarır).
  * - Alıcı vergi kesintisi yapmakla yükümlüyse (şirket, bilanço esası tacir, kamu) brüt ücret üzerinden %20 stopaj
- *   kesilir; kesilen vergi 193 Peşin Ödenen Vergiler hesabına alınır ve yıllık beyanda mahsup edilir.
+ *   kesilir; kesilen vergi 193.02 (Peşin Ödenen Vergiler, kesinti yoluyla) hesabına alınır ve yıllık beyanda mahsup edilir.
  * - KDV brüt ücret üzerinden hesaplanır; stopaj KDV'den kesilmez.
  * - Numara GİB biçimindedir (NZS2026000000001); seri yıl içinde atlamaz.
  */
@@ -78,7 +79,7 @@ export function smmDuzenle(depo: TamDepo, defter: Defter, g: SmmGirdisi, kim: Ku
     const no = `${seri}${yil}${String(depo.seriSonraki(`smm-${seri}-${yil}`)).padStart(9, '0')}`;
     const satirlar = [
       { hesap: borcHesabi, borc: h.netTahsil, alacak: 0n, aciklama: no },
-      ...(h.stopaj ? [{ hesap: '193', borc: h.stopaj, alacak: 0n, aciklama: `${no} gelir vergisi stopajı %${h.stopajOrani}` }] : []),
+      ...(h.stopaj ? [{ hesap: PESIN_KESINTI, borc: h.stopaj, alacak: 0n, aciklama: `${no} gelir vergisi stopajı %${h.stopajOrani}` }] : []),
       { hesap: '600', borc: 0n, alacak: h.brut, aciklama: no },
       ...(h.kdv ? [{ hesap: `391.${g.kdvOrani.toString().padStart(2, '0')}`, borc: 0n, alacak: h.kdv, aciklama: `%${g.kdvOrani} KDV`, kdvMatrahi: h.brut }] : []),
     ];

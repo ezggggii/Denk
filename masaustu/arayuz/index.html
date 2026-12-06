@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="tr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nizam</title>
+<link rel="stylesheet" href="stil.css">
+<!--NIZAM_OTURUM-->
+</head>
+<body>
+<div class="app">
+  <header class="titlebar">
+    <span class="brand"><span class="logo">N</span><span id="urun">Nizam</span></span>
+    <span class="company" id="firma">Yükleniyor…</span>
+    <span class="sp"></span>
+    <span id="tarih"></span>
+    <button class="ghost" id="tema" aria-pressed="false">☾ Koyu</button>
+  </header>
+  <div class="body" id="govde">
+    <nav class="side" aria-label="Ana menü" id="menu"></nav>
+    <main class="main">
+      <div class="toolbar">
+        <span class="sp"></span>
+        <button class="btn ai" id="asistanAc">Asistan</button>
+      </div>
+      <div class="content" id="sayfa" aria-live="polite"></div>
+    </main>
+    <aside class="ai-panel" aria-label="Asistan" id="asistan">
+      <div class="ai-head"><span class="av">AI</span><b>Asistan</b><button class="x" id="asistanKapat" aria-label="Asistanı kapat">×</button></div>
+      <div class="msgs" id="mesajlar"></div>
+      <form class="composer" id="soruFormu"><input id="soru" placeholder="Bir şey sorun: bu ay KDV ne kadar?" autocomplete="off"><button class="btn pri sm" type="submit">Sor</button></form>
+    </aside>
+  </div>
+</div>
+<script type="module" src="uygulama.js"></script>
+</body>
+</html>

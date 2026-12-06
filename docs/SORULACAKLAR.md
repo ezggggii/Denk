@@ -4,18 +4,14 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 
 ## Onayınızı bekleyenler
 
-- **Gece yapılan işler claude/project-thread-sfshcf dalında (PR #2). main dalına birleştireyim mi? PR #1 (TCMB kur doğrulaması) da açık.** Şimdiki varsayım: Birleştirmedim; main değişmedi.
-- **Asistanın yapay zekâ bağlantısı için resmî Anthropic SDK'sı (@anthropic-ai/sdk) projeye bağımlılık olarak eklensin mi? Model claude-opus-5-5 varsayıldı.** Şimdiki varsayım: Bağımlılık eklenmedi; asistan arayüzle soyutlandı, yerel cevaplar internetsiz çalışıyor.
-- **Gece eklenen kararlar (fatura, banka, stok, vergi, bordro) mizan-demo GEREKSINIMLER.md dosyasına işlensin ve demo ekranları buna göre güncellensin mi?** Şimdiki varsayım: Kararlar nizam reposunda kod, test ve bilgi katmanında; demo reposuna dokunulmadı.
 
 ## Sizin kararınız
 
-- **Kişisel veriler maskelenerek yurt dışındaki yapay zekâya gönderilebilir mi; aydınlatma metni ve açık rıza metnini kim hazırlayacak?** Şimdiki varsayım: İşletme sahibinin açık onayı olmadan hiçbir şey gönderilmiyor; TCKN, IBAN, e-posta, telefon maskeleniyor.
+- **Yurt dışındaki yapay zekâya veri aktarımının yasal dayanağı: 2024 KVKK 9 değişikliğinden sonra sürekli aktarımda açık rıza yetmiyor; standart sözleşme (5 iş günü içinde Kurum'a bildirim), aydınlatma metni ve kullanıcılarla veri işleme sözleşmesi KVKK avukatıyla hazırlanacak.** Şimdiki varsayım: Satışa kadar gönderim kapalı; işletme sahibinin onayı ve maskeleme (TCKN, IBAN, e-posta, telefon) kilit olarak duruyor ama tek başına yasal dayanak sayılmıyor.
 - **Hangi özel entegratörle çalışılacak (e-Fatura, e-Arşiv, e-İrsaliye, e-SMM, e-Defter)? Sözleşme ve test hesabı gerekiyor.** Şimdiki varsayım: Entegratör arayüzü ve test entegratörü yazıldı; gerçek bağlayıcı seçimden sonra.
 - **Z raporu ve ÖKC (yeni nesil yazar kasa) bağlantısı için hangi markalarla başlansın?** Şimdiki varsayım: Z raporu belge kuyruğundan elle/okuyucuyla giriliyor.
 - **WhatsApp Business ve belge e-posta adresi (belge.nizam.app) için hesap ve alan adı açılsın mı?** Şimdiki varsayım: Kanal etiketleri kuyrukta var; gerçek WhatsApp/e-posta bağlantısı yapılmadı (tek "demoda" kalan hizmet).
 - **Bulut (PostgreSQL) eşitleme ve barındırma: hangi sağlayıcı ve bölge (KVKK için Türkiye içi mi)?** Şimdiki varsayım: Her şey yerel SQLite dosyasında; müşavir paneli mükellef dosyalarını ayrı ayrı açıyor. Bulut katmanı yazılmadı.
-- **Masaüstü arayüze (Tauri) şimdi mi başlanmalı? Rust ve Tauri araç zinciri gerekiyor.** Şimdiki varsayım: Altyapı ve iş kuralları tamamlandı, testli; ekranlar demo (mizan-demo) üzerinde.
 - **Bordro programda kalsın mı (SGK bildirgesi, teşvikler, e-Bildirge dahil genişletilsin mi)?** Şimdiki varsayım: Hesap motoru, tahakkuk fişi ve muhtasar kaydı yazıldı; SGK bildirge dosyası ve teşvikler yok.
 - **Deneme süresi kaç gün, belge kotası ne olsun? Paket fiyatları (en sona bırakıldı).** Şimdiki varsayım: Abonelik iskeleti fiyatsız; süre parametre; süre bitince veri silinmiyor, yalnız yeni kayıt kapanıyor.
 - **Geliştirici API'si yalnız bilgisayarın içinde (127.0.0.1) açık. İnternete açılsın mı?** Şimdiki varsayım: Dışarı açılmadı.
@@ -25,7 +21,6 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 ## Erişim ve hesap gerekenler
 
 - **e-Defter için mali mühür (ya da e-imza) ve GİB e-Defter test ortamı erişimi nasıl sağlanacak?** Şimdiki varsayım: Mühür ve berat yükleme arayüzle soyutlandı; XBRL GL üretimi ve ön kontroller hazır.
-- **TCMB kur bülteni bulut ortamından açılmıyor (403). Bağlantıyı kendi bilgisayarınızda "npm run kur" ile dener misiniz?** Şimdiki varsayım: Kur okuyucu ve doğrulama testli; gerçek bülten indirilemedi.
 
 ## SMMM incelemesine gidecekler (süreci bekletmez)
 
@@ -33,19 +28,19 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 - **KDV'si %0 alış faturası onaylanırken istisna kodu 350 (diğer) varsayılabilir mi?** Şimdiki varsayım: Kod 350 yazılıyor ve uyarı veriliyor (araştırma 17).
 - **UBL tevkifat kodları (601-627) eşleşmesi doğru mu?** Şimdiki varsayım: İkincil kaynaktan; doğrulanmadı (araştırma 17).
 - **Ba-Bs'ye e-Fatura ve e-Arşiv belgeleri dahil mi, sınır KDV hariç mi?** Şimdiki varsayım: Hepsi dahil, KDV hariç toplam üzerinden (araştırma 19).
-- **Gecikme zammı aylık %4,5 ve gün bazında kıst hesap doğru mu?** Şimdiki varsayım: Kural tablosunda %4,5, doğrulanmadı (araştırma 20).
+- **Gecikme zammı: oran geçmişi (%3,5, 21.05.2024'ten %4,5, 13.11.2025'ten %3,7, 27.11.2026'dan %3,2) ve ay içinde oran değişince o ayın tamamına eski oran, gün kesirlerine günün oranı uygulaması doğru mu?** Şimdiki varsayım: Tablo 2026-12-06'da ikincil kaynaklardan düzeltildi (önceki kayıt %4,5'i 15.05.2024'ten süresiz sayıyordu); resmî metinle doğrulanmadı (araştırma 20).
 - **2026-2027 resmî tatil ve bayram günleri, arife yarım günleri vergi süresini kaydırır mı?** Şimdiki varsayım: Tam gün tatiller kaydırıyor, arifeler kaydırmıyor (araştırma 21).
 - **İrsaliyeli satışta stok çıkışı irsaliye tarihinde mi yapılmalı?** Şimdiki varsayım: Stok çıkışı fatura anında; faturalanmamış irsaliye 7 günde uyarı (araştırma 28).
 - **Döviz değerlemesinde ve dövizli faturada hangi TCMB kuru (alış/efektif) ve hangi gün kullanılmalı?** Şimdiki varsayım: Döviz alış kuru, işlem gününden önceki iş günü bülteni (araştırma 15).
 - **Binek otomobilde kıst amortisman ve gider sınırının ÖTV-KDV dahil/haric uygulaması doğru mu?** Şimdiki varsayım: Binekte alış ayından itibaren kıst; sınır aşan oran KKEG (araştırma 23).
 - **Finansman gider kısıtlaması %10 oranı ve hesaplama yöntemi güncel mi?** Şimdiki varsayım: %10, yabancı kaynağın öz kaynağı aşan kısmına isabet eden gider üzerinden.
 - **Asgari kurumlar vergisinin matrahı (ticari kâr + KKEG) ve düşülebilecek istisnalar doğru mu?** Şimdiki varsayım: Ticari kâr + KKEG üzerinden %10; istisnalar düşülmeden (araştırma 24).
-- **Geçici vergiden mahsup edilecek peşin vergiler (193) ile ödenen geçici vergilerin ayrımı doğru mu?** Şimdiki varsayım: Açıklamasında "geçici" geçen 193 kayıtları geçici vergi ödemesi sayılıyor, gerisi stopaj.
+- **Geçici vergiden mahsup edilecek peşin vergiler (193) ile ödenen geçici vergilerin ayrımı doğru mu?** Şimdiki varsayım: Ayrım hesapla yapılıyor: 193.01 ödenen geçici vergi (mahsup beyan kayıtlarından), 193.02 kesinti yoluyla ödenen vergi (mahsup edilir); alt hesabı belirtilmemiş 193 mahsup edilmez, uyarılır.
 - **Nakit yemek bedeli istisnasını aşan kısım SGK primine de tabi mi; bordro hesapları örnek bordrolarla tutuyor mu?** Şimdiki varsayım: 2026 asgari ücret neti 28.075,50 TL testte tutuyor; aşan yemek bedeli hem SGK hem vergiye ekleniyor (araştırma 25).
 - **e-Defter XBRL GL paketi GİB şema doğrulayıcısından geçiyor mu; berat süreleri (Aralık istisnası) doğru mu?** Şimdiki varsayım: Basitleştirilmiş şema, üç ay sonu kuralı (araştırma 9 ve 26).
 - **Luca, Zirve, Logo, Mikro, ETA fiş aktarma şablonları gerçek dosyalarla tutuyor mu?** Şimdiki varsayım: Genel şablonlara göre yazıldı (araştırma 12); ilk aktarımda birkaç fişle denenecek.
 - **DBS (Defter Beyan Sistemi) toplu yükleme biçimi.** Şimdiki varsayım: Okunur döküm üretiliyor; resmî biçim araştırma 18.
-- **Program, mali müşavirin hazırlayacağı örnek işlem setinden kuruşu kuruşuna geçmeli (yayın öncesi şart).** Şimdiki varsayım: Örnek set bekleniyor; testler şimdilik bizim hesapladığımız örneklerle.
+- **Program, mali müşavirin hazırlayacağı örnek işlem setinden kuruşu kuruşuna geçmeli (yayın öncesi şart).** Şimdiki varsayım: Sınav düzeni hazır (ornek-set/BENI-OKU.md). Mali müşavirden 3-5 gerçekçi ay bekleniyor: satış, alış, iade, tevkifat, bordro, KDV mahsubu ve elle hesaplanmış sonuçlar. Şimdilik yalnız bizim elle hesapladığımız basit set var.
 
 ## Doğrulanmamış kural değerleri
 
@@ -59,7 +54,7 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 | Saklama süreleri | 2026-01-01 | VUK 253, TTK 82, 5510 (TÜRMOB) |
 | e-Belge eşikleri | 2026-01-01 | VUK GT 509 değişiklikleri (Sovos 2026 takvimi) |
 | e-Belge eşikleri | 2027-01-01 | Beklenen düzenleme (Sovos), kesin metin bekleniyor |
-| KDV tevkifat oranları | 2026-01-01 | KDV GUT I/C-2.1.3 (Yöntem YMM, 2020 tarihli tablo) |
+| KDV tevkifat oranları | 2026-01-01 | KDV GUT I/C-2.1.3 (vergimerkezi.com.tr 25.11.2026 tablosu: 2025 ve 2026'da değişmedi), okundu 2026-12-06 |
 | Cezalar | 2026-01-01 | VUK 353/6 (muhasebetr) |
 | Stopaj oranları | 2025-01-01 | GVK 94 ve 2009/14592 sayılı BKK (güncel hali doğrulanacak) |
 | Gelir vergisi tarifesi | 2025-01-01 | GVK GT 324 (2025 tarifesi) |
@@ -70,12 +65,16 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 | Ba-Bs sınırı | 2019-01-01 | VUK GT 396 ve değişiklikleri |
 | Vergi takvimi kuralları | 2025-01-01 | GİB vergi takvimi (ikincil); geçici vergi 4. dönem kaldırıldı (7338), doğrulanacak |
 | Amortisman | 2025-01-01 | VUK 313-321, VUK GT 333/339/365/389 amortisman listesi (seçilmiş kalemler) |
-| Gecikme zammı | 2024-05-15 | CBK 8484 (doğrulanacak) |
+| Gecikme zammı | 2023-11-14 | CBK 7782 (13.11.2023); PwC Vergi Bülteni 2025/33 üzerinden |
+| Gecikme zammı | 2024-05-21 | CBK 8484 (20.05.2024); PwC Vergi Bülteni 2025/33 üzerinden |
+| Gecikme zammı | 2025-11-13 | CBK 10556 (RG 13.11.2025, 33076); PwC Vergi Bülteni 2025/33 üzerinden |
+| Gecikme zammı | 2026-11-27 | CBK 12028 (RG 27.11.2026, 33443; ayrı yürürlük maddesi yok, yayım günü); hukukcularevi ve Cottgroup üzerinden, okundu 2026-12-06 |
 | Bordro parametreleri | 2026-01-01 | Asgari Ücret Tespit Komisyonu 2026 kararı (brüt 33.030 TL); 5510 s.K. 81-82; 7566 (tavan 9 kat); 7577 (yemek 300 TL) — Kolay İK 2026 bordro parametreleri, okundu 2026-12-01 |
 | Enflasyon düzeltmesi uygulaması | 2024-01-01 | VUK mük. 298/A; 2024 geçici vergi dönemleri hariç (7491) |
 | Enflasyon düzeltmesi uygulaması | 2025-01-01 | 7571 sayılı Kanun, VUK geçici 37 (RG 25.12.2025); Cumhurbaşkanı 3 döneme kadar uzatabilir |
 | Asgari kurumlar vergisi | 2025-01-01 | 7524 sayılı Kanun ile KVK 32/C (2025 hesap dönemi kazançlarından itibaren); istisnaları KV Genel Tebliği ile doğrulanacak |
 | Geçici vergi oranları | 2023-01-01 | GVK 120, KVK 32 |
+| NACE KDV oranı kontrolü | 2026-01-01 | GİB e-Belge duyuruları 16.03.2026 ve 27.03.2026 (erteleme; Narcon 2026/24 üzerinden) |
 
 ## Açık araştırma maddeleri
 
@@ -107,3 +106,5 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 26. e-Defter berat süreleri: kurumlar için geçici vergi dönemli yükleme seçeneği ve Aralık beratı istisnası; e-Defter paket şeması (XBRL GL) doğrulayıcısı
 27. Enflasyon düzeltmesinde 7571 ertelemesinin geçici vergi dönemlerini de kapsadığı ve uzatma yetkisi; düzeltmeye tabi kalem listesi (VUK GT 555)
 28. Stokta irsaliyeli satışta stok çıkışının irsaliye tarihinde mi fatura tarihinde mi yapılacağı (envanter ve maliyet etkisi)
+29. e-Defter hazırlayan yazılımlar için GİB uyumluluk/onay şartı var mı; varsa başvuru ve test adımları (e-Defter Uygulama Kılavuzu)
+30. NACE KDV kontrolü: GİB ertelemesinin (27.03.2026) son durumu, resmî NACE → oran eşleşmesi yayımlanacak mı, 555 kodunun UBL-TR içindeki yeri (Kod Listeleri Kılavuzu) ve kontrolün red mi uyarı mı olacağı

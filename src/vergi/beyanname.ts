@@ -1,5 +1,5 @@
-import { DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
-import { oranla, type Kurus } from '../cekirdek/para.ts';
+import { DefterHatasi, type Defter, type Fis, type Kullanici } from '../cekirdek/defter.ts';
+import { oranla, tlYaz, type Kurus } from '../cekirdek/para.ts';
 import { ASGARI_KURUMLAR_VERGISI, GECICI_VERGI } from '../cekirdek/kurallar.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { firmaOku } from '../kartlar/firma.ts';
@@ -31,10 +31,33 @@ function kurumMu(depo: TamDepo) {
   if (!f) throw new DefterHatasi('FIRMA', 'Firma kartı yok');
   return !['sahis', 'serbest-meslek', 'adi-ortaklik'].includes(f.hukukiYapi);
 }
-/** Dönemde kesilen peşin vergiler (193): müşterinin kestiği stopaj. Geçici vergi ödemesi de 193'e yazılır; o satırlar
- * ("geçici" açıklamalı ya da GECICI-VERGI kaynaklı) ayrıca mahsup edildiği için burada sayılmaz. */
-const pesinVergi = (depo: TamDepo, bas: string, bit: string) => depo.fisler().filter(f => f.tarih >= bas && f.tarih <= bit && !/geçici|gecici/i.test(`${f.aciklama} ${f.kaynakBelge ?? ''}`))
-  .flatMap(f => f.satirlar).filter(s => s.hesap.startsWith('193') && !/geçici/i.test(s.aciklama ?? '')).reduce((a, s) => a + s.borc - s.alacak, 0n);
+/**
+ * 193 Peşin Ödenen Vergiler iki alt hesapla ayrılır; ayrım açıklamadaki kelimeye değil hesaba dayanır:
+ *  - 193.01 ödenen geçici vergi: mahsup, kaydedilen geçici vergi beyanlarından yapılır (çift sayılmaz).
+ *  - 193.02 kesinti yoluyla ödenen vergi (müşterinin kestiği stopaj): beyanda mahsup edilir.
+ * Alt hesabı belirtilmemiş 193 tutarı mahsup edilmez, uyarı verilir: geçici vergi ödemesi stopaj sanılıp iki kez düşülürse
+ * vergi eksik beyan edilir; bu yüzden belirsiz tutarda kullanıcı aleyhine (fazla ödeme, iadesi mümkün) taraf seçilir.
+ */
+export const PESIN_GECICI_VERGI = '193.01', PESIN_KESINTI = '193.02';
+function pesinVergi(depo: TamDepo, bas: string, bit: string): { kesinti: Kurus; belirsiz: Kurus } {
+  let kesinti = 0n, belirsiz = 0n;
+  for (const f of depo.fisler()) {
+    if (f.tarih < bas || f.tarih > bit) continue;
+    for (const s of f.satirlar) {
+      if (s.hesap.startsWith(PESIN_KESINTI)) kesinti += s.borc - s.alacak;
+      else if (s.hesap === '193') belirsiz += s.borc - s.alacak;
+    }
+  }
+  return { kesinti, belirsiz };
+}
+const belirsizNot = (b: Kurus) => `Alt hesabı belirtilmemiş ${tlYaz(b)} TL peşin vergi (193) mahsup edilmedi. Geçici vergi ödemesiyse ${PESIN_GECICI_VERGI}, müşterinin kestiği stopajsa ${PESIN_KESINTI} hesabına aktarın.`;
+
+/** Geçici vergi ödemesini 193.01'e kaydeder (karşı hesap banka ya da kasa). */
+export function geciciVergiOdemesi(defter: Defter, g: { donem: string; tarih: string; tutar: Kurus; karsiHesap: string }, kim: Kullanici): Fis {
+  if (g.tutar <= 0n) throw new DefterHatasi('TUTAR', 'Ödeme tutarı pozitif olmalı');
+  return defter.kaydet({ tarih: g.tarih, aciklama: `Geçici vergi ödemesi ${g.donem}`, kaynakBelge: `GECICI-VERGI-${g.donem}`,
+    satirlar: [{ hesap: PESIN_GECICI_VERGI, borc: g.tutar, alacak: 0n }, { hesap: g.karsiHesap, borc: 0n, alacak: g.tutar }] }, kim);
+}
 const kkeg = (depo: TamDepo, bas: string, bit: string) => depo.fisler().filter(f => f.tarih >= bas && f.tarih <= bit).flatMap(f => f.satirlar).filter(s => s.hesap.startsWith('689')).reduce((a, s) => a + s.borc - s.alacak, 0n);
 
 /** Geçici vergi taslağı; ceyrek 1-3 (4. dönem kaldırıldı). */
@@ -49,9 +72,10 @@ export function geciciVergiTaslagi(depo: TamDepo, yil: number, ceyrek: 1 | 2 | 3
   const oran = kurum ? t.kurum : t.gercekKisi;
   const hesaplanan = oranla(matrah, BigInt(oran), 100n);
   const onceki = depo.kartlar<GeciciKaydi>(KART).filter(x => x.donem.startsWith(`${yil}-Ç`) && Number(x.donem.slice(-1)) < ceyrek).reduce((a, x) => a + x.hesaplanan, 0n);
-  const pesin = pesinVergi(depo, bas, bit);
+  const { kesinti: pesin, belirsiz } = pesinVergi(depo, bas, bit);
   const net = hesaplanan - onceki - (pesin > 0n ? pesin : 0n);
   const notlar = ['Kümülatif matrah; önceki çeyreklerin geçici vergisi mahsup edildi.'];
+  if (belirsiz) notlar.push(belirsizNot(belirsiz));
   if (donemKari < 0n) notlar.push('Dönem zararı: geçici vergi çıkmaz; zarar yıllık beyanda dikkate alınır.');
   if (!kurum) notlar.push('Gerçek kişide matraha diğer kazanç unsurları eklenmez; yalnız ticari/mesleki kazanç.');
   return { donem: `${yil}-Ç${ceyrek}`, donemKari, kkeg: k, matrah, oran, hesaplanan, oncekiGeciciVergi: onceki, pesinOdenenVergi: pesin > 0n ? pesin : 0n, odenecek: net > 0n ? net : 0n, notlar };
@@ -93,8 +117,9 @@ export function yillikBeyanTaslagi(depo: TamDepo, yil: number, g: { istisnalar?:
   }
   const tahakkukEden = asgari !== undefined && asgari > hesaplanan ? asgari : hesaplanan;
   const gecici = depo.kartlar<GeciciKaydi>(KART).filter(x => x.donem.startsWith(`${yil}-Ç`)).reduce((a, x) => a + x.hesaplanan, 0n);
-  const pesin = pesinVergi(depo, bas, bit);
+  const { kesinti: pesin, belirsiz } = pesinVergi(depo, bas, bit);
   const p = pesin > 0n ? pesin : 0n;
+  if (belirsiz) notlar.push(belirsizNot(belirsiz));
   const net = tahakkukEden - gecici - p;
   if (net < 0n) notlar.push('Mahsup edilemeyen geçici vergi ve peşin vergi, süresinde istenirse iade veya mahsup edilir.');
   return { yil, tur: kurum ? 'kurumlar' : 'gelir', ticariKar, kkeg: k, istisnalar, gecmisZarar, matrah, hesaplanan, ...(asgari !== undefined ? { asgari } : {}), tahakkukEden, geciciVergiMahsubu: gecici, pesinVergiMahsubu: p, odenecek: net > 0n ? net : 0n, iade: net < 0n ? -net : 0n, notlar };

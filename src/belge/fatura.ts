@@ -4,6 +4,8 @@ import { EBELGE_ESIKLERI, FATURA_SURESI, KDV_INDIRIM_SURESI, TEVKIFAT_ORANLARI, 
 import { oranla, tlYaz, type Kurus } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { cariOku, type Cari } from '../kartlar/cari.ts';
+import { firmaOku } from '../kartlar/firma.ts';
+import { naceKdvUyarilari } from '../vergi/nace.ts';
 import { miktarOku, stokHareketiKontrol, stokHareketiOku, stokHareketiYaz, stokOku } from '../stok/stok.ts';
 
 /**
@@ -40,6 +42,8 @@ export interface FaturaKalemi {
   istisnaKodu?: string;
   /** Kısmi tevkifata tabi iş türü (tevkifat tablosundaki anahtar: temizlik, isgucu, yapim...) */
   tevkifatIsTuru?: string;
+  /** GİB 555 "KDV oran kontrolüne tabi olmayan satış": yansıtma faturası, demirbaş satışı gibi faaliyet kodu dışındaki oranlar */
+  oranKontroluDisi?: boolean;
   /** Satışta gelir, alışta gider/stok hesabı. Satışta varsayılan 600. */
   hesap?: string;
   stokKodu?: string;
@@ -312,6 +316,8 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
 
   const h = kalemleriHesapla(g, 'satis');
   uyarilar.push(...h.uyarilar);
+  const firma = firmaOku(depo);
+  if (firma) uyarilar.push(...naceKdvUyarilari(firma, g.kalemler, g.tarih));
   const toplam = toplamlar(h.kalemler);
   if (toplam.odenecekTL <= 0n) throw new DefterHatasi('TUTAR', 'Fatura toplamı pozitif olmalı');
   const plan = stokPlani(depo, h.kalemler, 'satis', g.tarih, 'kontrol');

@@ -6,17 +6,26 @@
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc -p .",
     "katalog": "node scripts/katalog.ts",
-    "kur": "node scripts/kur.ts"
+    "kur": "node scripts/kur.ts",
+    "ornek-set": "node scripts/ornek-set.ts",
+    "arayuz": "node --disable-warning=ExperimentalWarning scripts/motor.ts --deneme --arayuz --port 5174",
+    "paketle": "node scripts/paketle.ts",
+    "masaustu": "cd masaustu/src-tauri && cargo run"
   },
   "author": "",
   "license": "UNLICENSED",
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "esbuild": "^0.25.5",
+    "postject": "^1.0.0-alpha.6",
     "typescript": "^5.6.3"
   },
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=22.18"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0"
   }
 }

@@ -75,9 +75,9 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
   },
   {
     kimlik: 'nace-kdv', kural: 'e-Faturada alıcı sicil ve faaliyet kodu kontrolü 01.04.2026\'dan; NACE koduna göre KDV oranı kontrolü planlanıyor, istisna için 555 kodu.',
-    programdaKarsiligi: 'KDV oranı satıcının NACE koduyla çelişiyorsa kesmeden önce uyarı. Gerçek kişiye TCKN ve ad, şirkete yalnız VKN.',
-    hizmetler: ['fatura.satis', 'ayar.firma', 'rapor.dijital-denetim'], mevzuat: ['NACE-KDV', 'KDVK-28'], kaynaklar: ['pwc-2026-08-nace'],
-    kuralTablosu: 'KDV_ORANLARI', uygulama: 'planli',
+    programdaKarsiligi: 'Kontrol GİB\'in 27.03.2026 duyurusuyla ikinci bir duyuruya kadar ertelendi; resmî NACE → oran tablosu yok. Kodda: firmanın ana ve ek faaliyet kodları, yürürlük ve eşleşmeleri NACE_KDV_KONTROLU tablosunda (eşleşme listesi boş, uydurma değer yok), satış faturasında oran uyuşmazsa kesmeden önce uyarı (engellemez), kalemde "oran kontrolü dışı" (555) işareti; iade, tevkifat ve %0 kalemler kontrol dışı. Bekleyen: 555 kodunun e-Fatura XML\'indeki yeri (araştırma 30). Gerçek kişiye TCKN ve ad, şirkete yalnız VKN.',
+    hizmetler: ['fatura.satis', 'ayar.firma', 'rapor.dijital-denetim'], mevzuat: ['NACE-KDV', 'KDVK-28'], kaynaklar: ['pwc-2026-08-nace', 'narcon-2026-24-nace'],
+    kuralTablosu: 'NACE_KDV_KONTROLU', arastirma: [30], uygulama: 'kodda',
   },
   {
     kimlik: 'ubl-tr', kural: 'UBL-TR 1.2.1 paketi 12.01.2026\'da güncellendi (yatırım teşviki, vazgeçilen KDV alanı).',
@@ -96,7 +96,7 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     hizmetler: ['vergi.edefter', 'musavir.aktarim'], mevzuat: ['DBS'], kaynaklar: ['alomaliye-dbs'], uygulama: 'kodda',
   },
   {
-    kimlik: 'tevkifat', kural: 'KDV kısmi tevkifat oranları (örn. temizlik 7/10, işgücü 9/10, yapım 3/10).',
+    kimlik: 'tevkifat', kural: 'KDV kısmi tevkifat oranları (örn. temizlik 9/10, işgücü 9/10, yapım 4/10; 1.3.2021\'den beri).',
     programdaKarsiligi: 'Kalemde iş türü seçilince oran tablodan gelir. Satışta 120 ve 391 tevkifat kadar azalır; alışta 191 tam KDV, tevkif edilen 360\'a (2 No.lu KDV). KDV dahil tutar fatura sınırını aşmıyorsa tevkifat uygulanmaz. Tablo 2020 tarihli, teyit gerekli.',
     hizmetler: ['fatura.tevkifat', 'vergi.kdv', 'rapor.dijital-denetim'], mevzuat: ['KDVK-9', 'KDV-GUT'], kaynaklar: ['yontem-tevkifat'],
     kuralTablosu: 'TEVKIFAT_ORANLARI', arastirma: [2], uygulama: 'kodda',
@@ -171,12 +171,12 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
   },
   {
     kimlik: 'kvkk', kural: 'Müşteri TCKN, telefon, adres kişisel veridir; şifreli saklanır, aydınlatma metni ve VERBİS kaydı gerekir; yurt dışına aktarım şarta bağlıdır.',
-    programdaKarsiligi: 'Şifreli saklama, sunucu Türkiye\'de, yapay zekâya giden veride gereksiz kişisel bilgi maskelenir.',
+    programdaKarsiligi: 'Kodda olan: kişisel veri envanteri (gerçek kişi cari, çalışan, asistan günlüğü; VERBİS ve aydınlatma metnine girdi), ilgili kişi başvurusu kaydı ve 30 gün süre uyarısı, çalışan ve cari silme talebinde yasal saklama süresi kontrolü ve süre dolunca anonimleştirme, veri ihlali kaydı ve Kurul\'a 72 saat uyarısı, yapay zekâya giden veride maskeleme (src/guvenlik/kvkk.ts, guvenlik.ts). Bekleyen: veritabanı şifreleme (SQLCipher kararı), sunucunun Türkiye\'de olması (bulut sağlayıcı kararı), aydınlatma metni ve yurt dışı aktarım sözleşmesi (avukat).',
     hizmetler: ['ayar.guvenlik', 'asistan.sohbet', 'cari.hesap'], mevzuat: ['KVKK'], kaynaklar: ['kvkk'], arastirma: [10], uygulama: 'planli',
   },
   {
     kimlik: 'ozel-entegrator', kural: 'e-Belge gönderimi GİB izinli özel entegratör üzerinden; entegratörde ISO 27001 ve TÜRKAK şartı aranır.',
-    programdaKarsiligi: 'Kendimiz entegratör olmuyoruz; tek entegratör adaptörü, tekrar denenebilir, çift gönderim yok.',
+    programdaKarsiligi: 'Kendimiz entegratör olmuyoruz; tek entegratör adaptörü. Kodda: her faturaya bir kez ETTN, göndermeden önce kilit (aynı anda ikinci gönderim yok), bağlantı kopunca belge belirsiz sayılır ve yeniden göndermeden önce entegratöre sorulur, geçici hatada 1, 5, 30, 120, 720 dakika aralıklarla otomatik deneme, kalıcı hatada bildirim (src/ebelge/entegrator.ts). Bekleyen: gerçek entegratör seçimi ve API bağlantısı (araştırma 7).',
     hizmetler: ['ebelge.gonder-al', 'ayar.baglanti'], mevzuat: ['OZEL-ENTEGRATOR', 'VUK-GT-509'], kaynaklar: ['sovos-ozel-entegrator', 'musavirler-kulubu-iso'],
     arastirma: [7], uygulama: 'planli',
   },
@@ -192,7 +192,7 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
   },
   {
     kimlik: 'kayit-dogrulama', kural: 'Program, mali müşavirin hazırladığı örnek işlem setinden kuruşu kuruşuna geçmeden yayına çıkmaz; ilk yayından önce SMMM kapsamlı inceleme yapar.',
-    programdaKarsiligi: 'Örnek işlem seti otomatik testlere bağlanır; her kuralın dogrulandi işareti ancak resmî metin ve SMMM onayıyla açılır.',
-    hizmetler: ['defter.kural-motoru'], mevzuat: ['VUK'], kaynaklar: ['resmi-gazete', 'gib-mevzuat'], uygulama: 'planli',
+    programdaKarsiligi: 'Sınav düzeni kodda (src/dogrulama/ornekSet.ts, npm run ornek-set): mali müşavir ornek-set/ klasörüne işlemleri ve elle hesapladığı mizan, KDV ve bordro sonuçlarını yazar; program bunları boş defterde uygular, tek kuruş farkı gösterir, her test çalışmasında tekrarlanır. Yayın şartı: en az bir mali müşavir onaylı set ve bütün setlerin geçmesi. Şu an yalnız bizim elle hesapladığımız set var, onaylı set bekleniyor. Her kuralın dogrulandi işareti ancak resmî metin ve SMMM onayıyla açılır.',
+    hizmetler: ['defter.kural-motoru'], mevzuat: ['VUK'], kaynaklar: ['resmi-gazete', 'gib-mevzuat'], uygulama: 'kodda',
   },
 ];

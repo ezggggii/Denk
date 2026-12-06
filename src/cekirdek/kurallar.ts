@@ -101,7 +101,9 @@ export const EBELGE_ESIKLERI = new KuralTablosu<{ kagitFaturaIstisnasi: bigint |
 
 /** KDV kısmi tevkifat oranları (pay/10). Rehberdeki örnekler; tam tablo KDV GUT I/C-2.1.3'ten yüklenecek (kuyruk madde 2). */
 export const TEVKIFAT_ORANLARI = new KuralTablosu<ReadonlyMap<string, number>>('KDV tevkifat oranları', [
-  { baslangic: Y2026, deger: new Map([['temizlik', 7], ['isgucu', 9], ['yapim', 3]]), kaynak: 'KDV GUT I/C-2.1.3 (Yöntem YMM, 2020 tarihli tablo)', mevzuat: 'KDV-GUT', dogrulandi: false },
+  // Düzeltme 2026-12-06: önceki 7/10 ve 3/10 değerleri 2020 tarihli tablodan alınmıştı; 1.3.2021'den beri temizlik 9/10, yapım 4/10.
+  // Yapım işlerinde belirlenmiş alıcı dışındaki alıcılar için tevkifat yalnız KDV dahil 5 milyon TL ve üzeri işlerde (kullanıcı seçer).
+  { baslangic: Y2026, deger: new Map([['temizlik', 9], ['isgucu', 9], ['yapim', 4]]), kaynak: 'KDV GUT I/C-2.1.3 (vergimerkezi.com.tr 25.11.2026 tablosu: 2025 ve 2026\'da değişmedi), okundu 2026-12-06', mevzuat: 'KDV-GUT', dogrulandi: false },
 ]);
 
 /** Cezalar (kuruş). 110.000 TL'nin 352 mi 353 mü olduğu araştırma kuyruğu madde 5. */
@@ -188,7 +190,10 @@ export const AMORTISMAN = new KuralTablosu<{ azalanKatsayi: number; azalanAzamiO
 
 /** Gecikme zammı aylık oranı (yüzde, ondalık metin), 6183 sayılı Kanun 51. madde. */
 export const GECIKME_ZAMMI = new KuralTablosu<{ aylik: string }>('Gecikme zammı', [
-  { baslangic: '2024-05-15', deger: { aylik: '4.5' }, kaynak: 'CBK 8484 (doğrulanacak)', mevzuat: 'AATUHK-51', dogrulandi: false },
+  { baslangic: '2023-11-14', bitis: '2024-05-20', deger: { aylik: '3.5' }, kaynak: 'CBK 7782 (13.11.2023); PwC Vergi Bülteni 2025/33 üzerinden', mevzuat: 'AATUHK-51', dogrulandi: false },
+  { baslangic: '2024-05-21', bitis: '2025-11-12', deger: { aylik: '4.5' }, kaynak: 'CBK 8484 (20.05.2024); PwC Vergi Bülteni 2025/33 üzerinden', mevzuat: 'AATUHK-51', dogrulandi: false },
+  { baslangic: '2025-11-13', bitis: '2026-11-26', deger: { aylik: '3.7' }, kaynak: 'CBK 10556 (RG 13.11.2025, 33076); PwC Vergi Bülteni 2025/33 üzerinden', mevzuat: 'AATUHK-51', dogrulandi: false },
+  { baslangic: '2026-11-27', deger: { aylik: '3.2' }, kaynak: 'CBK 12028 (RG 27.11.2026, 33443; ayrı yürürlük maddesi yok, yayım günü); hukukcularevi ve Cottgroup üzerinden, okundu 2026-12-06', mevzuat: 'AATUHK-51', dogrulandi: false },
 ]);
 
 /** Bordro parametreleri (kuruş, yüzde). Asgari ücret ve SGK. */
@@ -219,9 +224,20 @@ export const ENFLASYON_UYGULAMASI = new KuralTablosu<{ uygulanir: boolean }>('En
   { baslangic: Y2025, bitis: '2027-12-31', deger: { uygulanir: false }, kaynak: '7571 sayılı Kanun, VUK geçici 37 (RG 25.12.2025); Cumhurbaşkanı 3 döneme kadar uzatabilir', mevzuat: 'VUK-MUK-298', dogrulandi: false },
 ]);
 
+/**
+ * e-Faturada satıcının NACE (faaliyet) koduna göre KDV oranı kontrolü.
+ * GİB 16.03.2026 duyurusuyla 01.04.2026'da başlayacaktı; 27.03.2026 duyurusuyla "ikinci bir duyuruya kadar" ertelendi
+ * (Narcon sirküler 2026/24 üzerinden okundu). GİB resmî bir NACE → oran tablosu yayımlamadı; oranı mal ve hizmet listeleri
+ * (2007/13033 s. BKK ekli I ve II sayılı listeler) belirler. Bu yüzden eşleşme listesi boş başlar: mali müşavir ya da GİB
+ * listesi geldikçe doldurulur, uydurma eşleşme konmaz. Kontrol hiçbir zaman faturayı engellemez, kesmeden önce uyarır.
+ */
+export const NACE_KDV_KONTROLU = new KuralTablosu<{ yururlukte: boolean; eslesmeler: readonly { nace: string; oranlar: readonly bigint[] }[] }>('NACE KDV oranı kontrolü', [
+  { baslangic: Y2026, deger: { yururlukte: false, eslesmeler: [] }, kaynak: 'GİB e-Belge duyuruları 16.03.2026 ve 27.03.2026 (erteleme; Narcon 2026/24 üzerinden)', mevzuat: 'NACE-KDV', dogrulandi: false },
+]);
+
 export const KURAL_TABLOLARI = {
   KDV_INDIRIM_SURESI, KDV_ORANLARI, VUK_TUTARLARI, FATURA_SURESI, BILANCO_SINIRLARI, SAKLAMA_SURELERI, EBELGE_ESIKLERI, TEVKIFAT_ORANLARI, CEZALAR,
   STOPAJ_ORANLARI, GELIR_VERGISI_TARIFESI, KURUMLAR_VERGISI_ORANI, BINEK_OTO, BA_BS_SINIRI, VERGI_TAKVIMI_KURALLARI, AMORTISMAN, GECIKME_ZAMMI, BORDRO, ENFLASYON_UYGULAMASI,
-  ASGARI_KURUMLAR_VERGISI, GECICI_VERGI,
+  ASGARI_KURUMLAR_VERGISI, GECICI_VERGI, NACE_KDV_KONTROLU,
 } as const;
 export type KuralTablosuAdi = keyof typeof KURAL_TABLOLARI;

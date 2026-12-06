@@ -1,0 +1,273 @@
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize, sep } from 'node:path';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
+import type { TamDepo } from '../depo/sqlite.ts';
+import { mizanCikar } from '../cekirdek/mizan.ts';
+import { hesapBakiyesi } from '../cekirdek/ekstre.ts';
+import { firmaOku } from '../kartlar/firma.ts';
+import { cariler, cariBakiyesi } from '../kartlar/cari.ts';
+import { nakitHesaplar, nakitBakiyesi } from '../kartlar/nakit.ts';
+import { yaslandirma } from '../kartlar/tahsilat.ts';
+import { kuyruk } from '../belge/kuyruk.ts';
+import { kdvBeyani } from '../vergi/kdv.ts';
+import { vergiTakvimi, yaklasanlar } from '../vergi/takvim.ts';
+import { stopajKayitlari } from '../vergi/muhtasar.ts';
+import { gelirGiderOzeti } from '../rapor/ozet.ts';
+import { uyarilariUret } from '../asistan/uyarilar.ts';
+import { bildirimler } from '../genel/bildirim.ts';
+import { asistanaSor, type YapayZekaIstemcisi } from '../asistan/asistan.ts';
+import { URUN } from '../urun.ts';
+import { Defter } from '../cekirdek/defter.ts';
+import { cariAc, type CariGirdisi } from '../kartlar/cari.ts';
+import { satisFaturasiKes, alisFaturasiKaydet, faturaIptalEt, type FaturaKalemi } from '../belge/fatura.ts';
+import { belgeOnayla } from '../belge/kuyruk.ts';
+import { girisYap, kullaniciEkle, kurulumGerekli, hesaplar, hesapOzeti, hesapGuncelle } from '../guvenlik/kullanicilar.ts';
+
+/**
+ * Masaüstü arayüzün motoru. Tauri penceresi (ya da geliştirmede tarayıcı) iş kurallarına yalnız bu yerel sunucu
+ * üzerinden ulaşır; hesap, kayıt ve vergi mantığı arayüzde tekrar yazılmaz.
+ *
+ * Güvenlik:
+ *  - Yalnız 127.0.0.1'de dinler. Host başlığı 127.0.0.1/localhost değilse istek reddedilir (DNS rebinding).
+ *  - Her açılışta rastgele bir belirteç üretilir; her istek "x-nizam-belirtec" başlığıyla gelmek zorundadır. Belirteç
+ *    yalnız Tauri'ye (süreç çıktısı) ya da geliştirme kipinde sunulan sayfaya verilir; başka yerel programlar ve
+ *    tarayıcıdaki başka sayfalar onu bilemez.
+ *  - Kullanıcı girişi: belirteç pencereyi tanır, kişiyi tanımaz. Kişi /api/giris ile parolasıyla (ve iki adımlı kodla) girer,
+ *    "x-nizam-oturum" başlığıyla gelen oturum 8 saat hareketsizlikte düşer. Hiç kullanıcı yoksa yalnız /api/kurulum açıktır.
+ *    Rol ve yetki kontrolü iş kurallarında (cariAc, satisFaturasiKes...) yapılır; motor yalnız kimin istediğini söyler.
+ *  - Kayıt yazan isteklerde "x-nizam-istek" başlığı zorunludur (her işlem için yeni rastgele kimlik). Aynı kimlikle ikinci
+ *    istek (çift tıklama, ağ tekrarı) işlemi ikinci kez yapmaz, ilk sonucu döndürür: iki fatura kesilmez.
+ */
+export interface MotorAyari {
+  port?: number;
+  /** Verilmezse üretilir. */
+  belirtec?: string;
+  /** Verilirse girişsiz sabit kullanıcı (yalnız deneme verisi ve testler). Verilmezse kullanıcı girişi zorunlu. */
+  kullanici?: Kullanici;
+  /** Fiş yazan uç noktalar için defter; verilmezse depo üzerine kurulur. */
+  defter?: Defter;
+  /** Saat (testte sabitlenir) */
+  saat?: () => Date;
+  /** Bugünün tarihi (YYYY-AA-GG); testte ve deneme verisinde sabitlenir. */
+  bugun?: () => string;
+  /** Verilirse arayüz dosyaları da bu klasörden sunulur (geliştirme kipi, Tauri'siz). */
+  arayuzKlasoru?: string;
+  yapayZeka?: YapayZekaIstemcisi;
+}
+export interface Motor { sunucu: Server; port: number; belirtec: string }
+
+const IZINLI_KOKENLER = new Set(['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost']);
+const TURLER: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const json = (v: unknown) => JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? x.toString() : x));
+const esit = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
+
+async function govde(r: IncomingMessage, sinir = 100_000): Promise<string> {
+  let n = 0; const p: Buffer[] = [];
+  for await (const c of r) { n += (c as Buffer).length; if (n > sinir) throw new DefterHatasi('BOYUT', 'İstek çok büyük'); p.push(c as Buffer); }
+  return Buffer.concat(p).toString('utf8');
+}
+
+/** Ana sayfa özeti: kutucuklar, aylık gelir-gider, yaklaşan vergi günleri, uyarılar. Tutarlar kuruş (metin). */
+export function anaSayfa(depo: TamDepo, bugun: string) {
+  uyarilariUret(depo, bugun);
+  const fisler = depo.fisler();
+  const firma = firmaOku(depo);
+  const nakit = nakitHesaplar(depo).map(h => ({ kod: h.kod, ad: h.ad, tur: h.tur, bakiye: nakitBakiyesi(fisler, h, bugun).tl }));
+  const y = yaslandirma(depo, bugun);
+  const alacak = y.reduce((a, x) => a + x.toplam, 0n);
+  const vadesiGecen = y.reduce((a, x) => a + x.g1_30 + x.g31_60 + x.g61_90 + x.g90, 0n);
+  const borc = cariler(depo).reduce((a, c) => { const b = cariBakiyesi(fisler, c, bugun).borc; return a + (b > 0n ? b : 0n); }, 0n);
+  let kdv: { donem: string; odenecek: bigint; devreden: bigint } | undefined;
+  try { const k = kdvBeyani(depo, bugun.slice(0, 7)); kdv = { donem: k.donem, odenecek: k.odenecek, devreden: k.sonrakiDevreden }; } catch { /* firma tanımlı değil */ }
+  const yil = Number(bugun.slice(0, 4));
+  const takvim = firma ? yaklasanlar([...vergiTakvimi(firma, yil - 1, stopajKayitlari(depo).length > 0), ...vergiTakvimi(firma, yil, stopajKayitlari(depo).length > 0)], bugun, 30) : [];
+  return {
+    urun: URUN.ad, bugun,
+    firma: firma ? { unvan: firma.unvan, vergiNo: firma.vergiNo, defterTuru: firma.defterTuru } : null,
+    nakit, nakitToplam: nakit.reduce((a, h) => a + h.bakiye, 0n),
+    alacak, vadesiGecen, borc, kdv,
+    gelirGider: gelirGiderOzeti(fisler, yil),
+    takvim: takvim.map(t => ({ ad: t.ad, donem: t.donem, sonGun: t.sonGun, mevzuat: t.mevzuat })),
+    bekleyenBelge: kuyruk(depo, 'okundu').length + kuyruk(depo, 'okunamadi').length,
+    uyarilar: bildirimler(depo).slice(0, 8).map(b => ({ baslik: b.baslik, metin: b.metin, onem: b.onem, hizmet: b.hizmet })),
+  };
+}
+
+export function cariListesi(depo: TamDepo, bugun: string) {
+  const fisler = depo.fisler();
+  const y = new Map(yaslandirma(depo, bugun).map(x => [x.cariKodu, x]));
+  return cariler(depo).map(c => {
+    const b = cariBakiyesi(fisler, c, bugun), g = y.get(c.kod);
+    return { kod: c.kod, unvan: c.unvan, tur: c.tur, vergiNo: c.kisiselVeri ? undefined : c.vergiNo, kisiselVeri: c.kisiselVeri, eFatura: !!c.eFatura, alacak: b.alacak, borc: b.borc, net: b.net, vadesiGecen: g ? g.g1_30 + g.g31_60 + g.g61_90 + g.g90 : 0n };
+  });
+}
+
+export function belgeListesi(depo: TamDepo) {
+  return kuyruk(depo).filter(b => b.durum !== 'silindi').sort((a, b) => b.geldi.localeCompare(a.geldi)).map(b => ({
+    id: b.id, kanal: b.kanal, geldi: b.geldi, dosyaAdi: b.dosyaAdi, durum: b.durum, tur: b.okunan?.tur, unvan: b.okunan?.unvan, tarih: b.okunan?.tarih, toplam: b.okunan?.toplam, guven: b.okunan?.guven, oneri: b.oneri, hata: b.hata, uyarilar: b.uyarilar,
+  }));
+}
+
+const OTURUM_SURESI = 8 * 3_600_000;
+const sayi = (v: unknown, alan: string): bigint => {
+  if (typeof v !== 'string' && typeof v !== 'number') throw new DefterHatasi('GIRDI', `${alan} eksik`);
+  const s = String(v);
+  if (!/^-?\d+$/.test(s)) throw new DefterHatasi('GIRDI', `${alan} kuruş cinsinden tam sayı olmalı`);
+  return BigInt(s);
+};
+const metin = (v: unknown, alan: string): string => { if (typeof v !== 'string' || !v.trim()) throw new DefterHatasi('GIRDI', `${alan} eksik`); return v; };
+/** Arayüzden gelen kalemler: tutarlar kuruş (metin), oranlar tam sayı. */
+function kalemler(v: unknown): FaturaKalemi[] {
+  if (!Array.isArray(v) || !v.length) throw new DefterHatasi('KALEM', 'Faturada en az bir kalem olmalı');
+  return v.map((k: Record<string, unknown>, i) => ({
+    aciklama: metin(k.aciklama, `${i + 1}. kalem açıklaması`), miktar: metin(k.miktar, `${i + 1}. kalem miktarı`), birim: typeof k.birim === 'string' ? k.birim : 'C62',
+    birimFiyat: sayi(k.birimFiyat, `${i + 1}. kalem birim fiyatı`), kdvOrani: sayi(k.kdvOrani, `${i + 1}. kalem KDV oranı`),
+    ...(typeof k.iskonto === 'string' ? { iskonto: k.iskonto } : {}), ...(typeof k.istisnaKodu === 'string' ? { istisnaKodu: k.istisnaKodu } : {}),
+    ...(typeof k.tevkifatIsTuru === 'string' ? { tevkifatIsTuru: k.tevkifatIsTuru } : {}), ...(typeof k.hesap === 'string' ? { hesap: k.hesap } : {}),
+    ...(typeof k.stokKodu === 'string' ? { stokKodu: k.stokKodu } : {}), ...(k.oranKontroluDisi === true ? { oranKontroluDisi: true } : {}),
+  }));
+}
+
+export function motorBaslat(depo: TamDepo, a: MotorAyari): Promise<Motor> {
+  const belirtec = a.belirtec ?? randomBytes(24).toString('base64url');
+  const saat = a.saat ?? (() => new Date());
+  const bugun = a.bugun ?? (() => saat().toISOString().slice(0, 10));
+  const defter = a.defter ?? new Defter(depo, saat);
+  const oturumlar = new Map<string, { kim: Kullanici; son: number }>();
+  const s = createServer(async (req, res) => {
+    const koken = req.headers.origin;
+    const cors: Record<string, string> = koken && IZINLI_KOKENLER.has(koken) ? { 'access-control-allow-origin': koken, 'access-control-allow-headers': 'x-nizam-belirtec, x-nizam-oturum, x-nizam-istek, content-type', 'access-control-allow-methods': 'GET, POST', vary: 'Origin' } : {};
+    const gonder = (kod: number, v: unknown) => { res.writeHead(kod, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...cors }); res.end(json(v)); };
+    try {
+      const host = (req.headers.host ?? '').replace(/:\d+$/, '');
+      if (host !== '127.0.0.1' && host !== 'localhost') return gonder(403, { hata: 'Yalnız yerel bağlantı' });
+      if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
+      const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+      if (!url.pathname.startsWith('/api/')) return statik(url.pathname);
+      if (!esit(String(req.headers['x-nizam-belirtec'] ?? ''), belirtec)) return gonder(401, { hata: 'Geçersiz oturum' });
+      const yol = url.pathname.slice(4), g = bugun(), simdi = saat();
+      const girdi = async () => JSON.parse((await govde(req)) || '{}') as Record<string, unknown>;
+
+      // ── Oturum ──
+      if (req.method === 'GET' && yol === '/oturum') {
+        const o = oturumOku();
+        return gonder(200, { kurulumGerekli: !a.kullanici && kurulumGerekli(depo), kullanici: o ?? null, urun: URUN.ad });
+      }
+      if (req.method === 'POST' && yol === '/kurulum') {
+        if (a.kullanici || !kurulumGerekli(depo)) return gonder(409, { hata: 'Kurulum zaten yapılmış' });
+        const b = await girdi();
+        const h = kullaniciEkle(depo, { ad: metin(b.ad, 'Ad'), rol: 'sahip', parola: metin(b.parola, 'Parola'), ...(typeof b.eposta === 'string' ? { eposta: b.eposta } : {}) }, null, simdi);
+        return gonder(200, { oturum: oturumAc({ id: h.id, ad: h.ad, rol: h.rol }), kullanici: hesapOzeti(h) });
+      }
+      if (req.method === 'POST' && yol === '/giris') {
+        const b = await girdi();
+        const k = girisYap(depo, metin(b.ad, 'Kullanıcı adı'), metin(b.parola, 'Parola'), simdi, typeof b.kod === 'string' ? b.kod : undefined);
+        return gonder(200, { oturum: oturumAc(k), kullanici: k });
+      }
+      if (req.method === 'POST' && yol === '/cikis') { oturumlar.delete(String(req.headers['x-nizam-oturum'] ?? '')); return gonder(200, { tamam: true }); }
+
+      const kim = oturumOku();
+      if (!kim) return gonder(401, { hata: 'Giriş yapın', kod: 'GIRIS' });
+
+      if (req.method === 'GET' && yol === '/ana-sayfa') return gonder(200, anaSayfa(depo, g));
+      if (req.method === 'GET' && yol === '/cariler') return gonder(200, cariListesi(depo, g));
+      if (req.method === 'GET' && yol === '/belgeler') return gonder(200, belgeListesi(depo));
+      if (req.method === 'GET' && yol === '/mizan') {
+        const bas = url.searchParams.get('bas') ?? `${g.slice(0, 4)}-01-01`, bit = url.searchParams.get('bit') ?? g;
+        return gonder(200, { bas, bit, ...mizanCikar(depo.fisler(), bas, bit) });
+      }
+      if (req.method === 'GET' && yol === '/kasa-banka') {
+        const fisler = depo.fisler();
+        return gonder(200, nakitHesaplar(depo).map(h => ({ kod: h.kod, ad: h.ad, tur: h.tur, hesap: h.hesap, bakiye: hesapBakiyesi(fisler, h.hesap, g) })));
+      }
+      if (req.method === 'GET' && yol === '/kullanicilar') {
+        if (kim.rol !== 'sahip') throw new DefterHatasi('YETKI', 'Kullanıcı listesini işletme sahibi görür');
+        return gonder(200, hesaplar(depo).map(hesapOzeti));
+      }
+      if (req.method === 'POST' && yol === '/asistan') {
+        const { soru } = await girdi() as { soru?: string };
+        if (!soru?.trim()) throw new DefterHatasi('SORU', 'Soru boş');
+        return gonder(200, await asistanaSor(depo, soru, { kim, bugun: g, ...(a.yapayZeka ? { istemci: a.yapayZeka } : {}) }));
+      }
+
+      // ── Kayıt yazan uç noktalar: tekrar korumalı ──
+      if (req.method === 'POST') {
+        const istek = String(req.headers['x-nizam-istek'] ?? '');
+        if (!/^[A-Za-z0-9_-]{16,64}$/.test(istek)) return gonder(400, { hata: 'İstek kimliği (x-nizam-istek) eksik', kod: 'ISTEK' });
+        const b = await girdi(); // gövde önce okunur: kontrol ile kayıt arasında bekleme olmasın (eşzamanlı aynı istek)
+        const onceki = depo.kart<{ yol: string; kim: string; kod: number; sonuc: string }>('motor-istek', istek);
+        if (onceki) {
+          if (onceki.yol !== yol || onceki.kim !== kim.id) return gonder(409, { hata: 'İstek kimliği başka bir işlemde kullanılmış', kod: 'ISTEK' });
+          res.writeHead(onceki.kod, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-nizam-tekrar': '1', ...cors });
+          return res.end(onceki.sonuc);
+        }
+        const yaz = (): unknown => {
+          if (yol === '/cari') return cariAc(depo, b as unknown as CariGirdisi, kim, simdi);
+          if (yol === '/fatura/satis') return satisFaturasiKes(depo, defter, { cariKodu: metin(b.cariKodu, 'Müşteri'), tarih: metin(b.tarih, 'Tarih'), kalemler: kalemler(b.kalemler), ...(typeof b.teslimTarihi === 'string' ? { teslimTarihi: b.teslimTarihi } : {}), ...(typeof b.vadeTarihi === 'string' ? { vadeTarihi: b.vadeTarihi } : {}), ...(typeof b.not === 'string' ? { not: b.not } : {}) }, kim, simdi);
+          if (yol === '/fatura/alis') return alisFaturasiKaydet(depo, defter, { cariKodu: metin(b.cariKodu, 'Tedarikçi'), no: metin(b.no, 'Fatura numarası'), tarih: metin(b.tarih, 'Tarih'), kalemler: kalemler(b.kalemler), ...(typeof b.vadeTarihi === 'string' ? { vadeTarihi: b.vadeTarihi } : {}) }, kim, simdi);
+          if (yol === '/fatura/iptal') return faturaIptalEt(depo, defter, metin(b.no, 'Fatura'), metin(b.tarih, 'Tarih'), metin(b.gerekce, 'Gerekçe'), kim);
+          if (yol === '/belge/onayla') return belgeOnayla(depo, defter, metin(b.id, 'Belge'), (b.girdi ?? {}) as Parameters<typeof belgeOnayla>[3], kim, simdi);
+          if (yol === '/kullanici') return hesapOzeti(kullaniciEkle(depo, { ad: metin(b.ad, 'Ad'), rol: metin(b.rol, 'Rol') as never, parola: metin(b.parola, 'Parola'), ...(typeof b.eposta === 'string' ? { eposta: b.eposta } : {}) }, kim, simdi));
+          if (yol === '/kullanici/guncelle') return hesapOzeti(hesapGuncelle(depo, metin(b.id, 'Kullanıcı'), { ...(typeof b.rol === 'string' ? { rol: b.rol as never } : {}), ...(typeof b.aktif === 'boolean' ? { aktif: b.aktif } : {}) }, kim, simdi));
+          return undefined;
+        };
+        let kod = 200, sonuc: unknown;
+        try {
+          sonuc = yaz();
+          if (sonuc === undefined) return gonder(404, { hata: 'Uç nokta yok' });
+        } catch (e) {
+          if (!(e instanceof DefterHatasi)) throw e;
+          kod = e.kod === 'YETKI' ? 403 : 400; sonuc = { hata: e.message, kod: e.kod };
+        }
+        const metni = json(sonuc);
+        depo.kartYaz('motor-istek', istek, { yol, kim: kim.id, kod, sonuc: metni, zaman: simdi.toISOString() });
+        res.writeHead(kod, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...cors });
+        return res.end(metni);
+      }
+      return gonder(404, { hata: 'Uç nokta yok' });
+    } catch (e) {
+      if (e instanceof DefterHatasi) return gonder(e.kod === 'YETKI' ? 403 : e.kod === 'GIRIS' || e.kod === 'KILITLI' ? 401 : 400, { hata: e.message, kod: e.kod });
+      if (e instanceof SyntaxError) return gonder(400, { hata: 'Geçersiz JSON' });
+      return gonder(500, { hata: 'Beklenmeyen hata' });
+    }
+
+    function oturumAc(k: Kullanici): string {
+      const t = randomBytes(24).toString('base64url');
+      oturumlar.set(t, { kim: k, son: saat().getTime() });
+      return t;
+    }
+    function oturumOku(): Kullanici | undefined {
+      if (a.kullanici) return a.kullanici;
+      const t = String(req.headers['x-nizam-oturum'] ?? '');
+      const o = oturumlar.get(t);
+      if (!o) return undefined;
+      const n = saat().getTime();
+      if (n - o.son > OTURUM_SURESI) { oturumlar.delete(t); return undefined; }
+      // Pasif yapılan ya da rolü değişen kullanıcı hemen etkilenir.
+      const h = hesaplar(depo).find(x => x.id === o.kim.id);
+      if (!h || !h.aktif) { oturumlar.delete(t); return undefined; }
+      o.son = n; o.kim = { id: h.id, ad: h.ad, rol: h.rol };
+      return o.kim;
+    }
+
+    async function statik(yol: string) {
+      if (!a.arayuzKlasoru) return gonder(404, { hata: 'Uç nokta yok' });
+      const kok = normalize(a.arayuzKlasoru + sep);
+      const dosya = normalize(join(kok, yol === '/' ? 'index.html' : decodeURIComponent(yol)));
+      if (!dosya.startsWith(kok)) return gonder(403, { hata: 'İzin yok' });
+      try {
+        let icerik: Buffer | string = await readFile(dosya);
+        // Geliştirme kipinde oturum bilgisi sayfaya gömülür; Tauri'de aynı bilgi pencereye komutla verilir.
+        if (dosya.endsWith('index.html')) icerik = icerik.toString('utf8').replace('<!--NIZAM_OTURUM-->', `<script>window.__NIZAM__=${JSON.stringify({ adres: '', belirtec })}</script>`);
+        res.writeHead(200, { 'content-type': TURLER[extname(dosya)] ?? 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+        res.end(icerik);
+      } catch { gonder(404, { hata: 'Dosya yok' }); }
+    }
+  });
+  return new Promise((ok, red) => {
+    s.once('error', red);
+    s.listen(a.port ?? 0, '127.0.0.1', () => { const ad = s.address(); ok({ sunucu: s, port: typeof ad === 'object' && ad ? ad.port : 0, belirtec }); });
+  });
+}

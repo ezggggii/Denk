@@ -28,6 +28,8 @@ export interface Firma {
   defterTuru: DefterTuru;
   /** NACE faaliyet kodu: "47.11.01" gibi. KDV oranı kontrolünde kullanılır. */
   nace?: string;
+  /** Vergi dairesine kayıtlı diğer faaliyet kodları (ana faaliyet dışında satılan mal ve hizmetler için) */
+  ekNaceKodlari?: string[];
   adres?: string; il?: string; ilce?: string;
   mersisNo?: string;
   ticaretSicilNo?: string;
@@ -54,6 +56,7 @@ export function firmaHatalari(f: Omit<Firma, 'kimlikTuru'> & { kimlikTuru?: Verg
   if (f.faaliyet === 'serbest-meslek' && !['serbest-meslek', 'bilanco'].includes(f.defterTuru)) h.push('Serbest meslek erbabı serbest meslek kazanç defteri ya da isteğe bağlı bilanço tutar');
   if (f.defterTuru === 'ciftci-isletme' && f.faaliyet !== 'tarim') h.push('Çiftçi işletme defteri yalnız tarımsal faaliyette tutulur');
   if (f.nace !== undefined && !/^\d{2}\.\d{2}(\.\d{2})?$/.test(f.nace)) h.push(`NACE kodu biçimi hatalı: ${f.nace} (örnek: 47.11.01)`);
+  for (const n of f.ekNaceKodlari ?? []) if (!/^\d{2}\.\d{2}(\.\d{2})?$/.test(n)) h.push(`Ek NACE kodu biçimi hatalı: ${n} (örnek: 47.11.01)`);
   if (f.mersisNo !== undefined && !/^\d{16}$/.test(f.mersisNo)) h.push('MERSİS numarası 16 hane olmalı');
   if (f.eDefter && f.defterTuru !== 'bilanco') h.push('e-Defter bilanço esasında tutulur; işletme ve serbest meslek defterleri DBS üzerinden');
   if (f.eDefter && !f.eFatura) h.push('e-Defter kullanan e-Fatura kullanıcısı olmalıdır');
