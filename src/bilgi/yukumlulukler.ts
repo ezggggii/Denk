@@ -176,7 +176,7 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
   },
   {
     kimlik: 'ozel-entegrator', kural: 'e-Belge gönderimi GİB izinli özel entegratör üzerinden; entegratörde ISO 27001 ve TÜRKAK şartı aranır.',
-    programdaKarsiligi: 'Kendimiz entegratör olmuyoruz; tek entegratör adaptörü, tekrar denenebilir, çift gönderim yok.',
+    programdaKarsiligi: 'Kendimiz entegratör olmuyoruz; tek entegratör adaptörü. Kodda: her faturaya bir kez ETTN, göndermeden önce kilit (aynı anda ikinci gönderim yok), bağlantı kopunca belge belirsiz sayılır ve yeniden göndermeden önce entegratöre sorulur, geçici hatada 1, 5, 30, 120, 720 dakika aralıklarla otomatik deneme, kalıcı hatada bildirim (src/ebelge/entegrator.ts). Bekleyen: gerçek entegratör seçimi ve API bağlantısı (araştırma 7).',
     hizmetler: ['ebelge.gonder-al', 'ayar.baglanti'], mevzuat: ['OZEL-ENTEGRATOR', 'VUK-GT-509'], kaynaklar: ['sovos-ozel-entegrator', 'musavirler-kulubu-iso'],
     arastirma: [7], uygulama: 'planli',
   },

@@ -59,7 +59,8 @@ export function uyarilariUret(depo: TamDepo, bugun: string): UyariOzeti {
     if (d.miktar <= s.kritikSeviye) ekle(`stok:${s.kod}:${bugun.slice(0, 7)}`, 'kritik-stok', `${s.ad} kritik seviyede`, 'Sipariş verme zamanı', 'uyari', 'stok.kart');
   }
   for (const b of kuyruk(depo, 'okunamadi')) ekle(`belge:${b.id}:okunamadi`, 'belge', 'Belge okunamadı', `${b.dosyaAdi ?? b.id} yeniden çekilmeli ya da elle girilmeli`, 'uyari', 'belge.durum');
-  for (const e of [...ebelgeler(depo, 'red'), ...ebelgeler(depo, 'hata')]) ekle(`ebelge:${e.faturaNo}:${e.durum}`, 'e-belge', `${e.faturaNo} e-belge ${e.durum === 'red' ? 'reddedildi' : 'gönderilemedi'}`, e.durum === 'red' ? 'Alıcı faturayı reddetti; iptal ya da düzeltme gerekir' : 'Entegratör hatası; yeniden gönderin', 'kritik', 'ebelge.gonder-al');
+  for (const e of ebelgeler(depo, 'belirsiz')) ekle(`ebelge:${e.faturaNo}:belirsiz`, 'e-belge', `${e.faturaNo} gönderim sonucu belirsiz`, 'Bağlantı koptu; program entegratöre sorup gerekirse aynı belge numarasıyla yeniden gönderecek. Faturayı yeniden kesmeyin.', 'uyari', 'ebelge.gonder-al');
+  for (const e of [...ebelgeler(depo, 'red'), ...ebelgeler(depo, 'hata').filter(x => !x.geciciHata || !x.sonrakiDeneme)]) ekle(`ebelge:${e.faturaNo}:${e.durum}`, 'e-belge', `${e.faturaNo} e-belge ${e.durum === 'red' ? 'reddedildi' : 'gönderilemedi'}`, e.durum === 'red' ? 'Alıcı faturayı reddetti; iptal ya da düzeltme gerekir' : 'Entegratör hatası; yeniden gönderin', 'kritik', 'ebelge.gonder-al');
   for (const a of arsivBelgeleri(depo)) for (const t of a.onemliTarihler) {
     const g = gunFarki(t.tarih);
     if (g >= 0 && g <= 30) ekle(`arsiv:${a.no}:${t.tarih}`, 'belge-tarihi', `${a.ad}: ${t.aciklama}`, `${t.tarih} (${g} gün kaldı)`, g <= 7 ? 'kritik' : 'uyari', 'belge.diger', t.tarih);

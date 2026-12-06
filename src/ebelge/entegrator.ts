@@ -13,11 +13,17 @@ import { ublUret, ublCoz, type OkunanFatura } from './ubl.ts';
  *
  * Kurallar:
  * - Her faturaya bir kez ETTN (UUID) verilir, değişmez; gönderilmiş belge yeniden gönderilmez.
+ * - Çift gönderim koruması: göndermeden önce belge "gonderiliyor" olarak işaretlenir (aynı anda ikinci gönderim reddedilir).
+ *   Bağlantı koptuğunda ya da cevap gelmediğinde belge "belirsiz" olur: gitmiş de olabilir, gitmemiş de. Belirsiz belge
+ *   tekrar gönderilmeden önce entegratöre ETTN ile sorulur; entegratör biliyorsa durumu alınır, bilmiyorsa aynı ETTN ile
+ *   yeniden gönderilir. Yeni ETTN hiçbir zaman verilmez, bu yüzden GİB tarafında iki ayrı fatura oluşamaz.
+ * - Geçici hatalar (bağlantı, entegratör meşgul) artan aralıklarla otomatik yeniden denenir; kalıcı hatalar (alıcı kayıtlı
+ *   değil, belge reddedildi) denenmez, kullanıcıya bildirilir.
  * - Ticari faturada alıcı 8 gün içinde kabul/red yanıtı verebilir (VUK GT 509, doğrulanacak); süre dolunca kabul sayılır.
  * - İptal edilmiş fatura gönderilmez; gönderilmiş e-Fatura iptali GİB portalı/itiraz yoluyla (araştırma 3).
  * - Gelen e-Fatura doğrudan deftere yazılmaz; belge kuyruğuna onay bekleyen olarak düşer.
  */
-export type EBelgeDurumu = 'hazir' | 'gonderildi' | 'teslim' | 'kabul' | 'red' | 'hata' | 'iptal';
+export type EBelgeDurumu = 'hazir' | 'gonderiliyor' | 'belirsiz' | 'gonderildi' | 'teslim' | 'kabul' | 'red' | 'hata' | 'iptal';
 
 export interface EBelgeKaydi {
   faturaNo: string;
@@ -26,6 +32,11 @@ export interface EBelgeKaydi {
   durum: EBelgeDurumu;
   xml: string;
   gecmis: { zaman: string; durum: EBelgeDurumu; aciklama?: string }[];
+  /** Gönderim denemesi sayısı ve geçici hatada bir sonraki deneme zamanı */
+  deneme?: number;
+  sonrakiDeneme?: string;
+  /** Hata geçici mi (yeniden denenebilir) */
+  geciciHata?: boolean;
 }
 
 export interface GelenBelge { ettn: string; xml: string; geldi: string }
@@ -35,8 +46,10 @@ export interface Entegrator {
   readonly ad: string;
   /** VKN/TCKN GİB e-Fatura kayıtlı kullanıcısı mı? (posta kutusu etiketiyle) */
   kayitliKullanici(vkn: string): Promise<{ kayitli: boolean; etiket?: string }>;
-  gonder(xml: string, ettn: string, tur: 'e-fatura' | 'e-arsiv'): Promise<{ basarili: boolean; mesaj?: string }>;
-  durum(ettn: string): Promise<EBelgeDurumu>;
+  /** Bağlantı hatasında istisna fırlatır. `gecici`: entegratör meşgul gibi tekrar denenebilecek ret. `mukerrer`: bu ETTN zaten alınmış. */
+  gonder(xml: string, ettn: string, tur: 'e-fatura' | 'e-arsiv'): Promise<{ basarili: boolean; mesaj?: string; gecici?: boolean; mukerrer?: boolean }>;
+  /** ETTN entegratörde yoksa undefined */
+  durum(ettn: string): Promise<EBelgeDurumu | undefined>;
   gelenler(sonra?: string): Promise<GelenBelge[]>;
   yanit(ettn: string, kabul: boolean, gerekce?: string): Promise<void>;
 }
@@ -48,8 +61,19 @@ export class TestEntegratoru implements Entegrator {
   readonly gelen: GelenBelge[] = [];
   readonly kayitli = new Set<string>();
   async kayitliKullanici(vkn: string) { return this.kayitli.has(vkn) ? { kayitli: true, etiket: `urn:mail:defaultpk@${vkn}` } : { kayitli: false }; }
-  async gonder(xml: string, ettn: string) { if (this.giden.has(ettn)) return { basarili: false, mesaj: 'ETTN zaten gönderildi' }; this.giden.set(ettn, { xml, durum: 'teslim' }); return { basarili: true }; }
-  async durum(ettn: string) { return this.giden.get(ettn)?.durum ?? 'hata'; }
+  /** Testte bağlantı sorunu taklidi: 'kopuk' gitmeden düşer, 'cevapsiz' gider ama cevap gelmez, 'mesgul' geçici ret */
+  ariza: 'kopuk' | 'cevapsiz' | 'mesgul' | undefined;
+  gonderimSayisi = 0;
+  async gonder(xml: string, ettn: string) {
+    this.gonderimSayisi++;
+    if (this.ariza === 'kopuk') throw new Error('Bağlantı kurulamadı');
+    if (this.ariza === 'mesgul') return { basarili: false, gecici: true, mesaj: 'Entegratör meşgul' };
+    if (this.giden.has(ettn)) return { basarili: false, mukerrer: true, mesaj: 'ETTN zaten gönderildi' };
+    this.giden.set(ettn, { xml, durum: 'teslim' });
+    if (this.ariza === 'cevapsiz') throw new Error('Zaman aşımı');
+    return { basarili: true };
+  }
+  async durum(ettn: string) { return this.giden.get(ettn)?.durum; }
   async gelenler(sonra?: string) { return this.gelen.filter(g => !sonra || g.geldi > sonra); }
   async yanit() {}
 }
@@ -82,17 +106,71 @@ function durumYaz(depo: TamDepo, k: EBelgeKaydi, durum: EBelgeDurumu, zaman: Dat
   return yeni;
 }
 
-/** Hazır belgeyi entegratöre gönderir. Gönderilmiş belge tekrar gönderilmez; hata durumundaki yeniden denenebilir. */
+/** Geçici hatada bekleme (dakika): 1., 2., 3. ... denemeden sonra. Son adımdan sonra otomatik deneme durur, kullanıcıya bildirilir. */
+export const YENIDEN_DENEME_DAKIKA = [1, 5, 30, 120, 720] as const;
+
+function hataYaz(depo: TamDepo, k: EBelgeKaydi, zaman: Date, aciklama: string, gecici: boolean): EBelgeKaydi {
+  const deneme = k.deneme ?? 1;
+  const bekle = gecici ? YENIDEN_DENEME_DAKIKA[deneme - 1] : undefined;
+  const y = durumYaz(depo, k, 'hata', zaman, aciklama);
+  const son: EBelgeKaydi = { ...y, geciciHata: gecici };
+  if (bekle !== undefined) son.sonrakiDeneme = new Date(zaman.getTime() + bekle * 60_000).toISOString(); else delete son.sonrakiDeneme;
+  depo.kartYaz(KART, k.faturaNo, son);
+  return son;
+}
+
+/**
+ * Hazır belgeyi entegratöre gönderir. Gönderilmiş belge tekrar gönderilmez; hatalı ya da belirsiz belge yeniden denenebilir.
+ * Belirsiz belgede önce entegratöre sorulur, ancak entegratör bilmiyorsa aynı ETTN ile yeniden gönderilir.
+ */
 export async function ebelgeGonder(depo: TamDepo, ent: Entegrator, faturaNo: string, kim: Kullanici, zaman = new Date()): Promise<EBelgeKaydi> {
-  const k = ebelgeHazirla(depo, faturaNo, kim, zaman);
-  if (k.durum !== 'hazir' && k.durum !== 'hata') throw new DefterHatasi('GONDERILDI', `${faturaNo} zaten gönderildi (${k.durum})`);
-  const f = faturaOku(depo, faturaNo)!;
-  if (f.belgeTuru === 'e-fatura' && f.cariVergiNo) {
-    const ku = await ent.kayitliKullanici(f.cariVergiNo);
-    if (!ku.kayitli) return durumYaz(depo, k, 'hata', zaman, 'Alıcı e-Fatura kayıtlı kullanıcısı değil; cari kartı e-Arşiv olarak düzeltilip yeni fatura kesilmeli');
+  let k = ebelgeHazirla(depo, faturaNo, kim, zaman);
+  if (k.durum === 'gonderiliyor') throw new DefterHatasi('GONDERILIYOR', `${faturaNo} şu anda gönderiliyor; sonucu bekleyin`);
+  if (k.durum !== 'hazir' && k.durum !== 'hata' && k.durum !== 'belirsiz') throw new DefterHatasi('GONDERILDI', `${faturaNo} zaten gönderildi (${k.durum})`);
+  const oncekiBelirsiz = k.durum === 'belirsiz' || (k.durum === 'hata' && k.gecmis.some(g => g.durum === 'belirsiz'));
+  // Kilit: await'ten önce, eşzamanlı ikinci çağrı GONDERILIYOR görür.
+  k = { ...durumYaz(depo, k, 'gonderiliyor', zaman), deneme: (k.deneme ?? 0) + 1 };
+  depo.kartYaz(KART, faturaNo, k);
+  try {
+    if (oncekiBelirsiz) {
+      const d = await ent.durum(k.ettn);
+      if (d) return durumYaz(depo, k, d, zaman, 'Önceki gönderim entegratöre ulaşmış; yeniden gönderilmedi');
+    }
+    const f = faturaOku(depo, faturaNo)!;
+    if (f.belgeTuru === 'e-fatura' && f.cariVergiNo) {
+      const ku = await ent.kayitliKullanici(f.cariVergiNo);
+      if (!ku.kayitli) return hataYaz(depo, k, zaman, 'Alıcı e-Fatura kayıtlı kullanıcısı değil; cari kartı e-Arşiv olarak düzeltilip yeni fatura kesilmeli', false);
+    }
+    let r;
+    try { r = await ent.gonder(k.xml, k.ettn, k.belgeTuru); }
+    catch (e) { return durumYaz(depo, k, 'belirsiz', zaman, `Gönderim sonucu alınamadı (${(e as Error).message}); yeniden denemeden önce entegratöre sorulacak`); }
+    if (r.basarili) return durumYaz(depo, k, 'gonderildi', zaman, r.mesaj);
+    if (r.mukerrer) {
+      const d = await ent.durum(k.ettn);
+      return durumYaz(depo, k, d ?? 'gonderildi', zaman, 'Entegratör bu ETTN\'yi zaten almış');
+    }
+    return hataYaz(depo, k, zaman, r.mesaj ?? 'Entegratör belgeyi kabul etmedi', !!r.gecici);
+  } catch (e) {
+    // Sorgu sırasında bağlantı koptu: gönderim yapılıp yapılmadığı bilinmiyor.
+    if (ebelgeOku(depo, faturaNo)?.durum === 'gonderiliyor') durumYaz(depo, k, 'belirsiz', zaman, `Bağlantı hatası: ${(e as Error).message}`);
+    throw e;
   }
-  const r = await ent.gonder(k.xml, k.ettn, k.belgeTuru);
-  return durumYaz(depo, k, r.basarili ? 'gonderildi' : 'hata', zaman, r.mesaj);
+}
+
+/**
+ * Otomatik yeniden deneme: belirsiz belgeler ve zamanı gelmiş geçici hatalar. Program açıkken periyodik çalışır.
+ * Program gönderim sırasında kapandıysa "gonderiliyor" kalan belge belirsiz sayılır (açılışta çağrılır).
+ */
+export async function yenidenDene(depo: TamDepo, ent: Entegrator, kim: Kullanici, zaman = new Date()): Promise<{ denenen: number; basarili: number }> {
+  let denenen = 0, basarili = 0;
+  for (const b of ebelgeler(depo, 'gonderiliyor')) durumYaz(depo, b, 'belirsiz', zaman, 'Program gönderim sırasında kapandı');
+  const adaylar = [...ebelgeler(depo, 'belirsiz'), ...ebelgeler(depo, 'hata').filter(b => b.geciciHata && b.sonrakiDeneme && b.sonrakiDeneme <= zaman.toISOString())];
+  for (const b of adaylar) {
+    denenen++;
+    try { const s = await ebelgeGonder(depo, ent, b.faturaNo, kim, zaman); if (s.durum !== 'hata' && s.durum !== 'belirsiz') basarili++; }
+    catch { /* belge belirsiz kalır, bir sonraki turda yeniden sorulur */ }
+  }
+  return { denenen, basarili };
 }
 
 /** Gönderilmiş belgelerin durumunu entegratörden günceller. */
@@ -100,7 +178,7 @@ export async function durumlariGuncelle(depo: TamDepo, ent: Entegrator, zaman = 
   let n = 0;
   for (const k of ebelgeler(depo).filter(b => b.durum === 'gonderildi' || b.durum === 'teslim')) {
     const d = await ent.durum(k.ettn);
-    if (d !== k.durum) { durumYaz(depo, k, d, zaman); n++; }
+    if (d && d !== k.durum) { durumYaz(depo, k, d, zaman); n++; }
   }
   return n;
 }
