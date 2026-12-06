@@ -171,7 +171,7 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
   },
   {
     kimlik: 'kvkk', kural: 'Müşteri TCKN, telefon, adres kişisel veridir; şifreli saklanır, aydınlatma metni ve VERBİS kaydı gerekir; yurt dışına aktarım şarta bağlıdır.',
-    programdaKarsiligi: 'Şifreli saklama, sunucu Türkiye\'de, yapay zekâya giden veride gereksiz kişisel bilgi maskelenir.',
+    programdaKarsiligi: 'Kodda olan: kişisel veri envanteri (gerçek kişi cari, çalışan, asistan günlüğü; VERBİS ve aydınlatma metnine girdi), ilgili kişi başvurusu kaydı ve 30 gün süre uyarısı, çalışan ve cari silme talebinde yasal saklama süresi kontrolü ve süre dolunca anonimleştirme, veri ihlali kaydı ve Kurul\'a 72 saat uyarısı, yapay zekâya giden veride maskeleme (src/guvenlik/kvkk.ts, guvenlik.ts). Bekleyen: veritabanı şifreleme (SQLCipher kararı), sunucunun Türkiye\'de olması (bulut sağlayıcı kararı), aydınlatma metni ve yurt dışı aktarım sözleşmesi (avukat).',
     hizmetler: ['ayar.guvenlik', 'asistan.sohbet', 'cari.hesap'], mevzuat: ['KVKK'], kaynaklar: ['kvkk'], arastirma: [10], uygulama: 'planli',
   },
   {

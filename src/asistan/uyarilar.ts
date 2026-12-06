@@ -13,13 +13,15 @@ import { kuyruk } from '../belge/kuyruk.ts';
 import { ebelgeler } from '../ebelge/entegrator.ts';
 import { arsivBelgeleri } from '../belge/arsiv.ts';
 import { dijitalDenetim } from '../rapor/denetim.ts';
+import { kvkkUyarilari } from '../guvenlik/kvkk.ts';
 
 /**
  * Süre ve mevzuat uyarıları (hizmet: asistan.mevzuat-uyari). Program her açılışta ve günde bir kez uyarilariUret'i çalıştırır;
  * çıkan uyarılar bildirim kutusuna düşer (aynı uyarı iki kez üretilmez, anahtar sabittir).
  *
  * Kaynaklar: vergi takvimi (beyan ve ödeme günleri), çek-senet vadeleri, faturalanmamış irsaliyeler (7 gün), kritik stok,
- * okunamayan belgeler, reddedilen ya da hatalı e-belgeler, arşivdeki sözleşme tarihleri ve dijital denetimin kritik bulguları.
+ * okunamayan belgeler, reddedilen ya da hatalı e-belgeler, arşivdeki sözleşme tarihleri, dijital denetimin kritik bulguları ve KVKK
+ * süreleri (başvuruya 30 gün, veri ihlalinde Kurul'a 72 saat).
  *
  * Mevzuat değişikliği: Resmî Gazete ve GİB duyuruları izlenir (izleme bağlantısı kullanıcının bilgisayarında çalışır), bulunan
  * değişiklik "kural önerisi" olarak kaydedilir. Öneri mali müşavir onayı olmadan hiçbir hesaba girmez; onaylanan öneri kural
@@ -63,6 +65,8 @@ export function uyarilariUret(depo: TamDepo, bugun: string): UyariOzeti {
     if (g >= 0 && g <= 30) ekle(`arsiv:${a.no}:${t.tarih}`, 'belge-tarihi', `${a.ad}: ${t.aciklama}`, `${t.tarih} (${g} gün kaldı)`, g <= 7 ? 'kritik' : 'uyari', 'belge.diger', t.tarih);
   }
   for (const b of dijitalDenetim(depo, bugun).filter(x => x.seviye === 'kritik')) ekle(`denetim:${b.kod}:${b.baslik}`, 'denetim', b.baslik, b.ayrinti, 'kritik', b.hizmet);
+  const kvkk = kvkkUyarilari(depo, bugun);
+  uretilen += kvkk; toplam += kvkk;
   return { uretilen, toplam };
 }
 
