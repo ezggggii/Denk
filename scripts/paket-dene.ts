@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline';
 const dosya = process.argv[2];
 if (!dosya) throw new Error('Motor dosyası verilmedi');
 const veri = join(mkdtempSync(join(tmpdir(), 'nizam-')), 'deneme.db');
-const p = spawn(dosya, ['--veri', veri], { env: { PATH: '' }, stdio: ['pipe', 'pipe', 'inherit'] });
+const p = spawn(dosya, ['--veri', veri], { env: { PATH: '', ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}) }, stdio: ['pipe', 'pipe', 'inherit'] });
 const satir = await new Promise<string>((ok, red) => { createInterface({ input: p.stdout! }).once('line', ok); p.once('exit', k => red(new Error(`Motor açılmadan çıktı (${k})`))); setTimeout(() => red(new Error('Motor 20 saniyede açılmadı')), 20_000); });
 const { port, belirtec } = JSON.parse(satir) as { port: number; belirtec: string };
 const r = await fetch(`http://127.0.0.1:${port}/api/oturum`, { headers: { 'x-nizam-belirtec': belirtec } });
