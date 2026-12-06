@@ -7,9 +7,10 @@
 // motorla yalnız 127.0.0.1 üzerinden, belirteçle konuşur. Pencere kapanınca motorun girdisi kapatılır; motor
 // veritabanını düzgünce kapatıp çıkar.
 //
-// Geliştirme: motor `node scripts/motor.ts` ile çalışır (NIZAM_NODE ile başka bir node, NIZAM_KOK ile başka bir
-// proje klasörü verilebilir). Dağıtım paketi için motorun tek dosyalık çalıştırılabilir hâle getirilip Tauri
-// "sidecar" olarak gömülmesi sonraki adımdır; müşterinin bilgisayarında Node kurulu olması beklenmez.
+// Dağıtım: motor `node scripts/paketle.ts` ile Node gerektirmeyen tek dosyaya çevrilir ve Tauri "externalBin" olarak
+// uygulamanın yanına koyar (nizam-motor[.exe]). Müşterinin bilgisayarında Node kurulu olması gerekmez.
+// Geliştirme: yanında paket yoksa motor `node scripts/motor.ts` ile çalışır (NIZAM_NODE ile başka bir node, NIZAM_KOK
+// ile başka bir proje klasörü verilebilir).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::io::{BufRead, BufReader};
@@ -36,14 +37,32 @@ fn motor_bilgisi(motor: tauri::State<'_, Motor>) -> MotorBilgisi {
     motor.bilgi.clone()
 }
 
+/// Uygulamanın yanındaki paketlenmiş motor (Tauri externalBin onu ana programla aynı klasöre koyar).
+fn paket_motoru() -> Option<std::path::PathBuf> {
+    let ad = if cfg!(windows) { "nizam-motor.exe" } else { "nizam-motor" };
+    let yol = std::env::current_exe().ok()?.parent()?.join(ad);
+    yol.is_file().then_some(yol)
+}
+
 fn motoru_baslat(veri: &Path) -> Result<(Child, MotorBilgisi), String> {
-    let kok = std::env::var("NIZAM_KOK")
-        .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../..").to_string());
-    let node = std::env::var("NIZAM_NODE").unwrap_or_else(|_| "node".to_string());
-    let mut surec = Command::new(node)
-        .current_dir(&kok)
-        .arg("--disable-warning=ExperimentalWarning")
-        .arg("scripts/motor.ts")
+    let mut komut = match paket_motoru() {
+        Some(motor) if std::env::var("NIZAM_NODE").is_err() => Command::new(motor),
+        _ => {
+            let kok = std::env::var("NIZAM_KOK")
+                .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../..").to_string());
+            let node = std::env::var("NIZAM_NODE").unwrap_or_else(|_| "node".to_string());
+            let mut k = Command::new(node);
+            k.current_dir(kok).arg("--disable-warning=ExperimentalWarning").arg("scripts/motor.ts");
+            k
+        }
+    };
+    #[cfg(windows)]
+    {
+        // Motor için ayrıca konsol penceresi açılmasın.
+        use std::os::windows::process::CommandExt;
+        komut.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let mut surec = komut
         .arg("--veri")
         .arg(veri)
         .stdin(Stdio::piped())

@@ -1,3 +1,4 @@
+import './uyari-sustur.ts';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { SqliteDepo } from '../src/depo/sqlite.ts';
@@ -18,16 +19,20 @@ const depo = new SqliteDepo(deneme ? ':memory:' : (deger('--veri') ?? 'nizam.db'
 if (deneme) denemeVerisiKur(depo);
 const kok = join(dirname(fileURLToPath(import.meta.url)), '..');
 const yapayZeka = process.env.ANTHROPIC_API_KEY ? new AnthropicIstemcisi() : undefined;
-const m = await motorBaslat(depo, {
-  port: Number(deger('--port') ?? 0),
-  // Deneme verisinde girişsiz çalışılır; gerçek veride kullanıcı girişi zorunludur (ilk açılışta işletme sahibi hesabı kurulur).
-  ...(deneme ? { kullanici: { id: 'sahip', ad: 'İşletme sahibi', rol: 'sahip' as const }, bugun: () => '2026-11-30' } : {}),
-  ...(arg.includes('--arayuz') ? { arayuzKlasoru: join(kok, 'masaustu', 'arayuz') } : {}),
-  ...(yapayZeka ? { yapayZeka } : {}),
-});
-process.stdout.write(JSON.stringify({ port: m.port, belirtec: m.belirtec }) + '\n');
-if (arg.includes('--arayuz')) console.error(`Nizam arayüzü: http://127.0.0.1:${m.port}/`);
-const kapat = () => { m.sunucu.close(); depo.kapat(); process.exit(0); };
-process.on('SIGINT', kapat); process.on('SIGTERM', kapat);
-// Tauri penceresi kapanınca stdin kapanır; motor da kapanır (yetim süreç kalmaz).
-if (!arg.includes('--arayuz')) { process.stdin.resume(); process.stdin.on('end', kapat); }
+// Üst düzey await yok: tek dosyalık pakette (CommonJS) de çalışsın.
+async function calistir() {
+  const m = await motorBaslat(depo, {
+    port: Number(deger('--port') ?? 0),
+    // Deneme verisinde girişsiz çalışılır; gerçek veride kullanıcı girişi zorunludur (ilk açılışta işletme sahibi hesabı kurulur).
+    ...(deneme ? { kullanici: { id: 'sahip', ad: 'İşletme sahibi', rol: 'sahip' as const }, bugun: () => '2026-11-30' } : {}),
+    ...(arg.includes('--arayuz') ? { arayuzKlasoru: join(kok, 'masaustu', 'arayuz') } : {}),
+    ...(yapayZeka ? { yapayZeka } : {}),
+  });
+  process.stdout.write(JSON.stringify({ port: m.port, belirtec: m.belirtec }) + '\n');
+  if (arg.includes('--arayuz')) console.error(`Nizam arayüzü: http://127.0.0.1:${m.port}/`);
+  const kapat = () => { m.sunucu.close(); depo.kapat(); process.exit(0); };
+  process.on('SIGINT', kapat); process.on('SIGTERM', kapat);
+  // Tauri penceresi kapanınca stdin kapanır; motor da kapanır (yetim süreç kalmaz).
+  if (!arg.includes('--arayuz')) { process.stdin.resume(); process.stdin.on('end', kapat); }
+}
+calistir().catch(e => { console.error(`Motor başlatılamadı: ${(e as Error).message}`); process.exit(1); });

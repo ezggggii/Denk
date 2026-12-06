@@ -11,5 +11,5 @@
       "csp": "default-src 'self'; script-src 'self'; connect-src 'self' http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
     }
   },
-  "bundle": { "active": true, "targets": "all", "icon": ["icons/icon.png"] }
+  "bundle": { "active": true, "targets": "all", "icon": ["icons/icon.png"], "externalBin": ["binaries/nizam-motor"] }
 }
