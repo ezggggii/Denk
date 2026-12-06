@@ -44,5 +44,8 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: node scripts/paketle.ts
-      - run: node scripts/paket-dene.ts masaustu/src-tauri/binaries/nizam-motor-$(rustc -vV | sed -n 's/host: //p')$([ "$RUNNER_OS" = Windows ] && echo .exe)
-        shell: bash
+      - shell: bash
+        run: |
+          UCLU=$(rustc -vV | sed -n 's/^host: //p')
+          EK=""; [ "$RUNNER_OS" = Windows ] && EK=".exe"
+          node scripts/paket-dene.ts "masaustu/src-tauri/binaries/nizam-motor-$UCLU$EK"
