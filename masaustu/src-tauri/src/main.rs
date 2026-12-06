@@ -1,24 +1,30 @@
 // Nizam masaüstü kabuğu (Tauri 2).
 //
-// Görevi yalnız iki şey: pencereyi açmak ve iş kuralları motorunu (src/arayuz/motor.ts, Node) yan süreç olarak
-// çalıştırmak. Hesap, kayıt, vergi mantığı burada yazılmaz; hepsi motorda ve testli.
+// Görevi: pencereyi açmak, iş kuralları motorunu (src/arayuz/motor.ts) yan süreç olarak çalıştırmak ve veritabanı
+// anahtarını bilgisayarın güvenli kasasında tutmak. Hesap, kayıt, vergi mantığı burada yazılmaz; hepsi motorda ve testli.
 //
-// Akış: motor başlar, ilk satırda {"port","belirtec"} yazar. Pencere bu bilgiyi `motor_bilgisi` komutuyla alır ve
-// motorla yalnız 127.0.0.1 üzerinden, belirteçle konuşur. Pencere kapanınca motorun girdisi kapatılır; motor
-// veritabanını düzgünce kapatıp çıkar.
+// Akış (her satır bir JSON, yalnız bu iki süreç arasındaki özel kanaldan):
+//   kabuk → motor  {"anahtar": "<hex>" | null}   kasadaki veritabanı anahtarı (Windows Kimlik Bilgisi Yöneticisi,
+//                                                 macOS Anahtar Zinciri, Linux Secret Service)
+//   motor → kabuk  {"anahtarKaydet": "<hex>"}    yeni ya da kurtarma anahtarıyla açılmış anahtar: kasaya yaz
+//   kabuk → motor  {"anahtarKaydedildi": bool}
+//   motor → kabuk  {"port", "belirtec"}          pencere bu bilgiyi `motor_bilgisi` komutuyla alır
+// Anahtar diske düz yazılmaz, komut satırında ya da ortam değişkeninde taşınmaz. Pencere kapanınca motorun girdisi
+// kapatılır; motor veritabanını düzgünce kapatıp çıkar.
 //
-// Dağıtım: motor `node scripts/paketle.ts` ile Node gerektirmeyen tek dosyaya çevrilir ve Tauri "externalBin" olarak
-// uygulamanın yanına koyar (nizam-motor[.exe]). Müşterinin bilgisayarında Node kurulu olması gerekmez.
+// Dağıtım: motor `node scripts/paketle.ts` ile Node gerektirmeyen tek dosyaya çevrilir; Tauri onu "externalBin" olarak
+// uygulamanın yanına, şifreli SQLite eklentisini (nizam-sqlite.node) kaynak dosyası olarak koyar.
 // Geliştirme: yanında paket yoksa motor `node scripts/motor.ts` ile çalışır (NIZAM_NODE ile başka bir node, NIZAM_KOK
 // ile başka bir proje klasörü verilebilir).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::io::{BufRead, BufReader};
-use std::path::Path;
-use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 use tauri::Manager;
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -30,6 +36,7 @@ struct MotorBilgisi {
 struct Motor {
     bilgi: MotorBilgisi,
     surec: Mutex<Option<Child>>,
+    girdi: Arc<Mutex<Option<ChildStdin>>>,
 }
 
 #[tauri::command]
@@ -37,14 +44,59 @@ fn motor_bilgisi(motor: tauri::State<'_, Motor>) -> MotorBilgisi {
     motor.bilgi.clone()
 }
 
+/// Kasadaki kayıt: veritabanı dosyasına göre ayrı (aynı bilgisayarda birden çok firma dosyası olabilir).
+fn kasa(veri: &Path) -> Option<keyring::Entry> {
+    keyring::Entry::new("Nizam", &format!("veritabani:{}", veri.display())).ok()
+}
+
+fn kasadan_oku(veri: &Path) -> Option<String> {
+    let a = kasa(veri)?.get_password().ok()?;
+    (a.len() == 64 && a.chars().all(|c| c.is_ascii_hexdigit())).then_some(a)
+}
+
+fn kasaya_yaz(veri: &Path, anahtar: &str) -> bool {
+    kasa(veri)
+        .map(|k| k.set_password(anahtar).is_ok())
+        .unwrap_or(false)
+}
+
 /// Uygulamanın yanındaki paketlenmiş motor (Tauri externalBin onu ana programla aynı klasöre koyar).
-fn paket_motoru() -> Option<std::path::PathBuf> {
-    let ad = if cfg!(windows) { "nizam-motor.exe" } else { "nizam-motor" };
+fn paket_motoru() -> Option<PathBuf> {
+    let ad = if cfg!(windows) {
+        "nizam-motor.exe"
+    } else {
+        "nizam-motor"
+    };
     let yol = std::env::current_exe().ok()?.parent()?.join(ad);
     yol.is_file().then_some(yol)
 }
 
-fn motoru_baslat(veri: &Path) -> Result<(Child, MotorBilgisi), String> {
+fn satir_gonder(girdi: &Arc<Mutex<Option<ChildStdin>>>, v: Value) {
+    if let Some(g) = girdi.lock().expect("girdi kilidi").as_mut() {
+        let _ = writeln!(g, "{v}");
+        let _ = g.flush();
+    }
+}
+
+/// Motorun çıktı satırını işler: anahtar kaydetme isteğine cevap verir, hazır bilgisini döndürür.
+fn satir_isle(
+    satir: &str,
+    veri: &Path,
+    girdi: &Arc<Mutex<Option<ChildStdin>>>,
+) -> Option<MotorBilgisi> {
+    let v: Value = serde_json::from_str(satir.trim()).ok()?;
+    if let Some(a) = v.get("anahtarKaydet").and_then(Value::as_str) {
+        let tamam = kasaya_yaz(veri, a);
+        satir_gonder(girdi, json!({ "anahtarKaydedildi": tamam }));
+        return None;
+    }
+    serde_json::from_value(v).ok()
+}
+
+fn motoru_baslat(
+    veri: &Path,
+    eklenti: Option<PathBuf>,
+) -> Result<(Child, Arc<Mutex<Option<ChildStdin>>>, MotorBilgisi), String> {
     let mut komut = match paket_motoru() {
         Some(motor) if std::env::var("NIZAM_NODE").is_err() => Command::new(motor),
         _ => {
@@ -52,10 +104,13 @@ fn motoru_baslat(veri: &Path) -> Result<(Child, MotorBilgisi), String> {
                 .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../..").to_string());
             let node = std::env::var("NIZAM_NODE").unwrap_or_else(|_| "node".to_string());
             let mut k = Command::new(node);
-            k.current_dir(kok).arg("--disable-warning=ExperimentalWarning").arg("scripts/motor.ts");
+            k.current_dir(kok).arg("scripts/motor.ts");
             k
         }
     };
+    if let Some(e) = eklenti {
+        komut.env("NIZAM_SQLITE_EKLENTI", e);
+    }
     #[cfg(windows)]
     {
         // Motor için ayrıca konsol penceresi açılmasın.
@@ -70,14 +125,31 @@ fn motoru_baslat(veri: &Path) -> Result<(Child, MotorBilgisi), String> {
         .stderr(Stdio::inherit())
         .spawn()
         .map_err(|e| format!("Motor başlatılamadı: {e}"))?;
-    let cikti = surec.stdout.take().ok_or("Motor çıktısı yok")?;
+    let girdi = Arc::new(Mutex::new(surec.stdin.take()));
+    satir_gonder(&girdi, json!({ "anahtar": kasadan_oku(veri) }));
+    let cikti: ChildStdout = surec.stdout.take().ok_or("Motor çıktısı yok")?;
+    let mut okuyucu = BufReader::new(cikti);
     let mut satir = String::new();
-    BufReader::new(cikti)
-        .read_line(&mut satir)
-        .map_err(|e| format!("Motor yanıtı okunamadı: {e}"))?;
-    let bilgi: MotorBilgisi = serde_json::from_str(satir.trim())
-        .map_err(|e| format!("Motor yanıtı anlaşılamadı ({satir:?}): {e}"))?;
-    Ok((surec, bilgi))
+    let bilgi = loop {
+        satir.clear();
+        let n = okuyucu
+            .read_line(&mut satir)
+            .map_err(|e| format!("Motor yanıtı okunamadı: {e}"))?;
+        if n == 0 {
+            return Err("Motor açılamadı (çıktı kapandı)".into());
+        }
+        if let Some(b) = satir_isle(&satir, veri, &girdi) {
+            break b;
+        }
+    };
+    // Sonraki satırlar: kullanıcı kurtarma anahtarıyla kilidi açınca motor anahtarı kasaya yazdırır.
+    let (veri2, girdi2) = (veri.to_path_buf(), girdi.clone());
+    std::thread::spawn(move || {
+        for s in okuyucu.lines().map_while(Result::ok) {
+            satir_isle(&s, &veri2, &girdi2);
+        }
+    });
+    Ok((surec, girdi, bilgi))
 }
 
 fn main() {
@@ -86,8 +158,18 @@ fn main() {
             // Veritabanı kullanıcının uygulama veri klasöründe durur; program güncellense de silinmez.
             let klasor = app.path().app_data_dir()?;
             std::fs::create_dir_all(&klasor)?;
-            let (surec, bilgi) = motoru_baslat(&klasor.join("nizam.db"))?;
-            app.manage(Motor { bilgi, surec: Mutex::new(Some(surec)) });
+            let eklenti = app
+                .path()
+                .resource_dir()
+                .ok()
+                .map(|d| d.join("nizam-sqlite.node"))
+                .filter(|p| p.is_file());
+            let (surec, girdi, bilgi) = motoru_baslat(&klasor.join("nizam.db"), eklenti)?;
+            app.manage(Motor {
+                bilgi,
+                surec: Mutex::new(Some(surec)),
+                girdi,
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![motor_bilgisi])
@@ -96,8 +178,8 @@ fn main() {
         .run(|app, olay| {
             if let tauri::RunEvent::Exit = olay {
                 if let Some(motor) = app.try_state::<Motor>() {
+                    drop(motor.girdi.lock().expect("girdi kilidi").take()); // motor girdisi kapanınca veritabanını kapatıp çıkar
                     if let Some(mut surec) = motor.surec.lock().expect("motor kilidi").take() {
-                        drop(surec.stdin.take()); // motor girdisi kapanınca veritabanını kapatıp çıkar
                         let _ = surec.wait();
                     }
                 }
