@@ -4,7 +4,7 @@ import { ortam, mert, mm, simdi, hata } from './yardim/ortam.ts';
 import { cariAc } from '../src/kartlar/cari.ts';
 import { satisFaturasiKes, type FaturaKalemi } from '../src/belge/fatura.ts';
 import { xbrlGlUret, onKontrol, edefterGonder, edefterKaydi, beratSonGunu, type MaliMuhur, type EDefterGonderici } from '../src/edefter/edefter.ts';
-import { geciciVergiTaslagi, geciciVergiKaydet, yillikBeyanTaslagi, aylikBeyanPaketi } from '../src/vergi/beyanname.ts';
+import { geciciVergiTaslagi, geciciVergiKaydet, geciciVergiOdemesi, yillikBeyanTaslagi, aylikBeyanPaketi } from '../src/vergi/beyanname.ts';
 import { enflasyonDuzeltmesiHesapla, enflasyonDuzeltmesiKaydet, duzeltmeSarti } from '../src/defter/enflasyon.ts';
 import { aktarimHazirla, aktarildiIsaretle, aktarimGeriAl } from '../src/musavir/aktarim.ts';
 import { xmlOku, type XmlDugum } from '../src/ebelge/xml.ts';
@@ -55,13 +55,16 @@ test('geçici vergi: kümülatif matrah + KKEG, önceki çeyrek ve peşin vergi 
   geciciVergiKaydet(depo, q1, mm);
   assert.throws(() => geciciVergiKaydet(depo, q1, mm), hata('TEKRAR'));
   satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-05-01', kalemler: [kalem(4_000_000n)] }, mert, simdi);
-  defter.kaydet({ tarih: '2026-05-02', aciklama: 'Müşterinin kestiği stopaj', satirlar: [{ hesap: '193', borc: 200_000n, alacak: 0n }, { hesap: c.alacakHesabi!, borc: 0n, alacak: 200_000n }] }, mert);
-  defter.kaydet({ tarih: '2026-05-17', aciklama: 'Geçici vergi ödemesi 2026/1', satirlar: [{ hesap: '193', borc: 2_500_000n, alacak: 0n }, { hesap: '102', borc: 0n, alacak: 2_500_000n }] }, mert);
+  defter.kaydet({ tarih: '2026-05-02', aciklama: 'Müşterinin kestiği stopaj', satirlar: [{ hesap: '193.02', borc: 200_000n, alacak: 0n }, { hesap: c.alacakHesabi!, borc: 0n, alacak: 200_000n }] }, mert);
+  geciciVergiOdemesi(defter, { donem: '2026-Ç1', tarih: '2026-05-17', tutar: 2_500_000n, karsiHesap: '102' }, mert);
+  // Alt hesabı belirtilmemiş 193: kelimeye bakılmaz, mahsup edilmez, uyarılır.
+  defter.kaydet({ tarih: '2026-05-20', aciklama: 'Peşin vergi', satirlar: [{ hesap: '193', borc: 50_000n, alacak: 0n }, { hesap: '102', borc: 0n, alacak: 50_000n }] }, mert);
   const q2 = geciciVergiTaslagi(depo, 2026, 2);
   assert.equal(q2.hesaplanan, 3_500_000n);
   assert.equal(q2.oncekiGeciciVergi, 2_500_000n);
   assert.equal(q2.pesinOdenenVergi, 200_000n);
   assert.equal(q2.odenecek, 800_000n);
+  assert.ok(q2.notlar.some(n => n.includes('500,00 TL') && n.includes('193.01')));
   const y = yillikBeyanTaslagi(depo, 2026, { istisnalar: 13_000_000n });
   assert.equal(y.tur, 'kurumlar');
   assert.equal(y.matrah, 1_000_000n);
