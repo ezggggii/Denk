@@ -555,7 +555,7 @@ Toplam 61 hizmet: 39 temel muhasebe işlevi, 22 Nizam farkı.
 - **Otomasyon:** Her gece son 10 günün faturalarını çeker (GİB portalı e-Arşiv dahil); Gönderimi tekrar dener, çift göndermez
 - **Kurallar:** UBL-TR formatı ve GİB doğrulama kuralları; e-Belge zorunluluk kapsamı; Kâğıt fatura modülü yok; her fatura e-Fatura veya e-Arşiv; UBL-TR şeması ve kod listeleri dışarıdan güncellenen tablo; Entegratör ISO 27001 ve TÜRKAK şartını taşımalı
 - **Mevzuat:** VUK GT 509, VUK mük. 242, UBL-TR, Özel entegratör
-- **Nasıl çalışır:** Tek entegratör adaptörü; birden fazla entegratörden çekim; her belge GİB şemasıyla doğrulanır.
+- **Nasıl çalışır:** Entegratörden bağımsız tek arayüz; birincil Nilvera, yedek NES (müşterinin mevcut entegratörü de seçilebilir); birden fazla entegratörden çekim; her belge GİB şemasıyla doğrulanır.
 - **Yeri:** e-Belgeler · Faz 2 · çalışıyor
 
 ### Mali Müşavir
@@ -826,7 +826,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 4. 01.01.2027 e-belge zorunluluğunun kesin metni ve 2027 e-Defter kapsamı (açık)
 5. VUK 353 ceza basamaklarının doğru eşleşmesi ve 110.000 TL'lik maddenin 352 mi 353 mü olduğu (açık)
 6. Tekdüzen Hesap Planı ve MSUGT tam metni; enflasyon düzeltmesi (VUK mük. 298) 2026 uygulaması (açık)
-7. Özel entegratör seçimi: API'si açık, yazılım firması işbirliği yapan 3 entegratörün fiyat ve teknik kılavuzu (açık)
+7. Özel entegratör seçimi: API'si açık, yazılım firması işbirliği yapan 3 entegratörün fiyat ve teknik kılavuzu. 2026-12-06: 7 entegratör karşılaştırıldı, Nilvera + NES seçildi ve bağlayıcıları yazıldı; ortaklık fiyatı ve SLA teklif bekliyor (devam)
 8. Stopaj oranları ve muhtasar ve prim hizmet beyannamesine aktarılacak alanlar (açık)
 9. e-Defter XBRL GL teknik kılavuzu ve berat akışı (açık)
 10. KVKK: muhasebe verisinin yurt dışı yapay zekâ servisine gönderilmesi şartları (açık rıza, maskeleme, yurt dışı aktarım) (açık)
@@ -1115,6 +1115,10 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 - [PwC: Fatura düzenleme sınırı](https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/vergi-portali/pratik-bilgiler/hadler-ve-tutarlar/fatura-duzenleme-siniri.html) (okundu 2026-11-28)
 - [muhasebetr: 2026 had ve miktarlar](https://www.muhasebetr.com/appp/had-ve-miktarlar/) (okundu 2026-11-28)
 - [TÜRMOB: Defter ve belge saklama süreleri](https://www.turmob.org.tr/BasinOdasi/BasinArsiv/Detay/9682a497-ca2e-487e-abb6-fe3440cdfa69/vuk-a-gore-defter-ve-belgelerin-saklanma-sureleri-ve-ozellikli-durumlar) (okundu 2026-11-28)
+- [Nilvera geliştirici belgeleri (REST, OpenAPI)](https://developer.nilvera.com) (okundu 2026-12-06)
+- [NES Bilişim geliştirici portalı (REST, OpenAPI)](https://developertest.nes.com.tr/docs) (okundu 2026-12-06)
+- [QNB eSolutions e-Fatura entegrasyon rehberi (SOAP)](https://www.qnbesolutions.com.tr/blog/efatura-entegrasyonu) (okundu 2026-12-06)
+- [PwC e-Dönüşüm Bülteni 2026/39: yeni e-Arşiv raporlama testi (son gün 07.12.2026)](https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/e-donusum-bultenleri/2026/ozel-entegratorler-ve-bilgi-islem-sistemleri-entegrasyonu-yapan-mukellefler-icin-raporlama-test-duyurusu-yayimlanmistir.html) (okundu 2026-12-06)
 
 ### Rakip kaynakları
 

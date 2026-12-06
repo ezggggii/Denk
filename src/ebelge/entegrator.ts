@@ -8,8 +8,8 @@ import { ublUret, ublCoz, type OkunanFatura } from './ubl.ts';
 
 /**
  * e-Belge gönderme ve alma (hizmet: ebelge.gonder-al). GİB'e doğrudan değil, izinli özel entegratör üzerinden
- * (araştırma 7: entegratör seçimi). Program entegratörü bu arayüzle görür; gerçek entegratör bağlantısı sözleşme ve
- * API bilgisi gelince yazılır, o zamana kadar TestEntegratoru kullanılır.
+ * (araştırma 7: entegratör seçimi). Program entegratörü bu arayüzle görür. Bağlayıcılar: Nilvera (birincil, nilvera.ts),
+ * NES Bilişim (yedek, nes.ts); bağlantı ayarından kurulum entegratorler.ts'de. Geliştirmede TestEntegratoru kullanılır.
  *
  * Kurallar:
  * - Her faturaya bir kez ETTN (UUID) verilir, değişmez; gönderilmiş belge yeniden gönderilmez.

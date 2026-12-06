@@ -339,7 +339,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     kimKullanir: [S, C, M], neIcinKullanilir: ['e-Fatura göndermek', 'Gelen faturaları toplu kabul etmek', 'Kontör takibi'],
     otomasyon: ['Her gece son 10 günün faturalarını çeker (GİB portalı e-Arşiv dahil)', 'Gönderimi tekrar dener, çift göndermez'],
     kurallar: ['UBL-TR formatı ve GİB doğrulama kuralları', 'e-Belge zorunluluk kapsamı', 'Kâğıt fatura modülü yok; her fatura e-Fatura veya e-Arşiv', 'UBL-TR şeması ve kod listeleri dışarıdan güncellenen tablo', 'Entegratör ISO 27001 ve TÜRKAK şartını taşımalı'],
-    mevzuat: ['VUK-GT-509', 'VUK-MUK-242', 'UBL-TR', 'OZEL-ENTEGRATOR'], strateji: 'Tek entegratör adaptörü; birden fazla entegratörden çekim; her belge GİB şemasıyla doğrulanır.',
+    mevzuat: ['VUK-GT-509', 'VUK-MUK-242', 'UBL-TR', 'OZEL-ENTEGRATOR'], strateji: 'Entegratörden bağımsız tek arayüz; birincil Nilvera, yedek NES (müşterinin mevcut entegratörü de seçilebilir); birden fazla entegratörden çekim; her belge GİB şemasıyla doğrulanır.',
     ekran: 'e-Belgeler', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['e-fatura', 'e-arşiv', 'e-irsaliye', 'e-smm', 'e-müstahsil', 'kontör', 'entegratör'],
   },
 

@@ -8,10 +8,9 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 ## Sizin kararınız
 
 - **Yurt dışındaki yapay zekâya veri aktarımının yasal dayanağı: 2024 KVKK 9 değişikliğinden sonra sürekli aktarımda açık rıza yetmiyor; standart sözleşme (5 iş günü içinde Kurum'a bildirim), aydınlatma metni ve kullanıcılarla veri işleme sözleşmesi KVKK avukatıyla hazırlanacak.** Şimdiki varsayım: Satışa kadar gönderim kapalı; işletme sahibinin onayı ve maskeleme (TCKN, IBAN, e-posta, telefon) kilit olarak duruyor ama tek başına yasal dayanak sayılmıyor.
-- **Hangi özel entegratörle çalışılacak (e-Fatura, e-Arşiv, e-İrsaliye, e-SMM, e-Defter)? Sözleşme ve test hesabı gerekiyor.** Şimdiki varsayım: Entegratör arayüzü ve test entegratörü yazıldı; gerçek bağlayıcı seçimden sonra.
 - **Z raporu ve ÖKC (yeni nesil yazar kasa) bağlantısı için hangi markalarla başlansın?** Şimdiki varsayım: Z raporu belge kuyruğundan elle/okuyucuyla giriliyor.
 - **WhatsApp Business ve belge e-posta adresi (belge.nizam.app) için hesap ve alan adı açılsın mı?** Şimdiki varsayım: Kanal etiketleri kuyrukta var; gerçek WhatsApp/e-posta bağlantısı yapılmadı (tek "demoda" kalan hizmet).
-- **Bulut (PostgreSQL) eşitleme ve barındırma: hangi sağlayıcı ve bölge (KVKK için Türkiye içi mi)?** Şimdiki varsayım: Her şey yerel SQLite dosyasında; müşavir paneli mükellef dosyalarını ayrı ayrı açıyor. Bulut katmanı yazılmadı.
+- **Bulut (PostgreSQL) eşitleme ve barındırma: hangi sağlayıcı ve bölge (KVKK için Türkiye içi mi)?** Şimdiki varsayım: Her şey yerel SQLite dosyasında; müşavir paneli mükellef dosyalarını ayrı ayrı açıyor. Bulut katmanı yazılmadı. Öneri (2026-12-06, karar bekliyor): veriler Türkiye'de; 1) Huawei Cloud Türkiye 2) Turkcell Bulut; yalnız standart PostgreSQL kullanılır.
 - **Bordro programda kalsın mı (SGK bildirgesi, teşvikler, e-Bildirge dahil genişletilsin mi)?** Şimdiki varsayım: Hesap motoru, tahakkuk fişi ve muhtasar kaydı yazıldı; SGK bildirge dosyası ve teşvikler yok.
 - **Deneme süresi kaç gün, belge kotası ne olsun? Paket fiyatları (en sona bırakıldı).** Şimdiki varsayım: Abonelik iskeleti fiyatsız; süre parametre; süre bitince veri silinmiyor, yalnız yeni kayıt kapanıyor.
 - **Geliştirici API'si yalnız bilgisayarın içinde (127.0.0.1) açık. İnternete açılsın mı?** Şimdiki varsayım: Dışarı açılmadı.
@@ -20,6 +19,7 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 
 ## Erişim ve hesap gerekenler
 
+- **Özel entegratör seçildi (kullanıcı, 2026-12-06): birincil Nilvera, yedek NES Bilişim. İkisinden yazılım ortaklığı teklifi (bayi fiyatı, SLA, arşiv dışa aktarma, e-Defter dosya kabulü) ve test ortamı API anahtarı alınacak.** Şimdiki varsayım: İki bağlayıcı yazıldı (src/ebelge/nilvera.ts, nes.ts) ve sahte sunucuyla sınandı; gerçek test hesabıyla denenmedi. Karşılaştırma: https://claude.ai/artifact/1CMtuHQsG34k1Tcu64ATNr
 - **e-Defter için mali mühür (ya da e-imza) ve GİB e-Defter test ortamı erişimi nasıl sağlanacak?** Şimdiki varsayım: Mühür ve berat yükleme arayüzle soyutlandı; XBRL GL üretimi ve ön kontroller hazır.
 
 ## SMMM incelemesine gidecekler (süreci bekletmez)
@@ -84,7 +84,7 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 4. 01.01.2027 e-belge zorunluluğunun kesin metni ve 2027 e-Defter kapsamı
 5. VUK 353 ceza basamaklarının doğru eşleşmesi ve 110.000 TL'lik maddenin 352 mi 353 mü olduğu
 6. Tekdüzen Hesap Planı ve MSUGT tam metni; enflasyon düzeltmesi (VUK mük. 298) 2026 uygulaması
-7. Özel entegratör seçimi: API'si açık, yazılım firması işbirliği yapan 3 entegratörün fiyat ve teknik kılavuzu
+7. Özel entegratör seçimi: API'si açık, yazılım firması işbirliği yapan 3 entegratörün fiyat ve teknik kılavuzu. 2026-12-06: 7 entegratör karşılaştırıldı, Nilvera + NES seçildi ve bağlayıcıları yazıldı; ortaklık fiyatı ve SLA teklif bekliyor
 8. Stopaj oranları ve muhtasar ve prim hizmet beyannamesine aktarılacak alanlar
 9. e-Defter XBRL GL teknik kılavuzu ve berat akışı
 10. KVKK: muhasebe verisinin yurt dışı yapay zekâ servisine gönderilmesi şartları (açık rıza, maskeleme, yurt dışı aktarım)
