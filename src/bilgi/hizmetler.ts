@@ -417,7 +417,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     kod: 'ayar.kullanici', ad: 'Kullanıcılar ve roller', alan: 'Ayarlar ve Güvenlik', tur: 'temel',
     amac: 'Herkesin yalnızca işi kadar yetkiyle çalışması.',
     kimKullanir: [S, M], neIcinKullanilir: ['Kasiyer eklemek', 'Mali müşaviri davet etmek', 'Salt okunur kullanıcı'],
-    otomasyon: ['Rol dışı işlemi engeller'],
+    otomasyon: ['Rol dışı işlemi engeller', 'Parola özetle saklanır (scrypt), 5 hatalı denemede hesap 15 dakika kilitlenir', 'İki adımlı giriş (telefondaki doğrulama uygulamasıyla 6 haneli kod)', '8 saat hareketsiz oturum kapanır; kapatılan kullanıcının oturumu hemen düşer', 'Her giriş ve başarısız deneme denetim kaydına yazılır', 'Çift tıklamada aynı kayıt iki kez yapılmaz (istek kimliği)'],
     kurallar: ['Roller: işletme sahibi, çalışan, mali müşavir, salt okunur', 'Kullanıcı sayısı sınırsız'],
     mevzuat: ['KVKK'], strateji: 'Yetki kontrolü defter çekirdeğinde, arayüzde değil.',
     ekran: 'Ayarlar > Kullanıcılar', faz: 1, durum: 'cekirdekte', anahtarKelimeler: ['kullanıcı', 'yetki', 'rol'],

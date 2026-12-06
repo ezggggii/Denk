@@ -19,13 +19,37 @@ async function oturum() {
   const m = await invoke('motor_bilgisi');
   return { adres: `http://127.0.0.1:${m.port}`, belirtec: m.belirtec };
 }
-let OT;
+let OT, OTURUM = '';
 async function api(yol, govde) {
   OT ??= await oturum();
-  const r = await fetch(`${OT.adres}/api${yol}`, govde ? { method: 'POST', headers: { 'x-nizam-belirtec': OT.belirtec, 'content-type': 'application/json' }, body: JSON.stringify(govde) } : { headers: { 'x-nizam-belirtec': OT.belirtec } });
+  const h = { 'x-nizam-belirtec': OT.belirtec, ...(OTURUM ? { 'x-nizam-oturum': OTURUM } : {}) };
+  // Kayıt yazan her isteğe yeni kimlik: çift tıklamada motor işlemi ikinci kez yapmaz.
+  if (govde) Object.assign(h, { 'content-type': 'application/json', 'x-nizam-istek': crypto.randomUUID().replace(/-/g, '') });
+  const r = await fetch(`${OT.adres}/api${yol}`, govde ? { method: 'POST', headers: h, body: JSON.stringify(govde) } : { headers: h });
   const v = await r.json();
-  if (!r.ok) throw new Error(v.hata ?? `Hata ${r.status}`);
+  if (!r.ok) { const e = new Error(v.hata ?? `Hata ${r.status}`); e.kod = v.kod; throw e; }
   return v;
+}
+
+// ── Giriş ve ilk kurulum (sade; arayüz çalışmasında yeniden tasarlanacak) ──
+async function girisEkrani() {
+  const o = await api('/oturum');
+  if (o.kullanici) return true;
+  const kurulum = o.kurulumGerekli;
+  $('#sayfa').innerHTML = `<div class="card" style="max-width:380px;margin:40px auto;padding:20px">
+    <h1>${kurulum ? 'İlk kurulum' : 'Giriş'}</h1>
+    <p class="sub">${kurulum ? 'İşletme sahibi hesabını oluşturun. Parola en az 10 karakter.' : 'Kullanıcı adınız ve parolanızla girin.'}</p>
+    <form id="girisFormu"><label>Kullanıcı adı<input name="ad" autocomplete="username" required></label>
+    <label>Parola<input name="parola" type="password" autocomplete="${kurulum ? 'new-password' : 'current-password'}" required></label>
+    ${kurulum ? '' : '<label>İki adımlı kod (açıksa)<input name="kod" inputmode="numeric" autocomplete="one-time-code"></label>'}
+    <button class="btn pri" type="submit">${kurulum ? 'Hesabı oluştur' : 'Giriş yap'}</button><div class="err" id="girisHata" hidden></div></form></div>`;
+  return new Promise(ok => $('#girisFormu').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    if (!f.kod) delete f.kod;
+    try { const r = await api(kurulum ? '/kurulum' : '/giris', f); OTURUM = r.oturum; ok(true); }
+    catch (er) { $('#girisHata').hidden = false; $('#girisHata').textContent = er.message; }
+  }));
 }
 
 // ── Menü: alışılmış ön muhasebe programlarının sırası. Hazır olmayan ekranlar açıkça "sırada" yazar. ──
@@ -116,7 +140,10 @@ async function git(k) {
   aktif = k; menuCiz(k);
   $('#sayfa').innerHTML = '<div class="empty">Yükleniyor…</div>';
   try { $('#sayfa').innerHTML = await SAYFALAR[k](); menuCiz(k); }
-  catch (e) { $('#sayfa').innerHTML = `<div class="err">Motora ulaşılamadı: ${esc(e.message)}</div>`; }
+  catch (e) {
+    if (e.kod === 'GIRIS') { await girisEkrani(); return git(k); }
+    $('#sayfa').innerHTML = `<div class="err">Motora ulaşılamadı: ${esc(e.message)}</div>`;
+  }
 }
 
 // ── Asistan ──
@@ -148,4 +175,4 @@ let kayitli = 'light'; try { kayitli = localStorage.getItem('nizam-tema') || 'li
 tema(kayitli);
 $('#tema').addEventListener('click', () => tema(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 
-git('ana');
+girisEkrani().then(() => git('ana')).catch(e => { $('#sayfa').innerHTML = `<div class="err">Motora ulaşılamadı: ${esc(e.message)}</div>`; });

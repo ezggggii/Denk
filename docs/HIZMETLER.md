@@ -648,7 +648,7 @@ Toplam 61 hizmet: 39 temel muhasebe işlevi, 22 Nizam farkı.
 - **Amaç:** Herkesin yalnızca işi kadar yetkiyle çalışması.
 - **Kim kullanır:** işletme sahibi, mali müşavir
 - **Ne için:** Kasiyer eklemek; Mali müşaviri davet etmek; Salt okunur kullanıcı
-- **Otomasyon:** Rol dışı işlemi engeller
+- **Otomasyon:** Rol dışı işlemi engeller; Parola özetle saklanır (scrypt), 5 hatalı denemede hesap 15 dakika kilitlenir; İki adımlı giriş (telefondaki doğrulama uygulamasıyla 6 haneli kod); 8 saat hareketsiz oturum kapanır; kapatılan kullanıcının oturumu hemen düşer; Her giriş ve başarısız deneme denetim kaydına yazılır; Çift tıklamada aynı kayıt iki kez yapılmaz (istek kimliği)
 - **Kurallar:** Roller: işletme sahibi, çalışan, mali müşavir, salt okunur; Kullanıcı sayısı sınırsız
 - **Mevzuat:** KVKK
 - **Nasıl çalışır:** Yetki kontrolü defter çekirdeğinde, arayüzde değil.

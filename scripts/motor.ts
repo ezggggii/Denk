@@ -20,8 +20,8 @@ const kok = join(dirname(fileURLToPath(import.meta.url)), '..');
 const yapayZeka = process.env.ANTHROPIC_API_KEY ? new AnthropicIstemcisi() : undefined;
 const m = await motorBaslat(depo, {
   port: Number(deger('--port') ?? 0),
-  kullanici: { id: 'sahip', ad: 'İşletme sahibi', rol: 'sahip' },
-  ...(deneme ? { bugun: () => '2026-11-30' } : {}),
+  // Deneme verisinde girişsiz çalışılır; gerçek veride kullanıcı girişi zorunludur (ilk açılışta işletme sahibi hesabı kurulur).
+  ...(deneme ? { kullanici: { id: 'sahip', ad: 'İşletme sahibi', rol: 'sahip' as const }, bugun: () => '2026-11-30' } : {}),
   ...(arg.includes('--arayuz') ? { arayuzKlasoru: join(kok, 'masaustu', 'arayuz') } : {}),
   ...(yapayZeka ? { yapayZeka } : {}),
 });
