@@ -71,7 +71,7 @@ test('bağ: referans veriler ve araştırma kuyruğu hizmetlere bağlı', () => 
 
 test('bağ: rehberde okunan 24 sayfa ve rakip kaynakları kayıtlı, adresleri geçerli', () => {
   const kaynaklar = [...KAYNAKLAR.values()];
-  assert.equal(kaynaklar.filter(k => k.tur === 'ikincil').length, 18);
+  assert.equal(kaynaklar.filter(k => k.tur === 'ikincil' && k.okundu === '2026-11-28').length, 18); // rehberde okunanlar; sonra eklenenler ayrı tarihli
   assert.equal(kaynaklar.filter(k => k.tur === 'rakip' && !k.kimlik.startsWith('mihsap')).length, 6); // 18 + 6 = rehberdeki 24 sayfa
   assert.ok(kaynaklar.filter(k => k.tur === 'resmi').length >= 6);
   for (const k of kaynaklar) assert.doesNotThrow(() => new URL(k.adres), k.kimlik);

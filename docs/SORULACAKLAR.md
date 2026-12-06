@@ -71,6 +71,7 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 | Enflasyon düzeltmesi uygulaması | 2025-01-01 | 7571 sayılı Kanun, VUK geçici 37 (RG 25.12.2025); Cumhurbaşkanı 3 döneme kadar uzatabilir |
 | Asgari kurumlar vergisi | 2025-01-01 | 7524 sayılı Kanun ile KVK 32/C (2025 hesap dönemi kazançlarından itibaren); istisnaları KV Genel Tebliği ile doğrulanacak |
 | Geçici vergi oranları | 2023-01-01 | GVK 120, KVK 32 |
+| NACE KDV oranı kontrolü | 2026-01-01 | GİB e-Belge duyuruları 16.03.2026 ve 27.03.2026 (erteleme; Narcon 2026/24 üzerinden) |
 
 ## Açık araştırma maddeleri
 
@@ -103,3 +104,4 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 27. Enflasyon düzeltmesinde 7571 ertelemesinin geçici vergi dönemlerini de kapsadığı ve uzatma yetkisi; düzeltmeye tabi kalem listesi (VUK GT 555)
 28. Stokta irsaliyeli satışta stok çıkışının irsaliye tarihinde mi fatura tarihinde mi yapılacağı (envanter ve maliyet etkisi)
 29. e-Defter hazırlayan yazılımlar için GİB uyumluluk/onay şartı var mı; varsa başvuru ve test adımları (e-Defter Uygulama Kılavuzu)
+30. NACE KDV kontrolü: GİB ertelemesinin (27.03.2026) son durumu, resmî NACE → oran eşleşmesi yayımlanacak mı, 555 kodunun UBL-TR içindeki yeri (Kod Listeleri Kılavuzu) ve kontrolün red mi uyarı mı olacağı

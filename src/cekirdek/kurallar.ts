@@ -219,9 +219,20 @@ export const ENFLASYON_UYGULAMASI = new KuralTablosu<{ uygulanir: boolean }>('En
   { baslangic: Y2025, bitis: '2027-12-31', deger: { uygulanir: false }, kaynak: '7571 sayılı Kanun, VUK geçici 37 (RG 25.12.2025); Cumhurbaşkanı 3 döneme kadar uzatabilir', mevzuat: 'VUK-MUK-298', dogrulandi: false },
 ]);
 
+/**
+ * e-Faturada satıcının NACE (faaliyet) koduna göre KDV oranı kontrolü.
+ * GİB 16.03.2026 duyurusuyla 01.04.2026'da başlayacaktı; 27.03.2026 duyurusuyla "ikinci bir duyuruya kadar" ertelendi
+ * (Narcon sirküler 2026/24 üzerinden okundu). GİB resmî bir NACE → oran tablosu yayımlamadı; oranı mal ve hizmet listeleri
+ * (2007/13033 s. BKK ekli I ve II sayılı listeler) belirler. Bu yüzden eşleşme listesi boş başlar: mali müşavir ya da GİB
+ * listesi geldikçe doldurulur, uydurma eşleşme konmaz. Kontrol hiçbir zaman faturayı engellemez, kesmeden önce uyarır.
+ */
+export const NACE_KDV_KONTROLU = new KuralTablosu<{ yururlukte: boolean; eslesmeler: readonly { nace: string; oranlar: readonly bigint[] }[] }>('NACE KDV oranı kontrolü', [
+  { baslangic: Y2026, deger: { yururlukte: false, eslesmeler: [] }, kaynak: 'GİB e-Belge duyuruları 16.03.2026 ve 27.03.2026 (erteleme; Narcon 2026/24 üzerinden)', mevzuat: 'NACE-KDV', dogrulandi: false },
+]);
+
 export const KURAL_TABLOLARI = {
   KDV_INDIRIM_SURESI, KDV_ORANLARI, VUK_TUTARLARI, FATURA_SURESI, BILANCO_SINIRLARI, SAKLAMA_SURELERI, EBELGE_ESIKLERI, TEVKIFAT_ORANLARI, CEZALAR,
   STOPAJ_ORANLARI, GELIR_VERGISI_TARIFESI, KURUMLAR_VERGISI_ORANI, BINEK_OTO, BA_BS_SINIRI, VERGI_TAKVIMI_KURALLARI, AMORTISMAN, GECIKME_ZAMMI, BORDRO, ENFLASYON_UYGULAMASI,
-  ASGARI_KURUMLAR_VERGISI, GECICI_VERGI,
+  ASGARI_KURUMLAR_VERGISI, GECICI_VERGI, NACE_KDV_KONTROLU,
 } as const;
 export type KuralTablosuAdi = keyof typeof KURAL_TABLOLARI;

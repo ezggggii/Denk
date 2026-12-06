@@ -75,9 +75,9 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
   },
   {
     kimlik: 'nace-kdv', kural: 'e-Faturada alıcı sicil ve faaliyet kodu kontrolü 01.04.2026\'dan; NACE koduna göre KDV oranı kontrolü planlanıyor, istisna için 555 kodu.',
-    programdaKarsiligi: 'KDV oranı satıcının NACE koduyla çelişiyorsa kesmeden önce uyarı. Gerçek kişiye TCKN ve ad, şirkete yalnız VKN.',
-    hizmetler: ['fatura.satis', 'ayar.firma', 'rapor.dijital-denetim'], mevzuat: ['NACE-KDV', 'KDVK-28'], kaynaklar: ['pwc-2026-08-nace'],
-    kuralTablosu: 'KDV_ORANLARI', uygulama: 'planli',
+    programdaKarsiligi: 'Kontrol GİB\'in 27.03.2026 duyurusuyla ikinci bir duyuruya kadar ertelendi; resmî NACE → oran tablosu yok. Kodda: firmanın ana ve ek faaliyet kodları, yürürlük ve eşleşmeleri NACE_KDV_KONTROLU tablosunda (eşleşme listesi boş, uydurma değer yok), satış faturasında oran uyuşmazsa kesmeden önce uyarı (engellemez), kalemde "oran kontrolü dışı" (555) işareti; iade, tevkifat ve %0 kalemler kontrol dışı. Bekleyen: 555 kodunun e-Fatura XML\'indeki yeri (araştırma 30). Gerçek kişiye TCKN ve ad, şirkete yalnız VKN.',
+    hizmetler: ['fatura.satis', 'ayar.firma', 'rapor.dijital-denetim'], mevzuat: ['NACE-KDV', 'KDVK-28'], kaynaklar: ['pwc-2026-08-nace', 'narcon-2026-24-nace'],
+    kuralTablosu: 'NACE_KDV_KONTROLU', arastirma: [30], uygulama: 'kodda',
   },
   {
     kimlik: 'ubl-tr', kural: 'UBL-TR 1.2.1 paketi 12.01.2026\'da güncellendi (yatırım teşviki, vazgeçilen KDV alanı).',
