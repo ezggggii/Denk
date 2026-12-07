@@ -47,6 +47,12 @@ const liste: Kaynak[] = [
   { kimlik: 'muhasebetr-had', ad: 'muhasebetr: 2026 had ve miktarlar', adres: 'https://www.muhasebetr.com/appp/had-ve-miktarlar/', tur: 'ikincil', okundu: OKUNDU },
   { kimlik: 'turmob-saklama', ad: 'TÜRMOB: Defter ve belge saklama süreleri', adres: 'https://www.turmob.org.tr/BasinOdasi/BasinArsiv/Detay/9682a497-ca2e-487e-abb6-fe3440cdfa69/vuk-a-gore-defter-ve-belgelerin-saklanma-sureleri-ve-ozellikli-durumlar', tur: 'ikincil', okundu: OKUNDU },
 
+  // Entegratör seçimi (2026-12-06)
+  { kimlik: 'nilvera-gelistirici', ad: 'Nilvera geliştirici belgeleri (REST, OpenAPI)', adres: 'https://developer.nilvera.com', tur: 'ikincil', okundu: '2026-12-06' },
+  { kimlik: 'nes-gelistirici', ad: 'NES Bilişim geliştirici portalı (REST, OpenAPI)', adres: 'https://developertest.nes.com.tr/docs', tur: 'ikincil', okundu: '2026-12-06' },
+  { kimlik: 'qnb-entegrasyon', ad: 'QNB eSolutions e-Fatura entegrasyon rehberi (SOAP)', adres: 'https://www.qnbesolutions.com.tr/blog/efatura-entegrasyonu', tur: 'ikincil', okundu: '2026-12-06' },
+  { kimlik: 'pwc-2026-39-earsiv-rapor', ad: 'PwC e-Dönüşüm Bülteni 2026/39: yeni e-Arşiv raporlama testi (son gün 07.12.2026)', adres: 'https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/e-donusum-bultenleri/2026/ozel-entegratorler-ve-bilgi-islem-sistemleri-entegrasyonu-yapan-mukellefler-icin-raporlama-test-duyurusu-yayimlanmistir.html', tur: 'ikincil', okundu: '2026-12-06' },
+
   // Rakip kaynakları
   { kimlik: 'logo-go3', ad: 'Logo GO 3 tanıtım broşürü', adres: 'https://cdn.logo.com.tr/files/logocomtr/Uploads/Documents/logo-go-3-tan%C4%B1t%C4%B1m-bro%C5%9F%C3%BCr%C3%BC-tr.pdf', tur: 'rakip', okundu: OKUNDU },
   { kimlik: 'parasut-ozellik', ad: 'Paraşüt özellikleri', adres: 'https://www.parasut.com/kullanim-kilavuzu/parasut-on-muhasebe-programi-ozellikleri', tur: 'rakip', okundu: OKUNDU },
