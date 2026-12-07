@@ -21,7 +21,6 @@ export const SORULAR: readonly Soru[] = [
   { kimlik: 'bordro-kapsam', tur: 'karar', soru: 'Bordro programda kalsın mı (SGK bildirgesi, teşvikler, e-Bildirge dahil genişletilsin mi)?', varsayim: 'Hesap motoru, tahakkuk fişi ve muhtasar kaydı yazıldı; SGK bildirge dosyası ve teşvikler yok.', hizmetler: ['genel.bordro'] },
   { kimlik: 'deneme-suresi', tur: 'karar', soru: 'Deneme süresi kaç gün, belge kotası ne olsun? Paket fiyatları (en sona bırakıldı).', varsayim: 'Abonelik iskeleti fiyatsız; süre parametre; süre bitince veri silinmiyor, yalnız yeni kayıt kapanıyor.', hizmetler: ['ayar.abonelik', 'genel.deneme'] },
   { kimlik: 'api-disari', tur: 'karar', soru: 'Geliştirici API\'si yalnız bilgisayarın içinde (127.0.0.1) açık. İnternete açılsın mı?', varsayim: 'Dışarı açılmadı.', hizmetler: ['genel.api'] },
-  { kimlik: 'veritabani-sifre', tur: 'karar', soru: 'Veritabanı dosyasının kendisi de şifrelensin mi (SQLCipher, ek bağımlılık)? Şu an yedekler AES-256 ile şifreli.', varsayim: 'Disk şifrelemesi işletim sistemine bırakıldı; yedekler şifreli.', hizmetler: ['ayar.guvenlik'] },
   { kimlik: 'urun-adi', tur: 'karar', soru: `Ürün adı "${URUN.ad}" kesinleşsin mi? TÜRKPATENT sorgusu yapılmadı.`, varsayim: 'Ad tek yerden (src/urun.ts) değişiyor.', hizmetler: ['ayar.firma'] },
 
   // ── SMMM incelemesine gidecek varsayımlar ──

@@ -1,4 +1,6 @@
-import { DatabaseSync } from 'node:sqlite';
+import Database from 'better-sqlite3-multiple-ciphers';
+import { closeSync, existsSync, openSync, readSync } from 'node:fs';
+import { sqliteEklentisi } from './eklenti.ts';
 import { BellekDepo, type DenetimKaydi, type Depo, type Fis } from '../cekirdek/defter.ts';
 
 /**
@@ -9,6 +11,11 @@ import { BellekDepo, type DenetimKaydi, type Depo, type Fis } from '../cekirdek/
  * - Fiş ve satırları tek işlemde yazılır; yarım fiş kalmaz.
  * - Denetim kayıtları silinemez, değiştirilemez.
  * Tutarlar kuruş cinsinden 64 bit tam sayı olarak saklanır ve BigInt olarak okunur.
+ *
+ * Şifreleme (hizmet: ayar.guvenlik; KVKK 12): dosya SQLite3 Multiple Ciphers ile SQLCipher 4 biçiminde (AES-256, sayfa başına
+ * HMAC-SHA512) baştan sona şifrelenir; anahtarsız açılmaz, yanlış anahtar "dosya bozuk" gibi reddedilir. SQLCipher açık ve
+ * yaygın bir biçim olduğundan veri gerekirse başka araçlarla da (kurtarma anahtarıyla) açılabilir. Anahtar yönetimi
+ * src/guvenlik/anahtar.ts'te. Testler ve deneme verisi bellekte, şifresiz çalışır.
  */
 const SEMA = `
 PRAGMA foreign_keys = ON;
@@ -127,12 +134,66 @@ export type TamDepo = Depo & KartDepo;
 const json = (v: unknown) => JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? { $bigint: x.toString() } : x));
 const coz = <T>(s: string): T => JSON.parse(s, (_, x) => (x && typeof x === 'object' && '$bigint' in x ? BigInt(x.$bigint) : x));
 
+/** Dosya şifresiz SQLite mı? (ilk 16 bayt "SQLite format 3\0"; şifreli dosyada rastgele görünür) */
+export function sifresizMi(yol: string): boolean {
+  if (!existsSync(yol)) return false;
+  const b = Buffer.alloc(16), fd = openSync(yol, 'r');
+  try { return readSync(fd, b, 0, 16, 0) === 16 && b.toString('latin1') === 'SQLite format 3\0'; } finally { closeSync(fd); }
+}
+
+function ac(yol: string, anahtar?: Buffer): Database.Database {
+  const eklenti = sqliteEklentisi();
+  const db = new Database(yol, eklenti ? { nativeBinding: eklenti as unknown as string } : {}); // tür tanımı yalnız yol diyor, nesne de kabul ediliyor
+  if (anahtar) {
+    if (anahtar.length !== 32) throw new Error('Veritabanı anahtarı 32 bayt olmalı');
+    db.pragma("cipher = 'sqlcipher'");
+    db.pragma('legacy = 4');
+    db.pragma(`hexkey = '${anahtar.toString('hex')}'`);
+  }
+  try { db.prepare('SELECT count(*) FROM sqlite_master').get(); }
+  catch (e) {
+    db.close();
+    if (/not a database|file is encrypted/i.test((e as Error).message)) throw new AnahtarHatasi(anahtar ? 'Veritabanı anahtarı uymuyor ya da dosya bozuk' : 'Veritabanı şifreli; anahtar gerekli');
+    throw e;
+  }
+  return db;
+}
+export class AnahtarHatasi extends Error { readonly kod = 'ANAHTAR'; }
+
+/**
+ * Şifresiz veritabanı dosyasını yerinde şifreler (eski kurulumdan geçiş). Önce WAL boşaltılır; şifreleme tek işlemde yapılır,
+ * yarıda kalırsa dosya şifresiz kalır (bozulmaz). Sonra dosya anahtarla açılıp doğrulanır.
+ */
+export function veritabaniSifrele(yol: string, anahtar: Buffer): void {
+  if (!sifresizMi(yol)) throw new Error('Dosya şifresiz bir SQLite veritabanı değil');
+  const db = ac(yol);
+  try {
+    db.pragma('wal_checkpoint(TRUNCATE)');
+    db.pragma('journal_mode = DELETE');
+    db.pragma("cipher = 'sqlcipher'");
+    db.pragma('legacy = 4');
+    const r = db.pragma(`hexrekey = '${anahtar.toString('hex')}'`, { simple: true });
+    if (r !== 'ok') throw new Error(`Şifreleme yapılamadı: ${String(r)}`);
+  } finally { db.close(); }
+  ac(yol, anahtar).close();
+}
+
+export interface DepoSecenekleri {
+  /** 32 baytlık veritabanı anahtarı; verilirse dosya şifreli açılır (yoksa şifreli oluşturulur). */
+  anahtar?: Buffer;
+}
+
 export class SqliteDepo implements Depo, KartDepo {
-  readonly db: DatabaseSync;
+  readonly db: Database.Database;
+  readonly sifreli: boolean;
+  /** Dosya yolu (bellekteki depoda undefined) */
+  readonly yol: string | undefined;
 
   /** @param yol veritabanı dosyası; ':memory:' testler içindir. */
-  constructor(yol: string) {
-    this.db = new DatabaseSync(yol);
+  constructor(yol: string, secenek: DepoSecenekleri = {}) {
+    this.db = ac(yol, secenek.anahtar);
+    this.sifreli = !!secenek.anahtar;
+    this.yol = yol === ':memory:' ? undefined : yol;
     this.db.exec(SEMA);
     const s = this.db.prepare('SELECT surum FROM sema_surumu').get() as { surum: number } | undefined;
     if (!s) this.db.prepare('INSERT INTO sema_surumu (surum) VALUES (?)').run(SEMA_SURUMU);
@@ -172,7 +233,7 @@ export class SqliteDepo implements Depo, KartDepo {
   fisler(): readonly Fis[] {
     const fq = this.db.prepare('SELECT * FROM fis ORDER BY yevmiye_no');
     const sq = this.db.prepare('SELECT * FROM fis_satir ORDER BY yevmiye_no, sira');
-    sq.setReadBigInts(true);
+    sq.safeIntegers(true);
     const satirlar = new Map<number, Fis['satirlar']>();
     for (const r of sq.all() as any[]) {
       const no = Number(r.yevmiye_no);
@@ -207,7 +268,7 @@ export class SqliteDepo implements Depo, KartDepo {
       f.satirlar.forEach((x, i) => s.run(f.yevmiyeNo, i + 1, x.hesap, x.borc, x.alacak, x.aciklama ?? null, x.doviz?.birim ?? null, x.doviz?.tutar ?? null, x.doviz?.kur ?? null, x.doviz?.kaynak ?? null, x.kdvMatrahi ?? null));
       // Veritabanı seviyesinde de denge kontrolü: dengesiz fiş işlemle birlikte geri alınır.
       const t = this.db.prepare('SELECT SUM(borc) b, SUM(alacak) a FROM fis_satir WHERE yevmiye_no = ?');
-      t.setReadBigInts(true);
+      t.safeIntegers(true);
       const { b, a } = t.get(f.yevmiyeNo) as { b: bigint; a: bigint };
       if (b !== a) throw new Error(`#${f.yevmiyeNo}: borç ve alacak eşit değil`);
     });

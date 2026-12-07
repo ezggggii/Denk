@@ -98,8 +98,10 @@ npm run katalog   # docs/HIZMETLER.md ve docs/SORULACAKLAR.md
 ## Masaüstü arayüz (başladı, 2026-12-03)
 
 - `masaustu/arayuz/`: ekranlar (düz HTML, CSS ve JavaScript, derleme adımı yok). Hazır olanlar: Ana Sayfa, Cari Hesaplar, Belgeler, Kasa ve Banka, Mizan, Asistan paneli. Diğer menüler "sırada" yazar.
-- `src/arayuz/motor.ts`: ekranların konuştuğu yerel motor. Yalnız 127.0.0.1'de dinler, her açılışta yeni bir oturum belirteci üretir, yerel olmayan Host başlığını ve Tauri dışındaki kökenleri reddeder. İş kuralları burada tekrar yazılmaz; çekirdek modüller çağrılır. Bu ilk sürüm yalnız okur.
+- `src/arayuz/motor.ts`: ekranların konuştuğu yerel motor. Yalnız 127.0.0.1'de dinler, her açılışta yeni bir oturum belirteci üretir, yerel olmayan Host başlığını ve Tauri dışındaki kökenleri reddeder. İş kuralları burada tekrar yazılmaz; çekirdek modüller çağrılır. Kullanıcı girişi (parola, iki adımlı kod) ve kayıt yazan uç noktalar (çift istek korumalı) vardır.
 - `masaustu/src-tauri/`: Tauri 2 kabuğu. Pencereyi açar, motoru yan süreç olarak başlatır, kapanınca durdurur. Veritabanı kullanıcının uygulama veri klasöründe durur.
+- Veritabanı şifreli (SQLCipher 4, AES-256). Anahtar bilgisayarın güvenli kasasında (Windows Kimlik Bilgisi Yöneticisi, macOS Anahtar Zinciri, Linux Secret Service); ilk kurulumda 24 karakterlik kurtarma anahtarı bir kez gösterilir. Eski şifresiz dosya ilk açılışta şifrelenir. Ayrıntı: `src/guvenlik/anahtar.ts`, `src/guvenlik/veritabani.ts`.
+- Dağıtım paketi: `npm run paketle` motoru Node gerektirmeyen tek dosyaya çevirir (`masaustu/src-tauri/binaries/`); `node scripts/paket-dene.ts <dosya>` dener.
 - Tarayıcıda denemek için: `npm run arayuz` (Lezzet Durağı Kafe deneme verisiyle http://127.0.0.1:5174).
 - Masaüstü pencere için: `npm run masaustu` (Rust ve Tauri'nin işletim sistemi paketleri gerekir: https://tauri.app/start/prerequisites/).
 - Sonraki adım: motoru tek dosyalık çalıştırılabilir hâle getirip Tauri "sidecar" olarak paketlemek; müşterinin bilgisayarında Node kurulu olması beklenmez.

@@ -32,9 +32,47 @@ async function api(yol, govde) {
 }
 
 // ── Giriş ve ilk kurulum (sade; arayüz çalışmasında yeniden tasarlanacak) ──
+const kart = ic => `<div class="card" style="max-width:440px;margin:40px auto;padding:20px">${ic}</div>`;
+function formBekle(gonder) {
+  return new Promise(ok => $('#girisFormu').addEventListener('submit', async e => {
+    e.preventDefault();
+    try { await gonder(Object.fromEntries(new FormData(e.target))); ok(true); }
+    catch (er) { $('#girisHata').hidden = false; $('#girisHata').textContent = er.message; }
+  }));
+}
+
+// Veritabanı bu bilgisayarın kasasındaki anahtarla açılamadıysa (yeni bilgisayar, kasa silinmiş): kurtarma anahtarı istenir.
+async function kilitEkrani() {
+  $('#sayfa').innerHTML = kart(`<h1>Kayıtlar kilitli</h1>
+    <p class="sub">Kayıtlarınız şifreli. Bu bilgisayarda anahtar bulunamadı. Kurulumda yazdığınız 24 karakterlik kurtarma anahtarını girin.</p>
+    <form id="girisFormu"><label>Kurtarma anahtarı<input name="kurtarma" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" required></label>
+    <button class="btn pri" type="submit">Kilidi aç</button><div class="err" id="girisHata" hidden></div></form>`);
+  return formBekle(f => api('/kilit-ac', f));
+}
+
+// Kurtarma anahtarı: işletme sahibine bir kez gösterilir, yazdığını onaylayana kadar her girişte sorulur.
+async function kurtarmaEkrani() {
+  let { kod } = await api('/kurtarma-anahtari');
+  if (!kod) {
+    $('#sayfa').innerHTML = kart(`<h1>Kurtarma anahtarı</h1>
+      <p class="sub">Kurtarma anahtarınız henüz onaylanmadı. Yeni bir anahtar üretmek için parolanızı girin; eski anahtar geçersiz olur.</p>
+      <form id="girisFormu"><label>Parolanız<input name="parola" type="password" autocomplete="current-password" required></label>
+      <button class="btn pri" type="submit">Yeni anahtar üret</button><div class="err" id="girisHata" hidden></div></form>`);
+    await formBekle(async f => { kod = (await api('/kurtarma-anahtari/yenile', f)).kod; });
+  }
+  $('#sayfa').innerHTML = kart(`<h1>Kurtarma anahtarınız</h1>
+    <p class="sub">Kayıtlarınız şifreli. Bilgisayar değişir ya da bozulursa kayıtlarınızı yalnız bu anahtarla açabilirsiniz.
+    Kâğıda yazın ve bilgisayardan ayrı, güvenli bir yerde saklayın. Kaybolursa kimse (biz de) kayıtları açamaz.</p>
+    <p style="font:600 20px/1.6 ui-monospace,monospace;letter-spacing:1px;text-align:center;user-select:all">${esc(kod)}</p>
+    <form id="girisFormu"><label><input type="checkbox" required> Yazdım ve güvenli bir yere koydum</label>
+    <button class="btn pri" type="submit">Onayla</button><div class="err" id="girisHata" hidden></div></form>`);
+  return formBekle(() => api('/kurtarma-anahtari/onayla', {}));
+}
+
 async function girisEkrani() {
-  const o = await api('/oturum');
-  if (o.kullanici) return true;
+  let o = await api('/oturum');
+  if (o.kilitli) { await kilitEkrani(); o = await api('/oturum'); }
+  if (o.kullanici) { if (o.guvenlik?.kurtarmaOnayBekliyor && o.kullanici.rol === 'sahip') await kurtarmaEkrani(); return true; }
   const kurulum = o.kurulumGerekli;
   $('#sayfa').innerHTML = `<div class="card" style="max-width:380px;margin:40px auto;padding:20px">
     <h1>${kurulum ? 'İlk kurulum' : 'Giriş'}</h1>
@@ -47,7 +85,11 @@ async function girisEkrani() {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
     if (!f.kod) delete f.kod;
-    try { const r = await api(kurulum ? '/kurulum' : '/giris', f); OTURUM = r.oturum; ok(true); }
+    try {
+      const r = await api(kurulum ? '/kurulum' : '/giris', f); OTURUM = r.oturum;
+      if (o.guvenlik?.kurtarmaOnayBekliyor && r.kullanici.rol === 'sahip') await kurtarmaEkrani();
+      ok(true);
+    }
     catch (er) { $('#girisHata').hidden = false; $('#girisHata').textContent = er.message; }
   }));
 }

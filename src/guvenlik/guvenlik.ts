@@ -1,5 +1,6 @@
 import { createHash, createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, copyFileSync } from 'node:fs';
+import { anahtarCoz, anahtarDosyasiOku, anahtarDosyasiYolu } from './anahtar.ts';
 import { DefterHatasi, Defter, type Kullanici } from '../cekirdek/defter.ts';
 import { SAKLAMA_SURELERI } from '../cekirdek/kurallar.ts';
 import { SqliteDepo, type TamDepo } from '../depo/sqlite.ts';
@@ -21,6 +22,7 @@ export interface YedekBilgisi { yol: string; ozet: string; zaman: string; fisSay
 export function yedekAl(depo: SqliteDepo, yol: string, parola?: string, zaman = new Date()): YedekBilgisi {
   if (existsSync(yol)) throw new DefterHatasi('YEDEK', 'Hedef dosya zaten var; üzerine yazılmaz');
   const gecici = parola ? `${yol}.acik` : yol;
+  // Şifreli veritabanında VACUUM INTO aynı anahtarla şifreli kopya üretir; düz metin hiçbir an diske yazılmaz.
   depo.db.exec(`VACUUM INTO '${gecici.replace(/'/g, "''")}'`);
   let veri = readFileSync(gecici);
   if (parola) {
@@ -28,16 +30,28 @@ export function yedekAl(depo: SqliteDepo, yol: string, parola?: string, zaman = 
     writeFileSync(yol, veri);
     writeFileSync(gecici, Buffer.alloc(0));
   }
-  return { yol, ozet: createHash('sha256').update(veri).digest('hex'), zaman: zaman.toISOString(), fisSayisi: depo.fisler().length, sifreli: !!parola };
+  // Yedek başka bilgisayarda kurtarma anahtarıyla açılabilsin diye anahtar dosyası (kurtarma koduyla sarılı) yanına konur.
+  if (depo.sifreli && depo.yol) copyFileSync(anahtarDosyasiYolu(depo.yol), anahtarDosyasiYolu(yol));
+  return { yol, ozet: createHash('sha256').update(veri).digest('hex'), zaman: zaman.toISOString(), fisSayisi: depo.fisler().length, sifreli: !!parola || depo.sifreli };
 }
 
-/** Yedeği açar, özetini ve yevmiye zincirini doğrular. Başarılıysa açılmış depoyu döndürür. */
-export function yedekDogrula(yol: string, beklenenOzet?: string, parola?: string): SqliteDepo {
+/**
+ * Yedeği açar, özetini ve yevmiye zincirini doğrular. Başarılıysa açılmış depoyu döndürür.
+ * Şifreli veritabanının yedeği kurtarma anahtarıyla (yanındaki .anahtar dosyası üzerinden) ya da doğrudan veri anahtarıyla açılır.
+ */
+export function yedekDogrula(yol: string, beklenenOzet?: string, parola?: string, kurtarma?: string | Buffer): SqliteDepo {
   let veri = readFileSync(yol);
   if (beklenenOzet && createHash('sha256').update(veri).digest('hex') !== beklenenOzet) throw new DefterHatasi('YEDEK', 'Yedek dosyası değişmiş ya da bozulmuş (özet tutmuyor)');
   let acilacak = yol;
   if (parola) { veri = coz(veri, parola); acilacak = `${yol}.dogrulama`; writeFileSync(acilacak, veri); }
-  const d = new SqliteDepo(acilacak);
+  let anahtar: Buffer | undefined;
+  if (Buffer.isBuffer(kurtarma)) anahtar = kurtarma;
+  else if (kurtarma) {
+    const d = anahtarDosyasiOku(anahtarDosyasiYolu(yol));
+    if (!d) throw new DefterHatasi('YEDEK', 'Yedeğin anahtar dosyası (.anahtar) yanında değil');
+    anahtar = anahtarCoz(d, kurtarma);
+  }
+  const d = new SqliteDepo(acilacak, anahtar ? { anahtar } : {});
   const bozuk = new Defter(d).dogrula();
   if (bozuk !== null) { d.kapat(); throw new DefterHatasi('YEDEK', `Yedekteki defter zinciri #${bozuk} numaralı fişte bozuk`); }
   return d;

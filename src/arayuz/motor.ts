@@ -24,6 +24,7 @@ import { cariAc, type CariGirdisi } from '../kartlar/cari.ts';
 import { satisFaturasiKes, alisFaturasiKaydet, faturaIptalEt, type FaturaKalemi } from '../belge/fatura.ts';
 import { belgeOnayla } from '../belge/kuyruk.ts';
 import { girisYap, kullaniciEkle, kurulumGerekli, hesaplar, hesapOzeti, hesapGuncelle } from '../guvenlik/kullanicilar.ts';
+import { GuvenliVeritabani } from '../guvenlik/veritabani.ts';
 
 /**
  * Masaüstü arayüzün motoru. Tauri penceresi (ya da geliştirmede tarayıcı) iş kurallarına yalnız bu yerel sunucu
@@ -130,11 +131,16 @@ function kalemler(v: unknown): FaturaKalemi[] {
   }));
 }
 
-export function motorBaslat(depo: TamDepo, a: MotorAyari): Promise<Motor> {
+/**
+ * @param kaynak Depo ya da şifreli veritabanı. Şifreli veritabanı kilitliyse yalnız /api/oturum ve /api/kilit-ac çalışır.
+ */
+export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari): Promise<Motor> {
   const belirtec = a.belirtec ?? randomBytes(24).toString('base64url');
   const saat = a.saat ?? (() => new Date());
   const bugun = a.bugun ?? (() => saat().toISOString().slice(0, 10));
-  const defter = a.defter ?? new Defter(depo, saat);
+  const vt = kaynak instanceof GuvenliVeritabani ? kaynak : undefined;
+  const defterler = new WeakMap<object, Defter>();
+  const defterAl = (d: TamDepo) => { if (a.defter) return a.defter; let x = defterler.get(d); if (!x) defterler.set(d, (x = new Defter(d, saat))); return x; };
   const oturumlar = new Map<string, { kim: Kullanici; son: number }>();
   const s = createServer(async (req, res) => {
     const koken = req.headers.origin;
@@ -148,12 +154,26 @@ export function motorBaslat(depo: TamDepo, a: MotorAyari): Promise<Motor> {
       if (!url.pathname.startsWith('/api/')) return statik(url.pathname);
       if (!esit(String(req.headers['x-nizam-belirtec'] ?? ''), belirtec)) return gonder(401, { hata: 'Geçersiz oturum' });
       const yol = url.pathname.slice(4), g = bugun(), simdi = saat();
+      const depoAni = vt ? vt.depo : (kaynak as TamDepo);
+      const guvenlik = vt?.durum();
+      if (!depoAni) {
+        // Kilitli: kasada anahtar yok ya da uymuyor.
+        if (req.method === 'GET' && yol === '/oturum') return gonder(200, { kilitli: true, kurulumGerekli: false, kullanici: null, urun: URUN.ad });
+        if (req.method === 'POST' && yol === '/kilit-ac') {
+          const b = JSON.parse((await govde(req)) || '{}') as { kurtarma?: string };
+          await vt!.kilitAc(metin(b.kurtarma, 'Kurtarma anahtarı'));
+          return gonder(200, { tamam: true });
+        }
+        return gonder(423, { hata: 'Veritabanı kilitli; kurtarma anahtarı gerekli', kod: 'KILITLI_VT' });
+      }
+      const depo: TamDepo = depoAni;
+      const defter = defterAl(depo);
       const girdi = async () => JSON.parse((await govde(req)) || '{}') as Record<string, unknown>;
 
       // ── Oturum ──
       if (req.method === 'GET' && yol === '/oturum') {
-        const o = oturumOku();
-        return gonder(200, { kurulumGerekli: !a.kullanici && kurulumGerekli(depo), kullanici: o ?? null, urun: URUN.ad });
+        const o = oturumOku(depo);
+        return gonder(200, { kurulumGerekli: !a.kullanici && kurulumGerekli(depo), kullanici: o ?? null, urun: URUN.ad, ...(guvenlik ? { guvenlik } : {}) });
       }
       if (req.method === 'POST' && yol === '/kurulum') {
         if (a.kullanici || !kurulumGerekli(depo)) return gonder(409, { hata: 'Kurulum zaten yapılmış' });
@@ -168,10 +188,10 @@ export function motorBaslat(depo: TamDepo, a: MotorAyari): Promise<Motor> {
       }
       if (req.method === 'POST' && yol === '/cikis') { oturumlar.delete(String(req.headers['x-nizam-oturum'] ?? '')); return gonder(200, { tamam: true }); }
 
-      const kim = oturumOku();
+      const kim = oturumOku(depo);
       if (!kim) return gonder(401, { hata: 'Giriş yapın', kod: 'GIRIS' });
 
-      if (req.method === 'GET' && yol === '/ana-sayfa') return gonder(200, anaSayfa(depo, g));
+      if (req.method === 'GET' && yol === '/ana-sayfa') return gonder(200, { ...anaSayfa(depo, g), ...(guvenlik ? { guvenlik } : {}) });
       if (req.method === 'GET' && yol === '/cariler') return gonder(200, cariListesi(depo, g));
       if (req.method === 'GET' && yol === '/belgeler') return gonder(200, belgeListesi(depo));
       if (req.method === 'GET' && yol === '/mizan') {
@@ -185,6 +205,14 @@ export function motorBaslat(depo: TamDepo, a: MotorAyari): Promise<Motor> {
       if (req.method === 'GET' && yol === '/kullanicilar') {
         if (kim.rol !== 'sahip') throw new DefterHatasi('YETKI', 'Kullanıcı listesini işletme sahibi görür');
         return gonder(200, hesaplar(depo).map(hesapOzeti));
+      }
+      // ── Kurtarma anahtarı (yalnız işletme sahibi) ──
+      if (vt && req.method === 'GET' && yol === '/kurtarma-anahtari') return gonder(200, { kod: vt.kurtarmaKodu(kim) ?? null, durum: vt.durum() });
+      if (vt && req.method === 'POST' && yol === '/kurtarma-anahtari/onayla') { await girdi(); vt.kurtarmaOnayla(kim); return gonder(200, { durum: vt.durum() }); }
+      if (vt && req.method === 'POST' && yol === '/kurtarma-anahtari/yenile') {
+        const b = await girdi();
+        girisYap(depo, kim.ad, metin(b.parola, 'Parola'), simdi, typeof b.kod === 'string' ? b.kod : undefined); // yenilemeden önce parola sorulur
+        return gonder(200, { kod: vt.kurtarmaYenile(kim), durum: vt.durum() });
       }
       if (req.method === 'POST' && yol === '/asistan') {
         const { soru } = await girdi() as { soru?: string };
@@ -228,7 +256,7 @@ export function motorBaslat(depo: TamDepo, a: MotorAyari): Promise<Motor> {
       }
       return gonder(404, { hata: 'Uç nokta yok' });
     } catch (e) {
-      if (e instanceof DefterHatasi) return gonder(e.kod === 'YETKI' ? 403 : e.kod === 'GIRIS' || e.kod === 'KILITLI' ? 401 : 400, { hata: e.message, kod: e.kod });
+      if (e instanceof DefterHatasi) return gonder(e.kod === 'YETKI' ? 403 : e.kod === 'GIRIS' || e.kod === 'KILITLI' || e.kod === 'KURTARMA' ? 401 : 400, { hata: e.message, kod: e.kod });
       if (e instanceof SyntaxError) return gonder(400, { hata: 'Geçersiz JSON' });
       return gonder(500, { hata: 'Beklenmeyen hata' });
     }
@@ -238,7 +266,7 @@ export function motorBaslat(depo: TamDepo, a: MotorAyari): Promise<Motor> {
       oturumlar.set(t, { kim: k, son: saat().getTime() });
       return t;
     }
-    function oturumOku(): Kullanici | undefined {
+    function oturumOku(depo: TamDepo): Kullanici | undefined {
       if (a.kullanici) return a.kullanici;
       const t = String(req.headers['x-nizam-oturum'] ?? '');
       const o = oturumlar.get(t);

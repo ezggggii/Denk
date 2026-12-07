@@ -15,7 +15,6 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 - **Bordro programda kalsın mı (SGK bildirgesi, teşvikler, e-Bildirge dahil genişletilsin mi)?** Şimdiki varsayım: Hesap motoru, tahakkuk fişi ve muhtasar kaydı yazıldı; SGK bildirge dosyası ve teşvikler yok.
 - **Deneme süresi kaç gün, belge kotası ne olsun? Paket fiyatları (en sona bırakıldı).** Şimdiki varsayım: Abonelik iskeleti fiyatsız; süre parametre; süre bitince veri silinmiyor, yalnız yeni kayıt kapanıyor.
 - **Geliştirici API'si yalnız bilgisayarın içinde (127.0.0.1) açık. İnternete açılsın mı?** Şimdiki varsayım: Dışarı açılmadı.
-- **Veritabanı dosyasının kendisi de şifrelensin mi (SQLCipher, ek bağımlılık)? Şu an yedekler AES-256 ile şifreli.** Şimdiki varsayım: Disk şifrelemesi işletim sistemine bırakıldı; yedekler şifreli.
 - **Ürün adı "Nizam" kesinleşsin mi? TÜRKPATENT sorgusu yapılmadı.** Şimdiki varsayım: Ad tek yerden (src/urun.ts) değişiyor.
 
 ## Erişim ve hesap gerekenler
