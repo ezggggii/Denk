@@ -432,6 +432,15 @@ export const HIZMETLER: readonly Hizmet[] = [
     ekran: 'Ayarlar > Güvenlik', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['yedek', 'şifre', 'kvkk', 'güvenlik'],
   },
   {
+    kod: 'ayar.bulut', ad: 'Bulut eşitleme ve kurtarma', alan: 'Ayarlar ve Güvenlik', tur: 'fark',
+    amac: 'Aynı firmayı işletme sahibinin ve mali müşavirin bilgisayarında aynı anda güncel tutmak; bilgisayar kaybolsa da veriyi geri getirmek.',
+    kimKullanir: [S, M], neIcinKullanilir: ['Müşaviri davet etmek', 'İkinci bilgisayarı bağlamak', 'Kaybolan bilgisayarın verisini geri getirmek', 'Müşavirin erişimini kaldırmak'],
+    otomasyon: ['Yerelde yapılan her değişiklik aynı işlemde günlüğe düşer, internet gelince kendiliğinden gönderilir', 'Diğer cihazların değişiklikleri aynı sırayla uygulanır', 'Veri bilgisayardan çıkmadan şifrelenir; bulut sunucusu muhasebe verisini açamaz', 'Müşavir davet koduyla katılır; işletme sahibi parmak izini karşılaştırıp onaylayınca veri açılır', 'Erişimi kaldırılan cihaz için yeni anahtara geçilir', 'Gecelik şifreli anlık görüntü; yeni cihaz oradan başlar', 'Vergi numarası ve kurtarma anahtarıyla yeni bilgisayarda her şey geri gelir', 'Çakışan kayıt sessizce birleştirilmez; eşitleme durur ve açık mesajla bildirilir'],
+    kurallar: ['Sunucu ve veritabanı Türkiye\'de (Huawei Cloud Türkiye, İstanbul; kullanıcı kararı 2026-12-07)', 'Bulutta paketler yalnız eklenir; değiştirilemez, silinemez', 'Jeton, davet kodu ve kurtarma girişi sunucuda yalnız özetiyle durur', 'Kullanıcı hesapları, parola özetleri, API anahtarları ve bağlantı ayarları cihazda kalır, buluta gitmez', 'Program bulut olmadan da tam çalışır'],
+    mevzuat: ['KVKK'], strateji: 'Yerel öncelikli: her iş önce yerel veritabanında; bulut uçtan uca şifreli değişiklik günlüğü. Yalnız standart PostgreSQL, sağlayıcı değiştirilebilir.',
+    ekran: 'Ayarlar > Bulut ve cihazlar', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['bulut', 'eşitle', 'senkron', 'müşavir davet', 'kurtar', 'cihaz'],
+  },
+  {
     kod: 'ayar.baglanti', ad: 'Bağlantılar ve uygulamalar', alan: 'Ayarlar ve Güvenlik', tur: 'fark',
     amac: 'Programı entegratör, banka, muhasebe programı ve diğer araçlarla bağlamak; her cihazdan erişmek.',
     kimKullanir: [S, M], neIcinKullanilir: ['Entegratör bağlamak', 'Banka bağlamak', 'API anahtarı almak', 'Telefona uygulamayı kurmak'],
