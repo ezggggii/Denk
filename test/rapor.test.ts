@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import Database from 'better-sqlite3-multiple-ciphers';
 import { ortam, mert, mm, simdi, hata } from './yardim/ortam.ts';
 import { Defter } from '../src/cekirdek/defter.ts';
 import { SqliteDepo } from '../src/depo/sqlite.ts';
@@ -114,7 +114,7 @@ test('veritabanı sürüm 1 → 2 yükseltmesi: kdv_matrahi sütunu eklenir, zin
     const d1 = new SqliteDepo(yol);
     new Defter(d1, () => simdi).kaydet({ tarih: '2026-01-02', aciklama: 'Açılış', satirlar: [{ hesap: '100', borc: 100n, alacak: 0n }, { hesap: '500', borc: 0n, alacak: 100n }] }, mert);
     d1.kapat();
-    const ham = new DatabaseSync(yol);
+    const ham = new Database(yol);
     ham.exec('ALTER TABLE fis_satir DROP COLUMN kdv_matrahi; UPDATE sema_surumu SET surum = 1;');
     ham.close();
     const d2 = new SqliteDepo(yol);
@@ -122,7 +122,7 @@ test('veritabanı sürüm 1 → 2 yükseltmesi: kdv_matrahi sütunu eklenir, zin
     assert.ok((d2.db.prepare("SELECT name FROM pragma_table_info('fis_satir')").all() as { name: string }[]).some(r => r.name === 'kdv_matrahi'));
     assert.equal(new Defter(d2, () => simdi).dogrula(), null);
     d2.kapat();
-    const ham2 = new DatabaseSync(yol); ham2.exec('UPDATE sema_surumu SET surum = 99'); ham2.close();
+    const ham2 = new Database(yol); ham2.exec('UPDATE sema_surumu SET surum = 99'); ham2.close();
     assert.throws(() => new SqliteDepo(yol), /daha yeni/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

@@ -36,4 +36,7 @@ if (process.platform === 'darwin') execFileSync('codesign', ['--remove-signature
 execFileSync(process.execPath, [join(kok, 'node_modules', 'postject', 'dist', 'cli.js'), cikti, 'NODE_SEA_BLOB', join(gecici, 'motor.blob'),
   '--sentinel-fuse', 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2', ...(process.platform === 'darwin' ? ['--macho-segment-name', 'NODE_SEA'] : [])], { stdio: 'inherit' });
 if (process.platform === 'darwin') execFileSync('codesign', ['--sign', '-', cikti]);
-console.log(`Motor paketlendi: ${cikti}`);
+// Şifreli SQLite'ın yerel eklentisi pakete gömülemez; programın yanına (Tauri'de kaynak dosyası olarak) konur.
+const eklenti = join(kok, 'node_modules', 'better-sqlite3-multiple-ciphers', 'prebuilds', `${process.platform}-${process.arch}.node`);
+copyFileSync(eklenti, join(hedefKlasor, 'nizam-sqlite.node'));
+console.log(`Motor paketlendi: ${cikti} (+ nizam-sqlite.node)`);
