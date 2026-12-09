@@ -93,7 +93,7 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
   {
     kimlik: 'e-defter-uyumluluk', kural: 'e-Defter oluşturan mükellefler GİB\'den uyumluluk onayı almış yazılım kullanmak zorundadır. Yazılım üreticisi dilekçe, taahhütname ve tanıtım raporuyla GİB\'e başvurur, Uyumluluk Test Aracı\'nda test planını (envanter defteri senaryoları dahil) tamamlar; her sürüm için test yenilenir.',
     programdaKarsiligi: 'Onay alınmadan e-Defter gönderimi kapalı (EDEFTER_UYUMLULUK); yerel saklama dizini VKN/HESAP DÖNEMİ/AY; envanter defteri içeriği üretilir.',
-    hizmetler: ['vergi.edefter'], mevzuat: ['E-DEFTER'], kaynaklar: ['gib-edefter-uyumluluk', 'pwc-2026-edefter-uyumluluk'], arastirma: [29], uygulama: 'kodda',
+    hizmetler: ['vergi.edefter'], mevzuat: ['E-DEFTER'], kaynaklar: ['gib-edefter-uyumluluk', 'pwc-2026-edefter-uyumluluk', 'gib-edefter-paketi'], arastirma: [29], uygulama: 'kodda',
   },
   {
     kimlik: 'asgari-kv', kural: 'Kurumlar vergisi, indirim ve istisnalar düşülmeden önceki kurum kazancının %10\'undan az olamaz (KVK 32/C). Yalnız sayılan istisna ve indirimler düşülür, geçmiş yıl zararı düşülmez; ilk üç hesap dönemi kapsam dışı; geçici vergi dönemlerinde de uygulanır.',
