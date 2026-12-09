@@ -59,6 +59,7 @@ const liste: Kaynak[] = [
 
   // Entegratör seçimi (2026-12-06)
   { kimlik: 'nilvera-gelistirici', ad: 'Nilvera geliştirici belgeleri (REST, OpenAPI)', adres: 'https://developer.nilvera.com', tur: 'ikincil', okundu: '2026-12-06' },
+  { kimlik: 'nes-test-swagger', ad: 'NES test ortamı Swagger/OpenAPI (e-Fatura, e-Arşiv, e-İrsaliye, e-SMM, e-MM)', adres: 'https://apitest.nes.com.tr/einvoice/index.html', tur: 'ikincil', okundu: '2026-12-09' },
   { kimlik: 'nes-gelistirici', ad: 'NES Bilişim geliştirici portalı (REST, OpenAPI)', adres: 'https://developertest.nes.com.tr/docs', tur: 'ikincil', okundu: '2026-12-06' },
   { kimlik: 'qnb-entegrasyon', ad: 'QNB eSolutions e-Fatura entegrasyon rehberi (SOAP)', adres: 'https://www.qnbesolutions.com.tr/blog/efatura-entegrasyonu', tur: 'ikincil', okundu: '2026-12-06' },
   { kimlik: 'pwc-2026-39-earsiv-rapor', ad: 'PwC e-Dönüşüm Bülteni 2026/39: yeni e-Arşiv raporlama testi (son gün 07.12.2026)', adres: 'https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/e-donusum-bultenleri/2026/ozel-entegratorler-ve-bilgi-islem-sistemleri-entegrasyonu-yapan-mukellefler-icin-raporlama-test-duyurusu-yayimlanmistir.html', tur: 'ikincil', okundu: '2026-12-06' },
