@@ -24,7 +24,7 @@ export function yedekAl(depo: SqliteDepo, yol: string, parola?: string, zaman = 
   const gecici = parola ? `${yol}.acik` : yol;
   // Şifreli veritabanında VACUUM INTO aynı anahtarla şifreli kopya üretir; düz metin hiçbir an diske yazılmaz.
   depo.db.exec(`VACUUM INTO '${gecici.replace(/'/g, "''")}'`);
-  let veri = readFileSync(gecici);
+  let veri: Buffer = readFileSync(gecici);
   if (parola) {
     veri = sifrele(veri, parola);
     writeFileSync(yol, veri);
@@ -40,7 +40,7 @@ export function yedekAl(depo: SqliteDepo, yol: string, parola?: string, zaman = 
  * Şifreli veritabanının yedeği kurtarma anahtarıyla (yanındaki .anahtar dosyası üzerinden) ya da doğrudan veri anahtarıyla açılır.
  */
 export function yedekDogrula(yol: string, beklenenOzet?: string, parola?: string, kurtarma?: string | Buffer): SqliteDepo {
-  let veri = readFileSync(yol);
+  let veri: Buffer = readFileSync(yol);
   if (beklenenOzet && createHash('sha256').update(veri).digest('hex') !== beklenenOzet) throw new DefterHatasi('YEDEK', 'Yedek dosyası değişmiş ya da bozulmuş (özet tutmuyor)');
   let acilacak = yol;
   if (parola) { veri = coz(veri, parola); acilacak = `${yol}.dogrulama`; writeFileSync(acilacak, veri); }
