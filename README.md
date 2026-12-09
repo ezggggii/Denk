@@ -19,7 +19,7 @@ Faz 1, defter çekirdeği (`src/cekirdek`):
 | `defter.ts` | Yevmiye defteri: borç = alacak, ters kayıt, dönem kilidi, rol yetkileri, zincirleme özetli denetim izi, dövizli satır (döviz tutarı ve kur) |
 | `ekstre.ts` | Hesap ekstresi (devir, yürüyen bakiye) ve tarih itibarıyla bakiye; bakiye her zaman defterden hesaplanır |
 | `belgeler.ts` | Satış ve alış faturasından yevmiye fişi üretimi |
-| `mizan.ts` | Mizan raporu (ana hesap ve alt hesap düzeyinde) |
+| `bakiyeler.ts` | Hesap bakiyeleri raporu (ana hesap ve alt hesap düzeyinde) |
 | `../urun.ts` | Ürün adı ve marka bilgileri tek yerde (ad değişebilir) |
 
 Yerel veritabanı (`src/depo/sqlite.ts`): bilgisayarda SQLite dosyası. Defter kuralları veritabanında da korunur: fiş, satır ve denetim kaydı silinemez ve değiştirilemez, dengesiz fiş yarım kalmaz, belge numarası atlamaz ve geri gitmez, tutarlar kuruş hassasiyetinde 64 bit tam sayı. Aynı arayüzün bellek sürümü testlerde kullanılır.
@@ -98,7 +98,7 @@ npm run katalog   # docs/HIZMETLER.md ve docs/SORULACAKLAR.md
 
 ## Masaüstü arayüz (başladı, 2026-12-03)
 
-- `masaustu/arayuz/`: ekranlar (düz HTML, CSS ve JavaScript, derleme adımı yok). Hazır olanlar: Ana Sayfa, Cari Hesaplar, Belgeler, Kasa ve Banka, Mizan, Asistan paneli. Diğer menüler "sırada" yazar.
+- `masaustu/arayuz/`: ekranlar (düz HTML, CSS ve JavaScript, derleme adımı yok). Hazır olanlar: Ana Sayfa, Cari Hesaplar, Belgeler, Kasa ve Banka, Hesap Bakiyeleri, Asistan paneli. Diğer menüler "sırada" yazar.
 - `src/arayuz/motor.ts`: ekranların konuştuğu yerel motor. Yalnız 127.0.0.1'de dinler, her açılışta yeni bir oturum belirteci üretir, yerel olmayan Host başlığını ve Tauri dışındaki kökenleri reddeder. İş kuralları burada tekrar yazılmaz; çekirdek modüller çağrılır. Kullanıcı girişi (parola, iki adımlı kod) ve kayıt yazan uç noktalar (çift istek korumalı) vardır.
 - `masaustu/src-tauri/`: Tauri 2 kabuğu. Pencereyi açar, motoru yan süreç olarak başlatır, kapanınca durdurur. Veritabanı kullanıcının uygulama veri klasöründe durur.
 - Veritabanı şifreli (SQLCipher 4, AES-256). Anahtar bilgisayarın güvenli kasasında (Windows Kimlik Bilgisi Yöneticisi, macOS Anahtar Zinciri, Linux Secret Service); ilk kurulumda 24 karakterlik kurtarma anahtarı bir kez gösterilir. Eski şifresiz dosya ilk açılışta şifrelenir. Ayrıntı: `src/guvenlik/anahtar.ts`, `src/guvenlik/veritabani.ts`.

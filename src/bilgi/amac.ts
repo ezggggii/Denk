@@ -20,7 +20,7 @@ export const AMAC = {
     'Müşteri ve tedarikçi cari hesaplarını, bakiye ve ekstreyi tutmak',
     'Kasa, banka, çek ve senet hareketlerini izlemek',
     'Stok giriş-çıkışını ve maliyeti izlemek',
-    'Her işlemi çift taraflı yevmiye kaydına çevirmek; kebir, mizan, gelir tablosu ve bilanço çıkarmak',
+    'Her işlemi çift taraflı yevmiye kaydına çevirmek; kebir, hesap bakiyeleri, gelir tablosu ve bilanço çıkarmak',
     'KDV ve diğer beyannameler için hesap ve listeleri hazırlamak (KDV, muhtasar, Ba-Bs)',
     'e-Defter ve Defter Beyan Sistemi ile uyumlu kayıt tutmak',
     'Kullanıcı yetkileri, yedekleme ve geçmişe dönük denetim izi sağlamak',

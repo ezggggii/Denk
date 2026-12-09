@@ -4,7 +4,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
-import { mizanCikar } from '../cekirdek/mizan.ts';
+import { bakiyeleriCikar } from '../cekirdek/bakiyeler.ts';
 import { hesapBakiyesi } from '../cekirdek/ekstre.ts';
 import { firmaOku } from '../kartlar/firma.ts';
 import { cariler, cariBakiyesi } from '../kartlar/cari.ts';
@@ -200,9 +200,9 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (req.method === 'GET' && yol === '/ana-sayfa') return gonder(200, { ...anaSayfa(depo, g), ...(guvenlik ? { guvenlik } : {}) });
       if (req.method === 'GET' && yol === '/cariler') return gonder(200, cariListesi(depo, g));
       if (req.method === 'GET' && yol === '/belgeler') return gonder(200, belgeListesi(depo));
-      if (req.method === 'GET' && yol === '/mizan') {
+      if (req.method === 'GET' && yol === '/hesap-bakiyeleri') {
         const bas = url.searchParams.get('bas') ?? `${g.slice(0, 4)}-01-01`, bit = url.searchParams.get('bit') ?? g;
-        return gonder(200, { bas, bit, ...mizanCikar(depo.fisler(), bas, bit) });
+        return gonder(200, { bas, bit, ...bakiyeleriCikar(depo.fisler(), bas, bit) });
       }
       if (req.method === 'GET' && yol === '/kasa-banka') {
         const fisler = depo.fisler();

@@ -1,7 +1,7 @@
 import { Defter } from '../cekirdek/defter.ts';
 import { hesapBakiyesi, hesapEkstresi } from '../cekirdek/ekstre.ts';
 import { FATURA_SURESI, VUK_TUTARLARI } from '../cekirdek/kurallar.ts';
-import { mizanCikar } from '../cekirdek/mizan.ts';
+import { bakiyeleriCikar } from '../cekirdek/bakiyeler.ts';
 import { tlYaz } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { faturalar } from '../belge/fatura.ts';
@@ -26,7 +26,7 @@ export function dijitalDenetim(depo: TamDepo, bugun: string): Bulgu[] {
 
   const bozuk = new Defter(depo).dogrula();
   if (bozuk !== null) ekle('ZINCIR', 'kritik', 'Defter zinciri bozuk', `#${bozuk} numaralı fişten itibaren kayıtlar değiştirilmiş görünüyor`, 'defter.denetim-izi');
-  if (!mizanCikar(fisler, '0000-01-01', bugun).dengede) ekle('MIZAN', 'kritik', 'Mizan dengede değil', 'Borç ve alacak toplamları eşit değil', 'rapor.mali-tablolar');
+  if (!bakiyeleriCikar(fisler, '0000-01-01', bugun).dengede) ekle('BAKIYE', 'kritik', 'Hesap bakiyeleri dengede değil', 'Borç ve alacak toplamları eşit değil', 'rapor.mali-tablolar');
 
   for (const h of nakitHesaplar(depo, true).filter(x => x.tur === 'kasa')) {
     const e = hesapEkstresi(fisler, h.hesap);

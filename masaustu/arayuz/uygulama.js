@@ -98,7 +98,7 @@ async function girisEkrani() {
 const MENU = [
   ['Genel', [['ana', 'Ana Sayfa'], ['faturalar', 'Faturalar', true], ['belgeler', 'Belgeler']]],
   ['Hesaplar', [['cariler', 'Cari Hesaplar'], ['kasa', 'Kasa & Banka'], ['stok', 'Stok', true]]],
-  ['Raporlar', [['mizan', 'Mizan'], ['vergi', 'Vergi & Beyanname', true], ['bordro', 'Personel & Bordro', true]]],
+  ['Raporlar', [['bakiyeler', 'Hesap Bakiyeleri'], ['vergi', 'Vergi & Beyanname', true], ['bordro', 'Personel & Bordro', true]]],
   ['Sistem', [['ayarlar', 'Ayarlar']]],
 ];
 let rozet = {};
@@ -168,9 +168,9 @@ const SAYFALAR = {
     </tbody></table></div>`;
   },
 
-  async mizan() {
-    const m = await api('/mizan');
-    return `<div class="head"><div><h1>Mizan</h1><div class="sub">${tarih(m.bas)} – ${tarih(m.bit)} · ${m.dengede ? '<span class="pill p-ok">Dengede</span>' : '<span class="pill p-bad">Denge bozuk</span>'}</div></div></div>
+  async bakiyeler() {
+    const m = await api('/hesap-bakiyeleri');
+    return `<div class="head"><div><h1>Hesap Bakiyeleri</h1><div class="sub">${tarih(m.bas)} – ${tarih(m.bit)} · ${m.dengede ? '<span class="pill p-ok">Dengede</span>' : '<span class="pill p-bad">Denge bozuk</span>'}</div></div></div>
     <div class="card tbl-wrap"><table><thead><tr><th>Hesap</th><th>Adı</th><th class="r">Borç</th><th class="r">Alacak</th><th class="r">Borç bakiye</th><th class="r">Alacak bakiye</th></tr></thead><tbody>
     ${m.satirlar.map(s => `<tr><td class="num">${esc(s.hesap)}</td><td>${esc(s.ad)}</td><td class="r num">${tl(s.borc)}</td><td class="r num">${tl(s.alacak)}</td><td class="r num">${tl(s.borcBakiye)}</td><td class="r num">${tl(s.alacakBakiye)}</td></tr>`).join('')}
     </tbody><tfoot><tr><td colspan="2">Toplam</td><td class="r num">${tl(m.toplam.borc)}</td><td class="r num">${tl(m.toplam.alacak)}</td><td class="r num">${tl(m.toplam.borcBakiye)}</td><td class="r num">${tl(m.toplam.alacakBakiye)}</td></tr></tfoot></table></div>`;

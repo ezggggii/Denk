@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { tlOku, tlYaz, oranla, kdvAyir } from '../src/cekirdek/para.ts';
 import { anaHesap, ANA_HESAPLAR } from '../src/cekirdek/hesapPlani.ts';
 import { Defter, BellekDepo, DefterHatasi, type Kullanici } from '../src/cekirdek/defter.ts';
-import { mizanCikar } from '../src/cekirdek/mizan.ts';
+import { bakiyeleriCikar } from '../src/cekirdek/bakiyeler.ts';
 import { KuralTablosu, KDV_ORANLARI, VUK_TUTARLARI } from '../src/cekirdek/kurallar.ts';
 import { satisFaturasiFisi, alisFaturasiFisi, faturaToplamlari } from '../src/cekirdek/belgeler.ts';
 
@@ -87,7 +87,7 @@ test('defter: asistan ve salt okunur kullanıcı fiş kaydedemez', () => {
   assert.match(d.denetimKayitlari()[0].ayrinti, /güven %96/);
 });
 
-test('defter: ters kayıt fişi silmeden iptal eder, mizanda sıfırlanır', () => {
+test('defter: ters kayıt fişi silmeden iptal eder, hesap bakiyelerinde sıfırlanır', () => {
   const d = yeniDefter();
   const f = d.kaydet({ tarih: '2026-11-20', aciklama: 'Yanlış hesap', satirlar: [{ hesap: '770', borc: 5000n, alacak: 0n }, { hesap: '100', borc: 0n, alacak: 5000n }] }, mert);
   assert.throws(() => d.tersKayit(f.yevmiyeNo, '2026-11-21', ' ', mert), hata('GEREKCE'));
@@ -97,7 +97,7 @@ test('defter: ters kayıt fişi silmeden iptal eder, mizanda sıfırlanır', () 
   assert.equal(d.fisler().length, 2);
   assert.throws(() => d.tersKayit(1, '2026-11-21', 'tekrar', mert), hata('ZATEN_IPTAL'));
   assert.throws(() => d.tersKayit(2, '2026-11-21', 'tersin tersi', mert), hata('TERSIN_TERSI'));
-  const m = mizanCikar(d.fisler(), '2026-11-01', '2026-11-30');
+  const m = bakiyeleriCikar(d.fisler(), '2026-11-01', '2026-11-30');
   assert.ok(m.dengede);
   assert.ok(m.satirlar.every(s => s.borcBakiye === 0n && s.alacakBakiye === 0n));
 });
@@ -144,7 +144,7 @@ test('belgeler: satış faturası karışık KDV ile dengeli fiş üretir', () =
   const d = yeniDefter();
   const f = d.kaydet(satisFaturasiFisi(fat), mert);
   assert.equal(f.satirlar.length, 4);
-  const m = mizanCikar(d.fisler(), '2026-11-01', '2026-11-30');
+  const m = bakiyeleriCikar(d.fisler(), '2026-11-01', '2026-11-30');
   assert.ok(m.dengede);
   assert.equal(m.satirlar.find(s => s.hesap === '120')?.borcBakiye, t.toplam);
   assert.equal(m.satirlar.find(s => s.hesap === '391')?.alacakBakiye, t.kdv);
@@ -155,13 +155,13 @@ test('belgeler: geçersiz KDV oranı (eski %18) reddedilir', () => {
   assert.throws(() => satisFaturasiFisi(fat), hata('KDV_ORANI'));
 });
 
-test('belgeler + mizan: alış ve satış sonrası mizan dengede', () => {
+test('belgeler + hesap bakiyeleri: alış ve satış sonrası bakiyeler dengede', () => {
   const d = yeniDefter();
   d.kaydet(alisFaturasiFisi({ no: 'MTR1', tarih: '2026-11-22', cariHesap: '320.0001', satirlar: [{ aciklama: 'Süt', matrah: tlOku('16.727,27'), kdvOrani: 1n }] }, '150'), mert);
   d.kaydet(satisFaturasiFisi({ no: 'S1', tarih: '2026-11-23', cariHesap: '120.0001', satirlar: [{ aciklama: 'Kahve', matrah: tlOku('4.545,45'), kdvOrani: 10n }] }), mert);
-  const m = mizanCikar(d.fisler(), '2026-11-01', '2026-11-30');
+  const m = bakiyeleriCikar(d.fisler(), '2026-11-01', '2026-11-30');
   assert.ok(m.dengede);
   assert.equal(m.toplam.borc, m.toplam.alacak);
-  const alt = mizanCikar(d.fisler(), '2026-11-01', '2026-11-30', 6);
+  const alt = bakiyeleriCikar(d.fisler(), '2026-11-01', '2026-11-30', 6);
   assert.ok(alt.satirlar.some(s => s.hesap === '191.01'));
 });

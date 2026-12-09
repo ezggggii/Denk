@@ -11,7 +11,7 @@ import { xmlOku, type XmlDugum } from '../src/ebelge/xml.ts';
 import { imzaDogrula } from '../src/edefter/imza.ts';
 import { testMuhru } from './yardim/muhur.ts';
 const hepsi = (d: XmlDugum, ad: string): XmlDugum[] => [...(d.ad === ad ? [d] : []), ...d.cocuk.flatMap(c => hepsi(c, ad))];
-import { mizanCikar } from '../src/cekirdek/mizan.ts';
+import { bakiyeleriCikar } from '../src/cekirdek/bakiyeler.ts';
 import { firmaOku } from '../src/kartlar/firma.ts';
 
 const kalem = (birimFiyat: bigint): FaturaKalemi => ({ aciklama: 'Hizmet', miktar: '1', birim: 'C62', birimFiyat, kdvOrani: 20n });
@@ -155,7 +155,7 @@ test('enflasyon düzeltmesi: hesap ve şart; ertelenen yılda kayıt reddedilir,
   const f = enflasyonDuzeltmesiKaydet(depo, defter, '2024-12-31', endeks, mm)!;
   assert.ok(f.satirlar.some(s => s.hesap === '502'));
   assert.ok(f.satirlar.some(s => s.hesap === '658' || s.hesap === '648'));
-  assert.equal(mizanCikar(defter.fisler(), '2024-01-01', '2024-12-31').dengede, true);
+  assert.equal(bakiyeleriCikar(defter.fisler(), '2024-01-01', '2024-12-31').dengede, true);
   assert.throws(() => enflasyonDuzeltmesiKaydet(depo, defter, '2026-06-30', endeks, mm), hata('ENFLASYON'));
   assert.match(enflasyonDuzeltmesiHesapla(defter.fisler(), '2026-06-30', endeks).notlar[0]!, /7571/);
   assert.throws(() => enflasyonDuzeltmesiHesapla(defter.fisler(), '2024-12-31', new Map([['2024-12', '1']])), hata('ENDEKS'));

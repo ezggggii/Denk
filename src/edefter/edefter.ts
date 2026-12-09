@@ -2,7 +2,7 @@ import { URUN } from '../urun.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { ayristir, elemanlar, hepsiAltta, ilk, imzaDogrula, metinOf, nitelik, turkiyeZamani, xadesImzala, yerelAd, type MaliMuhur } from './imza.ts';
 import { DefterHatasi, type Fis, type Kullanici } from '../cekirdek/defter.ts';
-import { mizanCikar } from '../cekirdek/mizan.ts';
+import { bakiyeleriCikar } from '../cekirdek/bakiyeler.ts';
 import { anaHesap } from '../cekirdek/hesapPlani.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { firmaOku, type Firma } from '../kartlar/firma.ts';
@@ -38,7 +38,7 @@ import { faturaOku } from '../belge/fatura.ts';
  * edefterDogrula ile yerelde denetlenir. GİB Uyumluluk Test Aracı'ndan geçene kadar "gibOnayli" false döner.
  *
  * Kurallar: yevmiye madde numaraları ardışık ve boşluksuz; her satırda belge türü, numarası ve tarihi (fatura, çek, makbuz,
- * diğer + açıklama); dönem mizanı dengede; dönem kilitli. Berat yükleme süresi vergi takviminden (e-Defter berat yükleme).
+ * diğer + açıklama); dönem hesap bakiyeleri dengede; dönem kilitli. Berat yükleme süresi vergi takviminden (e-Defter berat yükleme).
  */
 export type BelgeTuru = 'invoice' | 'check' | 'voucher' | 'receipt' | 'other';
 export interface EDefterSatiri { yevmiyeNo: number; tarih: string; aciklama: string; belgeTuru: BelgeTuru; belgeNo: string; belgeTarihi: string; belgeAciklama?: string; hesap: string; hesapAdi: string; borc: bigint; alacak: bigint }
@@ -79,7 +79,7 @@ export function onKontrol(depo: TamDepo, donem: string): OnKontrol {
   const fisler = depo.fisler();
   const donemFis = fisler.filter(x => x.tarih >= bas && x.tarih <= bit);
   if (!donemFis.length) uyarilar.push('Dönemde kayıt yok; boş defter oluşturulacak');
-  if (!mizanCikar(fisler, bas, bit).dengede) hatalar.push('Dönem mizanı dengede değil');
+  if (!bakiyeleriCikar(fisler, bas, bit).dengede) hatalar.push('Dönem hesap bakiyeleri dengede değil');
   // Tarih sırası: yevmiye numarası büyüdükçe tarih geri gitmemeli (VUK 215, 219)
   const sirali = [...fisler].sort((a, b) => a.yevmiyeNo - b.yevmiyeNo);
   for (let i = 1; i < sirali.length; i++) if (sirali[i]!.tarih < sirali[i - 1]!.tarih && sirali[i]!.tarih >= bas && sirali[i]!.tarih <= bit) uyarilar.push(`#${sirali[i]!.yevmiyeNo} tarihi önceki kayıttan geride; e-Defter madde sırası tarih sırasına göre yeniden numaralanır`);
@@ -249,7 +249,7 @@ export function envanterXml(depo: TamDepo, tarih: string, zaman = new Date(), uy
   const ctx = 'inventory_context', c = { contextRef: ctx };
   const tl = (ad: string, v: string) => metinEl(ad, v, c);
   const adlar = hesapAdlari(depo);
-  const m = mizanCikar(depo.fisler(), '0000-01-01', tarih, 99);
+  const m = bakiyeleriCikar(depo.fisler(), '0000-01-01', tarih, 99);
   const stokHesaplari = new Map<string, ReturnType<typeof stoklarHepsi>>();
   for (const s of stoklarHepsi(depo)) stokHesaplari.set(s.stokHesabi, [...(stokHesaplari.get(s.stokHesabi) ?? []), s]);
   let satir = 0;
@@ -559,7 +559,7 @@ export function edefterDizini(vergiNo: string, donem: string): string {
 export function envanterDefteri(depo: TamDepo, yil: number) {
   const bit = `${yil}-12-31`;
   const fisler = depo.fisler();
-  const m = mizanCikar(fisler, '0000-01-01', bit, 99);
+  const m = bakiyeleriCikar(fisler, '0000-01-01', bit, 99);
   const kalanlar = m.satirlar.filter(s => s.borcBakiye || s.alacakBakiye).map(s => ({ hesap: s.hesap, ad: s.ad, borc: s.borcBakiye, alacak: s.alacakBakiye }));
   return { yil, tarih: bit, bilanco: bilanco(fisler, bit), kalanlar, gibOnayli: false as const };
 }

@@ -53,8 +53,8 @@ test('motor: cari listesinde kişisel verinin kimlik numarası gönderilmez', as
   assert.ok(v.some((c: any) => !c.kisiselVeri && c.vergiNo));
 });
 
-test('motor: mizan dengede, asistan yerel cevap verir', async () => {
-  const mz = await iste('/api/mizan', { baslik: B });
+test('motor: hesap bakiyeleri dengede, asistan yerel cevap verir', async () => {
+  const mz = await iste('/api/hesap-bakiyeleri', { baslik: B });
   assert.equal(mz.v.dengede, true);
   assert.equal(mz.v.toplam.borc, mz.v.toplam.alacak);
   const a = await iste('/api/asistan', { yontem: 'POST', baslik: { ...B, 'content-type': 'application/json' }, govde: JSON.stringify({ soru: 'Bu ay KDV ne kadar?' }) });

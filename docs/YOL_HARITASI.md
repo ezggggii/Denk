@@ -37,7 +37,7 @@ Rakamlarla bugün: 62 hizmet (61'i çalışan kodda, 1'i yalnız demoda), yakla�
 
 ## 2. Program şu an neler yapabiliyor (kısaca)
 
-- **Defter:** Her işlemi çift taraflı kayda çevirir; yevmiye, kebir, mizan, bilanço, gelir tablosu çıkarır. Kayıt silinmez, ters kayıtla düzeltilir; dönem kilitlenir; her değişikliğin kim tarafından yapıldığı saklanır. Bilanço, işletme hesabı ve serbest meslek defterini tutar.
+- **Defter:** Her işlemi çift taraflı kayda çevirir; yevmiye, kebir, hesap bakiyeleri, bilanço, gelir tablosu çıkarır. Kayıt silinmez, ters kayıtla düzeltilir; dönem kilitlenir; her değişikliğin kim tarafından yapıldığı saklanır. Bilanço, işletme hesabı ve serbest meslek defterini tutar.
 - **Fatura ve belge:** Satış/alış faturası, iade, tevkifatlı ve dövizli fatura, serbest meslek makbuzu keser; UBL-TR e-Fatura dosyası üretir. Gelen XML ya da karekodlu belgeyi okur, mükerreri yakalar, hangi hesaba gideceğini önerir, düzeltmelerden öğrenir.
 - **e-Belge:** Nilvera ve NES üzerinden e-Fatura ve e-Arşiv gönderir, gelen faturayı alır, aynı faturayı iki kez göndermez (NES gerçek testte doğrulandı).
 - **Cari, kasa, banka, stok:** Cari ekstre, yaşlandırma, tahsilat hatırlatma; banka ekstresi (CSV) okuyup cariyle eşleştirme, masraf ayırma; virman, çek-senet, POS, kredi kartı; stok kartı, ortalama maliyet, teklif-sipariş-irsaliye.
@@ -47,7 +47,7 @@ Rakamlarla bugün: 62 hizmet (61'i çalışan kodda, 1'i yalnız demoda), yakla�
 - **Müşavir:** Mükellef paneli, belge isteme ve mesajlaşma, AI onay limitleri, Luca/Zirve/Logo/Mikro/ETA'ya fiş aktarımı.
 - **Güvenlik ve bulut:** Şifreli veritabanı ve yedek, giriş ve iki adımlı doğrulama, kullanıcı yetkileri, KVKK modülü; isteğe bağlı uçtan uca şifreli bulut eşitlemesi (sunucu veriyi okuyamaz).
 - **Asistan:** "Bu ay ne kadar KDV öderim" gibi soruları veriden cevaplar, uyarı verir. KVKK nedeniyle yurt dışındaki yapay zekâya veri gönderimi satışa kadar kapalı; yerel cevaplar çalışıyor.
-- **Masaüstü:** Tauri kabuğu ve 6 ekran (Ana Sayfa, Belgeler, Cari Hesaplar, Kasa & Banka, Mizan, Ayarlar) + Asistan paneli. Faturalar, Stok, Vergi & Beyanname, Personel & Bordro ekranları sırada. Windows, Mac ve Linux için kurulum paketi otomatik deneniyor.
+- **Masaüstü:** Tauri kabuğu ve 6 ekran (Ana Sayfa, Belgeler, Cari Hesaplar, Kasa & Banka, Hesap Bakiyeleri, Ayarlar) + Asistan paneli. Faturalar, Stok, Vergi & Beyanname, Personel & Bordro ekranları sırada. Windows, Mac ve Linux için kurulum paketi otomatik deneniyor.
 
 ---
 

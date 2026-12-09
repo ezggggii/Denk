@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Defter, DefterHatasi, type Kullanici } from '../src/cekirdek/defter.ts';
-import { mizanCikar } from '../src/cekirdek/mizan.ts';
+import { bakiyeleriCikar } from '../src/cekirdek/bakiyeler.ts';
 import { SqliteDepo } from '../src/depo/sqlite.ts';
 import { cariAc, cariBakiyesi } from '../src/kartlar/cari.ts';
 import { satisFaturasiKes, alisFaturasiKaydet, faturaIptalEt, faturaOku, faturaIptali, faturaAyariYaz, alisAnahtari, type FaturaKalemi } from '../src/belge/fatura.ts';
@@ -38,7 +38,7 @@ test('satış faturası: GİB numarası, alıcıya göre e-Fatura/e-Arşiv, KDV 
   assert.equal(b.fatura.belgeTuru, 'e-fatura');
   assert.equal(satisFaturasiKes(depo, defter, { cariKodu: bireysel.kod, tarih: '2026-11-03', kalemler: [kalem(100n)] }, kasiyer, simdi).fatura.no, 'NZA2026000000002');
   assert.deepEqual(cariBakiyesi(defter.fisler(), bireysel).alacak, 26262n + 120n);
-  assert.equal(mizanCikar(defter.fisler(), '2026-01-01', '2026-12-31').dengede, true);
+  assert.equal(bakiyeleriCikar(defter.fisler(), '2026-01-01', '2026-12-31').dengede, true);
 });
 
 test('satış faturası: hatalı fatura numara harcamaz; tarih sırası, ileri tarih, oran ve istisna kontrolü', () => {

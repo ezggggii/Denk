@@ -20,7 +20,7 @@ Excel ile göndermeniz yeterlidir; biz bu biçime çeviririz. Sonuçları sizin 
 - `cariler`, `personeller`: işlemlerde adıyla (`ref`) anılan müşteri, tedarikçi ve çalışanlar.
 - `islemler`: sırayla `satis-faturasi`, `alis-faturasi`, `fis` (serbest yevmiye kaydı), `bordro`, `kdv-mahsup`.
 - `beklenen`: elle hesaplanan sonuçlar.
-  - `mizan`: hesap kodu ve bakiyesi; sonunda B (borç) ya da A (alacak): `"1.200,00 B"`. Sıfır için `"0"`. Alt hesaplar ana hesaba toplanır.
+  - `bakiyeler`: hesap kodu ve bakiyesi; sonunda B (borç) ya da A (alacak): `"1.200,00 B"`. Sıfır için `"0"`. Alt hesaplar ana hesaba toplanır.
   - `kdv`: dönem, hesaplanan, indirilecek, ödenecek, sonraki döneme devreden, 2 No.lu KDV.
   - `bordro`: dönem, çalışan, net, gelir vergisi, damga, SGK işçi, işsizlik işçi, işveren maliyeti.
 

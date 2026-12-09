@@ -38,7 +38,7 @@ test('stok: sürekli envanterde çıkış 621/153 maliyet fişi yazar; yöntem h
 test('stok-fatura: alış stoğa girer, satış düşer, sürekli envanterde 621 yazılır, iptal tersine çevirir', async () => {
   const { satisFaturasiKes, alisFaturasiKaydet, faturaIptalEt, alisAnahtari } = await import('../src/belge/fatura.ts');
   const { cariAc } = await import('../src/kartlar/cari.ts');
-  const { mizanCikar } = await import('../src/cekirdek/mizan.ts');
+  const { bakiyeleriCikar } = await import('../src/cekirdek/bakiyeler.ts');
   const simdi = new Date('2026-11-30T09:00:00Z');
   const depo = new SqliteDepo(':memory:');
   const defter = new Defter(depo, () => simdi);
@@ -61,7 +61,7 @@ test('stok-fatura: alış stoğa girer, satış düşer, sürekli envanterde 621
   assert.throws(() => faturaIptalEt(depo, defter, alisAnahtari(a.fatura), '2026-11-03', 'yanlış', mert), hata('STOK_EKSI'));
   faturaIptalEt(depo, defter, s.fatura.no, '2026-11-03', 'müşteri vazgeçti', mert);
   assert.deepEqual(stokDurumu(depo, k.kod), { miktar: miktarOku('10'), tutar: 9000n, ortalamaMaliyet: 900n });
-  const mz = mizanCikar(defter.fisler(), '2026-01-01', '2026-12-31');
+  const mz = bakiyeleriCikar(defter.fisler(), '2026-01-01', '2026-12-31');
   assert.equal(mz.satirlar.find(x => x.hesap === '621')!.borcBakiye, 0n);
   faturaIptalEt(depo, defter, alisAnahtari(a.fatura), '2026-11-04', 'yanlış', mert);
   assert.equal(stokDurumu(depo, k.kod).miktar, 0n);

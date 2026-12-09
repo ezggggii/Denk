@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Defter, DefterHatasi, dovizTL, type Kullanici } from '../src/cekirdek/defter.ts';
-import { mizanCikar } from '../src/cekirdek/mizan.ts';
+import { bakiyeleriCikar } from '../src/cekirdek/bakiyeler.ts';
 import { SqliteDepo, BellekKartDepo, type TamDepo } from '../src/depo/sqlite.ts';
 import { vknGecerli, tcknGecerli, ibanGecerli, vergiKimligi, ibanBicimle, ibanBankaKodu } from '../src/kartlar/kimlik.ts';
 import { firmaKaydet, firmaOku, firmaHatalari, defterTuruUyarisi, type Firma } from '../src/kartlar/firma.ts';
@@ -170,7 +170,7 @@ test('kasa/banka: IBAN zorunlu, alt hesap otomatik, fiş serisi atlamaz, kasa ek
   assert.deepEqual(nakitBakiyesi(defter.fisler(), kasa), { tl: 0n });
   assert.throws(() => nakitHareketiKaydet(depo, defter, { hesapKodu: kasa.kod, tarih: '2026-11-04', yon: 'giris', karsiHesap: '100.01', tutar: 1n, aciklama: 'x' }, kasiyer), hata('KARSI'));
   assert.throws(() => nakitHareketiKaydet(depo, defter, { hesapKodu: banka.kod, tarih: '2026-11-04', yon: 'giris', karsiHesap: '600', tutar: 1n, aciklama: 'x' }, okur), hata('YETKI'));
-  assert.equal(mizanCikar(defter.fisler(), '2026-01-01', '2026-12-31').dengede, true);
+  assert.equal(bakiyeleriCikar(defter.fisler(), '2026-01-01', '2026-12-31').dengede, true);
   assert.equal(defter.dogrula(), null);
 });
 

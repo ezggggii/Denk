@@ -7,7 +7,7 @@ import { virmanYap } from '../src/banka/virman.ts';
 import { evrakGir, evrakDurumu, vadeListesi } from '../src/banka/cekSenet.ts';
 import { posTanimla, posTahsilat, posHesabaGecis, firmaKartiTanimla, kartHarcamasi, kartEkstreOdemesi } from '../src/banka/krediKarti.ts';
 import { degerlemeHesapla, degerlemeKaydet } from '../src/kur/degerleme.ts';
-import { mizanCikar } from '../src/cekirdek/mizan.ts';
+import { bakiyeleriCikar } from '../src/cekirdek/bakiyeler.ts';
 
 const IBAN1 = 'TR330006100519786457841326', IBAN2 = 'TR320010009999901234567890';
 
@@ -35,7 +35,7 @@ test('virman: TL, döviz bozdurma kur farkıyla, kasa eksiye düşmez', () => {
   const df = degerlemeKaydet(defter, '2026-12-31', d, mm)!;
   assert.deepEqual(df.satirlar.map(s => [s.hesap, s.borc, s.alacak]), [[usd.hesap, 450_000n, 0n], ['646', 0n, 450_000n]]);
   assert.deepEqual(degerlemeHesapla(defter.fisler(), '2026-12-31', new Map([['USD', { kur: '34' }]])), []);
-  assert.equal(mizanCikar(defter.fisler(), '2026-01-01', '2026-12-31').dengede, true);
+  assert.equal(bakiyeleriCikar(defter.fisler(), '2026-01-01', '2026-12-31').dengede, true);
 });
 
 test('çek ve senet: portföy, tahsile verme, tahsil, ciro, karşılıksız, verilen çek ödemesi', () => {
@@ -60,7 +60,7 @@ test('çek ve senet: portföy, tahsile verme, tahsil, ciro, karşılıksız, ver
   const v = evrakGir(depo, defter, { tur: 'verilen-cek', seriNo: 'V1', cariKodu: t.kod, tutar: 20_000n, vade: '2026-02-10', tarih: '2026-01-10' }, mert).evrak;
   evrakDurumu(depo, defter, v.no, { durum: 'odendi', tarih: '2026-02-10', karsi: b.kod }, mert);
   assert.throws(() => evrakGir(depo, defter, { tur: 'alinan-cek', seriNo: 'A1', cariKodu: m.kod, tutar: 1n, vade: '2026-02-01', tarih: '2026-01-10', banka: 'X' }, mert), hata('TEKRAR'));
-  assert.equal(mizanCikar(defter.fisler(), '2026-01-01', '2026-12-31').dengede, true);
+  assert.equal(bakiyeleriCikar(defter.fisler(), '2026-01-01', '2026-12-31').dengede, true);
 });
 
 test('POS ve firma kredi kartı: tahsilat, komisyonla hesaba geçiş, harcama ve ekstre ödemesi', () => {
@@ -75,5 +75,5 @@ test('POS ve firma kredi kartı: tahsilat, komisyonla hesaba geçiş, harcama ve
   const k = firmaKartiTanimla(depo, { ad: 'Şirket kartı', son4: '1234', kesimGunu: 10, sonOdemeGunu: 20 }, mert);
   kartHarcamasi(depo, defter, { kartKodu: k.kod, tarih: '2026-03-03', giderHesabi: '770', matrah: 10_000n, kdvOrani: 20n, belgeNo: 'F', aciklama: 'Yazılım' }, mert);
   kartEkstreOdemesi(depo, defter, { kartKodu: k.kod, bankaHesabi: b.kod, tarih: '2026-03-20', tutar: 12_000n }, mert);
-  assert.equal(mizanCikar(defter.fisler(), '2026-01-01', '2026-12-31').satirlar.find(s => s.hesap === '309')!.alacakBakiye, 0n);
+  assert.equal(bakiyeleriCikar(defter.fisler(), '2026-01-01', '2026-12-31').satirlar.find(s => s.hesap === '309')!.alacakBakiye, 0n);
 });

@@ -133,12 +133,12 @@ export const DIGER_RAKIPLER: readonly RakipOzelligi[] = [
   r('Luca', 'GİB e-Beyanname\'ye tek tıkla gönderim', 'luca-brosur', 'vergi.beyanname'),
   r('Logo İşbaşı', 'Kasa, banka, cari, stok, teklif, sipariş', 'ikas-liste', 'banka.hesap', 'cari.hesap', 'stok.kart', 'satis.siparis-irsaliye'),
   r('Logo İşbaşı', 'Sesli komutla fatura', 'karekod-liste', 'asistan.sohbet'),
-  r('Evobulut', 'e-Defter, mizan, bilanço', 'karekod-liste', 'vergi.edefter', 'rapor.mali-tablolar'),
+  r('Evobulut', 'e-Defter, hesap bakiyeleri, bilanço', 'karekod-liste', 'vergi.edefter', 'rapor.mali-tablolar'),
 ];
 
 /** Bizde olup rakiplerde (özellikle Mihsap'ta) olmayanlar. */
 export const BIZE_OZGU: readonly { ozellik: string; hizmetler: readonly string[] }[] = [
-  { ozellik: 'Kendi defterimiz: fatura, cari, stok, kasa, çek/senet, mizan; paket programa ihtiyaç yok', hizmetler: ['defter.yevmiye', 'rapor.mali-tablolar'] },
+  { ozellik: 'Kendi defterimiz: fatura, cari, stok, kasa, çek/senet, hesap bakiyeleri; paket programa ihtiyaç yok', hizmetler: ['defter.yevmiye', 'rapor.mali-tablolar'] },
   { ozellik: 'İşletme sahibinin günlük programı (Mihsap yalnız mali müşavir aracı)', hizmetler: ['fatura.satis', 'rapor.ozet'] },
   { ozellik: 'İnternet yokken çalışan masaüstü program', hizmetler: ['ayar.baglanti'] },
   { ozellik: '7 gün fatura süresi, fatura sınırı, bilanço sınırı gibi yasal uyarıların işletme tarafında verilmesi', hizmetler: ['asistan.mevzuat-uyari', 'ayar.firma'] },

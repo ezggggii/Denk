@@ -23,7 +23,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     kimKullanir: [M, S], neIcinKullanilir: ['Hatalı girilen faturayı iptal etmek', 'Yanlış hesaba atılan gideri düzeltmek'],
     otomasyon: ['Orijinal fişin tam tersini üretir', 'İki fişi birbirine bağlar', 'Gerekçeyi denetim izine yazar'],
     kurallar: ['Kesinleşmiş kayıt silinmez', 'Gerekçe zorunlu', 'Ters kaydın tersi alınamaz, yeni kayıt girilir'],
-    mevzuat: ['VUK', 'TTK'], strateji: 'Silme yerine iptal; mizanda ikisi birbirini sıfırlar, denetimde ikisi de görünür.',
+    mevzuat: ['VUK', 'TTK'], strateji: 'Silme yerine iptal; hesap bakiyelerinde ikisi birbirini sıfırlar, denetimde ikisi de görünür.',
     ekran: 'Faturalar > fatura detayı > İptal et', faz: 1, durum: 'cekirdekte', anahtarKelimeler: ['iptal', 'sil', 'düzelt', 'hata'],
   },
   {
@@ -268,13 +268,13 @@ export const HIZMETLER: readonly Hizmet[] = [
 
   // ───────────── Raporlar ve Vergi ─────────────
   {
-    kod: 'rapor.mali-tablolar', ad: 'Mizan, gelir tablosu, bilanço', alan: 'Raporlar', tur: 'temel',
+    kod: 'rapor.mali-tablolar', ad: 'Hesap bakiyeleri, gelir tablosu, bilanço', alan: 'Raporlar', tur: 'temel',
     amac: 'İşletmenin mali durumunu resmî tablolar halinde göstermek.',
-    kimKullanir: [M, S], neIcinKullanilir: ['Ay sonunda mizan almak', 'Yıl sonu bilanço ve gelir tablosu', 'Bankaya mali tablo vermek'],
-    otomasyon: ['Defterden anında hesaplar', 'Mizanın dengede olup olmadığını kontrol eder'],
+    kimKullanir: [M, S], neIcinKullanilir: ['Ay sonunda hesap bakiyelerini almak', 'Yıl sonu bilanço ve gelir tablosu', 'Bankaya mali tablo vermek'],
+    otomasyon: ['Defterden anında hesaplar', 'Hesap bakiyelerinin dengede olup olmadığını kontrol eder'],
     kurallar: ['Ters kayıtlar dahil tüm fişler toplanır'],
     mevzuat: ['THP', 'VUK-177'], strateji: 'Raporlar ayrı veri tutmaz, her zaman defterden üretilir.',
-    ekran: 'Raporlar > Muhasebe', faz: 1, durum: 'cekirdekte', anahtarKelimeler: ['mizan', 'bilanço', 'gelir tablosu', 'kâr', 'zarar'],
+    ekran: 'Raporlar > Muhasebe', faz: 1, durum: 'cekirdekte', anahtarKelimeler: ['hesap bakiyeleri', 'bakiye', 'bilanço', 'gelir tablosu', 'kâr', 'zarar'],
   },
   {
     kod: 'rapor.ozet', ad: 'Gelir-gider ve nakit akış', alan: 'Raporlar', tur: 'temel',
