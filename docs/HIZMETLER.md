@@ -506,7 +506,7 @@ Toplam 62 hizmet: 39 temel muhasebe işlevi, 23 Denk farkı.
 - **Amaç:** Yasal defterleri GİB'e uygun biçimde oluşturmak ve süresinde beratlamak.
 - **Kim kullanır:** mali müşavir
 - **Ne için:** Aylık e-Defter berat yüklemesi; İşletme defteri tutanlarda DBS kaydı
-- **Otomasyon:** Berat takvimini izler ve uyarır; Berat sonrası dönemi kilitlemeyi önerir; DBS'ye işletme, çiftçi işletme, serbest meslek, amortisman, envanter ve damga vergisi defter kayıtlarını matrah, KDV, stopaj ve tevkifat satırlarıyla gönderir; onaysız gönderim yok; Fatura, perakende satış fişi, Z raporu ve günlük hasılatı DBS'ye toplu aktarır; DBS alt kullanıcılarını ve mükellef bazlı yetkileri izler
+- **Otomasyon:** Yevmiye ve büyük defteri mali mühürle (XAdES) imzalar, imza değerini berata yazar, beratı imzalar ve GİB kurallarına göre denetler; GİB'in onay mührüyle dönen beratın bizim imzamızı taşıdığını kontrol eder; Berat takvimini izler ve uyarır; Berat sonrası dönemi kilitlemeyi önerir; DBS'ye işletme, çiftçi işletme, serbest meslek, amortisman, envanter ve damga vergisi defter kayıtlarını matrah, KDV, stopaj ve tevkifat satırlarıyla gönderir; onaysız gönderim yok; Fatura, perakende satış fişi, Z raporu ve günlük hasılatı DBS'ye toplu aktarır; DBS alt kullanıcılarını ve mükellef bazlı yetkileri izler
 - **Kurallar:** Berat yükleme süreleri ve uzatmalar; Defter türü (işletme / bilanço) sınırlara göre
 - **Mevzuat:** e-Defter GT, DBS, VUK GT 532, VUK 177, VUK sirküler
 - **Nasıl çalışır:** Doğrudan veya mali müşavirin programı üzerinden; çift yükleme engellenir.
@@ -858,7 +858,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 23. Binek otomobil amortismanında kıst amortisman ve sınırın ÖTV-KDV dahil/haric seçimi; finansman gider kısıtlaması oranı (%10) güncelliği (açık)
 24. Asgari kurumlar vergisi (KVK 32/C): matraha eklenecek ve düşülebilecek kalemler, istisnalar. 2026-12-09: GİB Yurt İçi Asgari KV Rehberi (Nisan 2026) ile kodlandı; SMMM son incelemesinde (kapandi)
 25. Nakit yemek bedeli istisnasının SGK tarafı, bordroda SGK teşvikleri (5510 dışı) ve eksik gün kodları (açık)
-26. e-Defter berat süreleri: kurumlar için geçici vergi dönemli yükleme seçeneği ve Aralık beratı istisnası; e-Defter paket şeması (XBRL GL) doğrulayıcısı. 2026-12-09: berat süreleri Tebliğ 5 kuralıyla kodlandı; şema doğrulayıcısı açık (devam)
+26. e-Defter berat süreleri: kurumlar için geçici vergi dönemli yükleme seçeneği ve Aralık beratı istisnası; e-Defter paket şeması (XBRL GL) doğrulayıcısı. 2026-12-09: berat süreleri Tebliğ 5 kuralıyla kodlandı; berat yapısı ve imza GİB paketine göre kodlandı (YB/KB/EB, vergi detayı, XAdES); GİB Uyumluluk Test Aracı ile tam şema denetimi açık (devam)
 27. Enflasyon düzeltmesinde 7571 ertelemesinin geçici vergi dönemlerini de kapsadığı ve uzatma yetkisi; düzeltmeye tabi kalem listesi (VUK GT 555) (açık)
 28. Stokta irsaliyeli satışta stok çıkışının irsaliye tarihinde mi fatura tarihinde mi yapılacağı (envanter ve maliyet etkisi). 2026-12-09: iki yöntem de kodda, varsayılan fatura günü; karar SMMM son incelemesinde (devam)
 29. e-Defter hazırlayan yazılımlar için GİB uyumluluk/onay şartı var mı; varsa başvuru ve test adımları (e-Defter Uygulama Kılavuzu). 2026-12-09: EVET, zorunlu (edefter.gov.tr Yazılım Uyumluluk Başvurusu sayfası); başvuru kullanıcı sorularında (kapandi)
