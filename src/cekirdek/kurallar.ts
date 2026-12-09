@@ -130,6 +130,19 @@ export const STOPAJ_ORANLARI = new KuralTablosu<ReadonlyMap<string, number>>('St
     kaynak: 'GVK 94 ve 2009/14592 sayılı BKK (güncel hali doğrulanacak)', mevzuat: 'GVK-94', dogrulandi: false },
 ]);
 
+/**
+ * Müstahsil (çiftçi) alımlarında gelir vergisi kesintisi, yüzde (GVK 94/11, 2009/14592 sayılı BKK 1/11).
+ * Ürün türüne ve malın ticaret borsasında tescil edilip edilmediğine göre değişir.
+ * Kaynak: GİB Zirai Kazançlar Rehberi 2026 (alomaliye.com kopyası, okundu 2026-12-09).
+ */
+export type MustahsilKalemTuru = 'hayvansal' | 'bitkisel' | 'orman-hizmeti' | 'zirai-hizmet';
+export const MUSTAHSIL_STOPAJ = new KuralTablosu<ReadonlyMap<MustahsilKalemTuru, { normal: number; borsa: number | null }>>('Müstahsil stopaj oranları', [
+  { baslangic: Y2025, deger: new Map<MustahsilKalemTuru, { normal: number; borsa: number | null }>([
+    ['hayvansal', { normal: 2, borsa: 1 }], ['bitkisel', { normal: 4, borsa: 2 }],
+    ['orman-hizmeti', { normal: 2, borsa: null }], ['zirai-hizmet', { normal: 4, borsa: null }],
+  ]), kaynak: 'GVK 94/11, 2009/14592 sayılı BKK; GİB Zirai Kazançlar Rehberi 2026', mevzuat: 'GVK-94', dogrulandi: false },
+]);
+
 /** Gelir vergisi tarifesi (GVK 103). Dilim sınırı kuruş, son dilimde null. Ücret gelirlerinde 3. dilim farklıdır. */
 export interface TarifeDilimi { sinir: bigint | null; oran: number }
 export const GELIR_VERGISI_TARIFESI = new KuralTablosu<{ ucretDisi: readonly TarifeDilimi[]; ucret: readonly TarifeDilimi[] }>('Gelir vergisi tarifesi', [
@@ -250,7 +263,7 @@ export const NACE_KDV_KONTROLU = new KuralTablosu<{ yururlukte: boolean; eslesme
 
 export const KURAL_TABLOLARI = {
   KDV_INDIRIM_SURESI, KDV_ORANLARI, VUK_TUTARLARI, FATURA_SURESI, BILANCO_SINIRLARI, SAKLAMA_SURELERI, EBELGE_ESIKLERI, TEVKIFAT_ORANLARI, CEZALAR,
-  STOPAJ_ORANLARI, GELIR_VERGISI_TARIFESI, KURUMLAR_VERGISI_ORANI, BINEK_OTO, BA_BS_SINIRI, VERGI_TAKVIMI_KURALLARI, AMORTISMAN, GECIKME_ZAMMI, BORDRO, ENFLASYON_UYGULAMASI,
+  STOPAJ_ORANLARI, MUSTAHSIL_STOPAJ, GELIR_VERGISI_TARIFESI, KURUMLAR_VERGISI_ORANI, BINEK_OTO, BA_BS_SINIRI, VERGI_TAKVIMI_KURALLARI, AMORTISMAN, GECIKME_ZAMMI, BORDRO, ENFLASYON_UYGULAMASI,
   ASGARI_KURUMLAR_VERGISI, GECICI_VERGI, NACE_KDV_KONTROLU,
 } as const;
 export type KuralTablosuAdi = keyof typeof KURAL_TABLOLARI;

@@ -1,4 +1,5 @@
 import type { Entegrator, EBelgeDurumu, GelenBelge } from './entegrator.ts';
+import type { EkBelgeEntegratoru, EkBelgeTuru, EkGonderimSonucu } from './ekbelge.ts';
 import { ublCoz } from './ubl.ts';
 import { RestIstemci, xmlEkle, type RestAyarlari } from './rest.ts';
 
@@ -51,7 +52,22 @@ export function nilveraEArsivDurumu(d: EArsivDurumu): EBelgeDurumu {
   return 'gonderildi';
 }
 
-export class NilveraEntegratoru implements Entegrator {
+/** Nilvera giden e-İrsaliye durumu (GET /edespatch/Sale/{UUID}/Status): DespatchStatus.Code ve alıcı yanıtı. */
+export function nilveraIrsaliyeDurumu(d: { DespatchStatus?: { Code?: string }; Answer?: { AnswerCode?: string } }): EBelgeDurumu {
+  const kod = d.DespatchStatus?.Code, cevap = d.Answer?.AnswerCode;
+  if (kod === 'error') return 'hata';
+  if (cevap && !['unknown', 'waiting', 'none'].includes(cevap.toLowerCase())) return 'kabul';
+  if (kod === 'succeed') return 'teslim';
+  return 'gonderildi';
+}
+
+const NILVERA_EK: Record<EkBelgeTuru, { gonder: string; durum: (u: string) => string }> = {
+  'e-irsaliye': { gonder: '/edespatch/Send/Xml', durum: u => `/edespatch/Sale/${u}/Status` },
+  'e-smm': { gonder: '/evoucher/Send/Xml', durum: u => `/evoucher/Vouchers/${u}/Status` },
+  'e-mm': { gonder: '/eproducer/Send/Xml', durum: u => `/eproducer/Producers/${u}/Status` },
+};
+
+export class NilveraEntegratoru implements Entegrator, EkBelgeEntegratoru {
   readonly ad: string;
   private readonly http: RestIstemci;
   private readonly geriGun: number;
@@ -121,5 +137,37 @@ export class NilveraEntegratoru implements Entegrator {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ UUID: ettn, AnswerCode: kabul ? 'approved' : 'rejected', RejectNote: kabul ? null : (gerekce ?? null) }),
     });
+  }
+
+  // --- e-İrsaliye, e-SMM, e-MM (ekbelge.ts). Kaynak: developer.nilvera.com E-İRSALİYE, E-SMM, E-MM API (okundu 2026-12-09).
+  // Mükellef sorgusu globalUserType=DespatchAdvice; gönderim POST .../Send/Xml (multipart `file`, irsaliyede ?Alias=);
+  // durum GET .../Status (StatusCode unknown|waiting|succeed|error, CancelStatus). Test hesabıyla henüz denenmedi.
+
+  async irsaliyeKayitli(vkn: string) {
+    const liste = (await this.http.jsonYoksaBos<Mukellef[]>(`/general/GlobalCompany/Check/TaxNumber/${encodeURIComponent(vkn)}?globalUserType=DespatchAdvice`, 'e-İrsaliye mükellef sorgusu')) ?? [];
+    const etiketli = liste.filter(m => m.Name);
+    if (!liste.length) return { kayitli: false };
+    const sec = etiketli.find(m => /defaultpk/i.test(m.Name!)) ?? etiketli.find(m => (m.Type ?? '').toUpperCase() === 'PK') ?? etiketli[0];
+    return sec?.Name ? { kayitli: true, etiket: sec.Name } : { kayitli: true };
+  }
+
+  async ekBelgeGonder(tur: EkBelgeTuru, xml: string, ettn: string, aliciEtiketi?: string): Promise<EkGonderimSonucu> {
+    let yol = NILVERA_EK[tur].gonder;
+    if (tur === 'e-irsaliye' && aliciEtiketi) yol += `?Alias=${encodeURIComponent(aliciEtiketi)}`;
+    const form = new FormData();
+    xmlEkle(form, 'file', xml, ettn);
+    const r = await this.http.istek(yol, { method: 'POST', body: form });
+    const j = r.ok ? await r.clone().json().catch(() => ({})) as { UUID?: string; DespatchNumber?: string; VoucherNumber?: string; ProducerNumber?: string } : {};
+    return this.http.gonderimSonucu(r, ettn, j.UUID, j.DespatchNumber ?? j.VoucherNumber ?? j.ProducerNumber);
+  }
+
+  async ekBelgeDurumu(tur: EkBelgeTuru, ettn: string): Promise<EBelgeDurumu | undefined> {
+    const yol = NILVERA_EK[tur].durum(encodeURIComponent(ettn));
+    if (tur === 'e-irsaliye') {
+      const d = await this.http.jsonYoksaBos<{ DespatchStatus?: { Code?: string }; Answer?: { AnswerCode?: string } }>(yol, 'e-İrsaliye durum sorgusu');
+      return d ? nilveraIrsaliyeDurumu(d) : undefined;
+    }
+    const d = await this.http.jsonYoksaBos<EArsivDurumu>(yol, `${tur} durum sorgusu`);
+    return d ? nilveraEArsivDurumu(d) : undefined;
   }
 }

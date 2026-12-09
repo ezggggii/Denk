@@ -76,6 +76,20 @@ export class TestEntegratoru implements Entegrator {
   async durum(ettn: string) { return this.giden.get(ettn)?.durum; }
   async gelenler(sonra?: string) { return this.gelen.filter(g => !sonra || g.geldi > sonra); }
   async yanit() {}
+  // e-İrsaliye, e-SMM, e-MM (ekbelge.ts)
+  readonly irsaliyeKullanicilari = new Set<string>();
+  readonly ekGiden = new Map<string, { tur: string; xml: string; etiket?: string | undefined; durum: EBelgeDurumu }>();
+  async irsaliyeKayitli(vkn: string) { return this.irsaliyeKullanicilari.has(vkn) ? { kayitli: true, etiket: `urn:mail:irsaliyepk@${vkn}` } : { kayitli: false }; }
+  async ekBelgeGonder(tur: string, xml: string, ettn: string, etiket?: string) {
+    this.gonderimSayisi++;
+    if (this.ariza === 'kopuk') throw new Error('Bağlantı kurulamadı');
+    if (this.ariza === 'mesgul') return { basarili: false, gecici: true, mesaj: 'Entegratör meşgul' };
+    if (this.ekGiden.has(ettn)) return { basarili: false, mukerrer: true, mesaj: 'ETTN zaten gönderildi' };
+    this.ekGiden.set(ettn, { tur, xml, etiket, durum: tur === 'e-irsaliye' ? 'teslim' : 'gonderildi' });
+    if (this.ariza === 'cevapsiz') throw new Error('Zaman aşımı');
+    return { basarili: true };
+  }
+  async ekBelgeDurumu(_tur: string, ettn: string) { return this.ekGiden.get(ettn)?.durum; }
 }
 
 const KART = 'ebelge', GELEN = 'ebelge-gelen';

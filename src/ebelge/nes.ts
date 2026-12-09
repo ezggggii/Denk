@@ -1,4 +1,5 @@
 import type { Entegrator, EBelgeDurumu, GelenBelge } from './entegrator.ts';
+import type { EkBelgeEntegratoru, EkBelgeTuru, EkGonderimSonucu } from './ekbelge.ts';
 import { ublCoz } from './ubl.ts';
 import { URUN } from '../urun.ts';
 import { RestIstemci, xmlEkle, etiketSec, type RestAyarlari, type EtiketAdayi } from './rest.ts';
@@ -68,12 +69,24 @@ async function nesKayitVar(r: Response): Promise<string | undefined> {
   return e ? (e.detail ?? 'RECORD_EXISTS') : undefined;
 }
 
-export class NesEntegratoru implements Entegrator {
+/** NES giden e-İrsaliye durumu: zarf durumu e-Fatura ile aynı; alıcı yanıtı (ReceiptAdvice) verdiyse kabul sayılır. */
+export function nesIrsaliyeDurumu(d: { outgoingStatus?: string; despatchAnswer?: string }): EBelgeDurumu {
+  if (d.outgoingStatus && NES_HATA.has(d.outgoingStatus)) return 'hata';
+  if (d.despatchAnswer === 'Answered') return 'kabul';
+  if (d.outgoingStatus === 'EnvelopeHasBeenTransferredToReceiverSuccessfully') return 'teslim';
+  return 'gonderildi';
+}
+
+const NES_EK_KOK: Record<EkBelgeTuru, string> = { 'e-irsaliye': 'edespatch', 'e-smm': 'esmm', 'e-mm': 'emm' };
+
+export class NesEntegratoru implements Entegrator, EkBelgeEntegratoru {
   readonly ad: string;
   private readonly http: RestIstemci;
   private readonly geriGun: number;
   private readonly kaynak: string;
   private gonderici: string | undefined;
+  private irsaliyeGonderici: string | undefined;
+  private readonly irsaliyeEtiketleri = new Map<string, string>();
   private readonly etiketler = new Map<string, string>();
   private readonly secici: NesAyarlari['etiketSec'];
 
@@ -163,5 +176,65 @@ export class NesEntegratoru implements Entegrator {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ incomingInvoiceAnswerParameter: kabul ? 'KABUL' : 'RED', answerNote: gerekce ?? '' }),
     });
+  }
+
+  // --- e-İrsaliye, e-SMM, e-MM (ekbelge.ts). Uçlar NES OpenAPI tanımlarından (edespatch, esmm, emm v1; okundu 2026-12-09).
+
+  /** GET /edespatch/v1/users/{vkn}/Pk: 404 = e-İrsaliye kayıtlı değil */
+  async irsaliyeKayitli(vkn: string) {
+    const k = await this.http.jsonYoksaBos<KullaniciBilgisi>(`/edespatch/v1/users/${encodeURIComponent(vkn)}/Pk`, 'e-İrsaliye mükellef sorgusu');
+    const adaylar: EtiketAdayi[] = (k?.aliases ?? []).filter(a => a.alias).map(a => (a.creationTime ? { etiket: a.alias, olusturma: a.creationTime } : { etiket: a.alias }));
+    if (!k || !adaylar.length) return { kayitli: false };
+    const etiket = this.secici?.(vkn, adaylar) ?? etiketSec(adaylar)!;
+    this.irsaliyeEtiketleri.set(vkn, etiket);
+    return { kayitli: true, etiket };
+  }
+
+  private async irsaliyeGondericiEtiketi(): Promise<string> {
+    if (this.irsaliyeGonderici) return this.irsaliyeGonderici;
+    const liste = (await this.http.json<HesapEtiketi[]>('/general/v1/edespatch/aliases/Gb', 'e-İrsaliye hesap etiketleri')) ?? [];
+    const sec = liste.find(a => a.isDefault) ?? liste[0];
+    if (!sec) throw new Error('NES hesabında e-İrsaliye gönderici etiketi (GB) yok; firma e-İrsaliye başvurusu tamamlanmamış olabilir');
+    return (this.irsaliyeGonderici = sec.alias);
+  }
+
+  /** POST /{edespatch|esmm|emm}/v1/uploads/document (multipart). Mükerrer: 422 + 422-15 RECORD_EXISTS. */
+  async ekBelgeGonder(tur: EkBelgeTuru, xml: string, ettn: string, aliciEtiketi?: string): Promise<EkGonderimSonucu> {
+    const form = new FormData();
+    xmlEkle(form, 'File', xml, ettn);
+    form.append('IsDirectSend', 'true');
+    form.append('PreviewType', 'None');
+    form.append('SourceApp', this.kaynak);
+    form.append('AutoSaveCompany', 'false');
+    if (tur === 'e-irsaliye') {
+      form.append('SenderAlias', await this.irsaliyeGondericiEtiketi());
+      if (aliciEtiketi) form.append('ReceiverAlias', aliciEtiketi);
+    }
+    const r = await this.http.istek(`/${NES_EK_KOK[tur]}/v1/uploads/document`, { method: 'POST', body: form });
+    if (r.status === 422) {
+      const kayitVar = await nesKayitVar(r.clone());
+      if (kayitVar) {
+        if (kayitVar.toLowerCase().includes(ettn.toLowerCase())) return { basarili: false, mukerrer: true, mesaj: `NES bu belgeyi zaten almış (${kayitVar})` };
+        return { basarili: false, mesaj: `Bu belge numarası NES'te başka bir belgede kullanılmış (${kayitVar}); numara serisi kontrol edilmeli` };
+      }
+    }
+    const j = r.ok ? await r.clone().json().catch(() => ({})) as { uuid?: string; documentNumber?: string } : {};
+    return this.http.gonderimSonucu(r, ettn, j.uuid, j.documentNumber);
+  }
+
+  /** e-İrsaliye: GET /edespatch/v1/outgoing/despatches/{uuid}; e-MM: GET /emm/v1/vouchers/{uuid}; e-SMM: GET /esmm/v1/vouchers?uuid= */
+  async ekBelgeDurumu(tur: EkBelgeTuru, ettn: string): Promise<EBelgeDurumu | undefined> {
+    const u = encodeURIComponent(ettn);
+    if (tur === 'e-irsaliye') {
+      const d = await this.http.jsonYoksaBos<{ outgoingStatus?: string; despatchAnswer?: string }>(`/edespatch/v1/outgoing/despatches/${u}`, 'e-İrsaliye durum sorgusu');
+      return d ? nesIrsaliyeDurumu(d) : undefined;
+    }
+    if (tur === 'e-mm') {
+      const d = await this.http.jsonYoksaBos<ArsivDetay>(`/emm/v1/vouchers/${u}`, 'e-MM durum sorgusu');
+      return d ? nesEArsivDurumu(d) : undefined;
+    }
+    const s = await this.http.jsonYoksaBos<Sayfa<ArsivDetay>>(`/esmm/v1/vouchers?uuid=${u}&page=1&pageSize=1`, 'e-SMM durum sorgusu');
+    const d = s?.data?.[0];
+    return d ? nesEArsivDurumu(d) : undefined;
   }
 }

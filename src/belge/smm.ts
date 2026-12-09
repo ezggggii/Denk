@@ -14,7 +14,7 @@ import { PESIN_KESINTI } from '../vergi/beyanname.ts';
  * - Alıcı vergi kesintisi yapmakla yükümlüyse (şirket, bilanço esası tacir, kamu) brüt ücret üzerinden %20 stopaj
  *   kesilir; kesilen vergi 193.02 (Peşin Ödenen Vergiler, kesinti yoluyla) hesabına alınır ve yıllık beyanda mahsup edilir.
  * - KDV brüt ücret üzerinden hesaplanır; stopaj KDV'den kesilmez.
- * - Numara GİB biçimindedir (NZS2026000000001); seri yıl içinde atlamaz.
+ * - Numara GİB biçimindedir (SMM2026000000001); seri yıl içinde atlamaz.
  */
 export interface SmmGirdisi {
   cariKodu: string;
@@ -33,6 +33,8 @@ export interface SmmGirdisi {
 export interface Smm {
   no: string; cariKodu: string; cariUnvan: string; tarih: string; aciklama: string;
   brut: Kurus; stopaj: Kurus; kdv: Kurus; netTahsil: Kurus; yevmiyeNo: number; tahsilHesabi?: string;
+  /** KDV ve stopaj oranı (yüzde). e-SMM'de yazılır; eski kayıtlarda yoksa tutarlardan bulunur. */
+  kdvOrani?: bigint; stopajOrani?: number;
 }
 
 const KART = 'smm';
@@ -73,7 +75,7 @@ export function smmDuzenle(depo: TamDepo, defter: Defter, g: SmmGirdisi, kim: Ku
     if (!cari.alacakHesabi) throw new DefterHatasi('CARI_TUR', `${cari.kod} müşteri değil`);
     borcHesabi = cari.alacakHesabi;
   }
-  const seri = g.seri ?? 'NZS';
+  const seri = g.seri ?? 'SMM';
   const yil = g.tarih.slice(0, 4);
   return depo.islemde(() => {
     const no = `${seri}${yil}${String(depo.seriSonraki(`smm-${seri}-${yil}`)).padStart(9, '0')}`;
@@ -84,7 +86,7 @@ export function smmDuzenle(depo: TamDepo, defter: Defter, g: SmmGirdisi, kim: Ku
       ...(h.kdv ? [{ hesap: `391.${g.kdvOrani.toString().padStart(2, '0')}`, borc: 0n, alacak: h.kdv, aciklama: `%${g.kdvOrani} KDV`, kdvMatrahi: h.brut }] : []),
     ];
     const fis = defter.kaydet({ tarih: g.tarih, aciklama: `Serbest meslek makbuzu ${no} · ${cari.unvan}`, kaynakBelge: no, satirlar }, kim);
-    const smm: Smm = { no, cariKodu: cari.kod, cariUnvan: cari.unvan, tarih: g.tarih, aciklama: g.aciklama, brut: h.brut, stopaj: h.stopaj, kdv: h.kdv, netTahsil: h.netTahsil, yevmiyeNo: fis.yevmiyeNo, ...(g.tahsilHesabi ? { tahsilHesabi: g.tahsilHesabi } : {}) };
+    const smm: Smm = { no, cariKodu: cari.kod, cariUnvan: cari.unvan, tarih: g.tarih, aciklama: g.aciklama, brut: h.brut, stopaj: h.stopaj, kdv: h.kdv, netTahsil: h.netTahsil, kdvOrani: g.kdvOrani, stopajOrani: h.stopajOrani, yevmiyeNo: fis.yevmiyeNo, ...(g.tahsilHesabi ? { tahsilHesabi: g.tahsilHesabi } : {}) };
     depo.kartYaz(KART, no, smm);
     return { smm, fis };
   });

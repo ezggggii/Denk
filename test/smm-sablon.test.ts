@@ -20,7 +20,7 @@ test('SMM: %20 stopaj, KDV brütten, 193 peşin vergi, netten brüte', () => {
   const banka = nakitHesapAc(depo, { tur: 'banka', ad: 'Banka', iban: 'TR330006100519786457841326' }, mert, simdi);
   assert.deepEqual(smmHesapla(1_000_000n, 20n, true, '2026-05-01'), { brut: 1_000_000n, stopaj: 200_000n, kdv: 200_000n, netTahsil: 1_000_000n, stopajOrani: 20 });
   const r = smmDuzenle(depo, defter, { cariKodu: sirket.kod, tarih: '2026-05-01', aciklama: 'Danışmanlık', brut: 1_000_000n, kdvOrani: 20n, stopajVar: true, tahsilHesabi: banka.kod }, mert);
-  assert.equal(r.smm.no, 'NZS2026000000001');
+  assert.equal(r.smm.no, 'SMM2026000000001');
   assert.deepEqual(r.fis.satirlar.map(s => [s.hesap, s.borc, s.alacak]), [[banka.hesap, 1_000_000n, 0n], ['193.02', 200_000n, 0n], ['600', 0n, 1_000_000n], ['391.20', 0n, 200_000n]]);
   assert.throws(() => smmDuzenle(depo, defter, { cariKodu: kisi.kod, tarih: '2026-05-01', aciklama: 'x', brut: 100n, kdvOrani: 20n, stopajVar: true }, mert), hata('STOPAJ'));
   const brut = smmNettenBrut(1_234_567n, 20n, true, '2026-05-01');
