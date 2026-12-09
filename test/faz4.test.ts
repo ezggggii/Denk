@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ortam, mert, mm, simdi, hata } from './yardim/ortam.ts';
 import { cariAc } from '../src/kartlar/cari.ts';
 import { satisFaturasiKes, type FaturaKalemi } from '../src/belge/fatura.ts';
-import { xbrlGlUret, onKontrol, edefterGonder, edefterKaydi, beratSonGunu, edefterDizini, envanterDefteri, type MaliMuhur, type EDefterGonderici } from '../src/edefter/edefter.ts';
+import { xbrlGlUret, onKontrol, edefterGonder, edefterKaydi, beratSonGunu, edefterDizini, envanterDefteri, envanterXml, edefterDogrula, type YazilimKimligi, type MaliMuhur, type EDefterGonderici } from '../src/edefter/edefter.ts';
 import { geciciVergiTaslagi, geciciVergiKaydet, geciciVergiOdemesi, yillikBeyanTaslagi, aylikBeyanPaketi } from '../src/vergi/beyanname.ts';
 import { enflasyonDuzeltmesiHesapla, enflasyonDuzeltmesiKaydet, duzeltmeSarti } from '../src/defter/enflasyon.ts';
 import { aktarimHazirla, aktarildiIsaretle, aktarimGeriAl } from '../src/musavir/aktarim.ts';
@@ -20,21 +20,38 @@ function kur(firma = {}) {
   return { ...o, c };
 }
 
-test('e-Defter: kilitsiz dönem reddedilir, yevmiye ve kebir XBRL GL üretilir, mühür ve berat akışı', async () => {
-  const { depo, defter, c } = kur();
+test('e-Defter: kilitsiz dönem reddedilir, yevmiye ve kebir GİB kurallarına uygun üretilir, mühür ve berat akışı', async () => {
+  const { depo, defter, c } = kur({ binaNo: '1', postaKodu: '34710', telefon: '02160000000', eposta: 'info@lezzet.test', nace: '56.10.01', musavir: { ad: 'SMMM Deneme', sozlesme: 'SMMM sözleşmesi, 2026-01-01' } });
+  const yaz: YazilimKimligi = { ureticiNo: '11111111110', uretici: 'Deneme Üretici', uygulama: 'Denk', surum: '1.0' };
+  defter.kaydet({ tarih: '2026-09-01', aciklama: 'Eylül açılış', satirlar: [{ hesap: '102', borc: 500_000n, alacak: 0n }, { hesap: '500', borc: 0n, alacak: 500_000n }] }, mert);
   defter.kaydet({ tarih: '2026-10-01', aciklama: 'Sermaye', satirlar: [{ hesap: '102', borc: 1_000_000n, alacak: 0n }, { hesap: '500', borc: 0n, alacak: 1_000_000n }] }, mert);
   satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-10-05', kalemler: [kalem(100_000n)] }, mert, simdi);
   assert.equal(onKontrol(depo, '2026-10').gecti, false);
-  assert.throws(() => xbrlGlUret(depo, '2026-10', 'Y'), hata('EDEFTER'));
+  assert.throws(() => xbrlGlUret(depo, '2026-10', 'Y', simdi, yaz), hata('EDEFTER'));
+  defter.donemKilitle('2026-09', mm, 'Eylül kapandı');
   defter.donemKilitle('2026-10', mm, 'Ekim kapandı');
-  const y = xbrlGlUret(depo, '2026-10', 'Y', simdi);
+  assert.throws(() => xbrlGlUret(depo, '2026-10', 'Y', simdi), hata('EDEFTER'), 'yazılım kimliği olmadan üretilmez');
+  const y = xbrlGlUret(depo, '2026-10', 'Y', simdi, yaz);
   assert.equal(y.maddeSayisi, 2);
   assert.equal(y.gibOnayli, false);
+  assert.equal(y.dosyaAdi, '1234567890-202610-Y-000000.xml');
+  assert.deepEqual(edefterDogrula(y.xml, 'Y', y.dosyaAdi), []);
   const d = xmlOku(y.xml);
   assert.equal(hepsi(d, 'entryHeader').length, 2);
   assert.ok(hepsi(d, 'documentType').some(x => x.metin === 'invoice'));
-  const k = xbrlGlUret(depo, '2026-10', 'K', simdi);
+  // Madde numarası yıl boyunca müteselsil: Eylül'de 1 madde var, Ekim 2'den başlar
+  assert.deepEqual(hepsi(d, 'entryNumberCounter').map(x => x.metin), ['2', '3']);
+  assert.equal(hepsi(d, 'uniqueID')[0]!.metin, 'YEV202610000001');
+  assert.equal(hepsi(d, 'sourceApplication')[0]!.metin, '11111111110##Deneme Üretici##Denk##1.0');
+  assert.equal(hepsi(d, 'organizationDescription')[0]!.metin, 'Kurum Unvanı');
+  const k = xbrlGlUret(depo, '2026-10', 'K', simdi, yaz);
+  assert.deepEqual(edefterDogrula(k.xml, 'K', k.dosyaAdi), []);
   assert.ok(hepsi(xmlOku(k.xml), 'entryHeader').length >= 4);
+  // Bozuk belge yakalanır
+  assert.ok(edefterDogrula(y.xml.replace('YEV202610000001', 'YEV20261000001'), 'Y').some(x => x.includes('uniqueID')));
+  assert.ok(edefterDogrula(y.xml, 'Y', '9999999999-202610-Y-000000.xml').some(x => x.includes('Dosya adındaki')));
+  const envX = envanterXml(depo, '2026-12-31', simdi, yaz);
+  assert.deepEqual(edefterDogrula(envX.xml, 'E', envX.dosyaAdi), []);
   // Aylık: dördüncü ayın 14'ü (kurum); 14 Şubat 2027 pazar → 15 Şubat
   assert.equal(beratSonGunu({ hukukiYapi: 'limited' }, '2026-10'), '2027-02-15');
   assert.equal(beratSonGunu({ hukukiYapi: 'sahis' }, '2026-01'), '2026-05-11'); // 10 Mayıs 2026 pazar
@@ -53,7 +70,7 @@ test('e-Defter: kilitsiz dönem reddedilir, yevmiye ve kebir XBRL GL üretilir, 
   const gonderici: EDefterGonderici = { async yukle() { return { beratYevmiye: 'BY', beratKebir: 'BK', zaman: '2026-11-15T10:00:00Z' }; } };
   // GİB yazılım uyumluluk onayı yokken gönderim reddedilir
   await assert.rejects(edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi), hata('UYUMLULUK'));
-  const onay = { onayli: true };
+  const onay = { onayli: true, yazilim: yaz };
   const r = await edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi, onay);
   assert.equal(r.durum, 'berat-alindi');
   assert.equal(edefterKaydi(depo, '2026-10')!.yevmiyeOzet, y.ozet);

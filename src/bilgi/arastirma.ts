@@ -20,7 +20,7 @@ export const ARASTIRMA_KUYRUGU: readonly ArastirmaMaddesi[] = [
   { no: 6, konu: 'Tekdüzen Hesap Planı ve MSUGT tam metni; enflasyon düzeltmesi (VUK mük. 298) 2026 uygulaması', durum: 'acik', hizmetler: ['defter.hesap-plani', 'defter.enflasyon'] },
   { no: 7, konu: 'Özel entegratör seçimi: API\'si açık, yazılım firması işbirliği yapan 3 entegratörün fiyat ve teknik kılavuzu. 2026-12-06: 7 entegratör karşılaştırıldı, Nilvera + NES seçildi ve bağlayıcıları yazıldı; ortaklık fiyatı ve SLA teklif bekliyor', durum: 'devam', hizmetler: ['ebelge.gonder-al'] },
   { no: 8, konu: 'Stopaj oranları ve muhtasar ve prim hizmet beyannamesine aktarılacak alanlar', durum: 'acik', hizmetler: ['vergi.muhtasar'] },
-  { no: 9, konu: 'e-Defter XBRL GL teknik kılavuzu ve berat akışı', durum: 'acik', hizmetler: ['vergi.edefter'] },
+  { no: 9, konu: 'e-Defter XBRL GL teknik kılavuzu ve berat akışı. 2026-12-09: GİB e-Defter Paketi okundu; yevmiye, kebir, envanter belgeleri resmî örnek ve schematron kurallarına göre üretiliyor; berat dosyaları açık', durum: 'devam', hizmetler: ['vergi.edefter'] },
   { no: 10, konu: 'KVKK: muhasebe verisinin yurt dışı yapay zekâ servisine gönderilmesi şartları (açık rıza, maskeleme, yurt dışı aktarım)', durum: 'acik', hizmetler: ['asistan.sohbet', 'belge.yukle', 'ayar.guvenlik'] },
   { no: 11, konu: 'Zirve, Mikro ve ETA\'nın demo sürümlerini açıp menü ağacını çıkarmak', durum: 'acik', hizmetler: ['genel.kisayol'] },
   { no: 12, konu: 'Mali müşavir programlarının (Luca, Zirve, Logo) içe aktarma formatları', durum: 'acik', hizmetler: ['musavir.aktarim'] },
