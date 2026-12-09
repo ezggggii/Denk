@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 62 hizmet: 39 temel muhasebe işlevi, 23 Denk farkı.
+Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 
 ### Defter
 
@@ -218,8 +218,19 @@ Toplam 62 hizmet: 39 temel muhasebe işlevi, 23 Denk farkı.
 - **Otomasyon:** Stopajı ve KDV'yi hesaplar; Kesilen stopajı 193 peşin ödenen vergilere yazar; Netten brüte çevirir; Muhtasar için stopaj kaydı tutar
 - **Kurallar:** Stopajı yalnız vergi kesintisi yapmakla yükümlü alıcı keser; şahsa kesilen makbuzda stopaj yok; Serbest meslek kazancı tahsil esasına göre
 - **Mevzuat:** GVK 94, e-SMM, GVK 67-68
-- **Nasıl çalışır:** Makbuz NZS serisiyle numaralanır; stopaj oranı kural tablosundan.
+- **Nasıl çalışır:** Makbuz SMM serisiyle numaralanır; stopaj oranı kural tablosundan.
 - **Yeri:** Faturalar > Serbest meslek makbuzu · Faz 2 · çalışıyor
+
+#### Müstahsil makbuzu ve e-Müstahsil
+
+- **Amaç:** Çiftçiden ürün ya da zirai hizmet alan işletmenin müstahsil makbuzunu kesinti oranlarıyla doğru düzenlemek ve e-Müstahsil olarak raporlamak.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Çiftçiden hayvan, süt, sebze, tahıl alımı; Borsada tescilli ürün alımı; Zirai hizmet alımı
+- **Otomasyon:** Kesinti oranını ürün türü ve borsa tesciline göre bulur; Mera fonu, borsa tescil ücreti ve SGK prim kesintisini ayrı hesaplara yazar; Kesintiyi muhtasar listesine ekler; e-Müstahsil belgesini GİB kılavuzuna göre üretir, SMS doğrulamasını yazar
+- **Kurallar:** Müstahsil makbuzu gerçek usulde vergilendirilmeyen çiftçiye, T.C. kimlik numarasıyla düzenlenir; KDV yoktur; 05.11.2026'dan itibaren e-Müstahsilde ıslak imza yerine çiftçinin telefonuna giden SMS kodu zorunlu
+- **Mevzuat:** GVK 94, VUK GT 509
+- **Nasıl çalışır:** Makbuz MMK serisiyle numaralanır; oranlar kural tablosundan (MUSTAHSIL_STOPAJ); belge entegratör üzerinden gönderilir.
+- **Yeri:** Faturalar > Müstahsil makbuzu · Faz 2 · çalışıyor
 
 #### Teklif, sipariş ve irsaliye
 
@@ -552,7 +563,7 @@ Toplam 62 hizmet: 39 temel muhasebe işlevi, 23 Denk farkı.
 - **Amaç:** Elektronik belgeleri entegratör üzerinden göndermek ve almak.
 - **Kim kullanır:** işletme sahibi, çalışan, mali müşavir
 - **Ne için:** e-Fatura göndermek; Gelen faturaları toplu kabul etmek; Kontör takibi
-- **Otomasyon:** Her gece son 10 günün faturalarını çeker (GİB portalı e-Arşiv dahil); Gönderimi tekrar dener, çift göndermez
+- **Otomasyon:** Her gece son 10 günün faturalarını çeker (GİB portalı e-Arşiv dahil); Gönderimi tekrar dener, çift göndermez; e-İrsaliye, e-SMM ve e-Müstahsil belgelerini üretir ve GİB kurallarıyla göndermeden önce denetler; Alıcı e-İrsaliye kayıtlı değilse kâğıt irsaliye gerektiğini söyler
 - **Kurallar:** UBL-TR formatı ve GİB doğrulama kuralları; e-Belge zorunluluk kapsamı; Kâğıt fatura modülü yok; her fatura e-Fatura veya e-Arşiv; UBL-TR şeması ve kod listeleri dışarıdan güncellenen tablo; Entegratör ISO 27001 ve TÜRKAK şartını taşımalı
 - **Mevzuat:** VUK GT 509, VUK mük. 242, UBL-TR, Özel entegratör
 - **Nasıl çalışır:** Entegratörden bağımsız tek arayüz; birincil Nilvera, yedek NES (müşterinin mevcut entegratörü de seçilebilir); birden fazla entegratörden çekim; her belge GİB şemasıyla doğrulanır.

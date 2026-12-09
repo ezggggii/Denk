@@ -1,4 +1,6 @@
 import { URUN } from '../urun.ts';
+import { smmOku } from '../belge/smm.ts';
+import { mustahsilOku } from '../belge/mustahsil.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { ayristir, elemanlar, hepsiAltta, ilk, imzaDogrula, metinOf, nitelik, turkiyeZamani, xadesImzala, yerelAd, type MaliMuhur } from './imza.ts';
 import { DefterHatasi, type Fis, type Kullanici } from '../cekirdek/defter.ts';
@@ -57,7 +59,8 @@ export function belgeTuru(depo: TamDepo, f: Fis): { tur: BelgeTuru; no: string; 
   if (kb && faturaOku(depo, kb)) return { tur: 'invoice', no: kb, tarih: faturaOku(depo, kb)!.tarih };
   if (/^alis:/.test(kb)) return { tur: 'invoice', no: kb.split(':').at(-1)!, tarih: f.tarih };
   if (/^(CEK|ÇEK)/i.test(kb)) return { tur: 'check', no: kb, tarih: f.tarih };
-  if (/^NZS/.test(kb)) return { tur: 'receipt', no: kb, tarih: f.tarih, aciklama: 'Serbest meslek makbuzu' };
+  if (kb && smmOku(depo, kb)) return { tur: 'receipt', no: kb, tarih: smmOku(depo, kb)!.tarih, aciklama: 'Serbest meslek makbuzu' };
+  if (kb && mustahsilOku(depo, kb)) return { tur: 'receipt', no: kb, tarih: mustahsilOku(depo, kb)!.tarih, aciklama: 'Müstahsil makbuzu' };
   return { tur: 'other', no: kb || `FIS-${f.yevmiyeNo}`, tarih: f.tarih, aciklama: kb ? 'Diğer belge' : 'Mahsup fişi' };
 }
 

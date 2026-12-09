@@ -41,7 +41,8 @@ const ON: Record<SatisBelgesiTuru, string> = { teklif: 'TKL', siparis: 'SIP', ir
 export const satisBelgesi = (depo: TamDepo, no: string) => depo.kart<SatisBelgesi>(KART, no);
 export const satisBelgeleri = (depo: TamDepo, tur?: SatisBelgesiTuru) => depo.kartlar<SatisBelgesi>(KART).filter(b => !tur || b.tur === tur);
 
-export function satisBelgesiOlustur(depo: TamDepo, g: { tur: SatisBelgesiTuru; cariKodu: string; tarih: string; kalemler: FaturaKalemi[]; gecerlilik?: string; sevkTarihi?: string; kaynak?: string; not?: string }, kim: Kullanici, defter?: Defter): SatisBelgesi {
+export function satisBelgesiOlustur(depo: TamDepo, g: { tur: SatisBelgesiTuru; cariKodu: string; tarih: string; kalemler: FaturaKalemi[]; gecerlilik?: string; sevkTarihi?: string; kaynak?: string; not?: string; /** 3 karakterlik seri (ör. entegratörde IRS otomatik numaralıysa başka seri) */ seri?: string }, kim: Kullanici, defter?: Defter): SatisBelgesi {
+  if (g.seri !== undefined && !/^[A-Z0-9]{3}$/.test(g.seri)) throw new DefterHatasi('SERI', 'Seri 3 büyük harf ya da rakam olmalı');
   if (kim.rol === 'asistan' || kim.rol === 'salt-okunur') throw new DefterHatasi('YETKI', `${kim.rol} belge oluşturamaz`);
   const c = cariOku(depo, g.cariKodu);
   if (!c?.alacakHesabi) throw new DefterHatasi('BULUNAMADI', 'Müşteri carisi yok');
@@ -52,7 +53,8 @@ export function satisBelgesiOlustur(depo: TamDepo, g: { tur: SatisBelgesiTuru; c
   if (plan.length && envanterYontemi(depo) === 'surekli' && !defter) throw new DefterHatasi('DEFTER', 'Sürekli envanterde sevk gününde maliyet fişi yazılır; irsaliye defterle kesilmeli');
   return depo.islemde(() => {
     const yil = g.tarih.slice(0, 4);
-    const no = `${ON[g.tur]}${yil}${String(depo.seriSonraki(`${g.tur}-${yil}`)).padStart(9, '0')}`;
+    const seri = g.seri ?? ON[g.tur];
+    const no = `${seri}${yil}${String(depo.seriSonraki(g.seri ? `${g.tur}-${seri}-${yil}` : `${g.tur}-${yil}`)).padStart(9, '0')}`;
     const sh = plan.map(p => stokHareketiYaz(depo, { stokKodu: p.stokKodu, tarih: g.sevkTarihi!, tur: 'cikis', miktar: p.miktar, belge: no, aciklama: `Sevk ${no}` }, kim, defter).hareket.no);
     const b: SatisBelgesi = { no, tur: g.tur, cariKodu: g.cariKodu, tarih: g.tarih, kalemler: g.kalemler, durum: 'acik', aktarilan: g.kalemler.map(() => 0n), faturalar: [],
       ...(g.gecerlilik ? { gecerlilik: g.gecerlilik } : {}), ...(g.sevkTarihi ? { sevkTarihi: g.sevkTarihi } : {}), ...(g.kaynak ? { kaynak: g.kaynak } : {}), ...(g.not ? { not: g.not } : {}), ...(stokDus ? { stokHareketleri: sh } : {}) };
