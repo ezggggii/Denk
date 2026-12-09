@@ -83,6 +83,11 @@ export const ebelgeOku = (depo: TamDepo, faturaNo: string) => depo.kart<EBelgeKa
 export const ebelgeler = (depo: TamDepo, durum?: EBelgeDurumu) => depo.kartlar<EBelgeKaydi>(KART).filter(b => !durum || b.durum === durum);
 
 /** Kesinleşmiş satış faturası için UBL üretir ve ETTN verir (bir kez). */
+/** Belge saati Türkiye saatiyle (UTC+3, yaz saati uygulaması yok); UTC yazılırsa faturada saat 3 saat geri görünür. */
+export function turkiyeSaati(an: Date): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(an);
+}
+
 export function ebelgeHazirla(depo: TamDepo, faturaNo: string, kim: Kullanici, zaman = new Date()): EBelgeKaydi {
   const var_ = ebelgeOku(depo, faturaNo);
   if (var_) return var_;
@@ -94,7 +99,7 @@ export function ebelgeHazirla(depo: TamDepo, faturaNo: string, kim: Kullanici, z
   if (f.belgeTuru === 'e-fatura' && !firma.eFatura) throw new DefterHatasi('FIRMA', 'Firma e-Fatura mükellefi olarak tanımlı değil');
   const alici = cariOku(depo, f.cariKodu)!;
   const ettn = randomUUID();
-  const kayit: EBelgeKaydi = { faturaNo, ettn, belgeTuru: f.belgeTuru, durum: 'hazir', xml: ublUret(f, firma, alici, { ettn, saat: zaman.toISOString().slice(11, 19) }), gecmis: [{ zaman: zaman.toISOString(), durum: 'hazir' }] };
+  const kayit: EBelgeKaydi = { faturaNo, ettn, belgeTuru: f.belgeTuru, durum: 'hazir', xml: ublUret(f, firma, alici, { ettn, saat: turkiyeSaati(zaman) }), gecmis: [{ zaman: zaman.toISOString(), durum: 'hazir' }] };
   depo.kartYaz(KART, faturaNo, kayit);
   depo.denetimEkle({ zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'e-belge hazırlandı', ayrinti: `${faturaNo} · ETTN ${ettn}` });
   return kayit;

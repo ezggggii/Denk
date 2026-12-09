@@ -43,7 +43,10 @@ export class RestIstemci {
     try {
       const j = JSON.parse(metin) as { Errors?: { Description?: string }[]; errors?: unknown; Message?: string; message?: string; title?: string; detail?: string };
       const liste = j.Errors?.map(e => e.Description).filter(Boolean).join('; ');
-      return liste || j.Message || j.message || j.detail || j.title || metin.slice(0, 300) || `HTTP ${r.status}`;
+      // NES: {"message":"HATALI ISTEK","errors":[{"code":"1150","description":"SCHEMATRON_…","detail":"GONDERIM TIPI GECERSIZ"}]}
+      const kucuk = Array.isArray(j.errors) ? (j.errors as { code?: string; description?: string; detail?: string }[])
+        .map(e => [e.description, e.detail].filter(Boolean).join(': ')).filter(Boolean).join('; ') : '';
+      return liste || kucuk || j.Message || j.message || j.detail || j.title || metin.slice(0, 300) || `HTTP ${r.status}`;
     } catch { return metin.slice(0, 300) || `HTTP ${r.status}`; }
   }
 
@@ -92,4 +95,19 @@ export class RestIstemci {
 /** UBL dosyasını multipart alanına koyar. */
 export function xmlEkle(form: FormData, alan: string, xml: string, ettn: string) {
   form.append(alan, new Blob([xml], { type: 'application/xml' }), `${ettn}.xml`);
+}
+
+/** Posta kutusu etiketi adayı (mükellef sorgusundan). */
+export interface EtiketAdayi { etiket: string; olusturma?: string }
+
+/**
+ * Bir VKN'nin birden çok alıcı posta kutusu (PK) etiketi olabilir (şube, entegratör değişikliği). Tek etiket varsa o;
+ * çoksa "defaultpk" olanlar arasından en yeni kaydedilen seçilir. Bu bir tahmindir: kesin seçim için kullanıcıya
+ * sorulmalı (bağlayıcıya `etiketSec` verilerek). NES test ortamında bir test VKN'sinde 279 etiket görüldü (2026-12-09).
+ */
+export function etiketSec(adaylar: EtiketAdayi[]): string | undefined {
+  if (adaylar.length <= 1) return adaylar[0]?.etiket;
+  const varsayilan = adaylar.filter(a => /defaultpk/i.test(a.etiket));
+  const havuz = varsayilan.length ? varsayilan : adaylar;
+  return [...havuz].sort((a, b) => (b.olusturma ?? '').localeCompare(a.olusturma ?? ''))[0]!.etiket;
 }

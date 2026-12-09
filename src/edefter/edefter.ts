@@ -5,10 +5,11 @@ import { mizanCikar } from '../cekirdek/mizan.ts';
 import { anaHesap } from '../cekirdek/hesapPlani.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { firmaOku, type Firma } from '../kartlar/firma.ts';
-import { e as eleman, t as metinEl } from '../ebelge/xml.ts';
+import { e as eleman, t as metinEl, xmlOku, type XmlDugum } from '../ebelge/xml.ts';
+import { cariler } from '../kartlar/cari.ts';
+import { nakitHesaplar } from '../kartlar/nakit.ts';
+import { stokDurumu, miktarYaz, type StokKarti } from '../stok/stok.ts';
 
-/** Kısa yazım: metin verilirse kaçışlı metin düğümü, dizi verilirse alt düğümler. */
-const e = (ad: string, icerik: string | string[], nitelik?: Record<string, string>) => typeof icerik === 'string' ? metinEl(ad, icerik, nitelik) : eleman(ad, nitelik ?? null, ...icerik);
 import { eDefterBeratSonGunu, type SureUzatma } from '../vergi/takvim.ts';
 import { bilanco } from '../rapor/maliTablolar.ts';
 import { faturaOku } from '../belge/fatura.ts';
@@ -32,9 +33,8 @@ import { faturaOku } from '../belge/fatura.ts';
  * Envanter defteri e-Defter olarak isteğe bağlıdır (duyurular 13.10.2025, 06.05.2026, 25.05.2026); başvuru e-Defter
  * uygulamasından yapılır ve yevmiye/kebirle aynı yazılım ve sürümle oluşturulmalıdır.
  *
- * XBRL GL şeması basitleştirilmiş biçimdedir: alan adları gl-cor/gl-bus taksonomisinden, paket yapısı ve zorunlu alanlar
- * GİB e-Defter Paket Kılavuzu ile karşılaştırılacak (araştırma 9). Bu yüzden "gibOnayli" false döner; gerçek yükleme öncesi
- * kılavuzdaki şema doğrulayıcısından geçmesi zorunludur.
+ * XBRL GL belgeleri GİB e-Defter Paketi'ne (06.05.2026; örnek Y, K, E dosyaları ve schematron kuralları) göre üretilir ve
+ * edefterDogrula ile yerelde denetlenir. GİB Uyumluluk Test Aracı'ndan geçene kadar "gibOnayli" false döner.
  *
  * Kurallar: yevmiye madde numaraları ardışık ve boşluksuz; her satırda belge türü, numarası ve tarihi (fatura, çek, makbuz,
  * diğer + açıklama); dönem mizanı dengede; dönem kilitli. Berat yükleme süresi vergi takviminden (e-Defter berat yükleme).
@@ -87,67 +87,303 @@ export function onKontrol(depo: TamDepo, donem: string): OnKontrol {
   return { gecti: hatalar.length === 0, hatalar, uyarilar: [...new Set(uyarilar)] };
 }
 
-const tutar = (k: bigint) => `${k / 100n}.${String(k % 100n).padStart(2, '0')}`;
+const tutar = (k: bigint) => { const m = k < 0n ? -k : k; return `${k < 0n ? '-' : ''}${m / 100n}.${String(m % 100n).padStart(2, '0')}`; };
+
+/** Yazılımın GİB'e bildirilen kimliği: gl-bus:sourceApplication = "VKN/TCKN##Üretici##Uygulama##Sürüm". */
+export interface YazilimKimligi { ureticiNo: string; uretici: string; uygulama: string; surum: string }
+
+/** e-Defter belgesinin GİB şemasının zorunlu tuttuğu firma bilgileri eksik mi? */
+export function firmaEksikleri(f: Firma): string[] {
+  const h: string[] = [];
+  if (!f.binaNo) h.push('Firma kartında bina numarası yok');
+  if (!f.adres) h.push('Firma kartında cadde/sokak adresi yok');
+  if (!f.il) h.push('Firma kartında il yok');
+  if (!f.postaKodu) h.push('Firma kartında posta kodu yok');
+  if (!f.telefon) h.push('Firma kartında telefon yok');
+  if (!f.eposta) h.push('Firma kartında e-posta yok');
+  if (!f.nace) h.push('Firma kartında NACE faaliyet kodu yok');
+  if (!f.musavir?.ad || !f.musavir.sozlesme) h.push('Firma kartında mali müşavir adı ve sözleşme bilgisi yok');
+  return h;
+}
+
+const GERCEK_KISI = ['sahis', 'serbest-meslek', 'adi-ortaklik'];
+const stoklarHepsi = (depo: TamDepo) => depo.kartlar<StokKarti>('stok');
+
+/** Alt hesap adı: cari unvanı, kasa/banka adı; bulunamazsa ana hesap adı ve kod. */
+function hesapAdlari(depo: TamDepo): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const c of cariler(depo, true)) { if (c.alacakHesabi) m.set(c.alacakHesabi, c.unvan); if (c.borcHesabi) m.set(c.borcHesabi, c.unvan); }
+  for (const n of nakitHesaplar(depo, true)) m.set(n.hesap, n.ad);
+  for (const k of stoklarHepsi(depo)) if (!m.has(k.stokHesabi)) m.set(k.stokHesabi, k.ad);
+  return m;
+}
 
 /**
- * Yevmiye (kebir: 'K') XBRL GL belgesi. e-Defter madde numaraları dönem içinde tarih sırasıyla yeniden verilir
- * (programın yevmiye numarası belge referansı olarak korunur).
+ * Yevmiye madde numaraları: hesap dönemi (takvim yılı) boyunca müteselsil, tarih sırasıyla (VUK 215, 219; e-Defter yevmiye
+ * şeması "entryNumberCounter müteselsil", "tarihe göre sıralı"). Programın fiş numarası gl-cor:entryNumber olarak korunur.
  */
-export function xbrlGlUret(depo: TamDepo, donem: string, tur: 'Y' | 'K', zaman = new Date()): { xml: string; ozet: string; maddeSayisi: number; gibOnayli: false } {
+export function maddeNumaralari(depo: TamDepo, yil: number): Map<number, number> {
+  const fisler = depo.fisler().filter(f => f.tarih.startsWith(`${yil}-`)).sort((a, b) => a.tarih.localeCompare(b.tarih) || a.yevmiyeNo - b.yevmiyeNo);
+  return new Map(fisler.map((f, i) => [f.yevmiyeNo, i + 1]));
+}
+
+const NS_EDEFTER = { 'xmlns:ds': 'http://www.w3.org/2000/09/xmldsig#', 'xmlns:xades': 'http://uri.etsi.org/01903/v1.3.2#', 'xmlns:xsi': 'http://www.w3.org/2001/XMLSchema-instance' };
+const NS_XBRL = {
+  'xmlns:gl-bus': 'http://www.xbrl.org/int/gl/bus/2006-10-25', 'xmlns:gl-cor': 'http://www.xbrl.org/int/gl/cor/2006-10-25',
+  'xmlns:gl-muc': 'http://www.xbrl.org/int/gl/muc/2006-10-25', 'xmlns:gl-plt': 'http://www.xbrl.org/int/gl/plt/2006-10-25',
+  'xmlns:iso4217': 'http://www.xbrl.org/2003/iso4217', 'xmlns:iso639': 'http://www.xbrl.org/2005/iso639', 'xmlns:link': 'http://www.xbrl.org/2003/linkbase',
+  'xmlns:xbrli': 'http://www.xbrl.org/2003/instance', 'xmlns:xlink': 'http://www.w3.org/1999/xlink',
+  'xsi:schemaLocation': 'http://www.xbrl.org/int/gl/plt/2006-10-25 ../xsd/2006-10-25/plt/case-c-b/gl-plt-2006-10-25.xsd',
+};
+
+/** Ortak çatı: xbrli:xbrl, bağlam, birimler, documentInfo ve entityInformation. */
+function cati(f: Firma, ctx: string, g: { entriesType: string; uniqueID: string; olusturma: string; bas: string; bit: string; aciklama: string; uygulama: YazilimKimligi; olusturan: string }, govde: string[], kok: 'edefter:defter' | 'envanter:defter'): string {
+  const c = { contextRef: ctx };
+  const tl = (ad: string, v: string) => metinEl(ad, v, c);
+  const yil = g.bas.slice(0, 4);
+  const gercek = GERCEK_KISI.includes(f.hukukiYapi);
+  const docInfo = eleman('gl-cor:documentInfo', null,
+    tl('gl-cor:entriesType', g.entriesType), tl('gl-cor:uniqueID', g.uniqueID), tl('gl-cor:language', 'iso639:tr'),
+    tl('gl-cor:creationDate', g.olusturma), tl('gl-bus:creator', g.olusturan), tl('gl-cor:entriesComment', g.aciklama),
+    tl('gl-cor:periodCoveredStart', g.bas), tl('gl-cor:periodCoveredEnd', g.bit),
+    tl('gl-bus:sourceApplication', `${g.uygulama.ureticiNo}##${g.uygulama.uretici}##${g.uygulama.uygulama}##${g.uygulama.surum}`));
+  const entity = eleman('gl-cor:entityInformation', null,
+    eleman('gl-bus:entityPhoneNumber', null, tl('gl-bus:phoneNumberDescription', 'main'), tl('gl-bus:phoneNumber', f.telefon ?? '')),
+    eleman('gl-bus:entityEmailAddressStructure', null, tl('gl-bus:entityEmailAddress', f.eposta ?? '')),
+    eleman('gl-bus:organizationIdentifiers', null, tl('gl-bus:organizationIdentifier', f.unvan), tl('gl-bus:organizationDescription', gercek ? 'Adı Soyadı' : 'Kurum Unvanı')),
+    eleman('gl-bus:organizationAddress', null, tl('gl-bus:organizationBuildingNumber', f.binaNo ?? ''), tl('gl-bus:organizationAddressStreet', f.adres ?? ''),
+      tl('gl-bus:organizationAddressCity', f.il ?? ''), tl('gl-bus:organizationAddressZipOrPostalCode', f.postaKodu ?? ''), tl('gl-bus:organizationAddressCountry', 'Türkiye')),
+    eleman('gl-bus:entityWebSite', null, tl('gl-bus:webSiteURL', f.webSitesi ?? '')),
+    tl('gl-bus:businessDescription', f.nace ?? ''),
+    tl('gl-bus:fiscalYearStart', `${yil}-01-01`), tl('gl-bus:fiscalYearEnd', `${yil}-12-31`),
+    eleman('gl-bus:accountantInformation', null, tl('gl-bus:accountantName', f.musavir?.ad ?? ''), tl('gl-bus:accountantEngagementTypeDescription', f.musavir?.sozlesme ?? '')));
+  const xbrl = eleman('xbrli:xbrl', NS_XBRL,
+    eleman('link:schemaRef', { 'xlink:href': '../xsd/2006-10-25/plt/case-c-b/gl-plt-2006-10-25.xsd', 'xlink:type': 'simple' }),
+    eleman('xbrli:context', { id: ctx }, eleman('xbrli:entity', null, metinEl('xbrli:identifier', f.vergiNo, { scheme: 'http://www.gib.gov.tr' })), eleman('xbrli:period', null, metinEl('xbrli:instant', g.olusturma))),
+    eleman('xbrli:unit', { id: 'try' }, metinEl('xbrli:measure', 'iso4217:TRY')),
+    eleman('xbrli:unit', { id: 'countable' }, metinEl('xbrli:measure', 'xbrli:pure')),
+    eleman('gl-cor:accountingEntries', null, docInfo, entity, ...govde));
+  const kokNs = kok === 'envanter:defter' ? { 'xmlns:envanter': 'http://www.edefter.gov.tr', 'xmlns:edefter': 'http://www.edefter.gov.tr' } : { 'xmlns:edefter': 'http://www.edefter.gov.tr' };
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + eleman(kok, { ...kokNs, ...NS_EDEFTER, 'xsi:schemaLocation': 'http://www.edefter.gov.tr ../xsd/edefter.xsd' }, xbrl);
+}
+
+/** e-Defter dosya adı: VKN-YYYYAA-TÜR-PARÇA.xml (GİB örnek paketi: 1234567808-201804-Y-000000.xml). */
+export const edefterDosyaAdi = (vergiNo: string, donem: string, tur: 'Y' | 'K' | 'E' | 'YB' | 'KB' | 'EB', parca = 0) => `${vergiNo}-${donem.replace('-', '')}-${tur}-${String(parca).padStart(6, '0')}.xml`;
+
+/**
+ * Yevmiye ('Y') ya da büyük defter ('K') belgesi, GİB e-Defter Paketi'ndeki örnek dosyalar ve schematron kurallarına göre
+ * (edefter_yevmiye.sch, edefter_kebir.sch; paket 06.05.2026, kullanıcının tarayıcısıyla edefter.gov.tr'den okundu 2026-12-09).
+ * İmza (ds:Signature, XAdES) mali mühür bağlayıcısında eklenir; imzasız belge şemanın imza kuralları dışındaki her kuralına uyar.
+ * gibOnayli: GİB Uyumluluk Test Aracı'ndan geçene kadar false.
+ */
+export function xbrlGlUret(depo: TamDepo, donem: string, tur: 'Y' | 'K', zaman = new Date(), uygulama: YazilimKimligi | undefined = EDEFTER_UYUMLULUK.yazilim): { xml: string; ozet: string; maddeSayisi: number; dosyaAdi: string; gibOnayli: false } {
   const k = onKontrol(depo, donem);
   if (!k.gecti) throw new DefterHatasi('EDEFTER', k.hatalar.join('; '));
+  if (!uygulama) throw new DefterHatasi('EDEFTER', 'Yazılım kimliği (üretici ve sürüm) tanımlı değil; uyumluluk başvurusunda belirlenir');
   const f = firmaOku(depo)!;
+  const eksik = firmaEksikleri(f);
+  if (eksik.length) throw new DefterHatasi('EDEFTER', eksik.join('; '));
   const { bas, bit } = donemAraligi(donem);
-  const satirlar = edefterSatirlari(depo, donem);
-  const fisNo = [...new Set(satirlar.map(s => s.yevmiyeNo))].sort((a, b) => {
-    const ta = satirlar.find(s => s.yevmiyeNo === a)!.tarih, tb = satirlar.find(s => s.yevmiyeNo === b)!.tarih;
-    return ta.localeCompare(tb) || a - b;
+  const yil = Number(donem.slice(0, 4));
+  const madde = maddeNumaralari(depo, yil);
+  const adlar = hesapAdlari(depo);
+  const satirlar = edefterSatirlari(depo, donem).filter(s => s.borc || s.alacak)
+    .sort((a, b) => madde.get(a.yevmiyeNo)! - madde.get(b.yevmiyeNo)!);
+  // Satır numarası dosya boyunca müteselsil; kebirde aynı satırın yevmiyedeki numarası taşınır.
+  const satirNo = new Map(satirlar.map((s, i) => [s, i + 1]));
+  const ctx = tur === 'Y' ? 'journal_context' : 'ledger_context';
+  const c = { contextRef: ctx };
+  const tl = (ad: string, v: string) => metinEl(ad, v, c);
+  const para = (ad: string, k: bigint) => metinEl(ad, tutar(k), { ...c, decimals: 'INF', unitRef: 'try' });
+  const sayac = (ad: string, n: number) => metinEl(ad, String(n), { ...c, decimals: 'INF', unitRef: 'countable' });
+  const fisNo = (n: number) => String(n).padStart(6, '0');
+  const hesapEl = (h: string) => {
+    const ana = h.slice(0, 3), anaAd = anaHesap(ana)?.ad ?? ana;
+    return eleman('gl-cor:account', null, tl('gl-cor:accountMainID', ana), tl('gl-cor:accountMainDescription', anaAd),
+      h.length > 3 ? eleman('gl-cor:accountSub', null, tl('gl-cor:accountSubDescription', adlar.get(h) ?? `${anaAd} ${h}`), tl('gl-cor:accountSubID', h)) : '');
+  };
+  const detay = (s: EDefterSatiri) => eleman('gl-cor:entryDetail', null,
+    tl('gl-cor:lineNumber', String(satirNo.get(s))), sayac('gl-cor:lineNumberCounter', madde.get(s.yevmiyeNo)!),
+    hesapEl(s.hesap), para('gl-cor:amount', s.borc || s.alacak), tl('gl-cor:debitCreditCode', s.borc ? 'D' : 'C'),
+    tl('gl-cor:postingDate', s.tarih), tl('gl-cor:documentReference', fisNo(s.yevmiyeNo)), tl('gl-cor:detailComment', s.aciklama),
+    tl('gl-cor:documentType', s.belgeTuru), s.belgeTuru === 'other' ? tl('gl-cor:documentTypeDescription', s.belgeAciklama ?? 'Diğer belge') : '',
+    tl('gl-cor:documentNumber', s.belgeNo), tl('gl-cor:documentDate', s.belgeTarihi));
+  let basliklar: string[];
+  const fisler = [...new Set(satirlar.map(s => s.yevmiyeNo))];
+  if (tur === 'Y') {
+    basliklar = fisler.map(n => {
+      const g = satirlar.filter(s => s.yevmiyeNo === n);
+      return eleman('gl-cor:entryHeader', null,
+        tl('gl-cor:enteredBy', URUN.ad), tl('gl-cor:enteredDate', g[0]!.tarih), tl('gl-cor:entryNumber', fisNo(n)), tl('gl-cor:entryComment', g[0]!.aciklama),
+        para('gl-bus:totalDebit', g.reduce((a, s) => a + s.borc, 0n)), para('gl-bus:totalCredit', g.reduce((a, s) => a + s.alacak, 0n)),
+        sayac('gl-cor:entryNumberCounter', madde.get(n)!), ...g.map(detay));
+    });
+  } else {
+    // Her hesap (alt hesap varsa alt hesap) ayrı başlık; ana hesap numarasına göre sıralı; başlıkta net bakiye (biri 0).
+    const hesaplar = [...new Set(satirlar.map(s => s.hesap))].sort((a, b) => a.slice(0, 3).localeCompare(b.slice(0, 3)) || a.localeCompare(b));
+    basliklar = hesaplar.map(h => {
+      const g = satirlar.filter(s => s.hesap === h);
+      const net = g.reduce((a, s) => a + s.borc - s.alacak, 0n);
+      return eleman('gl-cor:entryHeader', null, para('gl-bus:totalDebit', net > 0n ? net : 0n), para('gl-bus:totalCredit', net < 0n ? -net : 0n), ...g.map(detay));
+    });
+  }
+  const xml = cati(f, ctx, {
+    entriesType: tur === 'Y' ? 'journal' : 'ledger', uniqueID: `${tur === 'Y' ? 'YEV' : 'KEB'}${donem.replace('-', '')}000001`,
+    olusturma: zaman.toISOString().slice(0, 10) < bit ? bit : zaman.toISOString().slice(0, 10), bas, bit,
+    aciklama: `${bas} - ${bit} arası ${f.unvan} ${tur === 'Y' ? 'yevmiye defteri' : 'büyük defter'}`, uygulama, olusturan: URUN.ad,
+  }, basliklar, 'edefter:defter');
+  return { xml, ozet: createHash('sha256').update(xml).digest('hex'), maddeSayisi: fisler.length, dosyaAdi: edefterDosyaAdi(f.vergiNo, donem, tur), gibOnayli: false };
+}
+
+/**
+ * e-Envanter defteri (GİB paketi envanter_defter.sch, örnek 1234567808-202601-E-000000.xml): entriesType 'assets', uniqueID
+ * ENV..., başlangıç ve bitiş aynı gün (envanter günü). Her hesap bakiyesi bir satır; stoklu mallar miktarıyla (gl-bus:measurable).
+ */
+export function envanterXml(depo: TamDepo, tarih: string, zaman = new Date(), uygulama: YazilimKimligi | undefined = EDEFTER_UYUMLULUK.yazilim): { xml: string; ozet: string; dosyaAdi: string; gibOnayli: false } {
+  if (!uygulama) throw new DefterHatasi('EDEFTER', 'Yazılım kimliği tanımlı değil');
+  const f = firmaOku(depo);
+  if (!f) throw new DefterHatasi('FIRMA', 'Firma kartı yok');
+  const eksik = firmaEksikleri(f);
+  if (eksik.length) throw new DefterHatasi('EDEFTER', eksik.join('; '));
+  const ctx = 'inventory_context', c = { contextRef: ctx };
+  const tl = (ad: string, v: string) => metinEl(ad, v, c);
+  const adlar = hesapAdlari(depo);
+  const m = mizanCikar(depo.fisler(), '0000-01-01', tarih, 99);
+  const stokHesaplari = new Map<string, ReturnType<typeof stoklarHepsi>>();
+  for (const s of stoklarHepsi(depo)) stokHesaplari.set(s.stokHesabi, [...(stokHesaplari.get(s.stokHesabi) ?? []), s]);
+  let satir = 0;
+  const detay = (h: string, tutarK: bigint, aciklama: string, olcu?: { kod: string; ad: string; miktar: string; birim: string }) => eleman('gl-cor:entryDetail', null,
+    tl('gl-cor:lineNumber', String(++satir)), metinEl('gl-cor:lineNumberCounter', String(satir), { ...c, decimals: 'INF', unitRef: 'countable' }),
+    eleman('gl-cor:account', null, tl('gl-cor:accountMainID', h.slice(0, 3)), tl('gl-cor:accountMainDescription', anaHesap(h.slice(0, 3))?.ad ?? h.slice(0, 3)),
+      h.length > 3 ? eleman('gl-cor:accountSub', null, tl('gl-cor:accountSubDescription', adlar.get(h) ?? h), tl('gl-cor:accountSubID', h)) : ''),
+    metinEl('gl-cor:amount', tutar(tutarK), { ...c, decimals: 'INF', unitRef: 'try' }), tl('gl-cor:detailComment', aciklama),
+    olcu ? eleman('gl-bus:measurable', null, tl('gl-bus:measurableID', olcu.kod), tl('gl-bus:measurableDescription', olcu.ad),
+      metinEl('gl-bus:measurableQuantity', olcu.miktar, { ...c, decimals: 'INF', unitRef: 'countable' }), tl('gl-bus:measurableUnitOfMeasure', olcu.birim)) : '');
+  const detaylar = m.satirlar.filter(s => s.borcBakiye || s.alacakBakiye).flatMap(s => {
+    const bakiye = s.borcBakiye || s.alacakBakiye;
+    const yon = s.borcBakiye ? 'borç bakiyesi' : 'alacak bakiyesi';
+    const mallar = stokHesaplari.get(s.hesap);
+    if (mallar) {
+      const kalemler = mallar.map(k => ({ k, d: stokDurumu(depo, k.kod, tarih) })).filter(x => x.d.miktar > 0n);
+      const toplam = kalemler.reduce((a, x) => a + x.d.tutar, 0n);
+      if (kalemler.length && toplam === bakiye) return kalemler.map(x => detay(s.hesap, x.d.tutar, `${x.k.ad} stok mevcudu`, { kod: x.k.kod, ad: x.k.ad, miktar: miktarYaz(x.d.miktar), birim: x.k.birim }));
+    }
+    return [detay(s.hesap, bakiye, `${s.ad} ${yon}`)];
   });
-  const madde = new Map(fisNo.map((n, i) => [n, i + 1]));
-  const sirali = tur === 'Y' ? [...satirlar].sort((a, b) => madde.get(a.yevmiyeNo)! - madde.get(b.yevmiyeNo)!)
-    : [...satirlar].sort((a, b) => a.hesap.localeCompare(b.hesap) || madde.get(a.yevmiyeNo)! - madde.get(b.yevmiyeNo)!);
-  const gruplar = tur === 'Y' ? fisNo.map(n => sirali.filter(s => s.yevmiyeNo === n)) : [...new Set(sirali.map(s => s.hesap.slice(0, 3)))].map(h => sirali.filter(s => s.hesap.startsWith(h)));
-  const detay = (s: EDefterSatiri, i: number) => e('gl-cor:entryDetail', [
-    e('gl-cor:lineNumber', String(i + 1)),
-    e('gl-cor:account', [e('gl-cor:accountMainID', s.hesap.slice(0, 3)), e('gl-cor:accountMainDescription', anaHesap(s.hesap.slice(0, 3))?.ad ?? s.hesap), ...(s.hesap.length > 3 ? [e('gl-cor:accountSub', [e('gl-cor:accountSubID', s.hesap), e('gl-cor:accountSubDescription', s.hesapAdi)])] : [])]),
-    e('gl-cor:amount', tutar(s.borc || s.alacak)),
-    e('gl-cor:debitCreditCode', s.borc ? 'D' : 'C'),
-    e('gl-cor:postingDate', s.tarih),
-    e('gl-cor:documentType', s.belgeTuru),
-    ...(s.belgeAciklama ? [e('gl-cor:documentTypeDescription', s.belgeAciklama)] : []),
-    e('gl-cor:documentNumber', s.belgeNo),
-    e('gl-cor:documentDate', s.belgeTarihi),
-    e('gl-cor:detailComment', s.aciklama),
-  ]);
-  const basliklar = gruplar.map(g => e('gl-cor:entryHeader', [
-    e('gl-cor:enteredBy', URUN.ad),
-    e('gl-cor:enteredDate', g[0]!.tarih),
-    e('gl-cor:entryNumberCounter', String(tur === 'Y' ? madde.get(g[0]!.yevmiyeNo)! : gruplar.indexOf(g) + 1)),
-    e('gl-cor:entryComment', tur === 'Y' ? g[0]!.aciklama : `${g[0]!.hesap.slice(0, 3)} ${anaHesap(g[0]!.hesap.slice(0, 3))?.ad ?? ''}`),
-    e('gl-bus:totalDebit', tutar(g.reduce((a, s) => a + s.borc, 0n))),
-    e('gl-bus:totalCredit', tutar(g.reduce((a, s) => a + s.alacak, 0n))),
-    ...g.map(detay),
-  ]));
-  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + e('edefter:defter', [
-    e('xbrli:xbrl', [
-      e('gl-cor:accountingEntries', [
-        e('gl-cor:documentInfo', [
-          e('gl-cor:entriesType', tur === 'Y' ? 'journal' : 'ledger'),
-          e('gl-cor:uniqueID', `${f.vergiNo}-${donem}-${tur}`),
-          e('gl-cor:language', 'iso639:tr'),
-          e('gl-cor:creationDate', zaman.toISOString().slice(0, 10)),
-          e('gl-bus:periodCoveredStart', bas),
-          e('gl-bus:periodCoveredEnd', bit),
-        ]),
-        e('gl-cor:entityInformation', [
-          e('gl-bus:organizationIdentifiers', [e('gl-bus:organizationIdentifier', f.vergiNo), e('gl-bus:organizationDescription', f.unvan)]),
-          e('gl-bus:organizationAddress', [e('gl-bus:organizationBuildingNumber', ''), e('gl-bus:organizationAddressStreet', f.adres ?? ''), e('gl-bus:organizationAddressCity', f.il ?? '')]),
-        ]),
-        ...basliklar,
-      ]),
-    ], { 'xmlns:xbrli': 'http://www.xbrl.org/2003/instance', 'xmlns:gl-cor': 'http://www.xbrl.org/int/gl/cor/2006-10-25', 'xmlns:gl-bus': 'http://www.xbrl.org/int/gl/bus/2006-10-25' }),
-  ], { 'xmlns:edefter': 'http://www.edefter.gov.tr' });
-  return { xml, ozet: createHash('sha256').update(xml).digest('hex'), maddeSayisi: fisNo.length, gibOnayli: false };
+  const govde = [eleman('gl-cor:entryHeader', null, tl('gl-cor:enteredBy', URUN.ad), tl('gl-cor:enteredDate', tarih), tl('gl-cor:entryNumber', '0001'),
+    tl('gl-cor:entryComment', `${tarih} envanteri`), metinEl('gl-cor:entryNumberCounter', '1', { ...c, decimals: 'INF', unitRef: 'countable' }), ...detaylar)];
+  const donem = tarih.slice(0, 7);
+  const olusturma = zaman.toISOString().slice(0, 10) < tarih ? tarih : zaman.toISOString().slice(0, 10);
+  const xml = cati(f, ctx, { entriesType: 'assets', uniqueID: `ENV${donem.replace('-', '')}000001`, olusturma, bas: tarih, bit: tarih,
+    aciklama: `${tarih.slice(0, 4)}-01-01 / ${tarih.slice(0, 4)}-12-31 hesap dönemi envanteri`, uygulama, olusturan: URUN.ad }, govde, 'envanter:defter');
+  return { xml, ozet: createHash('sha256').update(xml).digest('hex'), dosyaAdi: edefterDosyaAdi(f.vergiNo, donem, 'E'), gibOnayli: false };
+}
+
+/**
+ * GİB schematron kurallarının imza dışındaki temel olanlarının yerel karşılığı (edefter_yevmiye.sch, edefter_kebir.sch,
+ * envanter_defter.sch). Gönderimden önce her belge buradan geçer; tam doğrulama GİB Uyumluluk Test Aracı'ndadır.
+ */
+export function edefterDogrula(xml: string, tur: 'Y' | 'K' | 'E', dosyaAdi?: string): string[] {
+  const h: string[] = [];
+  const kok = xmlOku(xml);
+  const bul = (d: XmlDugum, ad: string): XmlDugum | undefined => d.cocuk.find(x => x.ad === ad);
+  const hepsi = (d: XmlDugum, ad: string): XmlDugum[] => d.cocuk.filter(x => x.ad === ad);
+  const metin = (d: XmlDugum | undefined, ad: string) => (d ? bul(d, ad)?.metin.trim() : undefined);
+  if (kok.ad !== 'defter') h.push('Ana eleman defter olmalı');
+  const xbrl = bul(kok, 'xbrl');
+  if (!xbrl) return [...h, 'xbrli:xbrl yok'];
+  for (const z of ['context', 'unit', 'accountingEntries']) if (!bul(xbrl, z)) h.push(`xbrli:${z} zorunlu`);
+  const vkn = bul(bul(bul(xbrl, 'context') ?? { ad: '', nitelik: {}, cocuk: [], metin: '' }, 'entity') ?? { ad: '', nitelik: {}, cocuk: [], metin: '' }, 'identifier')?.metin.trim() ?? '';
+  if (!/^\d{10,11}$/.test(vkn)) h.push('identifier 10 haneli VKN ya da 11 haneli TCKN olmalı');
+  if (dosyaAdi && !dosyaAdi.startsWith(vkn + '-')) h.push('Dosya adındaki VKN/TCKN ile identifier aynı olmalı');
+  const ae = bul(xbrl, 'accountingEntries');
+  if (!ae) return h;
+  const di = bul(ae, 'documentInfo'), ei = bul(ae, 'entityInformation');
+  if (!di) h.push('documentInfo zorunlu'); if (!ei) h.push('entityInformation zorunlu');
+  const beklenen = { Y: ['journal', 'YEV'], K: ['ledger', 'KEB'], E: ['assets', 'ENV'] }[tur];
+  if (metin(di, 'entriesType') !== beklenen[0]) h.push(`entriesType '${beklenen[0]}' olmalı`);
+  const uid = metin(di, 'uniqueID') ?? '';
+  if (!uid.startsWith(beklenen[1]!) || uid.length !== 15) h.push(`uniqueID ${beklenen[1]} ile başlamalı ve 15 karakter olmalı`);
+  const pb = metin(di, 'periodCoveredStart') ?? '', pe = metin(di, 'periodCoveredEnd') ?? '', cd = metin(di, 'creationDate') ?? '';
+  if (!pb || !pe || !cd) h.push('creationDate, periodCoveredStart ve periodCoveredEnd zorunlu');
+  if (tur === 'E' ? pe !== pb : pe < pb || pb.slice(0, 7) !== pe.slice(0, 7)) h.push('Dönem başı ve sonu kurala uymuyor');
+  if (cd < pe) h.push('creationDate dönem sonundan önce olamaz');
+  if (uid.slice(3, 9) !== pb.slice(0, 7).replace('-', '')) h.push('uniqueID dönemi periodCoveredStart ile aynı olmalı');
+  if (!metin(di, 'sourceApplication')) h.push('sourceApplication zorunlu');
+  if (ei) {
+    if (!metin(bul(ei, 'entityPhoneNumber'), 'phoneNumber')) h.push('Telefon zorunlu');
+    if (!metin(bul(ei, 'entityEmailAddressStructure'), 'entityEmailAddress')) h.push('E-posta zorunlu');
+    const oi = hepsi(ei, 'organizationIdentifiers').filter(o => ['Kurum Unvanı', 'Adı Soyadı'].includes(metin(o, 'organizationDescription') ?? ''));
+    if (oi.length !== 1 || (metin(oi[0], 'organizationIdentifier') ?? '').length < 2) h.push("'Kurum Unvanı' ya da 'Adı Soyadı' olan tek organizationIdentifiers olmalı");
+    const ad = bul(ei, 'organizationAddress');
+    for (const z of ['organizationBuildingNumber', 'organizationAddressStreet', 'organizationAddressCity', 'organizationAddressZipOrPostalCode', 'organizationAddressCountry']) if (!ad || !bul(ad, z)) h.push(`${z} zorunlu`);
+    if (!bul(ei, 'entityWebSite') || !bul(bul(ei, 'entityWebSite')!, 'webSiteURL')) h.push('entityWebSite/webSiteURL zorunlu');
+    if (!metin(ei, 'businessDescription')) h.push('businessDescription (NACE) zorunlu');
+    if (!(metin(ei, 'fiscalYearEnd')! > metin(ei, 'fiscalYearStart')!)) h.push('fiscalYearEnd fiscalYearStart\'tan büyük olmalı');
+    const ac = bul(ei, 'accountantInformation');
+    if (!metin(ac, 'accountantName') || !metin(ac, 'accountantEngagementTypeDescription')) h.push('Mali müşavir adı ve sözleşme açıklaması zorunlu');
+  }
+  const kurus = (s: string) => { if (!/^-?\d+(\.\d{1,2})?$/.test(s)) { h.push(`Tutar en fazla 2 ondalık olmalı: ${s}`); return 0n; } const [t, k = ''] = s.split('.'); return BigInt(t!) * 100n + (t!.startsWith('-') ? -1n : 1n) * BigInt((k + '00').slice(0, 2)); };
+  const basliklar = hepsi(ae, 'entryHeader');
+  if (!basliklar.length) h.push('En az bir entryHeader olmalı');
+  let oncekiMadde = 0, oncekiTarih = '', oncekiSatir = 0, oncekiAna = '';
+  for (const b of basliklar) {
+    const dd = hepsi(b, 'entryDetail');
+    if (dd.length < (tur === 'Y' ? 2 : 1)) h.push(`entryHeader en az ${tur === 'Y' ? 2 : 1} entryDetail içermeli`);
+    const top = (kod: string) => dd.filter(d => metin(d, 'debitCreditCode') === kod).reduce((a, d) => a + kurus(metin(d, 'amount') ?? '0'), 0n);
+    for (const d of dd) {
+      const hs = bul(d, 'account');
+      const ana = metin(hs, 'accountMainID') ?? '';
+      if (ana.length < 3) h.push('accountMainID en az 3 karakter');
+      if (!metin(hs, 'accountMainDescription')) h.push('accountMainDescription zorunlu');
+      const alt = hs && bul(hs, 'accountSub');
+      if (alt && (!metin(alt, 'accountSubID')?.startsWith(ana) || !metin(alt, 'accountSubDescription'))) h.push('accountSubID ana hesapla başlamalı, açıklaması olmalı');
+      const tt = metin(d, 'amount');
+      if (!tt || kurus(tt) <= 0n) h.push('amount 0\'dan büyük olmalı');
+      const dt = metin(d, 'documentType');
+      if (dt === 'other' && !metin(d, 'documentTypeDescription')) h.push('other belge türünde documentTypeDescription zorunlu');
+      if (dt && ['other', 'invoice', 'check'].includes(dt) && (!metin(d, 'documentNumber') || !metin(d, 'documentDate'))) h.push(`${dt} belgesinde numara ve tarih zorunlu`);
+      if (tur !== 'E') { if (!metin(d, 'debitCreditCode') || !metin(d, 'postingDate')) h.push('debitCreditCode ve postingDate zorunlu'); }
+    }
+    if (tur === 'Y') {
+      const td = kurus(metin(b, 'totalDebit') ?? ''), tc = kurus(metin(b, 'totalCredit') ?? '');
+      if (td !== tc) h.push('totalDebit totalCredit\'e eşit olmalı');
+      if (td !== top('D') || tc !== top('C')) h.push('Başlık toplamları satırlarla tutmalı');
+      const madde = Number(metin(b, 'entryNumberCounter'));
+      if (oncekiMadde && madde !== oncekiMadde + 1) h.push(`entryNumberCounter müteselsil değil: ${oncekiMadde} → ${madde}`);
+      oncekiMadde = madde;
+      const tarih = metin(b, 'enteredDate') ?? '';
+      if (tarih < oncekiTarih) h.push('Yevmiye tarihe göre sıralı olmalı');
+      if (tarih < pb || tarih > pe) h.push('enteredDate dönem içinde olmalı');
+      oncekiTarih = tarih;
+      for (const d of dd) {
+        if (Number(metin(d, 'lineNumberCounter')) !== madde) h.push('lineNumberCounter madde numarasına eşit olmalı');
+        if (metin(d, 'postingDate') !== tarih) h.push('postingDate enteredDate\'e eşit olmalı');
+        if (metin(d, 'documentReference') !== metin(b, 'entryNumber')) h.push('documentReference entryNumber\'a eşit olmalı');
+        const sn = Number(metin(d, 'lineNumber'));
+        if (sn !== oncekiSatir + 1) h.push('lineNumber müteselsil olmalı');
+        oncekiSatir = sn;
+      }
+    } else if (tur === 'K') {
+      const td = kurus(metin(b, 'totalDebit') ?? ''), tc = kurus(metin(b, 'totalCredit') ?? '');
+      if (td < 0n || tc < 0n || (td !== 0n && tc !== 0n)) h.push('Kebir başlığında toplamlardan biri 0 olmalı, negatif olamaz');
+      if (td - tc !== top('D') - top('C')) h.push('Kebir başlık bakiyesi satırlarla tutmalı');
+      const anaH = new Set(dd.map(d => metin(bul(d, 'account'), 'accountMainID'))), altH = new Set(dd.map(d => { const a = bul(d, 'account'); return a && bul(a, 'accountSub') ? metin(bul(a, 'accountSub'), 'accountSubID') : ''; }));
+      if (anaH.size !== 1 || altH.size !== 1) h.push('Kebir başlığında tek hesap olmalı');
+      const ana = [...anaH][0] ?? '';
+      if (ana < oncekiAna) h.push('Kebirde hesaplar ana hesap numarasına göre sıralı olmalı');
+      oncekiAna = ana;
+      let lc = 0;
+      for (const d of dd) { const v = Number(metin(d, 'lineNumberCounter')); if (v < lc) h.push('Kebirde lineNumberCounter artan olmalı'); lc = v; const p = metin(d, 'postingDate') ?? ''; if (p < pb || p > pe) h.push('postingDate dönem içinde olmalı'); }
+    } else {
+      for (const d of dd) { const m = bul(d, 'measurable'); if (m && !metin(m, 'measurableID')) h.push('measurableID zorunlu'); }
+    }
+  }
+  if (tur === 'K') {
+    const anahtarlar = basliklar.map(b => { const a = bul(hepsi(b, 'entryDetail')[0] ?? { ad: '', nitelik: {}, cocuk: [], metin: '' }, 'account'); return `${metin(a, 'accountMainID')}|${a && bul(a, 'accountSub') ? metin(bul(a, 'accountSub'), 'accountSubID') : ''}`; });
+    if (new Set(anahtarlar).size !== anahtarlar.length) h.push('Aynı hesap tek entryHeader içinde olmalı');
+  }
+  return [...new Set(h)];
 }
 
 // ── İmza, yükleme, berat ──
@@ -172,7 +408,7 @@ export function beratSonGunu(f: Pick<Firma, 'hukukiYapi' | 'eDefterYukleme'>, do
  * GİB yazılım uyumluluk onayı durumu. Onay alınınca GİB'in ilan ettiği yazılım adı, sürüm ve onay tarihi buraya yazılır;
  * her yeni sürüm için test senaryoları yeniden tamamlanır (kılavuz 15.01.2026).
  */
-export const EDEFTER_UYUMLULUK: { onayli: boolean; surum?: string; onayTarihi?: string; kaynak: string } = {
+export const EDEFTER_UYUMLULUK: { onayli: boolean; surum?: string; onayTarihi?: string; yazilim?: YazilimKimligi; kaynak: string } = {
   onayli: false,
   kaynak: 'https://www.edefter.gov.tr/edefteryazilimuyumlulukbasvurusu.html (okundu 2026-12-09)',
 };
@@ -197,13 +433,15 @@ export function envanterDefteri(depo: TamDepo, yil: number) {
 }
 
 /** Dönemi oluşturur, mühürle imzalar ve gönderir. Mali müşavir ya da işletme sahibi yapar; aynı dönem iki kez gönderilmez. */
-export async function edefterGonder(depo: TamDepo, donem: string, muhur: MaliMuhur, gonderici: EDefterGonderici, kim: Kullanici, zaman = new Date(), uyumluluk: { onayli: boolean } = EDEFTER_UYUMLULUK): Promise<EDefterKaydi> {
+export async function edefterGonder(depo: TamDepo, donem: string, muhur: MaliMuhur, gonderici: EDefterGonderici, kim: Kullanici, zaman = new Date(), uyumluluk: { onayli: boolean; yazilim?: YazilimKimligi } = EDEFTER_UYUMLULUK): Promise<EDefterKaydi> {
   if (kim.rol !== 'mali-musavir' && kim.rol !== 'sahip') throw new DefterHatasi('YETKI', 'e-Defteri mali müşavir ya da işletme sahibi gönderir');
   if (!uyumluluk.onayli) throw new DefterHatasi('UYUMLULUK', 'GİB yazılım uyumluluk onayı alınmadan e-Defter gönderilemez');
   if (edefterKaydi(depo, donem)?.durum === 'berat-alindi') throw new DefterHatasi('TEKRAR', `${donem} beratı zaten alındı`);
   const f = firmaOku(depo);
   if (!f) throw new DefterHatasi('FIRMA', 'Firma kartı yok');
-  const y = xbrlGlUret(depo, donem, 'Y', zaman), k = xbrlGlUret(depo, donem, 'K', zaman);
+  const y = xbrlGlUret(depo, donem, 'Y', zaman, uyumluluk.yazilim), k = xbrlGlUret(depo, donem, 'K', zaman, uyumluluk.yazilim);
+  const hatalar = [...edefterDogrula(y.xml, 'Y', y.dosyaAdi), ...edefterDogrula(k.xml, 'K', k.dosyaAdi)];
+  if (hatalar.length) throw new DefterHatasi('EDEFTER', `GİB kurallarına uymuyor: ${hatalar.join('; ')}`);
   const kayit: EDefterKaydi = { donem, durum: 'olusturuldu', yevmiyeOzet: y.ozet, kebirOzet: k.ozet, olusturan: `${kim.ad} (${kim.rol})`, zaman: zaman.toISOString(), sonGun: beratSonGunu(f, donem) };
   depo.kartYaz(KART, donem, kayit);
   const [iy, ik] = [await muhur.imzala(y.xml), await muhur.imzala(k.xml)];

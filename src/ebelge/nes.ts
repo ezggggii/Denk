@@ -1,6 +1,7 @@
 import type { Entegrator, EBelgeDurumu, GelenBelge } from './entegrator.ts';
 import { ublCoz } from './ubl.ts';
-import { RestIstemci, xmlEkle, type RestAyarlari } from './rest.ts';
+import { URUN } from '../urun.ts';
+import { RestIstemci, xmlEkle, etiketSec, type RestAyarlari, type EtiketAdayi } from './rest.ts';
 
 /**
  * NES Bilişim özel entegratör bağlayıcısı (hizmet: ebelge.gonder-al, araştırma 7). Kullanıcı 2026-12-06'da yedek
@@ -18,7 +19,9 @@ import { RestIstemci, xmlEkle, type RestAyarlari } from './rest.ts';
  * - Gelen XML:        GET  /einvoice/v1/incoming/invoices/{uuid}/xml
  * - Kabul/red:        POST /einvoice/v1/incoming/invoices/{uuid}/documentAnswer {incomingInvoiceAnswerParameter: KABUL|RED, answerNote}
  *
- * Doğrulanmamış (test hesabıyla denenecek): gelen listesindeki `id`'nin ETTN olduğu, durum adlarının anlamı.
+ * Gerçek NES test ortamında 2026-12-09 denendi: mükellef sorgusu, e-Fatura ve e-Arşiv yükleme, durum, gelen liste.
+ * Öğrenilenler: mükerrer gönderim 409 değil 422 + hata kodu "422-15 RECORD_EXISTS" (ayrıntı: "belge no | ETTN") döner;
+ * aynı belge numarası farklı ETTN ile de bu kodu alır. e-Arşiv UBL'inde SEND_TYPE yoksa şematron hatası (1150) döner.
  */
 export interface NesAyarlari extends RestAyarlari {
   /** Firmanın gönderici birim etiketi (urn:mail:defaultgb@...). Verilmezse NES'ten varsayılanı alınır. */
@@ -26,6 +29,8 @@ export interface NesAyarlari extends RestAyarlari {
   /** NES'e bildirilen kaynak uygulama adı */
   kaynakUygulama?: string;
   gelenGeriGun?: number;
+  /** Alıcının birden çok posta kutusu varsa seçim (ör. kullanıcıya sorup cari kartta saklanan). Yoksa etiketSec tahmini. */
+  etiketSec?: (vkn: string, adaylar: EtiketAdayi[]) => string | undefined;
 }
 
 export const NES_ADRES = { test: 'https://apitest.nes.com.tr', canli: 'https://api.nes.com.tr' } as const;
@@ -56,6 +61,13 @@ export function nesEArsivDurumu(d: ArsivDetay): EBelgeDurumu {
   return 'gonderildi';
 }
 
+/** 422 cevabında "422-15 RECORD_EXISTS" varsa ayrıntısını ("belge no | ETTN") döner. */
+async function nesKayitVar(r: Response): Promise<string | undefined> {
+  const j = await r.json().catch(() => undefined) as { errors?: { code?: string; description?: string; detail?: string }[] } | undefined;
+  const e = j?.errors?.find(x => x.code === '422-15' || x.description === 'RECORD_EXISTS');
+  return e ? (e.detail ?? 'RECORD_EXISTS') : undefined;
+}
+
 export class NesEntegratoru implements Entegrator {
   readonly ad: string;
   private readonly http: RestIstemci;
@@ -63,21 +75,24 @@ export class NesEntegratoru implements Entegrator {
   private readonly kaynak: string;
   private gonderici: string | undefined;
   private readonly etiketler = new Map<string, string>();
+  private readonly secici: NesAyarlari['etiketSec'];
 
   constructor(ayar: NesAyarlari) {
     const ortam = ayar.ortam ?? 'test';
     this.ad = `NES Bilişim (${ortam === 'canli' ? 'canlı' : 'test'})`;
     this.http = new RestIstemci('NES', NES_ADRES[ortam], ayar.anahtar, ayar);
     this.geriGun = ayar.gelenGeriGun ?? 30;
-    this.kaynak = ayar.kaynakUygulama ?? 'nizam';
+    this.kaynak = ayar.kaynakUygulama ?? URUN.kisaAd;
     this.gonderici = ayar.gondericiEtiketi;
+    this.secici = ayar.etiketSec;
   }
 
   async kayitliKullanici(vkn: string) {
     const k = await this.http.jsonYoksaBos<KullaniciBilgisi>(`/einvoice/v1/users/${encodeURIComponent(vkn)}/Pk`, 'mükellef sorgusu');
-    const etiketler = (k?.aliases ?? []).map(a => a.alias).filter(Boolean);
-    if (!k || !etiketler.length) return { kayitli: false };
-    const etiket = etiketler.find(a => /defaultpk/i.test(a)) ?? etiketler[0]!;
+    const adaylar: EtiketAdayi[] = (k?.aliases ?? []).filter(a => a.alias)
+      .map(a => (a.creationTime ? { etiket: a.alias, olusturma: a.creationTime } : { etiket: a.alias }));
+    if (!k || !adaylar.length) return { kayitli: false };
+    const etiket = this.secici?.(vkn, adaylar) ?? etiketSec(adaylar)!;
     this.etiketler.set(vkn, etiket);
     return { kayitli: true, etiket };
   }
@@ -104,6 +119,13 @@ export class NesEntegratoru implements Entegrator {
       if (etiket) form.append('ReceiverAlias', etiket);
     }
     const r = await this.http.istek(`/${tur === 'e-arsiv' ? 'earchive' : 'einvoice'}/v1/uploads/document`, { method: 'POST', body: form });
+    if (r.status === 422) {
+      const kayitVar = await nesKayitVar(r.clone());
+      if (kayitVar) {
+        if (kayitVar.toLowerCase().includes(ettn.toLowerCase())) return { basarili: false, mukerrer: true, mesaj: `NES bu belgeyi zaten almış (${kayitVar})` };
+        return { basarili: false, mesaj: `Bu fatura numarası NES'te başka bir belgede kullanılmış (${kayitVar}); fatura numarası serisi kontrol edilmeli` };
+      }
+    }
     const j = r.ok ? await r.clone().json().catch(() => ({})) as { uuid?: string; documentNumber?: string } : {};
     return this.http.gonderimSonucu(r, ettn, j.uuid, j.documentNumber);
   }

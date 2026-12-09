@@ -35,6 +35,7 @@ const liste: Kaynak[] = [
   { kimlik: 'musavirler-kulubu-iso', ad: 'Müşavirler Kulübü: Özel entegrasyon kılavuzu ve ISO şartı', adres: 'https://musavirlerkulubu.com.tr/makale/e-fatura-ozel-entegrasyon-kilavuzu-guncellendi-iso-belgesi-sarti-geldi', tur: 'ikincil', okundu: OKUNDU },
   { kimlik: 'pwc-2025-28-envanter', ad: 'PwC 2025/28: e-Defter envanter kılavuzu', adres: 'https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/e-donusum-bultenleri/2025/e-defter-paketi-ve-e-defter-uygulamasi-envanter-defteri-kilavuzu-yayimlanmistir.html', tur: 'ikincil', okundu: OKUNDU },
   { kimlik: 'alomaliye-edefter-uzatma', ad: 'alomaliye: e-Defter süre uzatması (VUK-198)', adres: 'https://www.alomaliye.com/2026/05/11/e-defter-olusturma-imzalama-ve-berat-yukleme-sureleri-uzatildi/amp/', tur: 'ikincil', okundu: OKUNDU },
+  { kimlik: 'gib-edefter-paketi', ad: 'GİB e-Defter Paketi (xsd, schematron, örnek Y/K/E dosyaları; 06.05.2026)', adres: 'https://www.edefter.gov.tr/dosyalar/paketler/e-Defter_Paketi.zip', tur: 'resmi', okundu: '2026-12-09' },
   { kimlik: 'gib-edefter-uyumluluk', ad: 'GİB e-Defter: Yazılım Uyumluluk Başvurusu', adres: 'https://www.edefter.gov.tr/edefteryazilimuyumlulukbasvurusu.html', tur: 'resmi', okundu: '2026-12-09' },
   { kimlik: 'gib-edefter-duyurular', ad: 'GİB e-Defter duyuruları (kebir yüklenmez 03.01.2025, yükleme tercihi 20.01.2026, envanter 2025-2026, VUK Sirküleri 198 ve 202)', adres: 'https://www.edefter.gov.tr/duyurular.html', tur: 'resmi', okundu: '2026-12-09' },
   { kimlik: 'alomaliye-edefter-teblig5', ad: 'alomaliye: e-Defter Genel Tebliği Sıra No: 5 (berat süreleri)', adres: 'https://www.alomaliye.com/2024/11/08/elektronik-defter-genel-tebligi-sira-no-5/', tur: 'ikincil', okundu: '2026-12-09' },
@@ -58,6 +59,7 @@ const liste: Kaynak[] = [
 
   // Entegratör seçimi (2026-12-06)
   { kimlik: 'nilvera-gelistirici', ad: 'Nilvera geliştirici belgeleri (REST, OpenAPI)', adres: 'https://developer.nilvera.com', tur: 'ikincil', okundu: '2026-12-06' },
+  { kimlik: 'nes-test-swagger', ad: 'NES test ortamı Swagger/OpenAPI (e-Fatura, e-Arşiv, e-İrsaliye, e-SMM, e-MM)', adres: 'https://apitest.nes.com.tr/einvoice/index.html', tur: 'ikincil', okundu: '2026-12-09' },
   { kimlik: 'nes-gelistirici', ad: 'NES Bilişim geliştirici portalı (REST, OpenAPI)', adres: 'https://developertest.nes.com.tr/docs', tur: 'ikincil', okundu: '2026-12-06' },
   { kimlik: 'qnb-entegrasyon', ad: 'QNB eSolutions e-Fatura entegrasyon rehberi (SOAP)', adres: 'https://www.qnbesolutions.com.tr/blog/efatura-entegrasyonu', tur: 'ikincil', okundu: '2026-12-06' },
   { kimlik: 'pwc-2026-39-earsiv-rapor', ad: 'PwC e-Dönüşüm Bülteni 2026/39: yeni e-Arşiv raporlama testi (son gün 07.12.2026)', adres: 'https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/e-donusum-bultenleri/2026/ozel-entegratorler-ve-bilgi-islem-sistemleri-entegrasyonu-yapan-mukellefler-icin-raporlama-test-duyurusu-yayimlanmistir.html', tur: 'ikincil', okundu: '2026-12-06' },

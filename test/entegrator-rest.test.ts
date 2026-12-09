@@ -7,6 +7,8 @@ import { ebelgeHazirla, ebelgeGonder, ebelgeOku, durumlariGuncelle, gelenleriCek
 import { NilveraEntegratoru, nilveraEFaturaDurumu, nilveraEArsivDurumu } from '../src/ebelge/nilvera.ts';
 import { NesEntegratoru, nesEFaturaDurumu, nesEArsivDurumu } from '../src/ebelge/nes.ts';
 import { entegratorKur, ENTEGRATORLER } from '../src/ebelge/entegratorler.ts';
+import { etiketSec, RestIstemci } from '../src/ebelge/rest.ts';
+import { turkiyeSaati } from '../src/ebelge/entegrator.ts';
 import { TestEntegratoru } from '../src/ebelge/entegrator.ts';
 
 /** Sahte entegratör sunucusu: kayıtlı istekleri tutar, yönlendiriciye göre cevap verir. */
@@ -141,14 +143,22 @@ test('Nilvera: geçici, kalıcı, yetki ve bağlantı hataları çift gönderim 
 test('NES: gönderici ve alıcı etiketi, e-Arşiv, durum, gelen fatura ve kabul/red', async () => {
   const { depo, ef, ea } = faturalar();
   const giden = new Map<string, 'efatura' | 'earsiv'>();
+  const numara = new Map<string, string>();
   const gelen = gelenXml();
-  const { f, kayitlar } = sahteSunucu('https://apitest.nes.com.tr', k => {
+  const { f, kayitlar } = sahteSunucu('https://apitest.nes.com.tr', async k => {
     if (k.yol === '/einvoice/v1/users/9876543217/Pk') return json({ identifier: '9876543217', title: 'Yıldız Kafe', aliases: [{ alias: 'urn:mail:defaultpk@yildiz', type: 'Pk' }] });
     if (k.yol.startsWith('/einvoice/v1/users/')) return bos(404);
     if (k.yol === '/general/v1/einvoice/aliases/Gb') return json([{ id: 'a1', alias: 'urn:mail:ikincigb@lezzet', isDefault: false }, { id: 'a2', alias: 'urn:mail:defaultgb@lezzet', isDefault: true }]);
     if (k.yol === '/einvoice/v1/uploads/document' || k.yol === '/earchive/v1/uploads/document') {
       const ettn = (k.form!.get('File') as File).name.replace('.xml', '');
-      if (giden.has(ettn)) return bos(409, 'Belge zaten mevcut');
+      // Gerçek NES (test ortamı, 2026-12-09): mükerrer 409 değil 422 + 422-15 RECORD_EXISTS, ayrıntı "no | ETTN"
+      const xml = await (k.form!.get('File') as File).text();
+      const no = xml.match(/<cbc:ID>([A-Z0-9]{16})<\/cbc:ID>/)?.[1] ?? '';
+      const onceki = [...numara].find(([n]) => n === no)?.[1];
+      if (giden.has(ettn) || onceki) return json({ message: 'HATALI ISTEK', errors: [{ code: '422-15', description: 'RECORD_EXISTS', detail: `${no} | ${giden.has(ettn) ? ettn : onceki}` }] }, 422);
+      numara.set(no, ettn);
+      if (k.yol.startsWith('/earchive') && !xml.includes('<cbc:DocumentTypeCode>SEND_TYPE</cbc:DocumentTypeCode>'))
+        return json({ message: 'HATALI ISTEK', errors: [{ code: '1150', description: 'SCHEMATRON_CHECK_RESULT_HAS_FAILED', detail: 'GONDERIM TIPI GECERSIZ : SEND_TYPE' }] }, 422);
       giden.set(ettn, k.yol.startsWith('/einvoice') ? 'efatura' : 'earsiv');
       return json({ uuid: ettn, documentNumber: 'NES2026000000001' });
     }
@@ -168,7 +178,7 @@ test('NES: gönderici ve alıcı etiketi, e-Arşiv, durum, gelen fatura ve kabul
   assert.equal(g1.get('SenderAlias'), 'urn:mail:defaultgb@lezzet', 'varsayılan gönderici etiketi');
   assert.equal(g1.get('ReceiverAlias'), 'urn:mail:defaultpk@yildiz');
   assert.equal(g1.get('IsDirectSend'), 'true');
-  assert.equal(g1.get('SourceApp'), 'nizam');
+  assert.equal(g1.get('SourceApp'), 'denk');
 
   assert.equal((await ebelgeGonder(depo, ent, ea, mert, simdi)).durum, 'gonderildi');
   const g2 = kayitlar.find(k => k.yol === '/earchive/v1/uploads/document')!.form!;
@@ -181,6 +191,11 @@ test('NES: gönderici ve alıcı etiketi, e-Arşiv, durum, gelen fatura ve kabul
 
   const k1 = ebelgeOku(depo, ef)!;
   assert.equal((await ent.gonder(k1.xml, k1.ettn, 'e-fatura')).mukerrer, true);
+  // Aynı belge numarası başka ETTN ile: mükerrer değil, numara çakışması
+  const yeniEttn = 'ffffffff-0000-4000-8000-000000000002';
+  const r2 = await ent.gonder(k1.xml.replace(k1.ettn, yeniEttn), yeniEttn, 'e-fatura');
+  assert.equal(r2.basarili, false); assert.notEqual(r2.mukerrer, true);
+  assert.match(r2.mesaj!, /fatura numarası NES'te başka bir belgede/);
 
   const g = await gelenleriCek(depo, ent);
   assert.equal(g.yeni.length, 1);
@@ -206,4 +221,29 @@ test('Entegratör durum çevirileri ve bağlantı ayarından kurulum', () => {
   assert.throws(() => entegratorKur(b({ saglayici: 'nilvera' }), () => undefined), hata('BAGLANTI'));
   assert.throws(() => entegratorKur(b({ saglayici: 'baska' }), () => 'a'), hata('BAGLANTI'));
   assert.throws(() => entegratorKur(b({ saglayici: 'nilvera' }, false), () => 'a'), hata('BAGLANTI'));
+});
+
+test('Gerçek NES denemesinden: alıcı etiketi seçimi, hata metni, e-Arşiv gönderim şekli, Türkiye saati', async () => {
+  assert.equal(etiketSec([{ etiket: 'urn:mail:pk@a' }]), 'urn:mail:pk@a');
+  assert.equal(etiketSec([
+    { etiket: 'urn:mail:merkezpk@x', olusturma: '2026-10-01T00:00:00' },
+    { etiket: 'urn:mail:defaultpk@eski', olusturma: '2021-03-25T14:30:41' },
+    { etiket: 'urn:mail:defaultpk@yeni', olusturma: '2025-09-26T15:46:18' },
+  ]), 'urn:mail:defaultpk@yeni', 'defaultpk olanlardan en yenisi');
+  assert.equal(etiketSec([]), undefined);
+
+  const m = await RestIstemci.hataMetni(new Response(JSON.stringify({ message: 'HATALI ISTEK', errors: [{ code: '1150', description: 'SCHEMATRON_CHECK_RESULT_HAS_FAILED', detail: 'GONDERIM TIPI GECERSIZ : SEND_TYPE' }] }), { status: 422 }));
+  assert.match(m, /SCHEMATRON_CHECK_RESULT_HAS_FAILED: GONDERIM TIPI GECERSIZ/);
+
+  const { depo, ef, ea } = faturalar();
+  const xa = ebelgeHazirla(depo, ea, mert, simdi).xml;
+  assert.match(xa, /<cac:AdditionalDocumentReference><cbc:ID>ELEKTRONIK<\/cbc:ID><cbc:IssueDate>[0-9-]+<\/cbc:IssueDate><cbc:DocumentTypeCode>SEND_TYPE<\/cbc:DocumentTypeCode><\/cac:AdditionalDocumentReference>/);
+  assert.ok(xa.indexOf('SEND_TYPE') < xa.indexOf('cac:AccountingSupplierParty'), 'UBL sırası: AdditionalDocumentReference taraflardan önce');
+  assert.doesNotMatch(ebelgeHazirla(depo, ef, mert, simdi).xml, /SEND_TYPE/, 'e-Faturada gönderim şekli yok');
+
+  assert.equal(turkiyeSaati(new Date('2026-11-30T21:30:05Z')), '00:30:05');
+
+  const ent = new NesEntegratoru({ anahtar: 'a', fetch: (async () => json({ identifier: '1', aliases: [{ alias: 'urn:mail:defaultpk@a', creationTime: '2025-01-01' }, { alias: 'urn:mail:defaultpk@nes.com.tr', creationTime: '2021-01-01' }] })) as typeof fetch,
+    etiketSec: (_v, a) => a.find(x => x.etiket.endsWith('@nes.com.tr'))?.etiket });
+  assert.equal((await ent.kayitliKullanici('1234567802')).etiket, 'urn:mail:defaultpk@nes.com.tr', 'kullanıcının seçimi tahminden önce gelir');
 });
