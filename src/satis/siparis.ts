@@ -4,6 +4,7 @@ import type { TamDepo } from '../depo/sqlite.ts';
 import { cariOku } from '../kartlar/cari.ts';
 import { firmaOku } from '../kartlar/firma.ts';
 import { satisFaturasiKes, kalemleriHesapla, type FaturaKalemi, type FaturaSonucu } from '../belge/fatura.ts';
+import { envanterYontemi, irsaliyeStokGunu, miktarOku, stokHareketiKontrol, stokHareketiOku, stokHareketiYaz, stokOku } from '../stok/stok.ts';
 
 /**
  * Teklif, sipariş ve irsaliye (hizmet: satis.siparis-irsaliye).
@@ -11,7 +12,9 @@ import { satisFaturasiKes, kalemleriHesapla, type FaturaKalemi, type FaturaSonuc
  * faturalama desteklenir. Teklif ve sipariş muhasebe kaydı doğurmaz; fatura doğurur.
  * - İrsaliyesi kesilip 7 gün içinde faturalanmayan sevkiyat uyarılır (VUK 231/5).
  * - e-İrsaliye zorunluluğu (hasılat eşiği, 01.07.2026) firmanın beyan ettiği önceki yıl hasılatına göre kontrol edilir.
- * - İrsaliyeli faturada stok hareketi faturayla yazılır (irsaliye ayrıca stok düşmez; çift düşüş olmaz).
+ * - Stok çıkış günü ayardan (stok.ts irsaliyeStokGunu): 'fatura' ise stok faturayla, 'irsaliye' ise sevk gününde irsaliyeyle
+ *   düşer; irsaliyenin düşürdüğü kalemleri fatura tekrar düşürmez (çift düşüş olmaz). İrsaliye kendi düşüşünü kaydeder, ayar
+ *   sonradan değişse de faturası buna göre davranır. Sürekli envanterde satılan malın maliyeti fişi sevk gününde yazılır.
  */
 export type SatisBelgesiTuru = 'teklif' | 'siparis' | 'irsaliye';
 export type SatisBelgesiDurumu = 'acik' | 'kabul' | 'red' | 'kismi' | 'tamam' | 'iptal';
@@ -23,6 +26,10 @@ export interface SatisBelgesi {
   aktarilan: bigint[];
   faturalar: string[];
   not?: string;
+  /** Kalemlerin kaynak belgedeki sıra numaraları (iptalde kaynağın açık miktarını geri açmak için) */
+  kaynakKalemleri?: number[];
+  /** İrsaliye stoğu sevk gününde düşürdüyse yazdığı stok hareketleri (iptalde geri alınır) */
+  stokHareketleri?: number[];
 }
 
 const KART = 'satis-belgesi';
@@ -34,19 +41,66 @@ const ON: Record<SatisBelgesiTuru, string> = { teklif: 'TKL', siparis: 'SIP', ir
 export const satisBelgesi = (depo: TamDepo, no: string) => depo.kart<SatisBelgesi>(KART, no);
 export const satisBelgeleri = (depo: TamDepo, tur?: SatisBelgesiTuru) => depo.kartlar<SatisBelgesi>(KART).filter(b => !tur || b.tur === tur);
 
-export function satisBelgesiOlustur(depo: TamDepo, g: { tur: SatisBelgesiTuru; cariKodu: string; tarih: string; kalemler: FaturaKalemi[]; gecerlilik?: string; sevkTarihi?: string; kaynak?: string; not?: string }, kim: Kullanici): SatisBelgesi {
+export function satisBelgesiOlustur(depo: TamDepo, g: { tur: SatisBelgesiTuru; cariKodu: string; tarih: string; kalemler: FaturaKalemi[]; gecerlilik?: string; sevkTarihi?: string; kaynak?: string; not?: string }, kim: Kullanici, defter?: Defter): SatisBelgesi {
   if (kim.rol === 'asistan' || kim.rol === 'salt-okunur') throw new DefterHatasi('YETKI', `${kim.rol} belge oluşturamaz`);
   const c = cariOku(depo, g.cariKodu);
   if (!c?.alacakHesabi) throw new DefterHatasi('BULUNAMADI', 'Müşteri carisi yok');
   kalemleriHesapla({ cariKodu: g.cariKodu, tarih: g.tarih, kalemler: g.kalemler }, 'satis'); // kalem kontrolleri
   if (g.tur === 'irsaliye' && !g.sevkTarihi) throw new DefterHatasi('IRSALIYE', 'İrsaliyede fiili sevk tarihi zorunlu');
+  const stokDus = g.tur === 'irsaliye' && irsaliyeStokGunu(depo) === 'irsaliye';
+  const plan = stokDus ? stokPlani(depo, g.kalemler, g.sevkTarihi!) : [];
+  if (plan.length && envanterYontemi(depo) === 'surekli' && !defter) throw new DefterHatasi('DEFTER', 'Sürekli envanterde sevk gününde maliyet fişi yazılır; irsaliye defterle kesilmeli');
   return depo.islemde(() => {
     const yil = g.tarih.slice(0, 4);
     const no = `${ON[g.tur]}${yil}${String(depo.seriSonraki(`${g.tur}-${yil}`)).padStart(9, '0')}`;
+    const sh = plan.map(p => stokHareketiYaz(depo, { stokKodu: p.stokKodu, tarih: g.sevkTarihi!, tur: 'cikis', miktar: p.miktar, belge: no, aciklama: `Sevk ${no}` }, kim, defter).hareket.no);
     const b: SatisBelgesi = { no, tur: g.tur, cariKodu: g.cariKodu, tarih: g.tarih, kalemler: g.kalemler, durum: 'acik', aktarilan: g.kalemler.map(() => 0n), faturalar: [],
-      ...(g.gecerlilik ? { gecerlilik: g.gecerlilik } : {}), ...(g.sevkTarihi ? { sevkTarihi: g.sevkTarihi } : {}), ...(g.kaynak ? { kaynak: g.kaynak } : {}), ...(g.not ? { not: g.not } : {}) };
+      ...(g.gecerlilik ? { gecerlilik: g.gecerlilik } : {}), ...(g.sevkTarihi ? { sevkTarihi: g.sevkTarihi } : {}), ...(g.kaynak ? { kaynak: g.kaynak } : {}), ...(g.not ? { not: g.not } : {}), ...(stokDus ? { stokHareketleri: sh } : {}) };
     depo.kartYaz(KART, no, b);
     return b;
+  });
+}
+
+/** Stoklu kalemleri stok bazında toplar ve çıkış yapılabilir mi diye kontrol eder (hiçbir şey yazmaz). */
+function stokPlani(depo: TamDepo, kalemler: readonly FaturaKalemi[], tarih: string) {
+  const m = new Map<string, bigint>();
+  for (const k of kalemler) {
+    if (!k.stokKodu) continue;
+    const kart = stokOku(depo, k.stokKodu);
+    if (!kart) throw new DefterHatasi('BULUNAMADI', `Stok yok: ${k.stokKodu}`);
+    if (kart.birim !== k.birim) throw new DefterHatasi('BIRIM', `${kart.ad} stokta ${kart.birim} biriminde; irsaliyede ${k.birim} kullanılamaz`);
+    m.set(kart.kod, (m.get(kart.kod) ?? 0n) + miktarOku(k.miktar));
+  }
+  const plan = [...m].map(([stokKodu, miktar]) => ({ stokKodu, miktar }));
+  for (const p of plan) stokHareketiKontrol(depo, { ...p, tarih, tur: 'cikis', belge: 'kontrol' });
+  return plan;
+}
+
+/** Hiç faturalanmamış irsaliyeyi iptal eder; sevk gününde düşülen stok aynı maliyetle geri alınır (maliyet fişi ters kayıtla). */
+export function irsaliyeIptal(depo: TamDepo, no: string, tarih: string, gerekce: string, kim: Kullanici, defter?: Defter): SatisBelgesi {
+  if (kim.rol !== 'sahip' && kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'İrsaliyeyi yalnız işletme sahibi veya mali müşavir iptal eder');
+  const b = satisBelgesi(depo, no);
+  if (!b || b.tur !== 'irsaliye') throw new DefterHatasi('BULUNAMADI', `İrsaliye yok: ${no}`);
+  if (b.faturalar.length || b.durum === 'iptal') throw new DefterHatasi('DURUM', 'Faturalanmış ya da iptal edilmiş irsaliye iptal edilemez');
+  const hareketler = (b.stokHareketleri ?? []).map(n => stokHareketiOku(depo, n)!);
+  if (hareketler.some(h => h.yevmiyeNo) && !defter) throw new DefterHatasi('DEFTER', 'Maliyet fişi olan irsaliye defterle iptal edilir');
+  return depo.islemde(() => {
+    for (const h of hareketler) {
+      stokHareketiYaz(depo, { stokKodu: h.stokKodu, tarih, tur: 'giris', miktar: h.miktar, tutar: h.tutar, belge: `İptal ${no}`, aciklama: gerekce }, kim);
+      if (h.yevmiyeNo) defter!.tersKayit(h.yevmiyeNo, tarih, `İrsaliye iptali ${no}: satılan mal maliyeti`, kim);
+    }
+    // Kaynak siparişin aktarılan miktarı geri açılır.
+    if (b.kaynak) {
+      const k = satisBelgesi(depo, b.kaynak);
+      if (k) {
+        const aktarilan = [...k.aktarilan];
+        b.kalemler.forEach((y, j) => { const i = b.kaynakKalemleri?.[j]; if (i !== undefined) aktarilan[i] = aktarilan[i]! - miktar(y.miktar); });
+        depo.kartYaz(KART, k.no, { ...k, aktarilan, durum: aktarilan.every(a => a === 0n) ? 'acik' : 'kismi' });
+      }
+    }
+    const y: SatisBelgesi = { ...b, durum: 'iptal', not: `${b.not ? b.not + ' · ' : ''}İptal: ${gerekce}` };
+    depo.kartYaz(KART, no, y);
+    return y;
   });
 }
 
@@ -60,14 +114,16 @@ export function teklifSonuclandir(depo: TamDepo, no: string, kabul: boolean, kim
 }
 
 /** Kaynak belgeden sonraki belgeyi üretir (teklif→sipariş, sipariş→irsaliye). miktarlar verilmezse kalanın tamamı. */
-export function sonrakiBelge(depo: TamDepo, kaynakNo: string, tur: 'siparis' | 'irsaliye', tarih: string, kim: Kullanici, miktarlar?: string[], sevkTarihi?: string): SatisBelgesi {
+export function sonrakiBelge(depo: TamDepo, kaynakNo: string, tur: 'siparis' | 'irsaliye', tarih: string, kim: Kullanici, miktarlar?: string[], sevkTarihi?: string, defter?: Defter): SatisBelgesi {
   const k = satisBelgesi(depo, kaynakNo);
   if (!k) throw new DefterHatasi('BULUNAMADI', `Belge yok: ${kaynakNo}`);
   if (tur === 'siparis' && !(k.tur === 'teklif' && k.durum === 'kabul')) throw new DefterHatasi('DURUM', 'Siparişe yalnız kabul edilmiş teklif dönüşür');
   if (tur === 'irsaliye' && !(k.tur === 'siparis' && (k.durum === 'acik' || k.durum === 'kismi'))) throw new DefterHatasi('DURUM', 'İrsaliye açık siparişten kesilir');
-  const { kalemler, aktarilan } = aktar(k, miktarlar);
+  const { kalemler, aktarilan, indeksler } = aktar(k, miktarlar);
   return depo.islemde(() => {
-    const yeni = satisBelgesiOlustur(depo, { tur, cariKodu: k.cariKodu, tarih, kalemler, kaynak: k.no, ...(sevkTarihi ? { sevkTarihi } : {}) }, kim);
+    const olusan = satisBelgesiOlustur(depo, { tur, cariKodu: k.cariKodu, tarih, kalemler, kaynak: k.no, ...(sevkTarihi ? { sevkTarihi } : {}) }, kim, defter);
+    const yeni = { ...olusan, kaynakKalemleri: indeksler };
+    depo.kartYaz(KART, yeni.no, yeni);
     depo.kartYaz(KART, k.no, { ...k, aktarilan, durum: aktarilan.every((a, i) => a >= miktar(k.kalemler[i]!.miktar)) ? 'tamam' : 'kismi' });
     return yeni;
   });
@@ -76,14 +132,15 @@ export function sonrakiBelge(depo: TamDepo, kaynakNo: string, tur: 'siparis' | '
 function aktar(k: SatisBelgesi, miktarlar?: string[]) {
   const aktarilan = [...k.aktarilan];
   const kalemler: FaturaKalemi[] = [];
+  const indeksler: number[] = [];
   k.kalemler.forEach((x, i) => {
     const kalan = miktar(x.miktar) - k.aktarilan[i]!;
     const m = miktarlar ? miktar(miktarlar[i] ?? '0') : kalan;
     if (m < 0n || m > kalan) throw new DefterHatasi('MIKTAR', `${x.aciklama}: en fazla ${metin(kalan)} aktarılabilir`);
-    if (m > 0n) { kalemler.push({ ...x, miktar: metin(m) }); aktarilan[i] = aktarilan[i]! + m; }
+    if (m > 0n) { kalemler.push({ ...x, miktar: metin(m) }); indeksler.push(i); aktarilan[i] = aktarilan[i]! + m; }
   });
   if (!kalemler.length) throw new DefterHatasi('MIKTAR', 'Aktarılacak kalem yok');
-  return { kalemler, aktarilan };
+  return { kalemler, aktarilan, indeksler };
 }
 
 /** İrsaliyeden (ya da siparişten) satış faturası keser. */
@@ -93,7 +150,7 @@ export function belgedenFatura(depo: TamDepo, defter: Defter, kaynakNo: string, 
   if (k.durum === 'tamam' || k.durum === 'iptal') throw new DefterHatasi('DURUM', `${kaynakNo} zaten tamamlandı`);
   const { kalemler, aktarilan } = aktar(k, miktarlar);
   return depo.islemde(() => {
-    const r = satisFaturasiKes(depo, defter, { cariKodu: k.cariKodu, tarih, kalemler, ...(k.sevkTarihi ? { teslimTarihi: k.sevkTarihi } : {}), not: `${k.no} dayanak` }, kim, simdi);
+    const r = satisFaturasiKes(depo, defter, { cariKodu: k.cariKodu, tarih, kalemler, ...(k.sevkTarihi ? { teslimTarihi: k.sevkTarihi } : {}), not: `${k.no} dayanak`, ...(k.stokHareketleri ? { stokIrsaliyedeDustu: true } : {}) }, kim, simdi);
     depo.kartYaz(KART, k.no, { ...k, aktarilan, faturalar: [...k.faturalar, r.fatura.no], durum: aktarilan.every((a, i) => a >= miktar(k.kalemler[i]!.miktar)) ? 'tamam' : 'kismi' });
     return r;
   });

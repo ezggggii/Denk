@@ -57,6 +57,20 @@ export function envanterYontemiYaz(depo: TamDepo, yontem: EnvanterYontemi, kim: 
   depo.kartYaz(AYAR, AYAR, { yontem });
 }
 
+/**
+ * İrsaliyeli satışta stok çıkışının günü. 'fatura' (varsayılan, mevcut davranış): stok faturayla düşer. 'irsaliye': stok
+ * malın fiilen çıktığı sevk günü (irsaliye) düşer, fatura ayrıca düşürmez. Hangisinin doğru olduğu SMMM son incelemesinde
+ * (araştırma 28); onaylanınca varsayılan değiştirilecek. Açık (faturalanmamış) irsaliye varken değiştirilemez.
+ */
+export type IrsaliyeStokGunu = 'fatura' | 'irsaliye';
+const CIKIS_AYARI = 'stok-cikis-gunu';
+export const irsaliyeStokGunu = (depo: TamDepo): IrsaliyeStokGunu => depo.kart<{ gun: IrsaliyeStokGunu }>(AYAR, CIKIS_AYARI)?.gun ?? 'fatura';
+export function irsaliyeStokGunuYaz(depo: TamDepo, gun: IrsaliyeStokGunu, kim: Kullanici, acikIrsaliyeVar: boolean) {
+  if (kim.rol !== 'mali-musavir' && kim.rol !== 'sahip') throw new DefterHatasi('YETKI', 'Stok çıkış gününü işletme sahibi veya mali müşavir belirler');
+  if (acikIrsaliyeVar && irsaliyeStokGunu(depo) !== gun) throw new DefterHatasi('YONTEM', 'Faturalanmamış irsaliye varken stok çıkış günü değiştirilemez');
+  depo.kartYaz(AYAR, CIKIS_AYARI, { gun });
+}
+
 /** "2.5" → 25000n */
 export function miktarOku(s: string): bigint {
   if (!/^\d{1,9}(\.\d{1,4})?$/.test(s)) throw new DefterHatasi('MIKTAR', `Miktar biçimi hatalı: ${s}`);

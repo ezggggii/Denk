@@ -50,9 +50,9 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     kuralTablosu: 'VUK_TUTARLARI', uygulama: 'kodda',
   },
   {
-    kimlik: 'bilanco-siniri', kural: 'Bilanço esası sınırları 2026: yıllık alış 2.500.000 TL veya satış 3.500.000 TL. Sınırı aşan ertesi yıl bilanço esasına geçer.',
-    programdaKarsiligi: 'Firma kartındaki defter türü ve yıllık iş hacmi karşılaştırılır; %90\'da "yaklaşıyor", aşınca "ertesi yıl geçiş gerekli" uyarısı. Alım-satım ve imalat kodda; hizmet ve karma sınırı araştırma 14 kapanana kadar tahmin yürütülmez, "doğrulanamadı" denir.',
-    hizmetler: ['ayar.firma', 'vergi.edefter', 'defter.isletme'], mevzuat: ['VUK-177', 'VUK-178-180', 'VUK-GT-588'], kaynaklar: ['muhasebetr-had'],
+    kimlik: 'bilanco-siniri', kural: 'Bilanço esası sınırları 2026: yıllık alış 2.500.000 TL veya satış 3.500.000 TL; hizmette iş hasılatı 1.200.000 TL; karma faaliyette iş hasılatının 5 katı + satış 2.500.000 TL. Sınır %20\'den fazla ya da iki yıl üst üste aşılırsa ertesi yıl bilanço esasına geçilir; %20\'den fazla ya da üç yıl üst üste altında kalınırsa işletme esasına dönüş hakkı doğar (VUK 179-180).',
+    programdaKarsiligi: 'Firma kartındaki defter türü ve son yılların iş hacmi karşılaştırılır; %90\'da "yaklaşıyor", tek yıl %20\'ye kadar aşımda "gelecek yıl da aşılırsa geçiş", kural oluşunca "ertesi yıl geçiş gerekli", bilançoda "dönüş hakkı" uyarısı. Sınır tablosu olmayan yılda tahmin yürütülmez.',
+    hizmetler: ['ayar.firma', 'vergi.edefter', 'defter.isletme'], mevzuat: ['VUK-177', 'VUK-178-180', 'VUK-GT-588'], kaynaklar: ['muhasebetr-had', 'alomaliye-gt588', 'pwc-bilanco-hadleri', 'alomaliye-sinif-degistirme'],
     kuralTablosu: 'BILANCO_SINIRLARI', arastirma: [14], uygulama: 'kodda',
   },
   {
@@ -85,10 +85,20 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     hizmetler: ['ebelge.gonder-al', 'fatura.satis'], mevzuat: ['UBL-TR'], kaynaklar: ['pwc-2026-03-ubl', 'gib-ebelge'], uygulama: 'kodda',
   },
   {
-    kimlik: 'e-defter-berat', kural: 'e-Defter beratı aylık veya geçici vergi dönemi bazında yüklenir; süreler sirkülerle uzayabiliyor (VUK-198/2026-4).',
+    kimlik: 'e-defter-berat', kural: 'e-Defter beratı aylık veya geçici vergi dönemi bazında yüklenir (tercih hesap döneminin ilk ayında). Aylıkta ilgili ayı izleyen dördüncü ayın 10\'u (gelir vergisi) ya da 14\'ü (diğerleri); geçici vergi tercihinde dönem sonunu izleyen üçüncü ay; hesap dönemi son ayında yıllık beyan ayını izleyen ay. Büyük defter dosyası 2025\'ten beri GİB\'e yüklenmez. Süreler sirkülerle uzayabiliyor (VUK-198, 202).',
     programdaKarsiligi: 'Berat takvimi tablosu ve süre uzatma kaydı; süre yaklaşınca hatırlatma; berat sonrası dönem kilidi.',
     hizmetler: ['vergi.edefter', 'vergi.takvim', 'defter.donem-kilidi', 'asistan.mevzuat-uyari'], mevzuat: ['E-DEFTER', 'VUK-SIRKULER'],
-    kaynaklar: ['alomaliye-edefter-uzatma', 'alomaliye-berat-donem', 'pwc-2025-28-envanter'], arastirma: [9], uygulama: 'kodda',
+    kaynaklar: ['alomaliye-edefter-uzatma', 'alomaliye-berat-donem', 'pwc-2025-28-envanter', 'gib-edefter-duyurular', 'alomaliye-edefter-teblig5'], arastirma: [9, 26], uygulama: 'kodda',
+  },
+  {
+    kimlik: 'e-defter-uyumluluk', kural: 'e-Defter oluşturan mükellefler GİB\'den uyumluluk onayı almış yazılım kullanmak zorundadır. Yazılım üreticisi dilekçe, taahhütname ve tanıtım raporuyla GİB\'e başvurur, Uyumluluk Test Aracı\'nda test planını (envanter defteri senaryoları dahil) tamamlar; her sürüm için test yenilenir.',
+    programdaKarsiligi: 'Onay alınmadan e-Defter gönderimi kapalı (EDEFTER_UYUMLULUK); yerel saklama dizini VKN/HESAP DÖNEMİ/AY; envanter defteri içeriği üretilir.',
+    hizmetler: ['vergi.edefter'], mevzuat: ['E-DEFTER'], kaynaklar: ['gib-edefter-uyumluluk', 'pwc-2026-edefter-uyumluluk'], arastirma: [29], uygulama: 'kodda',
+  },
+  {
+    kimlik: 'asgari-kv', kural: 'Kurumlar vergisi, indirim ve istisnalar düşülmeden önceki kurum kazancının %10\'undan az olamaz (KVK 32/C). Yalnız sayılan istisna ve indirimler düşülür, geçmiş yıl zararı düşülmez; ilk üç hesap dönemi kapsam dışı; geçici vergi dönemlerinde de uygulanır.',
+    programdaKarsiligi: 'Yıllık taslakta istisna kalemleri türüyle girilir; izinli olanlar asgari matrahtan düşülür, diğerleri ayrıca gösterilir; teşvik indirimi asgari vergiden düşülür.',
+    hizmetler: ['vergi.beyanname'], mevzuat: ['KVK-32-C'], kaynaklar: ['gib-asgari-kv-rehber', 'alomaliye-asgari-kv'], kuralTablosu: 'ASGARI_KURUMLAR_VERGISI', arastirma: [24], uygulama: 'kodda',
   },
   {
     kimlik: 'dbs', kural: '2026 Defter Beyan Sistemi\'nde karşılama ekranı onaylanmadan kayıt atılamıyor; işletme ve bilanço geçişleri ayrı adımlar.',

@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { ortam, mert, mm, simdi, hata } from './yardim/ortam.ts';
 import { cariAc } from '../src/kartlar/cari.ts';
 import { satisFaturasiKes, type FaturaKalemi } from '../src/belge/fatura.ts';
-import { xbrlGlUret, onKontrol, edefterGonder, edefterKaydi, beratSonGunu, type MaliMuhur, type EDefterGonderici } from '../src/edefter/edefter.ts';
+import { xbrlGlUret, onKontrol, edefterGonder, edefterKaydi, beratSonGunu, edefterDizini, envanterDefteri, type MaliMuhur, type EDefterGonderici } from '../src/edefter/edefter.ts';
 import { geciciVergiTaslagi, geciciVergiKaydet, geciciVergiOdemesi, yillikBeyanTaslagi, aylikBeyanPaketi } from '../src/vergi/beyanname.ts';
 import { enflasyonDuzeltmesiHesapla, enflasyonDuzeltmesiKaydet, duzeltmeSarti } from '../src/defter/enflasyon.ts';
 import { aktarimHazirla, aktarildiIsaretle, aktarimGeriAl } from '../src/musavir/aktarim.ts';
 import { xmlOku, type XmlDugum } from '../src/ebelge/xml.ts';
 const hepsi = (d: XmlDugum, ad: string): XmlDugum[] => [...(d.ad === ad ? [d] : []), ...d.cocuk.flatMap(c => hepsi(c, ad))];
 import { mizanCikar } from '../src/cekirdek/mizan.ts';
+import { firmaOku } from '../src/kartlar/firma.ts';
 
 const kalem = (birimFiyat: bigint): FaturaKalemi => ({ aciklama: 'Hizmet', miktar: '1', birim: 'C62', birimFiyat, kdvOrani: 20n });
 
@@ -34,13 +35,32 @@ test('e-Defter: kilitsiz dönem reddedilir, yevmiye ve kebir XBRL GL üretilir, 
   assert.ok(hepsi(d, 'documentType').some(x => x.metin === 'invoice'));
   const k = xbrlGlUret(depo, '2026-10', 'K', simdi);
   assert.ok(hepsi(xmlOku(k.xml), 'entryHeader').length >= 4);
-  assert.equal(beratSonGunu({ defterTuru: 'bilanco', hukukiYapi: 'limited', eDefter: true }, '2026-10'), '2027-02-01'); // 31 Ocak 2027 pazar
+  // Aylık: dördüncü ayın 14'ü (kurum); 14 Şubat 2027 pazar → 15 Şubat
+  assert.equal(beratSonGunu({ hukukiYapi: 'limited' }, '2026-10'), '2027-02-15');
+  assert.equal(beratSonGunu({ hukukiYapi: 'sahis' }, '2026-01'), '2026-05-11'); // 10 Mayıs 2026 pazar
+  assert.equal(beratSonGunu({ hukukiYapi: 'limited' }, '2026-01'), '2026-05-14');
+  // Geçici vergi dönemi tercihi: Ocak-Mart → Haziran (14 Haziran 2026 pazar → 15)
+  assert.equal(beratSonGunu({ hukukiYapi: 'limited', eDefterYukleme: 'gecici-vergi' }, '2026-02'), '2026-06-15');
+  assert.equal(beratSonGunu({ hukukiYapi: 'sahis', eDefterYukleme: 'gecici-vergi' }, '2026-03'), '2026-06-10');
+  // Hesap dönemi son ayı: kurumlar Mayıs 14, gelir vergisi Nisan 10; geçici tercihinde Ekim-Kasım da buna bağlanır
+  assert.equal(beratSonGunu({ hukukiYapi: 'limited' }, '2026-12'), '2027-05-14');
+  assert.equal(beratSonGunu({ hukukiYapi: 'sahis' }, '2026-12'), '2027-04-12'); // 10 Nisan 2027 cumartesi
+  assert.equal(beratSonGunu({ hukukiYapi: 'limited', eDefterYukleme: 'gecici-vergi' }, '2026-11'), '2027-05-14');
+  // Sirkülerle uzatma (VUK Sirküleri 202: 30 Haziran 2026)
+  assert.equal(beratSonGunu({ hukukiYapi: 'limited' }, '2026-02', [{ ad: 'e-Defter berat yükleme', donem: '2026-02', yeniSonGun: '2026-06-30', sirkuler: 'VUK-202' }]), '2026-06-30');
+  assert.equal(edefterDizini('1234567890', '2026-10'), '1234567890/2026/10');
   const muhur: MaliMuhur = { sahibi: 'Lezzet', async imzala(x) { return `<imzali>${x.length}</imzali>`; } };
   const gonderici: EDefterGonderici = { async yukle() { return { beratYevmiye: 'BY', beratKebir: 'BK', zaman: '2026-11-15T10:00:00Z' }; } };
-  const r = await edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi);
+  // GİB yazılım uyumluluk onayı yokken gönderim reddedilir
+  await assert.rejects(edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi), hata('UYUMLULUK'));
+  const onay = { onayli: true };
+  const r = await edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi, onay);
   assert.equal(r.durum, 'berat-alindi');
   assert.equal(edefterKaydi(depo, '2026-10')!.yevmiyeOzet, y.ozet);
-  await assert.rejects(edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi), hata('TEKRAR'));
+  await assert.rejects(edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi, onay), hata('TEKRAR'));
+  const env = envanterDefteri(depo, 2026);
+  assert.ok(env.bilanco.dengede);
+  assert.ok(env.kalanlar.some(k => k.hesap.startsWith('102')));
 });
 
 test('geçici vergi: kümülatif matrah + KKEG, önceki çeyrek ve peşin vergi mahsubu; yıllık KV ve asgari KV', () => {
@@ -72,6 +92,22 @@ test('geçici vergi: kümülatif matrah + KKEG, önceki çeyrek ve peşin vergi 
   assert.equal(y.asgari, 1_400_000n); // (13.900.000 + 100.000) × %10
   assert.equal(y.tahakkukEden, 1_400_000n);
   assert.ok(y.iade > 0n);
+  // İzin verilen istisna (iştirak kazancı) asgari matrahtan da düşülür; geçmiş yıl zararı düşülmez; teşvik indirimi asgari vergiden
+  const y2 = yillikBeyanTaslagi(depo, 2026, { istisnaKalemleri: [{ kod: 'KVK-5/1-a', tutar: 10_000_000n }, { kod: 'KVK-5/1-e', tutar: 3_000_000n }], gecmisZarar: 500_000n, asgaridenIndirilecekTesvik: 100_000n });
+  assert.equal(y2.matrah, 500_000n);
+  assert.equal(y2.asgariAyrinti!.matrah, 4_000_000n); // 14.000.000 − 10.000.000
+  assert.equal(y2.asgariAyrinti!.dusulmeyenIstisna, 3_000_000n);
+  assert.equal(y2.asgari, 300_000n); // 400.000 − 100.000 teşvik
+  assert.ok(y2.notlar.some(n => n.includes('Geçmiş yıl zararı')));
+  // İlk üç hesap dönemi kapsam dışı (devirle kurulan hariç)
+  const f = firmaOku(depo)!;
+  depo.kartYaz('firma', 'firma', { ...f, iseBaslama: '2025-03-01' });
+  const y3 = yillikBeyanTaslagi(depo, 2026, { istisnalar: 13_000_000n });
+  assert.equal(y3.asgari, undefined);
+  assert.equal(y3.tahakkukEden, 250_000n);
+  depo.kartYaz('firma', 'firma', { ...f, iseBaslama: '2025-03-01', devirYoluylaKuruldu: true });
+  assert.equal(yillikBeyanTaslagi(depo, 2026, { istisnalar: 13_000_000n }).asgari, 1_400_000n);
+  depo.kartYaz('firma', 'firma', f);
   assert.equal(aylikBeyanPaketi(depo, '2026-02').kdv.odenecek, 2_000_000n);
 });
 
