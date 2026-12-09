@@ -1,3 +1,4 @@
+import { URUN } from '../urun.ts';
 import { createHash } from 'node:crypto';
 import { DefterHatasi, type Fis, type Kullanici } from '../cekirdek/defter.ts';
 import { mizanCikar } from '../cekirdek/mizan.ts';
@@ -106,7 +107,7 @@ export function xbrlGlUret(depo: TamDepo, donem: string, tur: 'Y' | 'K', zaman =
     e('gl-cor:detailComment', s.aciklama),
   ]);
   const basliklar = gruplar.map(g => e('gl-cor:entryHeader', [
-    e('gl-cor:enteredBy', 'Nizam'),
+    e('gl-cor:enteredBy', URUN.ad),
     e('gl-cor:enteredDate', g[0]!.tarih),
     e('gl-cor:entryNumberCounter', String(tur === 'Y' ? madde.get(g[0]!.yevmiyeNo)! : gruplar.indexOf(g) + 1)),
     e('gl-cor:entryComment', tur === 'Y' ? g[0]!.aciklama : `${g[0]!.hesap.slice(0, 3)} ${anaHesap(g[0]!.hesap.slice(0, 3))?.ad ?? ''}`),

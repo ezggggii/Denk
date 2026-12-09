@@ -1,3 +1,4 @@
+import { URUN } from '../src/urun.ts';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -7,6 +8,7 @@ import { denemeVerisiKur } from '../src/genel/deneme.ts';
 import { motorBaslat } from '../src/arayuz/motor.ts';
 import { AnthropicIstemcisi } from '../src/asistan/anthropic.ts';
 import { GuvenliVeritabani, type AnahtarKasasi } from '../src/guvenlik/veritabani.ts';
+import { BulutYoneticisi, type SirKasasi } from '../src/bulut/yonetici.ts';
 
 /**
  * Arayüz motorunu başlatır.
@@ -18,7 +20,10 @@ import { GuvenliVeritabani, type AnahtarKasasi } from '../src/guvenlik/veritaban
  *   motor → kabuk  {"anahtarKaydet": "<hex>"}                 yeni anahtar: kasaya yaz
  *   kabuk → motor  {"anahtarKaydedildi": true | false}        kasaya yazılabildi mi
  *   motor → kabuk  {"port": n, "belirtec": "..."}             motor hazır
+ *   motor → kabuk  {"sirIstek": {"no", "islem": "oku"|"yaz", "ad", "deger"?}}   bulut cihaz sırları (erişim jetonu, cihaz anahtarı)
+ *   kabuk → motor  {"sirYanit": {"no", "deger"?: string|null, "tamam"?: bool}}
  *   Girdi akışı kapanınca motor veritabanını kapatıp çıkar.
+ * NIZAM_BULUT_ADRES: bulut servisinin adresi (https); verilmezse kullanıcı Ayarlar'da yazar.
  * --gelistirme-kasasi: kabuk olmadan denemek için anahtarı <veri>.gelistirme-anahtari dosyasında tutar. GÜVENSİZ; yalnız geliştirme.
  *
  * Yapay zekâ yalnız ANTHROPIC_API_KEY (ya da `ant auth login`) varsa ve işletme sahibi yurt dışı onayını verdiyse kullanılır.
@@ -34,7 +39,15 @@ const yaz = (v: object) => process.stdout.write(JSON.stringify(v) + '\n');
 const satirlar: string[] = [], bekleyenler: ((s: string | undefined) => void)[] = [];
 let girdiBitti = false;
 const girdi = createInterface({ input: process.stdin });
-girdi.on('line', s => { const b = bekleyenler.shift(); if (b) b(s); else satirlar.push(s); });
+// Kasa yanıtları numarayla eşleşir (aynı anda birden çok istek olabilir); diğer satırlar sıradaki bekleyene gider.
+const sirBekleyen = new Map<number, (v: { deger?: string | null; tamam?: boolean }) => void>();
+girdi.on('line', s => {
+  if (s.startsWith('{"sirYanit"')) {
+    try { const y = (JSON.parse(s) as { sirYanit: { no: number; deger?: string | null; tamam?: boolean } }).sirYanit; sirBekleyen.get(y.no)?.(y); sirBekleyen.delete(y.no); } catch { /* bozuk satır */ }
+    return;
+  }
+  const b = bekleyenler.shift(); if (b) b(s); else satirlar.push(s);
+});
 girdi.on('close', () => { girdiBitti = true; for (const b of bekleyenler.splice(0)) b(undefined); });
 const satirBekle = (ms: number) => new Promise<string | undefined>(ok => {
   if (satirlar.length) return ok(satirlar.shift());
@@ -64,12 +77,41 @@ async function veritabani(yol: string): Promise<GuvenliVeritabani> {
   return GuvenliVeritabani.ac(yol, anahtar && /^[0-9a-f]{64}$/.test(anahtar) ? Buffer.from(anahtar, 'hex') : undefined, kasa);
 }
 
+let sirNo = 0;
+function kabukKasasi(): SirKasasi {
+  const iste = (islem: 'oku' | 'yaz', ad: string, deger?: string) => new Promise<{ deger?: string | null; tamam?: boolean }>(ok => {
+    const no = ++sirNo;
+    const t = setTimeout(() => { sirBekleyen.delete(no); ok({}); }, 15_000);
+    sirBekleyen.set(no, v => { clearTimeout(t); ok(v); });
+    yaz({ sirIstek: { no, islem, ad, ...(deger !== undefined ? { deger } : {}) } });
+  });
+  return {
+    async oku(ad) { return (await iste('oku', ad)).deger ?? undefined; },
+    async yaz(ad, deger) { return (await iste('yaz', ad, deger)).tamam === true; },
+  };
+}
+/** Geliştirme kasası: sırlar düz dosyada. GÜVENSİZ; yalnız geliştirme ve deneme. */
+function dosyaKasasi(dosya: string | undefined): SirKasasi {
+  const bellek = new Map<string, string>();
+  const oku = () => (dosya && existsSync(dosya) ? JSON.parse(readFileSync(dosya, 'utf8')) as Record<string, string> : Object.fromEntries(bellek));
+  return {
+    async oku(ad) { return oku()[ad]; },
+    async yaz(ad, deger) { const v = { ...oku(), [ad]: deger }; if (dosya) writeFileSync(dosya, JSON.stringify(v), { mode: 0o600 }); else bellek.set(ad, deger); return true; },
+  };
+}
+
 // Üst düzey await yok: tek dosyalık pakette (CommonJS) de çalışsın.
 async function calistir() {
   let kaynak: SqliteDepo | GuvenliVeritabani;
   if (deneme) { const d = new SqliteDepo(':memory:'); denemeVerisiKur(d); kaynak = d; }
   else kaynak = await veritabani(deger('--veri') ?? 'nizam.db');
+  const gelistirme = arg.includes('--gelistirme-kasasi') || deneme;
+  const kasa = gelistirme ? dosyaKasasi(deneme ? undefined : `${deger('--veri') ?? 'nizam.db'}.gelistirme-sirlari`) : kabukKasasi();
+  const k = kaynak;
+  const bulut = new BulutYoneticisi(() => (k instanceof GuvenliVeritabani ? k.depo ?? undefined : k), kasa, {}, k instanceof GuvenliVeritabani ? k : undefined);
+  await bulut.baslat().catch(e => console.error(`Bulut başlatılamadı: ${(e as Error).message}`));
   const m = await motorBaslat(kaynak, {
+    bulut, ...(process.env.NIZAM_BULUT_ADRES ? { bulutAdresi: process.env.NIZAM_BULUT_ADRES } : {}),
     port: Number(deger('--port') ?? 0),
     // Deneme verisinde girişsiz çalışılır; gerçek veride kullanıcı girişi zorunludur (ilk açılışta işletme sahibi hesabı kurulur).
     ...(deneme ? { kullanici: { id: 'sahip', ad: 'İşletme sahibi', rol: 'sahip' as const }, bugun: () => '2026-11-30' } : {}),
@@ -77,8 +119,8 @@ async function calistir() {
     ...(yapayZeka ? { yapayZeka } : {}),
   });
   yaz({ port: m.port, belirtec: m.belirtec });
-  if (arg.includes('--arayuz')) console.error(`Nizam arayüzü: http://127.0.0.1:${m.port}/`);
-  const kapat = () => { m.sunucu.close(); kaynak.kapat(); process.exit(0); };
+  if (arg.includes('--arayuz')) console.error(`${URUN.ad} arayüzü: http://127.0.0.1:${m.port}/`);
+  const kapat = () => { bulut.durdur(); m.sunucu.close(); kaynak.kapat(); process.exit(0); };
   process.on('SIGINT', kapat); process.on('SIGTERM', kapat);
   // Tauri penceresi kapanınca girdi akışı kapanır; motor da kapanır (yetim süreç kalmaz).
   if (!arg.includes('--arayuz')) { if (girdiBitti) kapat(); else girdi.on('close', kapat); }

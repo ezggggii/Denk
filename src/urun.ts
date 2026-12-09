@@ -1,10 +1,11 @@
 /**
- * Ürün kimliği. Ürün adı henüz kesin değil; arayüzde, belgelerde ve e-posta adreslerinde
+ * Ürün kimliği. Ürün adı: Denk (kullanıcı kararı 2026-12-09; eski çalışma adları Nizam, Mizan). Kod deposunun adı nizam kaldı.
+ * Alan adı (denk.app) alınmadı, yer tutucudur; arayüzde, belgelerde ve e-posta adreslerinde
  * ad doğrudan yazılmaz, buradan okunur. Ad değişirse yalnızca bu dosya değişir.
  */
 export const URUN = {
-  ad: 'Nizam',
-  kisaAd: 'nizam',
-  belgeEpostaAlani: 'belge.nizam.app',
-  mobilAd: 'Nizam Cep',
+  ad: 'Denk',
+  kisaAd: 'denk',
+  belgeEpostaAlani: 'belge.denk.app',
+  mobilAd: 'Denk Cep',
 } as const;

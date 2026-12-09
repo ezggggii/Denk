@@ -99,7 +99,7 @@ const MENU = [
   ['Genel', [['ana', 'Ana Sayfa'], ['faturalar', 'Faturalar', true], ['belgeler', 'Belgeler']]],
   ['Hesaplar', [['cariler', 'Cari Hesaplar'], ['kasa', 'Kasa & Banka'], ['stok', 'Stok', true]]],
   ['Raporlar', [['mizan', 'Mizan'], ['vergi', 'Vergi & Beyanname', true], ['bordro', 'Personel & Bordro', true]]],
-  ['Sistem', [['ayarlar', 'Ayarlar', true]]],
+  ['Sistem', [['ayarlar', 'Ayarlar']]],
 ];
 let rozet = {};
 function menuCiz(aktif) {
@@ -175,7 +175,74 @@ const SAYFALAR = {
     ${m.satirlar.map(s => `<tr><td class="num">${esc(s.hesap)}</td><td>${esc(s.ad)}</td><td class="r num">${tl(s.borc)}</td><td class="r num">${tl(s.alacak)}</td><td class="r num">${tl(s.borcBakiye)}</td><td class="r num">${tl(s.alacakBakiye)}</td></tr>`).join('')}
     </tbody><tfoot><tr><td colspan="2">Toplam</td><td class="r num">${tl(m.toplam.borc)}</td><td class="r num">${tl(m.toplam.alacak)}</td><td class="r num">${tl(m.toplam.borcBakiye)}</td><td class="r num">${tl(m.toplam.alacakBakiye)}</td></tr></tfoot></table></div>`;
   },
+
+  // Ayarlar: şimdilik yalnız "Bulut ve cihazlar" (diğer ayarlar arayüz çalışmasında).
+  async ayarlar() {
+    const b = await api('/bulut');
+    const DURUM = { hazir: ['Eşitlendi', 'p-ok'], 'baglanti-yok': ['Bağlantı yok', 'p-warn'], 'anahtar-bekleniyor': ['İşletme sahibinin onayı bekleniyor', 'p-warn'], cakisma: ['Eşitleme durdu', 'p-bad'], kapali: ['Kapalı', 'p-ink'] };
+    const adresAlani = b.varsayilanAdres ? '' : '<label>Bulut adresi<input name="adres" placeholder="https://..." required></label>';
+    const cihazAlani = '<label>Bu bilgisayarın adı<input name="cihazAdi" placeholder="Örn. Dükkândaki bilgisayar" required></label>';
+    const bas = `<div class="head"><div><h1>Ayarlar</h1><div class="sub">Bulut ve cihazlar</div></div></div>`;
+    if (!b.kullanilabilir) return `${bas}<div class="card"><div class="empty">Bu kurulumda bulut kullanılamıyor.</div></div>`;
+    if (!b.bagli) return `${bas}
+      <div class="card"><h2>Bulut kapalı</h2><p class="sub">Kayıtlarınız yalnız bu bilgisayarda. Bulutu açarsanız mali müşaviriniz ve diğer bilgisayarlarınız aynı kayıtları görür; bilgisayar kaybolursa veriler geri gelir. Veriler bilgisayardan çıkmadan şifrelenir, sunucu Türkiye'dedir ve içeriği göremez.</p>${b.mesaj ? `<div class="err">${esc(b.mesaj)}</div>` : ''}</div>
+      <div class="grid two">
+        <form class="card" data-bulut="ac"><h2>Bu firma için bulutu aç</h2>${adresAlani}${cihazAlani}<button>Bulutu aç</button></form>
+        <form class="card" data-bulut="katil"><h2>Davet koduyla katıl</h2><p class="sub">Mali müşavir ya da işletmenin ikinci bilgisayarı için. Bu bilgisayarda henüz kayıt olmamalı.</p>${adresAlani}<label>Davet kodu<input name="kod" autocomplete="off" required></label>${cihazAlani}<button>Katıl</button></form>
+      </div>
+      <form class="card" data-bulut="kurtar" style="margin-top:14px"><h2>Kaybolan bilgisayarın verisini geri getir</h2>${adresAlani}<label>Vergi numarası<input name="vkn" inputmode="numeric" required></label><label>Kurtarma anahtarı<input name="kurtarma" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" required></label>${cihazAlani}<button>Geri getir</button></form>
+      <div class="err" id="bulutHata" hidden></div>`;
+    const [ad, sinif] = DURUM[b.durum] ?? [esc(b.durum), 'p-ink'];
+    const sahip = b.rol === 'sahip';
+    let cihazlar = [];
+    try { cihazlar = await api('/bulut/cihazlar'); } catch { /* bağlantı yok */ }
+    const ROL = { sahip: 'İşletme sahibi', musavir: 'Mali müşavir', cihaz: 'İşletme bilgisayarı' };
+    return `${bas}
+      <div class="card"><h2>Bulut açık <span class="pill ${sinif}">${ad}</span></h2>
+        <div class="list">
+          <div class="row"><div>Gönderilmeyi bekleyen değişiklik<small>${b.sonEsitleme ? `Son eşitleme ${tarih(b.sonEsitleme)} ${b.sonEsitleme.slice(11, 16)}` : 'Henüz eşitlenmedi'}</small></div><span class="pill p-ink">${b.bekleyen}</span></div>
+          <div class="row"><div>Bu bilgisayarın parmak izi<small>İşletme sahibi erişim verirken bunu sizinle karşılaştırır</small></div><span class="num">${esc(b.parmakIzi ?? '')}</span></div>
+        </div>
+        ${b.mesaj ? `<div class="err">${esc(b.mesaj)}</div>` : ''}
+        <button data-bulut-islem="esitle">Şimdi eşitle</button>
+      </div>
+      ${sahip ? `<div class="card" style="margin-top:14px"><h2>Cihazlar</h2><div class="list">
+        ${cihazlar.map(c => `<div class="row"><div>${esc(c.ad)}<small>${ROL[c.rol] ?? esc(c.rol)} · ${esc(c.parmakIzi)}${c.iptal ? ' · erişimi kaldırıldı' : ''}</small></div>
+          ${c.iptal ? '<span class="pill p-ink">Kaldırıldı</span>' : c.onayli ? (c.rol === 'sahip' && c.parmakIzi === b.parmakIzi ? '<span class="pill p-ok">Bu bilgisayar</span>' : `<button data-bulut-islem="kaldir" data-cihaz="${esc(c.id)}">Erişimi kaldır</button>`)
+            : `<form data-bulut="anahtar-ver" data-cihaz="${esc(c.id)}"><input name="parmakIzi" placeholder="Cihazın ekranındaki parmak izi" required><button>Onayla</button></form>`}</div>`).join('')}
+      </div>
+      <p class="sub">Yeni cihazın ekranındaki parmak izini telefonda ya da yüz yüze okuyup buraya yazın. Uymazsa erişim verilmez.</p>
+      <button data-bulut-islem="davet" data-rol="musavir">Mali müşaviri davet et</button> <button data-bulut-islem="davet" data-rol="cihaz">Başka bilgisayar ekle</button>
+      <div id="davetKodu"></div></div>` : ''}
+      <div class="err" id="bulutHata" hidden></div>`;
+  },
 };
+
+// Bulut ekranındaki formlar ve düğmeler
+const bulutHata = e => { const h = $('#bulutHata'); if (h) { h.hidden = false; h.textContent = e.message; } };
+$('#sayfa').addEventListener('submit', async e => {
+  const f = e.target.closest('[data-bulut]'); if (!f) return;
+  e.preventDefault();
+  const v = Object.fromEntries(new FormData(f));
+  if (f.dataset.cihaz) v.cihazId = f.dataset.cihaz;
+  f.querySelector('button').disabled = true;
+  try { await api(`/bulut/${f.dataset.bulut}`, v); git('ayarlar'); }
+  catch (er) { bulutHata(er); f.querySelector('button').disabled = false; }
+});
+$('#sayfa').addEventListener('click', async e => {
+  const d = e.target.closest('[data-bulut-islem]'); if (!d) return;
+  d.disabled = true;
+  try {
+    if (d.dataset.bulutIslem === 'esitle') await api('/bulut/esitle', {});
+    if (d.dataset.bulutIslem === 'kaldir') await api('/bulut/cihaz-kaldir', { cihazId: d.dataset.cihaz });
+    if (d.dataset.bulutIslem === 'davet') {
+      const r = await api('/bulut/davet', { rol: d.dataset.rol });
+      $('#davetKodu').innerHTML = `<div class="row"><div>Davet kodu<small>${tarih(r.bitis)} tarihine kadar, bir kez kullanılır. Telefonla iletin.</small></div><span class="num">${esc(r.kod)}</span></div>`;
+      d.disabled = false; return;
+    }
+    git('ayarlar');
+  } catch (er) { bulutHata(er); d.disabled = false; }
+});
 
 let aktif = 'ana';
 async function git(k) {

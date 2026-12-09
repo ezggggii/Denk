@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
 import { SqliteDepo, sifresizMi, veritabaniSifrele, AnahtarHatasi } from '../depo/sqlite.ts';
 import {
-  anahtarCoz, anahtarDosyasiOku, anahtarDosyasiYaz, anahtarDosyasiYolu, anahtarSar, kurtarmaAnahtariUret, parmakIzi, veriAnahtariUret,
+  type AnahtarDosyasi, anahtarCoz, anahtarDosyasiOku, anahtarDosyasiYaz, anahtarDosyasiYolu, anahtarSar, kurtarmaAnahtariUret, parmakIzi, veriAnahtariUret,
 } from './anahtar.ts';
 
 /** Bilgisayarın güvenli kasası (Windows Kimlik Bilgisi Yöneticisi, macOS Anahtar Zinciri, Linux Secret Service). */
@@ -136,6 +136,16 @@ export class GuvenliVeritabani {
   kurtarmaYenile(kim: Kullanici): string {
     if (kim.rol !== 'sahip') throw new DefterHatasi('YETKI', 'Kurtarma anahtarını yalnız işletme sahibi yeniler');
     return this.yeniKodUret(`${kim.ad} (${kim.rol})`);
+  }
+
+  /**
+   * Bulut kurtarma kaydı için anahtar dosyası (kurtarma koduyla sarılı) ve veri anahtarı. Yalnız motorun bulut yöneticisi
+   * kullanır; veri anahtarı buluta gitmez, yalnız ondan türetilen kurtarma anahtar çiftinin açık yarısı gider.
+   */
+  bulutKurtarmaBilgisi(): { anahtarDosyasi: AnahtarDosyasi; veriAnahtari: Buffer } | undefined {
+    if (!this.anahtar) return undefined;
+    const d = anahtarDosyasiOku(anahtarDosyasiYolu(this.yol));
+    return d ? { anahtarDosyasi: d, veriAnahtari: this.anahtar } : undefined;
   }
 
   kapat() { this.depo?.kapat(); this.depo = null; }

@@ -1,4 +1,4 @@
-# Nizam: Sorulacaklar ve onay bekleyenler
+# Denk: Sorulacaklar ve onay bekleyenler
 
 Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 
@@ -9,11 +9,11 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 
 - **Yurt dışındaki yapay zekâya veri aktarımının yasal dayanağı: 2024 KVKK 9 değişikliğinden sonra sürekli aktarımda açık rıza yetmiyor; standart sözleşme (5 iş günü içinde Kurum'a bildirim), aydınlatma metni ve kullanıcılarla veri işleme sözleşmesi KVKK avukatıyla hazırlanacak.** Şimdiki varsayım: Satışa kadar gönderim kapalı; işletme sahibinin onayı ve maskeleme (TCKN, IBAN, e-posta, telefon) kilit olarak duruyor ama tek başına yasal dayanak sayılmıyor.
 - **Z raporu ve ÖKC (yeni nesil yazar kasa) bağlantısı için hangi markalarla başlansın?** Şimdiki varsayım: Z raporu belge kuyruğundan elle/okuyucuyla giriliyor.
-- **WhatsApp Business ve belge e-posta adresi (belge.nizam.app) için hesap ve alan adı açılsın mı?** Şimdiki varsayım: Kanal etiketleri kuyrukta var; gerçek WhatsApp/e-posta bağlantısı yapılmadı (tek "demoda" kalan hizmet).
+- **WhatsApp Business ve belge e-posta adresi (belge.denk.app) için hesap ve alan adı açılsın mı?** Şimdiki varsayım: Kanal etiketleri kuyrukta var; gerçek WhatsApp/e-posta bağlantısı yapılmadı (tek "demoda" kalan hizmet).
 - **Bordro programda kalsın mı (SGK bildirgesi, teşvikler, e-Bildirge dahil genişletilsin mi)?** Şimdiki varsayım: Hesap motoru, tahakkuk fişi ve muhtasar kaydı yazıldı; SGK bildirge dosyası ve teşvikler yok.
 - **Deneme süresi kaç gün, belge kotası ne olsun? Paket fiyatları (en sona bırakıldı).** Şimdiki varsayım: Abonelik iskeleti fiyatsız; süre parametre; süre bitince veri silinmiyor, yalnız yeni kayıt kapanıyor.
 - **Geliştirici API'si yalnız bilgisayarın içinde (127.0.0.1) açık. İnternete açılsın mı?** Şimdiki varsayım: Dışarı açılmadı.
-- **Ürün adı "Nizam" kesinleşsin mi? TÜRKPATENT sorgusu yapılmadı.** Şimdiki varsayım: Ad tek yerden (src/urun.ts) değişiyor.
+- **Ürün adı "Denk" kesinleşsin mi? TÜRKPATENT sorgusu yapılmadı.** Şimdiki varsayım: Ad tek yerden (src/urun.ts) değişiyor.
 
 ## Erişim ve hesap gerekenler
 

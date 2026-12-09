@@ -1,4 +1,4 @@
-# Nizam: Ne yapar, neden var
+# Denk: Ne yapar, neden var
 
 Bu dosya `src/bilgi` içeriğinden otomatik üretilir (`npm run katalog`). Elle düzenleme yapmayın; değişikliği koddaki kataloğa yazın.
 
@@ -23,7 +23,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 - e-Defter ve Defter Beyan Sistemi ile uyumlu kayıt tutmak
 - Kullanıcı yetkileri, yedekleme ve geçmişe dönük denetim izi sağlamak
 
-## Nizam bunlara ek olarak ne yapar
+## Denk bunlara ek olarak ne yapar
 
 - Belgeyi okur: fiş, fatura, Z raporu, dekont, ekstre fotoğrafından veya dosyasından alanları kendisi doldurur
 - Muhasebeleştirir: hangi hesaba, hangi KDV ve tevkifatla gideceğini önerir, kullandıkça öğrenir
@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 62 hizmet: 39 temel muhasebe işlevi, 23 Nizam farkı.
+Toplam 62 hizmet: 39 temel muhasebe işlevi, 23 Denk farkı.
 
 ### Defter
 

@@ -41,8 +41,8 @@ test('iki adımlı giriş: RFC 6238 test vektörü, açılınca kodsuz giriş ol
   const depo = new SqliteDepo(':memory:');
   const z = new Date('2026-12-06T10:00:00Z');
   const s = kullaniciEkle(depo, { ad: 'Mert', rol: 'sahip', parola: 'Lezzet-Duragi-2026' }, null, z);
-  const { gizli, adres } = ikiAdimliBaslat('Nizam', 'Mert');
-  assert.match(adres, /^otpauth:\/\/totp\/Nizam%3AMert\?secret=[A-Z2-7]+&issuer=Nizam$/);
+  const { gizli, adres } = ikiAdimliBaslat('Denk', 'Mert');
+  assert.match(adres, /^otpauth:\/\/totp\/Denk%3AMert\?secret=[A-Z2-7]+&issuer=Denk$/);
   assert.throws(() => ikiAdimliAc(depo, s.id, gizli, '000000', z), hata('KOD'));
   ikiAdimliAc(depo, s.id, gizli, totpKodu(gizli, z), z);
   assert.throws(() => girisYap(depo, 'Mert', 'Lezzet-Duragi-2026', z), hata('GIRIS'));

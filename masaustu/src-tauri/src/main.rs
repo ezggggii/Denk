@@ -9,6 +9,8 @@
 //   motor → kabuk  {"anahtarKaydet": "<hex>"}    yeni ya da kurtarma anahtarıyla açılmış anahtar: kasaya yaz
 //   kabuk → motor  {"anahtarKaydedildi": bool}
 //   motor → kabuk  {"port", "belirtec"}          pencere bu bilgiyi `motor_bilgisi` komutuyla alır
+//   motor → kabuk  {"sirIstek": {"no", "islem": "oku"|"yaz", "ad", "deger"?}}   bulut cihaz sırları (jeton, cihaz anahtarı)
+//   kabuk → motor  {"sirYanit": {"no", "deger"?, "tamam"?}}
 // Anahtar diske düz yazılmaz, komut satırında ya da ortam değişkeninde taşınmaz. Pencere kapanınca motorun girdisi
 // kapatılır; motor veritabanını düzgünce kapatıp çıkar.
 //
@@ -46,7 +48,7 @@ fn motor_bilgisi(motor: tauri::State<'_, Motor>) -> MotorBilgisi {
 
 /// Kasadaki kayıt: veritabanı dosyasına göre ayrı (aynı bilgisayarda birden çok firma dosyası olabilir).
 fn kasa(veri: &Path) -> Option<keyring::Entry> {
-    keyring::Entry::new("Nizam", &format!("veritabani:{}", veri.display())).ok()
+    keyring::Entry::new("Denk", &format!("veritabani:{}", veri.display())).ok()
 }
 
 fn kasadan_oku(veri: &Path) -> Option<String> {
@@ -58,6 +60,33 @@ fn kasaya_yaz(veri: &Path, anahtar: &str) -> bool {
     kasa(veri)
         .map(|k| k.set_password(anahtar).is_ok())
         .unwrap_or(false)
+}
+
+/// Bulut cihaz sırları: veritabanı dosyasına ve sırrın adına göre ayrı kayıt. Ad yalnız harf, rakam ve tire olabilir.
+fn sir_kasasi(veri: &Path, ad: &str) -> Option<keyring::Entry> {
+    if ad.is_empty() || ad.len() > 40 || !ad.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return None;
+    }
+    keyring::Entry::new("Denk", &format!("{ad}:{}", veri.display())).ok()
+}
+
+fn sir_istegi(v: &Value, veri: &Path) -> Value {
+    let no = v.get("no").cloned().unwrap_or(Value::Null);
+    let ad = v.get("ad").and_then(Value::as_str).unwrap_or("");
+    match v.get("islem").and_then(Value::as_str) {
+        Some("oku") => {
+            let deger = sir_kasasi(veri, ad).and_then(|k| k.get_password().ok());
+            json!({ "sirYanit": { "no": no, "deger": deger } })
+        }
+        Some("yaz") => {
+            let tamam = match (sir_kasasi(veri, ad), v.get("deger").and_then(Value::as_str)) {
+                (Some(k), Some(d)) => k.set_password(d).is_ok(),
+                _ => false,
+            };
+            json!({ "sirYanit": { "no": no, "tamam": tamam } })
+        }
+        _ => json!({ "sirYanit": { "no": no, "tamam": false } }),
+    }
 }
 
 /// Uygulamanın yanındaki paketlenmiş motor (Tauri externalBin onu ana programla aynı klasöre koyar).
@@ -88,6 +117,10 @@ fn satir_isle(
     if let Some(a) = v.get("anahtarKaydet").and_then(Value::as_str) {
         let tamam = kasaya_yaz(veri, a);
         satir_gonder(girdi, json!({ "anahtarKaydedildi": tamam }));
+        return None;
+    }
+    if let Some(istek) = v.get("sirIstek") {
+        satir_gonder(girdi, sir_istegi(istek, veri));
         return None;
     }
     serde_json::from_value(v).ok()
@@ -174,7 +207,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![motor_bilgisi])
         .build(tauri::generate_context!())
-        .expect("Nizam açılamadı")
+        .expect("Denk açılamadı")
         .run(|app, olay| {
             if let tauri::RunEvent::Exit = olay {
                 if let Some(motor) = app.try_state::<Motor>() {
