@@ -27,10 +27,8 @@ Son güncelleme: 9 Aralık 2026. Bu dosya projenin ana takip listesidir. İşler
 | 9 Ara | e-Defter GİB uyumluluk şartı ve berat süreleri, defter sınıfı değiştirme (VUK 177-180), asgari kurumlar vergisi istisnaları, irsaliye gününde stok çıkışı seçeneği (PR 8) |
 | 9 Ara | Nilvera ve NES'e iş ortaklığı e-postaları gönderildi; NES test ortamı açıldı ve **gerçek testte 10/10 adım geçti** |
 | 9 Ara | GİB e-Defter uyumluluk başvuru taslağı (dilekçe, tanıtım raporu) hazırlandı; sabah durum raporu kuruldu |
-
-**Bekleyen iki PR (testleri geçiyor, birleştirme onayınızı bekliyor):**
-- [PR 9](https://github.com/ezggggii/nizam/pull/9): e-Defter dosyaları GİB'in resmî paketine göre, yerel kural denetimi
-- [PR 10](https://github.com/ezggggii/nizam/pull/10): NES gerçek test ortamında bulunan hataların düzeltmesi
+| 9 Ara | e-Defter yevmiye, kebir, envanter dosyaları GİB'in resmî paketine göre, yerel kural denetimi ([PR 9](https://github.com/ezggggii/nizam/pull/9), birleşti) |
+| 9 Ara | NES gerçek testinde bulunan hataların düzeltmesi: e-Arşiv gönderim şekli, mükerrer kodu, alıcı posta kutusu seçimi, Türkiye saati ([PR 10](https://github.com/ezggggii/nizam/pull/10), birleşti) |
 
 Rakamlarla bugün: 62 hizmet (61'i çalışan kodda, 1'i yalnız demoda), yaklaşık 170 otomatik test, yaklaşık 60 mevzuat kaydı, 31 araştırma maddesi (2'si kapandı, 4'ü sürüyor, 25'i açık).
 
@@ -65,7 +63,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 | R5 | Gelen e-Faturaları gece kendiliğinden çekme | Mihsap | 🟡 | Çekme işlevi var; zamanlayıcı yok. |
 | R6 | GİB'e **e-Beyanname gönderme** (tek tıkla) | Luca, Zirve, Logo | ⛔ | Beyanname taslakları hesaplanıyor; GİB'e yüklenecek beyanname dosyası ve gönderim yok. |
 | R7 | Defter Beyan Sistemi (DBS) bağlantısı | Mihsap, Luca | 🟡 | Okunur döküm var; resmî toplu yükleme biçimi araştırılmadı (araştırma 18). |
-| R8 | e-Defter **berat alma ve mali mühürle imzalama** | Tüm e-Defter yazılımları | 🟡 | Dosyalar hazır (PR 9); imza ve berat adımı yazılmadı; GİB onayı ve mali mühür gerekiyor. |
+| R8 | e-Defter **berat alma ve mali mühürle imzalama** | Tüm e-Defter yazılımları | 🟡 | Dosyalar hazır; imza ve berat adımı yazılmadı; GİB onayı ve mali mühür gerekiyor. |
 | R9 | e-İrsaliye ve e-Müstahsil makbuzu düzenleme | Logo, Paraşüt, Luca, entegratörler | 🟡 | Entegratörler destekliyor; bizde yalnız e-Fatura/e-Arşiv dosyası üretiliyor. e-SMM gönderimi de entegratörle denenmedi. |
 | R10 | SGK e-Bildirge (APHB) dosyası, teşvikler, izin ve avans takibi | Luca, Logo, Mikro | ⛔ | Bordro hesabı var; SGK dosyası ve teşvikler yok (bordronun kapsamı kararı sizde). |
 | R11 | Çoklu depo, seri/lot takibi, fiyat listeleri | Logo GO 3, Mikro, Paraşüt | 🟡 | Tek depolu stok, birim ve ortalama maliyet var; depo, seri/lot ve fiyat listesi yok. |
@@ -87,7 +85,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 
 ### A. Hemen
 
-1. 👤 **PR 9 ve PR 10'u birleştirmek.** İkisi de testlerden geçti. "Birleştir" demeniz yeterli.
+1. ✅ PR 9 ve PR 10 birleştirildi (9 Aralık).
 
 ### B. Altyapıyı bitirmek (önce bu)
 
