@@ -45,7 +45,14 @@ function taraf(ad: 'cac:AccountingSupplierParty' | 'cac:AccountingCustomerParty'
   ));
 }
 
-export interface UblSecenek { ettn: string; senaryo?: Senaryo; saat?: string }
+export interface UblSecenek {
+  ettn: string; senaryo?: Senaryo; saat?: string;
+  /**
+   * e-Arşiv gönderim şekli (GİB e-Arşiv UBL kuralı: AdditionalDocumentReference ID=ELEKTRONIK|KAGIT, DocumentTypeCode=SEND_TYPE).
+   * Eksikse entegratör şematron denetiminde reddeder; NES test ortamında 2026-12-09 doğrulandı. Varsayılan ELEKTRONIK.
+   */
+  gonderimSekli?: 'ELEKTRONIK' | 'KAGIT';
+}
 
 /** Kesinleşmiş satış faturasından imzasız UBL-TR Invoice XML'i üretir. */
 export function ublUret(f: Fatura, firma: Firma, alici: Cari, s: UblSecenek): string {
@@ -85,10 +92,12 @@ export function ublUret(f: Fatura, firma: Firma, alici: Cari, s: UblSecenek): st
     t('cbc:UBLVersionID', '2.1'), t('cbc:CustomizationID', 'TR1.2'), t('cbc:ProfileID', senaryo), t('cbc:ID', f.no), t('cbc:CopyIndicator', 'false'),
     t('cbc:UUID', s.ettn), t('cbc:IssueDate', f.tarih), t('cbc:IssueTime', s.saat ?? '00:00:00'), t('cbc:InvoiceTypeCode', tip),
     f.not ? t('cbc:Note', f.not) : '', t('cbc:DocumentCurrencyCode', pb), t('cbc:LineCountNumeric', f.kalemler.length),
-    f.kur ? e('cac:PricingExchangeRate', null, t('cbc:SourceCurrencyCode', pb), t('cbc:TargetCurrencyCode', 'TRY'), t('cbc:CalculationRate', f.kur.kur)) : '',
+    senaryo === 'EARSIVFATURA' ? e('cac:AdditionalDocumentReference', null, t('cbc:ID', s.gonderimSekli ?? 'ELEKTRONIK'), t('cbc:IssueDate', f.tarih), t('cbc:DocumentTypeCode', 'SEND_TYPE')) : '',
     taraf('cac:AccountingSupplierParty', firma.vergiNo, firma.unvan, { adres: firma.adres, il: firma.il, ilce: firma.ilce }, firma.vergiDairesi),
     taraf('cac:AccountingCustomerParty', alici.vergiNo, alici.unvan, { adres: alici.adres, il: alici.il, ilce: alici.ilce, ulke: alici.ulke }, alici.vergiDairesi),
     f.vadeTarihi ? e('cac:PaymentTerms', null, t('cbc:PaymentDueDate', f.vadeTarihi)) : '',
+    // UBL 2.1 sırası: PaymentTerms … PricingExchangeRate … TaxTotal (şema sırası bozulursa XSD denetimi reddeder)
+    f.kur ? e('cac:PricingExchangeRate', null, t('cbc:SourceCurrencyCode', pb), t('cbc:TargetCurrencyCode', 'TRY'), t('cbc:CalculationRate', f.kur.kur)) : '',
     e('cac:TaxTotal', null, tutar('cbc:TaxAmount', f.toplam.kdv), ...[...kdvGruplari.values()].map(vergiAlt)),
     tevkifatli ? e('cac:WithholdingTaxTotal', null, tutar('cbc:TaxAmount', f.toplam.tevkifat)) : '',
     e('cac:LegalMonetaryTotal', null, tutar('cbc:LineExtensionAmount', brut), tutar('cbc:TaxExclusiveAmount', f.toplam.matrah),
