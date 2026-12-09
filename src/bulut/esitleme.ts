@@ -47,6 +47,8 @@ export class Esitleyici {
   constructor(depo: SqliteDepo, istemci: BulutIstemci, sirlar: CihazSirlari) {
     this.depo = depo; this.istemci = istemci; this.sirlar = sirlar;
     istemci.jeton = sirlar.jeton;
+    // Daha önce buluta bağlanmış veritabanında tetikleyiciler güncel yerel kart listesiyle yenilenir.
+    if (gunlukKurulu(depo.db)) gunlukKur(depo.db);
   }
 
   private get db() { return this.depo.db; }

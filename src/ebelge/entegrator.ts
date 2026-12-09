@@ -45,7 +45,8 @@ export interface GelenBelge { ettn: string; xml: string; geldi: string }
 export interface Entegrator {
   readonly ad: string;
   /** VKN/TCKN GİB e-Fatura kayıtlı kullanıcısı mı? Seçilen posta kutusu etiketi ve birden çoksa bütün adaylar (kullanıcıya seçtirmek için). */
-  kayitliKullanici(vkn: string): Promise<{ kayitli: boolean; etiket?: string; adaylar?: string[] }>;
+  /** unvan: GİB kayıtlı kullanıcı listesindeki ad (entegratör veriyorsa) */
+  kayitliKullanici(vkn: string): Promise<{ kayitli: boolean; etiket?: string; adaylar?: string[]; unvan?: string }>;
   /** Bağlantı hatasında istisna fırlatır. `gecici`: entegratör meşgul gibi tekrar denenebilecek ret. `mukerrer`: bu ETTN zaten alınmış. */
   gonder(xml: string, ettn: string, tur: 'e-fatura' | 'e-arsiv'): Promise<{ basarili: boolean; mesaj?: string; gecici?: boolean; mukerrer?: boolean }>;
   /** ETTN entegratörde yoksa undefined */
@@ -60,7 +61,9 @@ export class TestEntegratoru implements Entegrator {
   readonly giden = new Map<string, { xml: string; durum: EBelgeDurumu }>();
   readonly gelen: GelenBelge[] = [];
   readonly kayitli = new Set<string>();
-  async kayitliKullanici(vkn: string) { return this.kayitli.has(vkn) ? { kayitli: true, etiket: `urn:mail:defaultpk@${vkn}` } : { kayitli: false }; }
+  /** Testte kayıtlı kullanıcının unvanı */
+  unvanlar = new Map<string, string>();
+  async kayitliKullanici(vkn: string) { return this.kayitli.has(vkn) ? { kayitli: true, etiket: `urn:mail:defaultpk@${vkn}`, ...(this.unvanlar.has(vkn) ? { unvan: this.unvanlar.get(vkn)! } : {}) } : { kayitli: false }; }
   /** Testte bağlantı sorunu taklidi: 'kopuk' gitmeden düşer, 'cevapsiz' gider ama cevap gelmez, 'mesgul' geçici ret */
   ariza: 'kopuk' | 'cevapsiz' | 'mesgul' | undefined;
   gonderimSayisi = 0;

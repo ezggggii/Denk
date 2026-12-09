@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 68 hizmet: 45 temel muhasebe işlevi, 23 Denk farkı.
+Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 
 ### Defter
 
@@ -330,11 +330,22 @@ Toplam 68 hizmet: 45 temel muhasebe işlevi, 23 Denk farkı.
 - **Amaç:** Müşteri ve tedarikçi bazında alacak ve borcu izlemek.
 - **Kim kullanır:** işletme sahibi, çalışan, mali müşavir
 - **Ne için:** Kime ne borçlu olduğunu görmek; Ekstre göndermek; Excel'den cari aktarmak
-- **Otomasyon:** Cari açılınca 120 ve/veya 320 altında sıradaki alt hesabı kendisi açar; Bakiyeyi ve yürüyen bakiyeli ekstreyi defterden hesaplar; Aynı vergi numarasıyla ikinci cari açılmasını engeller; VKN'den unvan ve adresi doldurur (GİB sorgusu planlı)
+- **Otomasyon:** Cari açılınca 120 ve/veya 320 altında sıradaki alt hesabı kendisi açar; Bakiyeyi ve yürüyen bakiyeli ekstreyi defterden hesaplar; Aynı vergi numarasıyla ikinci cari açılmasını engeller; VKN'den unvanı doldurur (e-Fatura kayıtlıysa entegratörden)
 - **Kurallar:** Her cari bir alt hesaba bağlıdır (120 / 320); VKN ve TCKN kontrol hanesiyle denetlenir; Cari silinmez, pasife alınır; bakiyesi olan cari pasife alınamaz; Gerçek kişi cari kişisel veridir (KVKK)
 - **Mevzuat:** MSUGT, KVKK
 - **Nasıl çalışır:** Cari kart = alt hesap; bakiye her zaman defterden hesaplanır, ayrı tutulmaz.
 - **Yeri:** Cari Hesaplar · Faz 1 · çalışıyor
+
+#### Vergi numarasıyla sorgulama
+
+- **Amaç:** Vergi ya da TC kimlik numarasından numaranın doğruluğunu, e-Fatura kaydını ve unvanı bulup cari kartı doldurmak.
+- **Kim kullanır:** işletme sahibi, çalışan, mali müşavir
+- **Ne için:** Yeni müşteri açarken unvanı elle yazmamak; Faturanın e-Fatura mı e-Arşiv mi kesileceğini bilmek
+- **Otomasyon:** Kontrol hanesini denetler; Entegratörden GİB e-Fatura kayıtlı kullanıcı listesini sorgular; unvan ve posta kutularını getirir; Aynı numarayla açılmış cari varsa gösterir
+- **Kurallar:** GİB internet vergi dairesindeki sorgu ekranı robot doğrulaması istediği için program kullanmaz; e-Fatura'ya kayıtlı olmayanın unvanı elle yazılır
+- **Mevzuat:** VUK GT 509, KVKK
+- **Nasıl çalışır:** Önce yerel kontrol, sonra entegratör; sonuç öneri olarak forma dolar, kullanıcı kaydeder.
+- **Yeri:** Cari Hesaplar > Yeni cari · Faz 2 · çalışıyor
 
 #### Tahsilat takibi ve hatırlatma (fark)
 
@@ -680,6 +691,18 @@ Toplam 68 hizmet: 45 temel muhasebe işlevi, 23 Denk farkı.
 - **Nasıl çalışır:** Bilgi katmanı + kullanıcının verisi + kural tabloları; cevap her zaman bir hizmete ve kaynağa bağlanır.
 - **Yeri:** Sağ panel (her ekranda) · Faz 3 · çalışıyor
 
+#### Kendi yapay zekâ uygulamanızla bağlantı (MCP) (fark)
+
+- **Amaç:** Kullanıcının seçtiği yapay zekâ uygulamasının (Claude masaüstü gibi) Denk verisini yalnız okuyarak soruları cevaplaması.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** "Bu ay en çok kime borçluyum?" diye kendi yapay zekâ uygulamasına sormak; Hesap bakiyelerini başka bir araçta yorumlatmak
+- **Otomasyon:** Bilgisayardaki köprü (denk-motor --mcp) yalnız bu bilgisayardaki Denk'e bağlanır; Yalnız okuma: kayıt yazamaz, belge gönderemez; Her okuma denetim kaydına yazılır; Anahtar bir kez gösterilir, veritabanında yalnız özeti durur
+- **Yapay zekâ:** Araç listesi ve açıklamaları yapay zekâ uygulamasına verilir; tutarlar kuruş olarak döner.
+- **Kurallar:** Varsayılan kapalı; yalnız işletme sahibi, verinin yapay zekâ sağlayıcısına (yurt dışına olabilir) aktarılmasını onaylayarak açar; Yurt dışı aktarım için hukuki dayanak avukatla netleşmeden satışta açık tutulmaz
+- **Mevzuat:** KVKK
+- **Nasıl çalışır:** Model Context Protocol (JSON-RPC) üzerinden motorun salt okunur uçlarına vekil; erişim tek anahtarla ve denetim kaydıyla.
+- **Yeri:** Ayarlar > Bağlantılar > Yapay zekâ bağlantısı · Faz 3 · çalışıyor
+
 #### Süre ve mevzuat uyarıları (fark)
 
 - **Amaç:** Yasal süreleri ve kural değişikliklerini kullanıcı cezaya düşmeden haber vermek.
@@ -964,7 +987,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Mihsap | İşletme için veriyle sohbet | Asistan |
 | Mihsap | Anlık finansal görünüm | Gelir-gider ve nakit akış |
 | Mihsap | AI ürün desteği | Asistan |
-| Mihsap | MCP bağlantısı | Bağlantılar ve uygulamalar |
+| Mihsap | MCP bağlantısı | Kendi yapay zekâ uygulamanızla bağlantı (MCP) |
 | Mihsap | Mükellef bazlı AI onay ayarları | Yapay zekâ onay ayarları |
 | Mihsap | AI fatura onay raporu | Yapay zekâ onay ayarları, Denetim izi |
 | Mihsap | Dönem kontrol raporu | Dönem kilidi, Müşavir paneli ve mükellefler |
@@ -1020,7 +1043,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Mihsap (Fiyat karşılaştırma tablosu) | Yapay zekâ ile diğer mükellef belgeleri | Diğer belgeler arşivi |
 | Mihsap (Fiyat karşılaştırma tablosu) | Akıllı müşavir asistanı (aylık soru kotası) | Asistan |
 | Mihsap (Fiyat karşılaştırma tablosu) | AI Onay (mükellef ve fatura limitli) | Yapay zekâ onay ayarları |
-| Mihsap (Fiyat karşılaştırma tablosu) | MCP bağlantısı | Bağlantılar ve uygulamalar |
+| Mihsap (Fiyat karşılaştırma tablosu) | MCP bağlantısı | Kendi yapay zekâ uygulamanızla bağlantı (MCP) |
 | Mihsap (Fiyat karşılaştırma tablosu) | Evrak sınırı (plan başına kota) | Abonelik ve kontör |
 | Mihsap (Fiyat karşılaştırma tablosu) | Dijital evrak arşivleme (2-5 yıl) | Diğer belgeler arşivi, Güvenlik, yedek ve KVKK |
 | Mihsap (Fiyat karşılaştırma tablosu) | Paket aşım ücreti (evrak başına) | Abonelik ve kontör |
@@ -1132,7 +1155,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Paraşüt | Soru-cevap raporlama ve yardım asistanı | Asistan |
 | Paraşüt | Kullanıcı ekleme ve kişi başı yetki | Kullanıcılar ve roller |
 | Paraşüt | Excel'den içe ve dışa aktarım | Excel içe ve dışa aktarım |
-| Luca | VKN/TCKN ile otomatik cari kart | Cari hesaplar, Klavye kısayolları ve hızlı giriş |
+| Luca | VKN/TCKN ile otomatik cari kart | Vergi numarasıyla sorgulama, Cari hesaplar |
 | Luca | Banka ekstresi aktarımı | Banka hareketleri ve eşleştirme |
 | Luca | Bordro | Bordro |
 | Luca | Sabit kıymet | Demirbaş ve amortisman |
@@ -1209,6 +1232,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 - [NES Bilişim geliştirici portalı (REST, OpenAPI)](https://developertest.nes.com.tr/docs) (okundu 2026-12-06)
 - [QNB eSolutions e-Fatura entegrasyon rehberi (SOAP)](https://www.qnbesolutions.com.tr/blog/efatura-entegrasyonu) (okundu 2026-12-06)
 - [PwC e-Dönüşüm Bülteni 2026/39: yeni e-Arşiv raporlama testi (son gün 07.12.2026)](https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/e-donusum-bultenleri/2026/ozel-entegratorler-ve-bilgi-islem-sistemleri-entegrasyonu-yapan-mukellefler-icin-raporlama-test-duyurusu-yayimlanmistir.html) (okundu 2026-12-06)
+- [Model Context Protocol spesifikasyonu (2025-06-18)](https://modelcontextprotocol.io/specification/2025-06-18) (okundu 2026-12-10)
 
 ### Rakip kaynakları
 

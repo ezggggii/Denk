@@ -12,6 +12,7 @@ import { BulutYoneticisi, type SirKasasi } from '../src/bulut/yonetici.ts';
 import { GeceZamanlayici } from '../src/ebelge/gece.ts';
 import { acikEntegrator } from '../src/ebelge/entegratorler.ts';
 import type { TamDepo } from '../src/depo/sqlite.ts';
+import { mcpKopruCalistir } from '../src/mcp/kopru.ts';
 
 /**
  * Arayüz motorunu başlatır.
@@ -26,6 +27,7 @@ import type { TamDepo } from '../src/depo/sqlite.ts';
  *   motor → kabuk  {"sirIstek": {"no", "islem": "oku"|"yaz", "ad", "deger"?}}   bulut cihaz sırları (erişim jetonu, cihaz anahtarı)
  *   kabuk → motor  {"sirYanit": {"no", "deger"?: string|null, "tamam"?: bool}}
  *   Girdi akışı kapanınca motor veritabanını kapatıp çıkar.
+ *   node scripts/motor.ts --mcp --veri <dosya.db>   Yapay zekâ uygulaması için salt okunur MCP köprüsü (src/mcp/kopru.ts).
  * DENK_BULUT_ADRES: bulut servisinin adresi (https); verilmezse kullanıcı Ayarlar'da yazar.
  * --gelistirme-kasasi: kabuk olmadan denemek için anahtarı <veri>.gelistirme-anahtari dosyasında tutar. GÜVENSİZ; yalnız geliştirme.
  *
@@ -41,17 +43,19 @@ const yaz = (v: object) => process.stdout.write(JSON.stringify(v) + '\n');
 // Girdi satırlarını sırayla bekleyen basit kuyruk
 const satirlar: string[] = [], bekleyenler: ((s: string | undefined) => void)[] = [];
 let girdiBitti = false;
-const girdi = createInterface({ input: process.stdin });
+const mcpKipi = arg.includes('--mcp');
+// MCP kipinde girdi akışı köprünündür; kabuk protokolü kurulmaz (aşağıdaki girdi okuyucusu hiç açılmaz).
+const girdi = mcpKipi ? undefined : createInterface({ input: process.stdin });
 // Kasa yanıtları numarayla eşleşir (aynı anda birden çok istek olabilir); diğer satırlar sıradaki bekleyene gider.
 const sirBekleyen = new Map<number, (v: { deger?: string | null; tamam?: boolean }) => void>();
-girdi.on('line', s => {
+girdi?.on('line', s => {
   if (s.startsWith('{"sirYanit"')) {
     try { const y = (JSON.parse(s) as { sirYanit: { no: number; deger?: string | null; tamam?: boolean } }).sirYanit; sirBekleyen.get(y.no)?.(y); sirBekleyen.delete(y.no); } catch { /* bozuk satır */ }
     return;
   }
   const b = bekleyenler.shift(); if (b) b(s); else satirlar.push(s);
 });
-girdi.on('close', () => { girdiBitti = true; for (const b of bekleyenler.splice(0)) b(undefined); });
+girdi?.on('close', () => { girdiBitti = true; for (const b of bekleyenler.splice(0)) b(undefined); });
 const satirBekle = (ms: number) => new Promise<string | undefined>(ok => {
   if (satirlar.length) return ok(satirlar.shift());
   if (girdiBitti) return ok(undefined);
@@ -121,6 +125,7 @@ async function calistir() {
   const m = await motorBaslat(kaynak, {
     bulut, entegrator, ...(gece ? { gece } : {}), ...(process.env.DENK_BULUT_ADRES ? { bulutAdresi: process.env.DENK_BULUT_ADRES } : {}),
     port: Number(deger('--port') ?? 0),
+    ...(deneme ? {} : { mcpDosyasi: `${deger('--veri') ?? 'denk.db'}.mcp.json` }),
     // Deneme verisinde girişsiz çalışılır; gerçek veride kullanıcı girişi zorunludur (ilk açılışta işletme sahibi hesabı kurulur).
     ...(deneme ? { kullanici: { id: 'sahip', ad: 'İşletme sahibi', rol: 'sahip' as const }, bugun: () => '2026-11-30' } : {}),
     ...(arg.includes('--arayuz') ? { arayuzKlasoru: join(kok, 'masaustu', 'arayuz') } : {}),
@@ -131,7 +136,8 @@ async function calistir() {
   const kapat = () => { bulut.durdur(); gece?.durdur(); m.sunucu.close(); kaynak.kapat(); process.exit(0); };
   process.on('SIGINT', kapat); process.on('SIGTERM', kapat);
   // Tauri penceresi kapanınca girdi akışı kapanır; motor da kapanır (yetim süreç kalmaz).
-  if (!arg.includes('--arayuz')) { if (girdiBitti) kapat(); else girdi.on('close', kapat); }
-  else girdi.close();
+  if (!arg.includes('--arayuz')) { if (girdiBitti) kapat(); else girdi!.on('close', kapat); }
+  else girdi!.close();
 }
-calistir().catch(e => { console.error(`Motor başlatılamadı: ${(e as Error).message}`); process.exit(1); });
+if (mcpKipi) mcpKopruCalistir(deger('--veri') ?? 'denk.db');
+else calistir().catch(e => { console.error(`Motor başlatılamadı: ${(e as Error).message}`); process.exit(1); });

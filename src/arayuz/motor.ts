@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { writeFileSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
@@ -27,6 +28,8 @@ import { belgeYukle } from '../belge/okuyucu.ts';
 import { ekstreDosyasiYukle } from '../banka/ekstreOku.ts';
 import { depoAc, depolar, depoStoklari, depoTransferi } from '../stok/depolar.ts';
 import { fiyatBul } from '../stok/fiyat.ts';
+import { mcpAc, mcpAnahtariGecerli, mcpErisimi, mcpKapat, MCP_KULLANICISI } from '../mcp/sunucu.ts';
+import { vknSorgula } from '../kartlar/vknSorgu.ts';
 import { miktarOku } from '../stok/stok.ts';
 import { butceKarsilastir, merkezAc, merkezler, merkezRaporu, satirEtiketle } from '../rapor/masrafMerkezi.ts';
 import { girisYap, kullaniciEkle, kurulumGerekli, hesaplar, hesapOzeti, hesapGuncelle } from '../guvenlik/kullanicilar.ts';
@@ -72,6 +75,8 @@ export interface MotorAyari {
   bulutAdresi?: string;
   /** Gece e-belge işleri (gelen e-Fatura çekimi, durum güncelleme) */
   gece?: GeceZamanlayici;
+  /** Verilirse motorun portu bu dosyaya yazılır (MCP köprüsü bulur; gizli bilgi içermez) */
+  mcpDosyasi?: string;
   /** Açık entegratör bağlantısı (posta kutusu sorgusu için); yoksa undefined */
   entegrator?: (depo: TamDepo) => Promise<Entegrator | undefined>;
 }
@@ -130,6 +135,8 @@ export function belgeListesi(depo: TamDepo) {
 }
 
 const OTURUM_SURESI = 8 * 3_600_000;
+/** MCP köprüsünün okuyabileceği uçlar (src/mcp/sunucu.ts ARACLAR ile aynı) */
+const MCP_YOLLARI = new Set(['/ana-sayfa', '/cariler', '/hesap-bakiyeleri', '/kasa-banka', '/belgeler', '/depolar', '/masraf-merkezleri', '/vkn-sorgu']);
 const sayi = (v: unknown, alan: string): bigint => {
   if (typeof v !== 'string' && typeof v !== 'number') throw new DefterHatasi('GIRDI', `${alan} eksik`);
   const s = String(v);
@@ -172,7 +179,9 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
       const url = new URL(req.url ?? '/', 'http://127.0.0.1');
       if (!url.pathname.startsWith('/api/')) return statik(url.pathname);
-      if (!esit(String(req.headers['x-denk-belirtec'] ?? ''), belirtec)) return gonder(401, { hata: 'Geçersiz oturum' });
+      // Yapay zekâ bağlantısı (MCP köprüsü) arayüz belirteci yerine kendi salt okunur anahtarıyla gelir.
+      const mcpAnahtari = String(req.headers['x-denk-mcp'] ?? '');
+      if (!mcpAnahtari && !esit(String(req.headers['x-denk-belirtec'] ?? ''), belirtec)) return gonder(401, { hata: 'Geçersiz oturum' });
       const yol = url.pathname.slice(4), g = bugun(), simdi = saat();
       const depoAni = vt ? vt.depo : (kaynak as TamDepo);
       const guvenlik = vt?.durum();
@@ -189,6 +198,11 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       }
       const depo: TamDepo = depoAni;
       const defter = defterAl(depo);
+      if (mcpAnahtari) {
+        if (!mcpAnahtariGecerli(depo, mcpAnahtari)) return gonder(401, { hata: 'Yapay zekâ bağlantısı kapalı ya da anahtar geçersiz', kod: 'MCP' });
+        if (req.method !== 'GET' || !MCP_YOLLARI.has(yol)) return gonder(403, { hata: 'Yapay zekâ bağlantısı yalnız okuyabilir', kod: 'MCP' });
+        depo.denetimEkle({ zaman: simdi.toISOString(), kim: `${MCP_KULLANICISI.ad} (${MCP_KULLANICISI.rol})`, islem: 'MCP okuma', ayrinti: url.pathname + url.search });
+      }
       // Belge ve ekstre yüklemede gövde base64 dosya taşır (belge en çok 25, ekstre 50 MB; base64 ≈ 4/3 katı).
       const girdi = async () => JSON.parse((await govde(req, yol === '/belge/yukle' || yol === '/banka/ekstre-dosyasi' ? 70_000_000 : 100_000)) || '{}') as Record<string, unknown>;
 
@@ -216,6 +230,8 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (req.method === 'GET' && yol === '/ana-sayfa') return gonder(200, { ...anaSayfa(depo, g), ...(guvenlik ? { guvenlik } : {}) });
       if (req.method === 'GET' && yol === '/cariler') return gonder(200, cariListesi(depo, g));
       if (req.method === 'GET' && yol === '/belgeler') return gonder(200, belgeListesi(depo));
+      if (req.method === 'GET' && yol === '/vkn-sorgu') return gonder(200, await vknSorgula(depo, metin(url.searchParams.get('no'), 'Vergi numarası'), await a.entegrator?.(depo)));
+      if (req.method === 'GET' && yol === '/mcp') { const e = mcpErisimi(depo); return gonder(200, { acik: e.acik, ...(e.acilis ? { acilis: e.acilis } : {}) }); }
       if (req.method === 'GET' && yol === '/depolar') return gonder(200, { depolar: depolar(depo, true), stoklar: depoStoklari(depo, g) });
       if (req.method === 'GET' && yol === '/fiyat') {
         const miktar = url.searchParams.get('miktar');
@@ -309,6 +325,8 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
           if (yol === '/fatura/satis') return satisFaturasiKes(depo, defter, { cariKodu: metin(b.cariKodu, 'Müşteri'), tarih: metin(b.tarih, 'Tarih'), kalemler: kalemler(b.kalemler), ...(typeof b.teslimTarihi === 'string' ? { teslimTarihi: b.teslimTarihi } : {}), ...(typeof b.vadeTarihi === 'string' ? { vadeTarihi: b.vadeTarihi } : {}), ...(typeof b.not === 'string' ? { not: b.not } : {}) }, kim, simdi);
           if (yol === '/fatura/alis') return alisFaturasiKaydet(depo, defter, { cariKodu: metin(b.cariKodu, 'Tedarikçi'), no: metin(b.no, 'Fatura numarası'), tarih: metin(b.tarih, 'Tarih'), kalemler: kalemler(b.kalemler), ...(typeof b.vadeTarihi === 'string' ? { vadeTarihi: b.vadeTarihi } : {}) }, kim, simdi);
           if (yol === '/fatura/iptal') return faturaIptalEt(depo, defter, metin(b.no, 'Fatura'), metin(b.tarih, 'Tarih'), metin(b.gerekce, 'Gerekçe'), kim);
+          if (yol === '/mcp/ac') return mcpAc(depo, kim, b.kvkkOnayi === true, simdi);
+          if (yol === '/mcp/kapat') { mcpKapat(depo, kim, simdi); return { tamam: true }; }
           if (yol === '/depo') return depoAc(depo, { kod: metin(b.kod, 'Depo kodu'), ad: metin(b.ad, 'Depo adı'), ...(typeof b.adres === 'string' ? { adres: b.adres } : {}) }, kim);
           if (yol === '/depo/transfer') return depoTransferi(depo, { stokKodu: metin(b.stokKodu, 'Stok'), tarih: metin(b.tarih, 'Tarih'), kaynak: metin(b.kaynak, 'Kaynak depo'), hedef: metin(b.hedef, 'Hedef depo'), miktar: miktarOku(metin(b.miktar, 'Miktar')), belge: metin(b.belge, 'Belge') }, kim);
           if (yol === '/masraf-merkezi') return merkezAc(depo, { kod: metin(b.kod, 'Merkez kodu'), ad: metin(b.ad, 'Merkez adı'), ...(typeof b.ust === 'string' ? { ust: b.ust } : {}) }, kim);
@@ -351,6 +369,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       return t;
     }
     function oturumOku(depo: TamDepo): Kullanici | undefined {
+      if (req.headers['x-denk-mcp']) return MCP_KULLANICISI; // anahtar yukarıda doğrulandı
       if (a.kullanici) return a.kullanici;
       const t = String(req.headers['x-denk-oturum'] ?? '');
       const o = oturumlar.get(t);
@@ -380,6 +399,10 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
   });
   return new Promise((ok, red) => {
     s.once('error', red);
-    s.listen(a.port ?? 0, '127.0.0.1', () => { const ad = s.address(); ok({ sunucu: s, port: typeof ad === 'object' && ad ? ad.port : 0, belirtec }); });
+    s.listen(a.port ?? 0, '127.0.0.1', () => {
+      const ad = s.address(), port = typeof ad === 'object' && ad ? ad.port : 0;
+      if (a.mcpDosyasi) try { writeFileSync(a.mcpDosyasi, JSON.stringify({ port }), { mode: 0o600 }); } catch { /* MCP köprüsü çalışmaz, motor çalışır */ }
+      ok({ sunucu: s, port, belirtec });
+    });
   });
 }

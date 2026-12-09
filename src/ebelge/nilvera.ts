@@ -83,12 +83,13 @@ export class NilveraEntegratoru implements Entegrator, EkBelgeEntegratoru {
     this.geriGun = ayar.gelenGeriGun ?? 30;
   }
 
-  async kayitliKullanici(vkn: string) {
+  async kayitliKullanici(vkn: string): ReturnType<Entegrator['kayitliKullanici']> {
     const liste = (await this.http.jsonYoksaBos<Mukellef[]>(`/general/GlobalCompany/Check/TaxNumber/${encodeURIComponent(vkn)}?globalUserType=Invoice`, 'mükellef sorgusu')) ?? [];
     if (!liste.length) return { kayitli: false };
     const sec = this.etiketBelirle(vkn, liste);
-    if (sec) { this.etiketler.set(vkn, sec); return { kayitli: true, etiket: sec, adaylar: liste.filter(m => m.Name).map(m => m.Name!) }; }
-    return { kayitli: true };
+    const unvan = liste.find(m => m.Title)?.Title ?? undefined;
+    if (sec) { this.etiketler.set(vkn, sec); return { kayitli: true, etiket: sec, adaylar: liste.filter(m => m.Name).map(m => m.Name!), ...(unvan ? { unvan } : {}) }; }
+    return { kayitli: true, ...(unvan ? { unvan } : {}) };
   }
 
   /** Birden çok posta kutusu olabilir: kullanıcının seçtiği (secici), yoksa "defaultpk", yoksa PK türü, yoksa ilki. */
