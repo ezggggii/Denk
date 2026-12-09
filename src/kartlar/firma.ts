@@ -31,6 +31,10 @@ export interface Firma {
   /** Vergi dairesine kayıtlı diğer faaliyet kodları (ana faaliyet dışında satılan mal ve hizmetler için) */
   ekNaceKodlari?: string[];
   adres?: string; il?: string; ilce?: string;
+  /** e-Defter firma bilgileri (GİB şeması zorunlu tutar): bina no, posta kodu, telefon, e-posta, web sitesi (boş olabilir). */
+  binaNo?: string; postaKodu?: string; telefon?: string; eposta?: string; webSitesi?: string;
+  /** Defteri tutan mali müşavir: adı ve sözleşme açıklaması ("SMMM sözleşmesi, 2026-01-01, M10120" gibi). e-Defterde zorunlu. */
+  musavir?: { ad: string; sozlesme: string };
   mersisNo?: string;
   ticaretSicilNo?: string;
   eFatura: boolean; eArsiv: boolean; eDefter: boolean; eIrsaliye: boolean;
