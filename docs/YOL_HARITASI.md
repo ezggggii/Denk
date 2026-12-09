@@ -30,7 +30,7 @@ Son güncelleme: 9 Aralık 2026. Bu dosya projenin ana takip listesidir. İşler
 | 9 Ara | e-Defter yevmiye, kebir, envanter dosyaları GİB'in resmî paketine göre, yerel kural denetimi ([PR 9](https://github.com/ezggggii/denk/pull/9), birleşti) |
 | 9 Ara | e-Defter imzası ve beratı: yevmiye, büyük defter ve envanter mali mühürle imzalanıyor (XAdES), YB/KB/EB beratları GİB paketine göre üretilip denetleniyor; doğrulayıcımız GİB'in gerçek imzalı örnek beratını doğruluyor (iş 2) |
 | 9 Ara | NES gerçek testinde bulunan hataların düzeltmesi: e-Arşiv gönderim şekli, mükerrer kodu, alıcı posta kutusu seçimi, Türkiye saati ([PR 10](https://github.com/ezggggii/denk/pull/10), birleşti) |
-| 9 Ara | e-İrsaliye, e-Serbest Meslek Makbuzu ve e-Müstahsil Makbuzu üretimi (GİB kurallarıyla denetleniyor), müstahsil makbuzu kesintileri ve yevmiye kaydı, NES ve Nilvera'ya gönderim (iş 3; NES canlı denemesi test anahtarını bekliyor) |
+| 9 Ara | e-İrsaliye, e-Serbest Meslek Makbuzu ve e-Müstahsil Makbuzu üretimi (GİB kurallarıyla denetleniyor), müstahsil makbuzu kesintileri ve yevmiye kaydı, NES ve Nilvera'ya gönderim (iş 3). NES test ortamında canlı denendi: e-İrsaliye ve e-SMM kabul edildi ve teslim oldu; e-MM'de yalnız SMS sağlayıcı kodu bekleniyor |
 
 Rakamlarla bugün: 62 hizmet (61'i çalışan kodda, 1'i yalnız demoda), yaklaşık 170 otomatik test, yaklaşık 60 mevzuat kaydı, 31 araştırma maddesi (2'si kapandı, 4'ü sürüyor, 25'i açık).
 
@@ -66,7 +66,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 | R6 | GİB'e **e-Beyanname gönderme** (tek tıkla) | Luca, Zirve, Logo | ⛔ | Beyanname taslakları hesaplanıyor; GİB'e yüklenecek beyanname dosyası ve gönderim yok. |
 | R7 | Defter Beyan Sistemi (DBS) bağlantısı | Mihsap, Luca | 🟡 | Okunur döküm var; resmî toplu yükleme biçimi araştırılmadı (araştırma 18). |
 | R8 | e-Defter **berat alma ve mali mühürle imzalama** | Tüm e-Defter yazılımları | 🟡 | İmza ve berat yazıldı, GİB'in gerçek imzalı örneğiyle sınandı. Mühür kartına bağlantı ve GİB'e gerçek yükleme, mali mühür ve uyumluluk onayı gelince. |
-| R9 | e-İrsaliye ve e-Müstahsil makbuzu düzenleme | Logo, Paraşüt, Luca, entegratörler | ✅ | Üç belge de üretiliyor, denetleniyor ve NES/Nilvera'ya gönderilebiliyor; NES canlı denemesi bekliyor. |
+| R9 | e-İrsaliye ve e-Müstahsil makbuzu düzenleme | Logo, Paraşüt, Luca, entegratörler | ✅ | Üç belge de üretiliyor ve denetleniyor; e-İrsaliye ve e-SMM NES test ortamında teslim oldu, e-MM SMS sağlayıcı kodunu bekliyor. |
 | R10 | SGK e-Bildirge (APHB) dosyası, teşvikler, izin ve avans takibi | Luca, Logo, Mikro | ⛔ | Bordro hesabı var; SGK dosyası ve teşvikler yok (bordronun kapsamı kararı sizde). |
 | R11 | Çoklu depo, seri/lot takibi, fiyat listeleri | Logo GO 3, Mikro, Paraşüt | 🟡 | Tek depolu stok, birim ve ortalama maliyet var; depo, seri/lot ve fiyat listesi yok. |
 | R12 | Masraf merkezi / proje bazlı raporlama, bütçe | Logo, Mikro | ⛔ | Yok. |
@@ -92,7 +92,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 ### B. Altyapıyı bitirmek (önce bu)
 
 2. ✅ e-Defter berat ve mali mühür imzası (9 Aralık). Kalan iki parça mühür ve GİB onayı bekliyor: mali mühür kartına bağlantı (masaüstünde PKCS#11) ve GİB test ortamında yükleme denemesi.
-3. ✅ e-İrsaliye, e-Müstahsil, e-SMM belgelerinin üretimi ve gönderimi (9 Aralık, R9). Kalan: NES test ortamında canlı deneme (NES test anahtarı bu ortama yeniden eklenince); e-Müstahsilde SMS doğrulama sağlayıcısı seçimi.
+3. ✅ e-İrsaliye, e-Müstahsil, e-SMM belgelerinin üretimi ve gönderimi (9 Aralık, R9). NES canlı denemesinde e-İrsaliye ve e-SMM geçti. Kalan: e-Müstahsilde SMS sağlayıcısının geçerli kod listesi (NES'e soruldu) ve SMS hizmeti seçimi.
 4. 🤖 Gelen e-Fatura için gece otomatik çekim zamanlayıcısı (R5); NES'te posta kutusu seçimi ve test VKN ayarı.
 5. 🤖 Belge fotoğrafı ve PDF okuma (R1): yurt dışına veri göndermeden çalışan yöntem araştırması ve kurulumu.
 6. 🤖 PDF banka ekstresi okuma ve banka formatları (R4).

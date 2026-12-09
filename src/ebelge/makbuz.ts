@@ -18,10 +18,15 @@ import { BELGE_NO } from './irsaliye.ts';
  *   gelir vergisi kesintisi vergi kodu 0003. 05.11.2026'dan itibaren SMS doğrulaması: çiftçinin Contact/Telephone,
  *   Contact/Name = "SMS", Contact/ID = SMS kodu; düzenleyenin Contact/OtherCommunication/ChannelCode name="SMS_PROVIDER"
  *   alanında SMS hizmeti aldığı uygulamanın adı, Value alanında onun VKN'si.
- * e-SMM: GİB ayrı UBL kılavuzu yayımlamadı; entegratörlerin kabul ettiği yapı kök Invoice, ProfileID EARSIVBELGE,
- *   InvoiceTypeCode SERBESTMESLEKMAKBUZU; KDV 0015, gelir vergisi kesintisi 0003 TaxTotal altında; ödenecek tutar
- *   brüt + KDV - stopaj (karekod kılavuzu V1.0 e-SMM alanları: brutucret, kdvtutari, gvstopaj, netucret, tahsilat).
- *   Kesin yapı entegratör test ortamında doğrulanacak (dogrulandi:false).
+ *   NES test ortamı (2026-12-09): belge gövdesi kabul edildi; ChannelCode bir kod listesinden olmalı (serbest ad, VKN, "SMS",
+ *   operatör adları reddedildi). Geçerli liste NES'e soruldu; öğrenilince sağlayıcı seçimi bu listeye bağlanacak.
+ * e-SMM: kök FreelancerVoucher (urn:oasis:names:specification:ubl:schema:xsd:FreelancerVoucher-2, UBL-FreelancerVoucher-2.1.xsd);
+ *   ProfileID/CustomizationID/tip kodu yok. Sıra: ID, UUID, IssueDate, IssueTime, DocumentCurrencyCode, SEND_TYPE belge
+ *   referansı, taraflar, TaxTotal (KDV 0015 + gelir vergisi kesintisi 0003), FreelancerVoucherLegalMonetaryTotal
+ *   (GrossWageAmount = brüt, PriceAmount ve LineExtensionAmount = brüt - stopaj, PayableAmount = brüt + KDV - stopaj),
+ *   FreelancerVoucherLine (LineExtensionAmount = brüt, Item/Name, GrossWage, Price).
+ *   Kaynak: NES test ortamı 2026-12-09. Invoice + EARSIVBELGE + SERBESTMESLEKMAKBUZU yapısı NES şematronunda reddedildi;
+ *   NES'in sakladığı e-SMM'ler (freelancervoucherXml) bu yapıda ve bu yapıyla üretilen belge kabul edildi.
  *
  * Diğer e-MM kesinti kodları (UBL-TR kod listesi): 8001 borsa tescil ücreti, 9040 mera fonu. SGK prim kesintisinin
  * GİB kod listesinde kodu yok; entegratör örneklerinde "SGK_PRIM" görülüyor, test ortamında doğrulanacak.
@@ -73,28 +78,27 @@ function ortakKontrol(s: MakbuzSecenek, no: string) {
   if (!BELGE_NO.test(no)) throw new DefterHatasi('MAKBUZ', `Makbuz numarası GİB biçiminde değil: ${no}`);
 }
 
-/** Serbest meslek makbuzundan imzasız e-SMM (UBL Invoice) üretir. */
+/** Serbest meslek makbuzundan imzasız e-SMM (UBL-TR FreelancerVoucher) üretir. */
 export function eSmmUret(m: Smm, firma: Firma, alici: Cari, s: MakbuzSecenek): string {
   ortakKontrol(s, m.no);
   const kdvOrani = m.kdvOrani ?? (m.brut ? (m.kdv * 100n + m.brut / 2n) / m.brut : 0n);
   const stopajOrani = m.stopajOrani ?? (m.stopaj ? Number((m.stopaj * 100n + m.brut / 2n) / m.brut) : 0);
   const vergiler = [
-    altVergi(m.brut, m.kdv, kdvOrani.toString(), VERGI_KODU.kdv, 'KDV', 1),
-    ...(m.stopaj ? [altVergi(m.brut, m.stopaj, String(stopajOrani), VERGI_KODU.gvStopaj, 'GV STOPAJI', 2)] : []),
+    ...(m.stopaj ? [altVergi(m.brut, m.stopaj, String(stopajOrani), VERGI_KODU.gvStopaj, 'Gelir Vergisi Stopajı', 1)] : []),
+    altVergi(m.brut, m.kdv, kdvOrani.toString(), VERGI_KODU.kdv, 'Katma Değer Vergisi', 2),
   ];
+  const net = m.brut - m.stopaj;
   const odenecek = m.brut + m.kdv - m.stopaj;
-  const xml = '<?xml version="1.0" encoding="UTF-8"?>' + e('Invoice', NS('Invoice'),
-    t('cbc:UBLVersionID', '2.1'), t('cbc:CustomizationID', 'TR1.2.1'), t('cbc:ProfileID', 'EARSIVBELGE'), t('cbc:ID', m.no), t('cbc:CopyIndicator', 'false'),
-    t('cbc:UUID', s.ettn), t('cbc:IssueDate', m.tarih), t('cbc:IssueTime', s.saat), t('cbc:InvoiceTypeCode', 'SERBESTMESLEKMAKBUZU'),
-    t('cbc:DocumentCurrencyCode', 'TRY'), t('cbc:LineCountNumeric', 1),
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>' + e('FreelancerVoucher', NS('FreelancerVoucher'),
+    t('cbc:ID', m.no), t('cbc:UUID', s.ettn), t('cbc:IssueDate', m.tarih), t('cbc:IssueTime', s.saat), t('cbc:DocumentCurrencyCode', 'TRY'),
     e('cac:AdditionalDocumentReference', null, t('cbc:ID', s.gonderimSekli ?? 'ELEKTRONIK'), t('cbc:IssueDate', m.tarih), t('cbc:DocumentTypeCode', 'SEND_TYPE')),
     taraf('cac:AccountingSupplierParty', { kimlik: firma.vergiNo, unvan: firma.unvan, adres: firma.adres, il: firma.il, ilce: firma.ilce, postaKodu: firma.postaKodu, vergiDairesi: firma.vergiDairesi }),
     taraf('cac:AccountingCustomerParty', { kimlik: alici.vergiNo ?? '11111111111', unvan: alici.unvan, adres: alici.adres, il: alici.il, ilce: alici.ilce, ulke: alici.ulke, vergiDairesi: alici.vergiDairesi }),
     e('cac:TaxTotal', null, tl('cbc:TaxAmount', m.kdv + m.stopaj), ...vergiler),
-    e('cac:LegalMonetaryTotal', null, tl('cbc:LineExtensionAmount', m.brut), tl('cbc:TaxExclusiveAmount', m.brut), tl('cbc:TaxInclusiveAmount', m.brut + m.kdv), tl('cbc:PayableAmount', odenecek)),
-    e('cac:InvoiceLine', null, t('cbc:ID', 1), t('cbc:InvoicedQuantity', '1', { unitCode: 'C62' }), tl('cbc:LineExtensionAmount', m.brut),
+    e('cac:FreelancerVoucherLegalMonetaryTotal', null, tl('cbc:GrossWageAmount', m.brut), tl('cbc:PriceAmount', net), tl('cbc:LineExtensionAmount', net), tl('cbc:PayableAmount', odenecek)),
+    e('cac:FreelancerVoucherLine', null, t('cbc:ID', 1), tl('cbc:LineExtensionAmount', m.brut),
       e('cac:TaxTotal', null, tl('cbc:TaxAmount', m.kdv + m.stopaj), ...vergiler),
-      e('cac:Item', null, t('cbc:Name', m.aciklama)), e('cac:Price', null, tl('cbc:PriceAmount', m.brut))),
+      e('cac:Item', null, t('cbc:Name', m.aciklama)), e('cac:GrossWage', null, tl('cbc:GrossWageAmount', m.brut)), e('cac:Price', null, tl('cbc:PriceAmount', net))),
   );
   const h = makbuzDogrula(xml);
   if (h.length) throw new DefterHatasi('MAKBUZ', `e-SMM kurallara uymuyor: ${h.join('; ')}`);
@@ -144,11 +148,10 @@ export function eMmUret(m: Mustahsil, firma: Firma, ciftci: Cari, sms: SmsDogrul
 /** e-SMM ve e-MM belgesini kılavuz kurallarına göre denetler (numara, ETTN, senaryo, tip, taraflar, toplamlar, SMS). */
 export function makbuzDogrula(xml: string): string[] {
   const d = xmlOku(xml), h: string[] = [];
-  const smm = d.ad === 'Invoice', mm = d.ad === 'CreditNote';
+  const smm = d.ad === 'FreelancerVoucher', mm = d.ad === 'CreditNote';
   if (!smm && !mm) return [`Makbuz belgesi değil: ${d.ad}`];
-  if (metin(d, 'ProfileID') !== 'EARSIVBELGE') h.push('Senaryo EARSIVBELGE olmalı');
-  if (metin(d, 'CustomizationID') !== 'TR1.2.1') h.push('CustomizationID TR1.2.1 olmalı');
-  if (smm && metin(d, 'InvoiceTypeCode') !== 'SERBESTMESLEKMAKBUZU') h.push('Tip SERBESTMESLEKMAKBUZU olmalı');
+  if (mm && metin(d, 'ProfileID') !== 'EARSIVBELGE') h.push('Senaryo EARSIVBELGE olmalı');
+  if (mm && metin(d, 'CustomizationID') !== 'TR1.2.1') h.push('CustomizationID TR1.2.1 olmalı');
   if (mm && metin(d, 'CreditNoteTypeCode') !== 'MUSTAHSILMAKBUZ') h.push('Tip MUSTAHSILMAKBUZ olmalı');
   if (!BELGE_NO.test(metin(d, 'ID') ?? '')) h.push('Numara GİB biçiminde değil');
   if (!UUID.test(metin(d, 'UUID') ?? '')) h.push('ETTN UUID biçiminde değil');
@@ -163,20 +166,21 @@ export function makbuzDogrula(xml: string): string[] {
       if (bul(ileti, 'ChannelCode')?.nitelik.name !== 'SMS_PROVIDER' || !metin(ileti, 'Value')) h.push('SMS hizmet sağlayıcısı bilgisi eksik');
     }
   }
-  const satirAdi = smm ? 'InvoiceLine' : 'CreditNoteLine';
+  const satirAdi = smm ? 'FreelancerVoucherLine' : 'CreditNoteLine';
   const satirlar = hepsi(d, satirAdi);
   if (!satirlar.length) h.push('En az bir kalem olmalı');
   for (const s of satirlar) if (!metin(s, 'Item/Name')) h.push(`Kalem ${metin(s, 'ID')}: açıklama yok`);
   try {
-    const top = (yol: string) => ublOku(metin(d, `LegalMonetaryTotal/${yol}`));
+    const top = (yol: string) => ublOku(metin(d, `${smm ? 'FreelancerVoucherLegalMonetaryTotal' : 'LegalMonetaryTotal'}/${yol}`));
     const satirToplam = satirlar.reduce((a, s) => a + ublOku(metin(s, 'LineExtensionAmount')), 0n);
-    if (satirToplam !== top('LineExtensionAmount')) h.push('Kalem toplamı belge toplamıyla tutmuyor');
+    if (satirToplam !== top(smm ? 'GrossWageAmount' : 'LineExtensionAmount')) h.push('Kalem toplamı belge toplamıyla tutmuyor');
     const alt = hepsi(bul(d, 'TaxTotal'), 'TaxSubtotal').map(x => ({ kod: metin(x, 'TaxCategory/TaxScheme/TaxTypeCode'), tutar: ublOku(metin(x, 'TaxAmount')) }));
     const vergi = ublOku(metin(d, 'TaxTotal/TaxAmount'));
     if (alt.reduce((a, x) => a + x.tutar, 0n) !== vergi) h.push('Vergi alt toplamları toplam vergiyle tutmuyor');
     const kdv = alt.filter(x => x.kod === VERGI_KODU.kdv).reduce((a, x) => a + x.tutar, 0n);
     const kesinti = vergi - kdv;
-    if (smm && top('PayableAmount') !== top('TaxExclusiveAmount') + kdv - kesinti) h.push('Ödenecek tutar brüt + KDV - stopaj ile tutmuyor');
+    if (smm && top('PayableAmount') !== top('GrossWageAmount') + kdv - kesinti) h.push('Ödenecek tutar brüt + KDV - stopaj ile tutmuyor');
+    if (smm && top('LineExtensionAmount') !== top('GrossWageAmount') - kesinti) h.push('Net ücret brüt - stopaj ile tutmuyor');
     if (mm && kdv !== 0n) h.push('Müstahsil makbuzunda KDV olmaz');
     if (mm && top('PayableAmount') !== top('TaxExclusiveAmount') - kesinti) h.push('Ödenecek tutar brüt - kesintiler ile tutmuyor');
   } catch (x) { h.push(`Tutar okunamadı: ${(x as Error).message}`); }

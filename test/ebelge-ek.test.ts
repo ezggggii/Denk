@@ -51,6 +51,11 @@ test('e-İrsaliye: GİB kurallarına uygun DespatchAdvice üretilir', () => {
   assert.equal(o.gonderici.vkn, '1234567890'); assert.equal(o.alici.vkn, '9876543217');
   assert.deepEqual(o.satirlar.map(s => [s.miktar, s.birim]), [['12', 'C62'], ['2.5', 'LTR']]);
   assert.equal(plakaDuzelt('06 dr-4077'), '06DR4077');
+  // Entegratörde IRS serisi otomatik numaralıysa (NES test hesabı) başka seriyle kesilir
+  const c2 = satisBelgesiOlustur(depo, { tur: 'irsaliye', cariKodu: irs.cariKodu, tarih: '2026-11-05', sevkTarihi: '2026-11-05', seri: 'DNK', kalemler: [{ aciklama: 'Süt', miktar: '1', birim: 'LTR', birimFiyat: 3_990n, kdvOrani: 1n }] }, mert);
+  assert.equal(c2.no, 'DNK2026000000001');
+  assert.deepEqual(irsaliyeDogrula(eIrsaliyeHazirla(depo, c2.no, sevk, mert, simdi).xml), []);
+  assert.throws(() => satisBelgesiOlustur(depo, { tur: 'irsaliye', cariKodu: irs.cariKodu, tarih: '2026-11-05', sevkTarihi: '2026-11-05', seri: 'dn', kalemler: [] }, mert), hata('SERI'));
 });
 
 test('e-İrsaliye: şematron kuralları hatalı belgeyi yakalar', () => {
@@ -116,7 +121,7 @@ test('müstahsil makbuzu: kesinti oranı, kayıt, muhtasar, e-Defter belge tür�
   assert.deepEqual(belgeTuru(depo, r.fis), { tur: 'receipt', no: r.makbuz.no, tarih: '2026-11-10', aciklama: 'Müstahsil makbuzu' });
 });
 
-test('e-MM: CreditNote, SMS doğrulaması 05.11.2026 sonrası zorunlu; e-SMM: Invoice SERBESTMESLEKMAKBUZU', async () => {
+test('e-MM: CreditNote, SMS doğrulaması 05.11.2026 sonrası zorunlu; e-SMM: FreelancerVoucher', async () => {
   const { depo, defter } = ortam();
   const ciftci = cariAc(depo, { tur: 'tedarikci', unvan: 'Hasan Kaya', vergiNo: '10000000146', il: 'Niğde' }, mert, simdi);
   const kalem = [{ aciklama: 'Büyükbaş hayvan', miktar: '5', birim: 'C62', birimFiyat: 3_500_000n }, { aciklama: 'Süt', miktar: '100', birim: 'LTR', birimFiyat: 1_999n }];
@@ -144,9 +149,11 @@ test('e-MM: CreditNote, SMS doğrulaması 05.11.2026 sonrası zorunlu; e-SMM: In
   const e = eSmmHazirla(depo, s.no, mert, simdi);
   assert.deepEqual(makbuzDogrula(e.xml), []);
   const x = xmlOku(e.xml);
-  assert.equal(x.ad, 'Invoice'); assert.equal(metin(x, 'InvoiceTypeCode'), 'SERBESTMESLEKMAKBUZU');
-  assert.equal(metin(x, 'LegalMonetaryTotal/TaxInclusiveAmount'), '12000.00');
-  assert.equal(metin(x, 'LegalMonetaryTotal/PayableAmount'), '10000.00', 'brüt 10.000 + KDV 2.000 - stopaj 2.000');
+  assert.equal(x.ad, 'FreelancerVoucher'); assert.equal(metin(x, 'ProfileID'), undefined);
+  assert.equal(metin(x, 'FreelancerVoucherLegalMonetaryTotal/GrossWageAmount'), '10000.00');
+  assert.equal(metin(x, 'FreelancerVoucherLegalMonetaryTotal/LineExtensionAmount'), '8000.00', 'net ücret: brüt - stopaj');
+  assert.equal(metin(x, 'FreelancerVoucherLegalMonetaryTotal/PayableAmount'), '10000.00', 'brüt 10.000 + KDV 2.000 - stopaj 2.000');
+  assert.ok(makbuzDogrula(e.xml.replace('<cbc:PayableAmount currencyID="TRY">10000.00', '<cbc:PayableAmount currencyID="TRY">12000.00')).some(y => /Ödenecek/.test(y)));
 
   const ent = new TestEntegratoru();
   assert.equal((await ekBelgeGonder(depo, ent, 'e-smm', s.no, mert, simdi)).durum, 'gonderildi');
