@@ -33,13 +33,13 @@ import type { BulutYoneticisi } from '../bulut/yonetici.ts';
  *
  * Güvenlik:
  *  - Yalnız 127.0.0.1'de dinler. Host başlığı 127.0.0.1/localhost değilse istek reddedilir (DNS rebinding).
- *  - Her açılışta rastgele bir belirteç üretilir; her istek "x-nizam-belirtec" başlığıyla gelmek zorundadır. Belirteç
+ *  - Her açılışta rastgele bir belirteç üretilir; her istek "x-denk-belirtec" başlığıyla gelmek zorundadır. Belirteç
  *    yalnız Tauri'ye (süreç çıktısı) ya da geliştirme kipinde sunulan sayfaya verilir; başka yerel programlar ve
  *    tarayıcıdaki başka sayfalar onu bilemez.
  *  - Kullanıcı girişi: belirteç pencereyi tanır, kişiyi tanımaz. Kişi /api/giris ile parolasıyla (ve iki adımlı kodla) girer,
- *    "x-nizam-oturum" başlığıyla gelen oturum 8 saat hareketsizlikte düşer. Hiç kullanıcı yoksa yalnız /api/kurulum açıktır.
+ *    "x-denk-oturum" başlığıyla gelen oturum 8 saat hareketsizlikte düşer. Hiç kullanıcı yoksa yalnız /api/kurulum açıktır.
  *    Rol ve yetki kontrolü iş kurallarında (cariAc, satisFaturasiKes...) yapılır; motor yalnız kimin istediğini söyler.
- *  - Kayıt yazan isteklerde "x-nizam-istek" başlığı zorunludur (her işlem için yeni rastgele kimlik). Aynı kimlikle ikinci
+ *  - Kayıt yazan isteklerde "x-denk-istek" başlığı zorunludur (her işlem için yeni rastgele kimlik). Aynı kimlikle ikinci
  *    istek (çift tıklama, ağ tekrarı) işlemi ikinci kez yapmaz, ilk sonucu döndürür: iki fatura kesilmez.
  */
 export interface MotorAyari {
@@ -149,7 +149,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
   const oturumlar = new Map<string, { kim: Kullanici; son: number }>();
   const s = createServer(async (req, res) => {
     const koken = req.headers.origin;
-    const cors: Record<string, string> = koken && IZINLI_KOKENLER.has(koken) ? { 'access-control-allow-origin': koken, 'access-control-allow-headers': 'x-nizam-belirtec, x-nizam-oturum, x-nizam-istek, content-type', 'access-control-allow-methods': 'GET, POST', vary: 'Origin' } : {};
+    const cors: Record<string, string> = koken && IZINLI_KOKENLER.has(koken) ? { 'access-control-allow-origin': koken, 'access-control-allow-headers': 'x-denk-belirtec, x-denk-oturum, x-denk-istek, content-type', 'access-control-allow-methods': 'GET, POST', vary: 'Origin' } : {};
     const gonder = (kod: number, v: unknown) => { res.writeHead(kod, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...cors }); res.end(json(v)); };
     try {
       const host = (req.headers.host ?? '').replace(/:\d+$/, '');
@@ -157,7 +157,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
       const url = new URL(req.url ?? '/', 'http://127.0.0.1');
       if (!url.pathname.startsWith('/api/')) return statik(url.pathname);
-      if (!esit(String(req.headers['x-nizam-belirtec'] ?? ''), belirtec)) return gonder(401, { hata: 'Geçersiz oturum' });
+      if (!esit(String(req.headers['x-denk-belirtec'] ?? ''), belirtec)) return gonder(401, { hata: 'Geçersiz oturum' });
       const yol = url.pathname.slice(4), g = bugun(), simdi = saat();
       const depoAni = vt ? vt.depo : (kaynak as TamDepo);
       const guvenlik = vt?.durum();
@@ -192,7 +192,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         const k = girisYap(depo, metin(b.ad, 'Kullanıcı adı'), metin(b.parola, 'Parola'), simdi, typeof b.kod === 'string' ? b.kod : undefined);
         return gonder(200, { oturum: oturumAc(k), kullanici: k });
       }
-      if (req.method === 'POST' && yol === '/cikis') { oturumlar.delete(String(req.headers['x-nizam-oturum'] ?? '')); return gonder(200, { tamam: true }); }
+      if (req.method === 'POST' && yol === '/cikis') { oturumlar.delete(String(req.headers['x-denk-oturum'] ?? '')); return gonder(200, { tamam: true }); }
 
       const kim = oturumOku(depo);
       if (!kim) return gonder(401, { hata: 'Giriş yapın', kod: 'GIRIS' });
@@ -251,13 +251,13 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
 
       // ── Kayıt yazan uç noktalar: tekrar korumalı ──
       if (req.method === 'POST') {
-        const istek = String(req.headers['x-nizam-istek'] ?? '');
-        if (!/^[A-Za-z0-9_-]{16,64}$/.test(istek)) return gonder(400, { hata: 'İstek kimliği (x-nizam-istek) eksik', kod: 'ISTEK' });
+        const istek = String(req.headers['x-denk-istek'] ?? '');
+        if (!/^[A-Za-z0-9_-]{16,64}$/.test(istek)) return gonder(400, { hata: 'İstek kimliği (x-denk-istek) eksik', kod: 'ISTEK' });
         const b = await girdi(); // gövde önce okunur: kontrol ile kayıt arasında bekleme olmasın (eşzamanlı aynı istek)
         const onceki = depo.kart<{ yol: string; kim: string; kod: number; sonuc: string }>('motor-istek', istek);
         if (onceki) {
           if (onceki.yol !== yol || onceki.kim !== kim.id) return gonder(409, { hata: 'İstek kimliği başka bir işlemde kullanılmış', kod: 'ISTEK' });
-          res.writeHead(onceki.kod, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-nizam-tekrar': '1', ...cors });
+          res.writeHead(onceki.kod, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-denk-tekrar': '1', ...cors });
           return res.end(onceki.sonuc);
         }
         const yaz = (): unknown => {
@@ -299,7 +299,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
     }
     function oturumOku(depo: TamDepo): Kullanici | undefined {
       if (a.kullanici) return a.kullanici;
-      const t = String(req.headers['x-nizam-oturum'] ?? '');
+      const t = String(req.headers['x-denk-oturum'] ?? '');
       const o = oturumlar.get(t);
       if (!o) return undefined;
       const n = saat().getTime();
@@ -319,7 +319,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       try {
         let icerik: Buffer | string = await readFile(dosya);
         // Geliştirme kipinde oturum bilgisi sayfaya gömülür; Tauri'de aynı bilgi pencereye komutla verilir.
-        if (dosya.endsWith('index.html')) icerik = icerik.toString('utf8').replace('<!--NIZAM_OTURUM-->', `<script>window.__NIZAM__=${JSON.stringify({ adres: '', belirtec })}</script>`);
+        if (dosya.endsWith('index.html')) icerik = icerik.toString('utf8').replace('<!--DENK_OTURUM-->', `<script>window.__DENK__=${JSON.stringify({ adres: '', belirtec })}</script>`);
         res.writeHead(200, { 'content-type': TURLER[extname(dosya)] ?? 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
         res.end(icerik);
       } catch { gonder(404, { hata: 'Dosya yok' }); }

@@ -78,7 +78,7 @@ test('Nilvera: e-Fatura ve e-Arşiv gönderimi, etiket, durum, gelen fatura ve k
   const gonderim = kayitlar.find(k => k.yol === '/einvoice/Send/Xml')!;
   assert.equal(gonderim.sorgu.get('Alias'), 'urn:mail:defaultpk@yildiz', 'alıcının PK etiketi kullanılır');
   assert.equal(gonderim.yetki, 'Bearer test-anahtari');
-  assert.equal(await (gonderim.form!.get('file') as File).text(), k1.xml, 'Nizam\'ın ürettiği UBL olduğu gibi gider');
+  assert.equal(await (gonderim.form!.get('file') as File).text(), k1.xml, 'Denk\'ın ürettiği UBL olduğu gibi gider');
 
   const k2 = await ebelgeGonder(depo, ent, ea, mert, simdi);
   assert.equal(k2.belgeTuru, 'e-arsiv'); assert.equal(k2.durum, 'gonderildi');

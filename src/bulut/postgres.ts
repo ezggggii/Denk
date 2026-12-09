@@ -8,7 +8,7 @@ import type { BulutDeposu, CihazBilgisi, CihazRolu, Giris, GonderimSonucu, Gorun
  * şifreli disk, zamana dönük geri yükleme). Yalnız standart PostgreSQL kullanılır (sağlayıcıya özel eklenti yok); başka
  * bir Türkiye bulutuna ya da kendi sunucumuza taşınabilir. Sürüm 13 ve üstü.
  *
- * Bağlantı adresi koda yazılmaz; sunucunun ortamından (NIZAM_BULUT_PG) okunur, TLS ile bağlanılır.
+ * Bağlantı adresi koda yazılmaz; sunucunun ortamından (DENK_BULUT_PG) okunur, TLS ile bağlanılır.
  * Paket ve görüntü tablolarında değiştirme/silme tetikleyiciyle engellenir (yalnız ekleme).
  */
 export const PG_SEMA = `
@@ -85,7 +85,7 @@ export class PostgresBulut implements BulutDeposu {
   /** Şemayı kurar (tekrar çağrılabilir). Aynı anda iki sunucu açılırsa danışma kilidiyle sırayla kurar. */
   async kur() {
     await this.islem(async c => {
-      await c.query("SELECT pg_advisory_xact_lock(hashtext('nizam-bulut-sema'))");
+      await c.query("SELECT pg_advisory_xact_lock(hashtext('denk-bulut-sema'))");
       await c.query(PG_SEMA);
       const r = await c.query('SELECT surum FROM bulut_sema');
       if (!r.rowCount) await c.query('INSERT INTO bulut_sema (surum) VALUES ($1)', [SURUM]);

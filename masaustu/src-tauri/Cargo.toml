@@ -1,5 +1,5 @@
 [package]
-name = "nizam"
+name = "denk"
 version = "0.1.0"
 description = "Denk masaüstü kabuğu: pencere ve iş kuralları motorunu (Node) yönetir"
 edition = "2021"

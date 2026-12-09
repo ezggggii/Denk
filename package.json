@@ -1,7 +1,7 @@
 {
-  "name": "nizam",
+  "name": "denk",
   "version": "1.0.0",
-  "description": "Nizam: Türkiye için yapay zekâ destekli muhasebe programı",
+  "description": "Denk: Türkiye için yapay zekâ destekli muhasebe programı",
   "scripts": {
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc -p .",

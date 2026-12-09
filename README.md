@@ -1,9 +1,9 @@
-# Nizam
+# Denk
 
-Türkiye için yapay zekâ destekli muhasebe programı. ("Nizam" şimdilik kullanılan addır; değişirse yalnızca `src/urun.ts` ve bu dosya güncellenir.)
+Türkiye için yapay zekâ destekli muhasebe programı. ("Denk" şimdilik kullanılan addır; değişirse yalnızca `src/urun.ts` ve bu dosya güncellenir.)
 
 - **Ana iş listesi (tamamlananlar, eksikler, rakip karşılaştırması, sıradaki işler):** [docs/YOL_HARITASI.md](docs/YOL_HARITASI.md)
-- Kararlar ve tüm özellik listesi: demo reposundaki [GEREKSINIMLER.md](https://github.com/ezggggii/mizan-demo/blob/main/GEREKSINIMLER.md)
+- Kararlar ve tüm özellik listesi: demo reposundaki [GEREKSINIMLER.md](https://github.com/ezggggii/denk-demo/blob/main/GEREKSINIMLER.md)
 - Mevzuat, mimari ve yol haritası: [Muhasebe Altyapı Rehberi](https://claude.ai/artifact/KcSY1ErR68HxGMHW7JiHuC)
 - Arayüz demosu: https://darling-unicorn-dc9e45.netlify.app
 

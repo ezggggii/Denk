@@ -51,7 +51,7 @@ const kek = (kod: string, tuz: Buffer, k = SCRYPT) => scryptSync(kurtarmaNormall
 export function anahtarSar(veriAnahtari: Buffer, kurtarmaKodu: string, zaman = new Date()): AnahtarDosyasi {
   const tuz = randomBytes(16), iv = randomBytes(12);
   const c = createCipheriv('aes-256-gcm', kek(kurtarmaKodu, tuz), iv);
-  c.setAAD(Buffer.from('nizam-veri-anahtari-1'));
+  c.setAAD(Buffer.from('denk-veri-anahtari-1'));
   const sarili = Buffer.concat([c.update(veriAnahtari), c.final()]);
   return {
     surum: 1, sifre: 'sqlcipher4', parmakIzi: parmakIzi(veriAnahtari), olusturma: zaman.toISOString(),
@@ -63,7 +63,7 @@ export function anahtarCoz(d: AnahtarDosyasi, kurtarmaKodu: string): Buffer {
   if (d.surum !== 1 || d.kurtarma.kdf !== 'scrypt') throw new DefterHatasi('KURTARMA', 'Anahtar dosyası tanınmıyor (daha yeni bir sürüm olabilir)');
   const k = d.kurtarma;
   const de = createDecipheriv('aes-256-gcm', kek(kurtarmaKodu, Buffer.from(k.tuz, 'base64'), { N: k.N, r: k.r, p: k.p }), Buffer.from(k.iv, 'base64'));
-  de.setAAD(Buffer.from('nizam-veri-anahtari-1'));
+  de.setAAD(Buffer.from('denk-veri-anahtari-1'));
   de.setAuthTag(Buffer.from(k.etiket, 'base64'));
   let a: Buffer;
   try { a = Buffer.concat([de.update(Buffer.from(k.sarili, 'base64')), de.final()]); }

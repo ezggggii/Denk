@@ -18,11 +18,11 @@ function iste(yol: string, g: { yontem?: string; baslik?: Record<string, string>
     r.on('error', red); if (g.govde) r.write(g.govde); r.end();
   });
 }
-const B = { 'x-nizam-belirtec': 'gizli-belirtec' };
+const B = { 'x-denk-belirtec': 'gizli-belirtec' };
 
 test('motor: belirteçsiz ve yanlış belirteçli istek reddedilir', async () => {
   assert.equal((await iste('/api/ana-sayfa')).kod, 401);
-  assert.equal((await iste('/api/ana-sayfa', { baslik: { 'x-nizam-belirtec': 'yanlis' } })).kod, 401);
+  assert.equal((await iste('/api/ana-sayfa', { baslik: { 'x-denk-belirtec': 'yanlis' } })).kod, 401);
 });
 
 test('motor: yerel olmayan Host başlığı reddedilir (DNS rebinding)', async () => {

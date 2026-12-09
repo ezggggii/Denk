@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { BulutDeposu, CihazBilgisi, Kimlik } from './depo.ts';
 
 /**
- * Nizam bulut servisi (hizmet: ayar.bulut). Masaüstü programı veritabanına doğrudan bağlanmaz; bu web servisiyle konuşur.
+ * Denk bulut servisi (hizmet: ayar.bulut). Masaüstü programı veritabanına doğrudan bağlanmaz; bu web servisiyle konuşur.
  * Servis Huawei Cloud Türkiye'de bir sunucuda (ECS) çalışır, önünde TLS sonlandıran yük dengeleyici durur; veritabanı
  * şifresi yalnız serviste bulunur, müşterinin bilgisayarına hiç gitmez.
  *
@@ -11,7 +11,7 @@ import type { BulutDeposu, CihazBilgisi, Kimlik } from './depo.ts';
  * Kimliksiz uçlar (firma açma, davet kullanma, kurtarma) IP başına dakikada sınırlıdır; firma açma üretimde lisans anahtarı ister.
  */
 export interface ServisAyarlari {
-  /** Verilirse yeni firma açmak için X-Nizam-Lisans başlığında bu değerlerden biri istenir */
+  /** Verilirse yeni firma açmak için X-Denk-Lisans başlığında bu değerlerden biri istenir */
   lisansAnahtarlari?: ReadonlySet<string>;
   /** Kimliksiz uçlarda IP başına dakikada en çok istek (varsayılan 20) */
   dakikadaSinir?: number;
@@ -86,7 +86,7 @@ export function bulutServisi(depo: BulutDeposu, ayar: ServisAyarlari = {}) {
     // Kimliksiz uçlar
     if (y === 'POST' && yol === '/v1/firma') {
       sinirla(ip);
-      if (ayar.lisansAnahtarlari && !ayar.lisansAnahtarlari.has(String(r.headers['x-nizam-lisans'] ?? ''))) throw new IstekHatasi(403, 'Lisans anahtarı geçersiz');
+      if (ayar.lisansAnahtarlari && !ayar.lisansAnahtarlari.has(String(r.headers['x-denk-lisans'] ?? ''))) throw new IstekHatasi(403, 'Lisans anahtarı geçersiz');
       const g = await govdeOku(r);
       return depo.firmaOlustur(cihazBilgisi(g.cihaz), saat());
     }

@@ -16,7 +16,7 @@ const satis = (tutar: bigint) => ({
 });
 
 test('sqlite: defter aynı kurallarla çalışır, kapatıp açınca zincir sağlam kalır', () => {
-  const klasor = mkdtempSync(join(tmpdir(), 'nizam-'));
+  const klasor = mkdtempSync(join(tmpdir(), 'denk-'));
   const yol = join(klasor, 'firma.db');
   try {
     let depo = new SqliteDepo(yol);
@@ -99,7 +99,7 @@ test('sqlite: kartlar BigInt dahil aynen saklanır; bellek deposu aynı davranı
 });
 
 test('sqlite: daha yeni sürümle oluşturulmuş veritabanı açılmaz', () => {
-  const klasor = mkdtempSync(join(tmpdir(), 'nizam-'));
+  const klasor = mkdtempSync(join(tmpdir(), 'denk-'));
   const yol = join(klasor, 'f.db');
   try {
     const d = new SqliteDepo(yol);

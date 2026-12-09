@@ -27,9 +27,9 @@ Son güncelleme: 9 Aralık 2026. Bu dosya projenin ana takip listesidir. İşler
 | 9 Ara | e-Defter GİB uyumluluk şartı ve berat süreleri, defter sınıfı değiştirme (VUK 177-180), asgari kurumlar vergisi istisnaları, irsaliye gününde stok çıkışı seçeneği (PR 8) |
 | 9 Ara | Nilvera ve NES'e iş ortaklığı e-postaları gönderildi; NES test ortamı açıldı ve **gerçek testte 10/10 adım geçti** |
 | 9 Ara | GİB e-Defter uyumluluk başvuru taslağı (dilekçe, tanıtım raporu) hazırlandı; sabah durum raporu kuruldu |
-| 9 Ara | e-Defter yevmiye, kebir, envanter dosyaları GİB'in resmî paketine göre, yerel kural denetimi ([PR 9](https://github.com/ezggggii/nizam/pull/9), birleşti) |
+| 9 Ara | e-Defter yevmiye, kebir, envanter dosyaları GİB'in resmî paketine göre, yerel kural denetimi ([PR 9](https://github.com/ezggggii/denk/pull/9), birleşti) |
 | 9 Ara | e-Defter imzası ve beratı: yevmiye, büyük defter ve envanter mali mühürle imzalanıyor (XAdES), YB/KB/EB beratları GİB paketine göre üretilip denetleniyor; doğrulayıcımız GİB'in gerçek imzalı örnek beratını doğruluyor (iş 2) |
-| 9 Ara | NES gerçek testinde bulunan hataların düzeltmesi: e-Arşiv gönderim şekli, mükerrer kodu, alıcı posta kutusu seçimi, Türkiye saati ([PR 10](https://github.com/ezggggii/nizam/pull/10), birleşti) |
+| 9 Ara | NES gerçek testinde bulunan hataların düzeltmesi: e-Arşiv gönderim şekli, mükerrer kodu, alıcı posta kutusu seçimi, Türkiye saati ([PR 10](https://github.com/ezggggii/denk/pull/10), birleşti) |
 
 Rakamlarla bugün: 62 hizmet (61'i çalışan kodda, 1'i yalnız demoda), yaklaşık 170 otomatik test, yaklaşık 60 mevzuat kaydı, 31 araştırma maddesi (2'si kapandı, 4'ü sürüyor, 25'i açık).
 

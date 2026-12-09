@@ -12,11 +12,11 @@ jobs:
     services:
       postgres:
         image: postgres:16
-        env: { POSTGRES_USER: nizam, POSTGRES_PASSWORD: deneme, POSTGRES_DB: nizam_test }
+        env: { POSTGRES_USER: denk, POSTGRES_PASSWORD: deneme, POSTGRES_DB: denk_test }
         ports: ['5432:5432']
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      NIZAM_PG_TEST: postgres://nizam:deneme@localhost:5432/nizam_test
+      DENK_PG_TEST: postgres://denk:deneme@localhost:5432/denk_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -57,4 +57,4 @@ jobs:
         run: |
           UCLU=$(rustc -vV | sed -n 's/^host: //p')
           EK=""; [ "$RUNNER_OS" = Windows ] && EK=".exe"
-          node scripts/paket-dene.ts "masaustu/src-tauri/binaries/nizam-motor-$UCLU$EK"
+          node scripts/paket-dene.ts "masaustu/src-tauri/binaries/denk-motor-$UCLU$EK"

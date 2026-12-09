@@ -5,7 +5,7 @@ import { csvYaz } from '../genel/excel.ts';
 
 /**
  * Muhasebe programına aktarım (hizmet: musavir.aktarim). Mali müşavir kendi programını (Luca, Zirve, Logo, Mikro, ETA) kullanmaya
- * devam eder; Nizam fişleri o programın içe aktarma dosyasına çevirir. Aktarılan fiş işaretlenir, tekrar aktarılmaz; hata olursa
+ * devam eder; Denk fişleri o programın içe aktarma dosyasına çevirir. Aktarılan fiş işaretlenir, tekrar aktarılmaz; hata olursa
  * işaret kaldırılıp yeniden gönderilir. Hesap kodları hedef programın planına eşleme tablosuyla çevrilir.
  *
  * Sütun düzenleri hedef programların genel "Excel'den fiş aktarma" şablonlarına göre yazıldı ve doğrulanmadı (araştırma 12):
@@ -41,7 +41,7 @@ export const aktarilanlar = (depo: TamDepo, hedef: HedefProgram) => depo.kartlar
 export interface AktarimPaketi { hedef: HedefProgram; dosya: string; fisler: number[]; atlanan: number[]; eksikHesaplar: string[]; uyarilar: string[] }
 
 /**
- * Aktarım dosyası hazırlar. `hesapEsleme`: Nizam hesabı → hedef hesap (yoksa aynı kod). `hedefHesaplar` verilirse hedef planda
+ * Aktarım dosyası hazırlar. `hesapEsleme`: Denk hesabı → hedef hesap (yoksa aynı kod). `hedefHesaplar` verilirse hedef planda
  * bulunmayan hesaplar önceden raporlanır ve dosya üretilmez. `gunlukBirlestir`: aynı günün satış faturalarını tek fişte toplar.
  */
 export function aktarimHazirla(depo: TamDepo, hedef: HedefProgram, bas: string, bit: string, o: { hesapEsleme?: ReadonlyMap<string, string>; hedefHesaplar?: ReadonlySet<string>; gunlukBirlestir?: boolean } = {}): AktarimPaketi {

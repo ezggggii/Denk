@@ -89,14 +89,14 @@ test('bildirim tekrar etmez; kısayollar çakışmaz ve var olan hizmete bağlı
   assert.throws(() => baglantiKaydet(depo, { kod: 'ENT', tur: 'entegrator', ad: 'X', acik: true, ayarlar: { apiKey: 'abc' } }, mert), hata('GIZLI'));
   assert.throws(() => baglantiKaydet(depo, { kod: 'AI', tur: 'yapay-zeka', ad: 'X', acik: true, ayarlar: { model: 'sk-abc123' } }, mert), hata('GIZLI'));
   assert.throws(() => baglantiKaydet(depo, { kod: 'AI', tur: 'yapay-zeka', ad: 'X', acik: true, ayarlar: {} }, calisan), hata('YETKI'));
-  baglantiKaydet(depo, { kod: 'ENT', tur: 'entegrator', ad: 'X', acik: true, ayarlar: { kullanici: 'firma1' }, gizliAnahtar: 'nizam/entegrator' }, mert);
+  baglantiKaydet(depo, { kod: 'ENT', tur: 'entegrator', ad: 'X', acik: true, ayarlar: { kullanici: 'firma1' }, gizliAnahtar: 'denk/entegrator' }, mert);
 });
 
 test('yedek: şifreli ve şifresiz yedek, özet ve zincir doğrulaması, yanlış parola', () => {
   const { depo, defter } = ortam();
   cariAc(depo, { tur: 'musteri', unvan: 'Müşteri', vergiNo: '9876543217' }, mert, simdi);
   satisFaturasiKes(depo, defter, { cariKodu: 'C00001', tarih: '2026-11-02', kalemler: [{ aciklama: 'x', miktar: '1', birim: 'C62', birimFiyat: 100n, kdvOrani: 20n }] }, mert, simdi);
-  const dizin = mkdtempSync(join(tmpdir(), 'nizam-'));
+  const dizin = mkdtempSync(join(tmpdir(), 'denk-'));
   const y1 = yedekAl(depo, join(dizin, 'y1.nzm'));
   const d1 = yedekDogrula(y1.yol, y1.ozet);
   assert.equal(d1.fisler().length, 1); d1.kapat();

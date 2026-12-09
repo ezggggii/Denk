@@ -39,7 +39,7 @@ export function coz(anahtar: Buffer, paket: Buffer, aad: string): Buffer {
 }
 
 /** Bir anahtardan amaca özel alt anahtar türetir (HKDF-SHA256). */
-export const turet = (anahtar: Buffer, amac: string) => Buffer.from(hkdfSync('sha256', anahtar, Buffer.alloc(0), `nizam-bulut:${amac}`, 32));
+export const turet = (anahtar: Buffer, amac: string) => Buffer.from(hkdfSync('sha256', anahtar, Buffer.alloc(0), `denk-bulut:${amac}`, 32));
 
 export interface AnahtarCifti { /** SPKI DER, base64 */ acik: string; /** PKCS8 DER, base64; yalnız cihazın kasasında durur */ ozel: string }
 
@@ -76,7 +76,7 @@ export function anahtarSarAcik(firmaAnahtari: Buffer, aliciAcik: string): Buffer
   const gecici = generateKeyPairSync('x25519');
   const geciciAcik = gecici.publicKey.export({ type: 'spki', format: 'der' });
   const ortak = diffieHellman({ privateKey: gecici.privateKey, publicKey: alici });
-  const kek = Buffer.from(hkdfSync('sha256', ortak, Buffer.concat([geciciAcik, Buffer.from(aliciAcik, 'base64')]), 'nizam-bulut:sarma-1', 32));
+  const kek = Buffer.from(hkdfSync('sha256', ortak, Buffer.concat([geciciAcik, Buffer.from(aliciAcik, 'base64')]), 'denk-bulut:sarma-1', 32));
   return Buffer.concat([Buffer.from([geciciAcik.length]), geciciAcik, sifrele(kek, firmaAnahtari, 'firma-anahtari')]);
 }
 
@@ -85,7 +85,7 @@ export function anahtarAcAcik(sarili: Buffer, cift: AnahtarCifti): Buffer {
   const geciciAcik = sarili.subarray(1, 1 + n);
   const ozel = createPrivateKey({ key: Buffer.from(cift.ozel, 'base64'), format: 'der', type: 'pkcs8' });
   const ortak = diffieHellman({ privateKey: ozel, publicKey: createPublicKey({ key: geciciAcik, format: 'der', type: 'spki' }) });
-  const kek = Buffer.from(hkdfSync('sha256', ortak, Buffer.concat([geciciAcik, Buffer.from(cift.acik, 'base64')]), 'nizam-bulut:sarma-1', 32));
+  const kek = Buffer.from(hkdfSync('sha256', ortak, Buffer.concat([geciciAcik, Buffer.from(cift.acik, 'base64')]), 'denk-bulut:sarma-1', 32));
   return coz(kek, sarili.subarray(1 + n), 'firma-anahtari');
 }
 
@@ -93,4 +93,4 @@ export function anahtarAcAcik(sarili: Buffer, cift: AnahtarCifti): Buffer {
 export const ozet = (s: string | Buffer) => createHash('sha256').update(s).digest();
 export const jetonUret = () => randomBytes(32).toString('base64url');
 /** VKN'nin sunucuda tutulan biçimi: sunucu VKN'yi açık görmez, yalnız kurtarmada eşleştirir. */
-export const vknOzeti = (vkn: string) => createHash('sha256').update(`nizam-bulut-vkn:${vkn.replace(/\s/g, '')}`).digest('hex');
+export const vknOzeti = (vkn: string) => createHash('sha256').update(`denk-bulut-vkn:${vkn.replace(/\s/g, '')}`).digest('hex');

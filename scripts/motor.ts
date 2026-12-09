@@ -23,7 +23,7 @@ import { BulutYoneticisi, type SirKasasi } from '../src/bulut/yonetici.ts';
  *   motor → kabuk  {"sirIstek": {"no", "islem": "oku"|"yaz", "ad", "deger"?}}   bulut cihaz sırları (erişim jetonu, cihaz anahtarı)
  *   kabuk → motor  {"sirYanit": {"no", "deger"?: string|null, "tamam"?: bool}}
  *   Girdi akışı kapanınca motor veritabanını kapatıp çıkar.
- * NIZAM_BULUT_ADRES: bulut servisinin adresi (https); verilmezse kullanıcı Ayarlar'da yazar.
+ * DENK_BULUT_ADRES: bulut servisinin adresi (https); verilmezse kullanıcı Ayarlar'da yazar.
  * --gelistirme-kasasi: kabuk olmadan denemek için anahtarı <veri>.gelistirme-anahtari dosyasında tutar. GÜVENSİZ; yalnız geliştirme.
  *
  * Yapay zekâ yalnız ANTHROPIC_API_KEY (ya da `ant auth login`) varsa ve işletme sahibi yurt dışı onayını verdiyse kullanılır.
@@ -104,14 +104,14 @@ function dosyaKasasi(dosya: string | undefined): SirKasasi {
 async function calistir() {
   let kaynak: SqliteDepo | GuvenliVeritabani;
   if (deneme) { const d = new SqliteDepo(':memory:'); denemeVerisiKur(d); kaynak = d; }
-  else kaynak = await veritabani(deger('--veri') ?? 'nizam.db');
+  else kaynak = await veritabani(deger('--veri') ?? 'denk.db');
   const gelistirme = arg.includes('--gelistirme-kasasi') || deneme;
-  const kasa = gelistirme ? dosyaKasasi(deneme ? undefined : `${deger('--veri') ?? 'nizam.db'}.gelistirme-sirlari`) : kabukKasasi();
+  const kasa = gelistirme ? dosyaKasasi(deneme ? undefined : `${deger('--veri') ?? 'denk.db'}.gelistirme-sirlari`) : kabukKasasi();
   const k = kaynak;
   const bulut = new BulutYoneticisi(() => (k instanceof GuvenliVeritabani ? k.depo ?? undefined : k), kasa, {}, k instanceof GuvenliVeritabani ? k : undefined);
   await bulut.baslat().catch(e => console.error(`Bulut başlatılamadı: ${(e as Error).message}`));
   const m = await motorBaslat(kaynak, {
-    bulut, ...(process.env.NIZAM_BULUT_ADRES ? { bulutAdresi: process.env.NIZAM_BULUT_ADRES } : {}),
+    bulut, ...(process.env.DENK_BULUT_ADRES ? { bulutAdresi: process.env.DENK_BULUT_ADRES } : {}),
     port: Number(deger('--port') ?? 0),
     // Deneme verisinde girişsiz çalışılır; gerçek veride kullanıcı girişi zorunludur (ilk açılışta işletme sahibi hesabı kurulur).
     ...(deneme ? { kullanici: { id: 'sahip', ad: 'İşletme sahibi', rol: 'sahip' as const }, bugun: () => '2026-11-30' } : {}),

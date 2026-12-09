@@ -44,7 +44,7 @@ export function mukellefleriIceAl(ofis: TamDepo, metin: string, kim: Kullanici):
   const hatalar: { satir: number; hata: string }[] = [];
   let eklenen = 0;
   satirlar.forEach((s, i) => {
-    try { mukellefEkle(ofis, { vkn: s[0] ?? '', unvan: s[1] ?? '', dosya: s[2] || `${(s[0] ?? '').trim()}.nizam` }, kim); eklenen++; }
+    try { mukellefEkle(ofis, { vkn: s[0] ?? '', unvan: s[1] ?? '', dosya: s[2] || `${(s[0] ?? '').trim()}.denk` }, kim); eklenen++; }
     catch (e) { hatalar.push({ satir: i + 2, hata: (e as Error).message }); }
   });
   return { eklenen, hatalar };
