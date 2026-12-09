@@ -1,7 +1,7 @@
 [package]
 name = "nizam"
 version = "0.1.0"
-description = "Nizam masaüstü kabuğu: pencere ve iş kuralları motorunu (Node) yönetir"
+description = "Denk masaüstü kabuğu: pencere ve iş kuralları motorunu (Node) yönetir"
 edition = "2021"
 publish = false
 

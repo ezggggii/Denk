@@ -1,3 +1,4 @@
+import { URUN } from '../urun.ts';
 import { randomBytes } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { DefterHatasi } from '../cekirdek/defter.ts';
@@ -32,7 +33,7 @@ const goruntuAad = (firma: string, sira: number) => `nizam-goruntu-1|${firma}|${
 const kapat = (k: Buffer, v: Degisiklik[], aad: string) => sifrele(k, gzipSync(Buffer.from(JSON.stringify({ surum: PAKET_SURUMU, degisiklikler: v }))), aad);
 function ac(k: Buffer, paket: Buffer, aad: string): Degisiklik[] {
   const v = JSON.parse(gunzipSync(coz(k, paket, aad)).toString('utf8'));
-  if (v.surum !== PAKET_SURUMU) throw new DefterHatasi('BULUT', 'Bu paket daha yeni bir Nizam sürümünden geliyor; programı güncelleyin');
+  if (v.surum !== PAKET_SURUMU) throw new DefterHatasi('BULUT', `Bu paket daha yeni bir ${URUN.ad} sürümünden geliyor; programı güncelleyin`);
   return v.degisiklikler;
 }
 

@@ -25,6 +25,7 @@ import { satisFaturasiKes, alisFaturasiKaydet, faturaIptalEt, type FaturaKalemi 
 import { belgeOnayla } from '../belge/kuyruk.ts';
 import { girisYap, kullaniciEkle, kurulumGerekli, hesaplar, hesapOzeti, hesapGuncelle } from '../guvenlik/kullanicilar.ts';
 import { GuvenliVeritabani } from '../guvenlik/veritabani.ts';
+import type { BulutYoneticisi } from '../bulut/yonetici.ts';
 
 /**
  * Masaüstü arayüzün motoru. Tauri penceresi (ya da geliştirmede tarayıcı) iş kurallarına yalnız bu yerel sunucu
@@ -56,6 +57,10 @@ export interface MotorAyari {
   /** Verilirse arayüz dosyaları da bu klasörden sunulur (geliştirme kipi, Tauri'siz). */
   arayuzKlasoru?: string;
   yapayZeka?: YapayZekaIstemcisi;
+  /** Bulut eşitlemesi (verilmezse bulut ekranı "kapalı" gösterir) */
+  bulut?: BulutYoneticisi;
+  /** Bulut servisinin adresi (https). Verilmezse kullanıcı ekranda yazar. */
+  bulutAdresi?: string;
 }
 export interface Motor { sunucu: Server; port: number; belirtec: string }
 
@@ -162,6 +167,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         if (req.method === 'POST' && yol === '/kilit-ac') {
           const b = JSON.parse((await govde(req)) || '{}') as { kurtarma?: string };
           await vt!.kilitAc(metin(b.kurtarma, 'Kurtarma anahtarı'));
+          void a.bulut?.baslat().catch(() => {}); // kilit açılınca bulut eşitlemesi de başlar
           return gonder(200, { tamam: true });
         }
         return gonder(423, { hata: 'Veritabanı kilitli; kurtarma anahtarı gerekli', kod: 'KILITLI_VT' });
@@ -208,11 +214,34 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       }
       // ── Kurtarma anahtarı (yalnız işletme sahibi) ──
       if (vt && req.method === 'GET' && yol === '/kurtarma-anahtari') return gonder(200, { kod: vt.kurtarmaKodu(kim) ?? null, durum: vt.durum() });
-      if (vt && req.method === 'POST' && yol === '/kurtarma-anahtari/onayla') { await girdi(); vt.kurtarmaOnayla(kim); return gonder(200, { durum: vt.durum() }); }
+      if (vt && req.method === 'POST' && yol === '/kurtarma-anahtari/onayla') {
+        await girdi(); vt.kurtarmaOnayla(kim);
+        void a.bulut?.kurtarmaGuncelle().catch(() => {}); // buluttaki kurtarma kaydı yeni kodla; olmazsa sonraki onayda tekrar
+        return gonder(200, { durum: vt.durum() });
+      }
       if (vt && req.method === 'POST' && yol === '/kurtarma-anahtari/yenile') {
         const b = await girdi();
         girisYap(depo, kim.ad, metin(b.parola, 'Parola'), simdi, typeof b.kod === 'string' ? b.kod : undefined); // yenilemeden önce parola sorulur
         return gonder(200, { kod: vt.kurtarmaYenile(kim), durum: vt.durum() });
+      }
+      // ── Bulut ve cihazlar ──
+      if (yol === '/bulut' && req.method === 'GET') return gonder(200, { ...(a.bulut?.durum() ?? { bagli: false, durum: 'kapali', bekleyen: 0 }), varsayilanAdres: a.bulutAdresi ?? null, kullanilabilir: !!a.bulut });
+      if (yol.startsWith('/bulut/')) {
+        const b = a.bulut;
+        if (!b) throw new DefterHatasi('BULUT', 'Bu kurulumda bulut kullanılamıyor');
+        const adres = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : a.bulutAdresi) ?? (() => { throw new DefterHatasi('GIRDI', 'Bulut adresi eksik'); })();
+        if (req.method === 'GET' && yol === '/bulut/cihazlar') return gonder(200, await b.cihazlar());
+        if (req.method === 'POST') {
+          const x = await girdi();
+          if (yol === '/bulut/ac') return gonder(200, await b.ac(adres(x.adres), metin(x.cihazAdi, 'Bilgisayarın adı'), kim));
+          if (yol === '/bulut/katil') return gonder(200, await b.katil(adres(x.adres), metin(x.kod, 'Davet kodu'), metin(x.cihazAdi, 'Bilgisayarın adı'), kim));
+          if (yol === '/bulut/kurtar') return gonder(200, await b.kurtar(adres(x.adres), metin(x.vkn, 'Vergi numarası'), metin(x.kurtarma, 'Kurtarma anahtarı'), metin(x.cihazAdi, 'Bilgisayarın adı'), kim));
+          if (yol === '/bulut/esitle') return gonder(200, await b.esitle());
+          if (yol === '/bulut/davet') return gonder(200, await b.davetOlustur(x.rol === 'cihaz' ? 'cihaz' : 'musavir', kim));
+          if (yol === '/bulut/anahtar-ver') { await b.anahtarVer(metin(x.cihazId, 'Cihaz'), metin(x.parmakIzi, 'Parmak izi'), kim); return gonder(200, { tamam: true }); }
+          if (yol === '/bulut/cihaz-kaldir') { await b.cihazKaldir(metin(x.cihazId, 'Cihaz'), kim); return gonder(200, { tamam: true }); }
+        }
+        return gonder(404, { hata: 'Uç nokta yok' });
       }
       if (req.method === 'POST' && yol === '/asistan') {
         const { soru } = await girdi() as { soru?: string };
@@ -251,11 +280,13 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         }
         const metni = json(sonuc);
         depo.kartYaz('motor-istek', istek, { yol, kim: kim.id, kod, sonuc: metni, zaman: simdi.toISOString() });
+        if (kod === 200) a.bulut?.degisti();
         res.writeHead(kod, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...cors });
         return res.end(metni);
       }
       return gonder(404, { hata: 'Uç nokta yok' });
     } catch (e) {
+      if (e instanceof DefterHatasi && e.kod === 'BULUT' && 'durum' in e && (e as { gecici?: boolean }).gecici) return gonder(503, { hata: e.message, kod: e.kod });
       if (e instanceof DefterHatasi) return gonder(e.kod === 'YETKI' ? 403 : e.kod === 'GIRIS' || e.kod === 'KILITLI' || e.kod === 'KURTARMA' ? 401 : 400, { hata: e.message, kod: e.kod });
       if (e instanceof SyntaxError) return gonder(400, { hata: 'Geçersiz JSON' });
       return gonder(500, { hata: 'Beklenmeyen hata' });

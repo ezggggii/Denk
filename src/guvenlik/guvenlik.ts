@@ -1,3 +1,4 @@
+import { URUN } from '../urun.ts';
 import { createHash, createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync, copyFileSync } from 'node:fs';
 import { anahtarCoz, anahtarDosyasiOku, anahtarDosyasiYolu } from './anahtar.ts';
@@ -67,7 +68,7 @@ export function sifrele(veri: Buffer, parola: string): Buffer {
   return Buffer.concat([SIHIR, tuz, iv, c.getAuthTag(), govde]);
 }
 export function coz(veri: Buffer, parola: string): Buffer {
-  if (!veri.subarray(0, SIHIR.length).equals(SIHIR)) throw new DefterHatasi('YEDEK', 'Şifreli Nizam yedeği değil');
+  if (!veri.subarray(0, SIHIR.length).equals(SIHIR)) throw new DefterHatasi('YEDEK', `Şifreli ${URUN.ad} yedeği değil`);
   let i = SIHIR.length;
   const tuz = veri.subarray(i, i += 16), iv = veri.subarray(i, i += 12), etiket = veri.subarray(i, i += 16);
   const d = createDecipheriv('aes-256-gcm', scryptSync(parola, tuz, 32), iv);

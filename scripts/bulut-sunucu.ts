@@ -1,3 +1,4 @@
+import { URUN } from '../src/urun.ts';
 import { readFileSync } from 'node:fs';
 import { PostgresBulut } from '../src/bulut/postgres.ts';
 import { bulutServisi } from '../src/bulut/servis.ts';
@@ -18,7 +19,7 @@ await depo.kur();
 const lisans = process.env.NIZAM_LISANSLAR?.split(',').map(s => s.trim()).filter(Boolean);
 const sunucu = bulutServisi(depo, lisans?.length ? { lisansAnahtarlari: new Set(lisans) } : {}).sunucu();
 const port = Number(process.env.NIZAM_BULUT_PORT ?? 8080);
-sunucu.listen(port, () => console.log(`Nizam bulut servisi ${port} portunda çalışıyor`));
+sunucu.listen(port, () => console.log(`${URUN.ad} bulut servisi ${port} portunda çalışıyor`));
 const kapat = () => sunucu.close(() => { void depo.kapat().then(() => process.exit(0)); });
 process.on('SIGTERM', kapat);
 process.on('SIGINT', kapat);
