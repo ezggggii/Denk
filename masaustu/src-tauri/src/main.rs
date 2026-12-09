@@ -129,6 +129,7 @@ fn satir_isle(
 fn motoru_baslat(
     veri: &Path,
     eklenti: Option<PathBuf>,
+    okuyucu: Option<PathBuf>,
 ) -> Result<(Child, Arc<Mutex<Option<ChildStdin>>>, MotorBilgisi), String> {
     let mut komut = match paket_motoru() {
         Some(motor) if std::env::var("DENK_NODE").is_err() => Command::new(motor),
@@ -143,6 +144,10 @@ fn motoru_baslat(
     };
     if let Some(e) = eklenti {
         komut.env("DENK_SQLITE_EKLENTI", e);
+    }
+    if let Some(o) = okuyucu {
+        // Belge okuma (OCR, PDF) modülleri kaynak klasöründe durur; motor oradan yükler.
+        komut.env("DENK_OKUYUCU", o);
     }
     #[cfg(windows)]
     {
@@ -191,13 +196,16 @@ fn main() {
             // Veritabanı kullanıcının uygulama veri klasöründe durur; program güncellense de silinmez.
             let klasor = app.path().app_data_dir()?;
             std::fs::create_dir_all(&klasor)?;
-            let eklenti = app
-                .path()
-                .resource_dir()
-                .ok()
+            let kaynak = app.path().resource_dir().ok();
+            let eklenti = kaynak
+                .as_ref()
                 .map(|d| d.join("denk-sqlite.node"))
                 .filter(|p| p.is_file());
-            let (surec, girdi, bilgi) = motoru_baslat(&klasor.join("denk.db"), eklenti)?;
+            let okuyucu = kaynak
+                .as_ref()
+                .map(|d| d.join("denk-okuyucu"))
+                .filter(|p| p.is_dir());
+            let (surec, girdi, bilgi) = motoru_baslat(&klasor.join("denk.db"), eklenti, okuyucu)?;
             app.manage(Motor {
                 bilgi,
                 surec: Mutex::new(Some(surec)),

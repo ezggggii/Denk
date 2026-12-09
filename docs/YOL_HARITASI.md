@@ -1,6 +1,6 @@
 # Denk: Yol haritası ve ana iş listesi
 
-Son güncelleme: 9 Aralık 2026. Bu dosya projenin ana takip listesidir. İşler buradaki numara sırasıyla ilerler; biten iş işaretlenir, yeni iş doğru yere eklenir.
+Son güncelleme: 10 Aralık 2026. Bu dosya projenin ana takip listesidir. İşler buradaki numara sırasıyla ilerler; biten iş işaretlenir, yeni iş doğru yere eklenir.
 
 İşaretler: ✅ bitti · 🟡 kısmen var · ⛔ yok · 👤 sizin yapmanız ya da karar vermeniz gereken iş · 🤖 benim (Claude) yapacağım iş
 
@@ -31,6 +31,7 @@ Son güncelleme: 9 Aralık 2026. Bu dosya projenin ana takip listesidir. İşler
 | 9 Ara | e-Defter imzası ve beratı: yevmiye, büyük defter ve envanter mali mühürle imzalanıyor (XAdES), YB/KB/EB beratları GİB paketine göre üretilip denetleniyor; doğrulayıcımız GİB'in gerçek imzalı örnek beratını doğruluyor (iş 2) |
 | 9 Ara | NES gerçek testinde bulunan hataların düzeltmesi: e-Arşiv gönderim şekli, mükerrer kodu, alıcı posta kutusu seçimi, Türkiye saati ([PR 10](https://github.com/ezggggii/denk/pull/10), birleşti) |
 | 9 Ara | e-İrsaliye, e-Serbest Meslek Makbuzu ve e-Müstahsil Makbuzu üretimi (GİB kurallarıyla denetleniyor), müstahsil makbuzu kesintileri ve yevmiye kaydı, NES ve Nilvera'ya gönderim (iş 3). NES test ortamında canlı denendi: e-İrsaliye ve e-SMM kabul edildi ve teslim oldu; e-MM'de yalnız SMS sağlayıcı kodu bekleniyor |
+| 10 Ara | Fiş ve fatura fotoğrafı, PDF ve taranmış PDF bilgisayarda okunup onay kuyruğuna düşüyor: önce GİB karekodu, sonra PDF metni, en son Türkçe OCR; belge internete gönderilmiyor, her okumaya güven puanı veriliyor (iş 5) |
 | 10 Ara | Gelen e-Faturalar her gece kendiliğinden çekilip onay kuyruğuna düşüyor (kaçırılan gece açılışta, hatada artan aralıkla tekrar); alıcının birden çok posta kutusu varsa seçim cari kartta saklanıyor; deneme firmasında GİB test VKN'leri kabul ediliyor (iş 4) |
 
 Rakamlarla bugün: 62 hizmet (61'i çalışan kodda, 1'i yalnız demoda), yaklaşık 170 otomatik test, yaklaşık 60 mevzuat kaydı, 31 araştırma maddesi (2'si kapandı, 4'ü sürüyor, 25'i açık).
@@ -59,7 +60,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 
 | # | Özellik | Kimde var | Denk'te durum | Ne eksik |
 |---|---|---|---|---|
-| R1 | Fiş/fatura **fotoğrafını** okuyup alanları doldurma (OCR) | Mihsap, Paraşüt, Robom, DefterAsist | 🟡 | XML ve karekodlu belge okunuyor; fotoğraf ve PDF okuma yok. Yapay zekâ ile okuma KVKK yüzünden kapalı. Türkiye'de ya da bilgisayarda çalışan bir okuma yöntemi gerekiyor. |
+| R1 | Fiş/fatura **fotoğrafını** okuyup alanları doldurma (OCR) | Mihsap, Paraşüt, Robom, DefterAsist | ✅ | Fotoğraf (JPG, PNG), PDF (metinli ya da taranmış) ve XML okunuyor. Önce GİB karekodu, sonra PDF metni, en son bilgisayarda çalışan Türkçe OCR; belge dışarı gönderilmiyor. Okuma doğruluğu gerçek fişlerle ölçülmeli (el yazısı, buruşuk termal fiş zayıf kalabilir). |
 | R2 | Telefondan QR ile, e-postayla, WhatsApp'tan belge gönderme | Mihsap | ⛔ | Kuyrukta kanal etiketi var; gerçek bağlantı yok (hesap ve alan adı kararı sizde). |
 | R3 | Mükellef için mobil ve web uygulama | Mihsap, Paraşüt, BizimHesap, Logo İşbaşı | ⛔ | Yalnız masaüstü program var. |
 | R4 | Banka ekstresini **PDF**'ten okuma, bankalardan otomatik hareket çekme | Mihsap, Paraşüt, Luca | 🟡 | CSV ekstre okunuyor; PDF ve açık bankacılık yok (açık bankacılık lisanslı aracı ister). |
@@ -95,7 +96,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 2. ✅ e-Defter berat ve mali mühür imzası (9 Aralık). Kalan iki parça mühür ve GİB onayı bekliyor: mali mühür kartına bağlantı (masaüstünde PKCS#11) ve GİB test ortamında yükleme denemesi.
 3. ✅ e-İrsaliye, e-Müstahsil, e-SMM belgelerinin üretimi ve gönderimi (9 Aralık, R9). NES canlı denemesinde e-İrsaliye ve e-SMM geçti. Kalan: e-Müstahsilde SMS sağlayıcısının geçerli kod listesi (NES'e soruldu) ve SMS hizmeti seçimi.
 4. ✅ Gelen e-Fatura için gece otomatik çekim zamanlayıcısı (R5); posta kutusu seçimi ve deneme firması (test VKN) ayarı (10 Aralık).
-5. 🤖 Belge fotoğrafı ve PDF okuma (R1): yurt dışına veri göndermeden çalışan yöntem araştırması ve kurulumu.
+5. ✅ Belge fotoğrafı ve PDF okuma (R1): bilgisayarda çalışan Türkçe OCR, karekod ve PDF okuma; kurulum paketinde Node'suz denendi (10 Aralık).
 6. 🤖 PDF banka ekstresi okuma ve banka formatları (R4).
 7. 🤖 e-Beyanname dosyası (KDV, muhtasar, geçici vergi) üretimi (R6); gönderim GİB şartları araştırılarak.
 8. 🤖 Stok genişletme: çoklu depo, seri/lot, fiyat listeleri (R11); masraf merkezi ve bütçe (R12).

@@ -250,11 +250,11 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Amaç:** Fiş, fatura, Z raporu, dekont ve ekstreyi elle yazmadan kayda çevirmek.
 - **Kim kullanır:** işletme sahibi, çalışan, müşavir ofis çalışanı
 - **Ne için:** Akaryakıt veya market fişini telefonla çekip atmak; Mali müşavire belge göndermek
-- **Otomasyon:** Belge türünü kendisi tanır; Tarih, VKN, tutar, KDV oranlarını okur; JPG, PNG, PDF, XML, HTML ve Excel kabul eder
-- **Yapay zekâ:** Görüntüden alanları okur, her alana güven skoru verir; düşük güvende kullanıcıya sorar.
+- **Otomasyon:** Belge türünü kendisi tanır; Tarih, VKN, tutar, KDV oranlarını okur; JPG, PNG, PDF ve XML kabul eder; Fotoğraftaki ya da PDF'teki GİB karekodunu bulup alanları kesin okur; Karekod yoksa Türkçe OCR ile bilgisayarda okur; belge internete ya da yurt dışına gönderilmez; Taranmış PDF'i görüntüden okur
+- **Yapay zekâ:** Okuma bilgisayarda yapılır (Tesseract OCR, pdf.js); her belgeye güven puanı verir, tutarlar tutmazsa puan düşer ve kullanıcıya sorulur.
 - **Kurallar:** Okunan KDV oranı geçerli oranlardan biri olmalı; Doğrudan gider sınırı üstündeki demirbaş gider yazılmaz
 - **Mevzuat:** VUK 229-232, KDVK 29, 34, VUK GT 588, VUK 313
-- **Nasıl çalışır:** Önce yapılandırılmış veri (XML, QR), yoksa görüntü okuma; sonuç her zaman onaya düşer.
+- **Nasıl çalışır:** Önce yapılandırılmış veri (XML, karekod), sonra PDF metni, en son yerel OCR; sonuç her zaman onaya düşer. KVKK md. 9 nedeniyle yurt dışı yapay zekâ servisi kullanılmaz.
 - **Yeri:** Giderler ve Fişler > Belge yükle · Faz 2 · çalışıyor
 
 #### Belge gönderme kanalları (fark)
