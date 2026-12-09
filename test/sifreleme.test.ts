@@ -12,7 +12,7 @@ import { yedekAl, yedekDogrula } from '../src/guvenlik/guvenlik.ts';
 import { motorBaslat } from '../src/arayuz/motor.ts';
 import { mert, hata } from './yardim/ortam.ts';
 
-const klasor = () => mkdtempSync(join(tmpdir(), 'nizam-sifre-'));
+const klasor = () => mkdtempSync(join(tmpdir(), 'denk-sifre-'));
 const fisYaz = (d: SqliteDepo) => new Defter(d, () => new Date('2026-11-30T09:00:00Z')).kaydet({ tarih: '2026-11-30', aciklama: 'Kasa açılışı', satirlar: [{ hesap: '100', borc: 123_456n, alacak: 0n }, { hesap: '500', borc: 0n, alacak: 123_456n }] }, mert);
 class Kasa implements AnahtarKasasi { a?: Buffer; calisir = true; async kaydet(x: Buffer) { if (!this.calisir) return false; this.a = x; return true; } }
 
@@ -123,7 +123,7 @@ test('motor: kilitli veritabanında veri okunmaz, kurtarma koduyla açılır; ku
     const vt = await GuvenliVeritabani.ac(yol, undefined, new Kasa());
     const m = await motorBaslat(vt, { belirtec: 'b', bugun: () => '2026-11-30' });
     const iste = (p: string, g?: object, oturum?: string): Promise<{ kod: number; v: any }> => new Promise((ok, red) => {
-      const r = request({ host: '127.0.0.1', port: m.port, path: `/api${p}`, method: g ? 'POST' : 'GET', headers: { 'x-nizam-belirtec': 'b', ...(oturum ? { 'x-nizam-oturum': oturum } : {}) } }, res => { let s = ''; res.on('data', c => (s += c)); res.on('end', () => ok({ kod: res.statusCode!, v: JSON.parse(s) })); });
+      const r = request({ host: '127.0.0.1', port: m.port, path: `/api${p}`, method: g ? 'POST' : 'GET', headers: { 'x-denk-belirtec': 'b', ...(oturum ? { 'x-denk-oturum': oturum } : {}) } }, res => { let s = ''; res.on('data', c => (s += c)); res.on('end', () => ok({ kod: res.statusCode!, v: JSON.parse(s) })); });
       r.on('error', red); if (g) r.write(JSON.stringify(g)); r.end();
     });
     try {

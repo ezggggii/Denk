@@ -1,4 +1,4 @@
-/* Nizam masaüstü arayüzü. Renkler ve yerleşim onaylanan demoyla (mizan-demo) aynı: beyaz varsayılan, koyu mod düğmeyle. */
+/* Denk masaüstü arayüzü. Renkler ve yerleşim onaylanan demoyla (denk-demo) aynı: beyaz varsayılan, koyu mod düğmeyle. */
 :root{
   --ink:#1f3a5f;--ink-soft:#e6edf6;--bg:#eef1f5;--panel:#ffffff;--side:#f6f8fb;--fg:#17202b;--muted:#5d6878;--line:#dde3ea;
   --ok:#1f7a4d;--ok-bg:#e3f3ea;--warn:#9a6200;--warn-bg:#fbf0d9;--bad:#b4332b;--bad-bg:#fbe5e3;--ai:#5b4bb7;--ai-bg:#efecfb;

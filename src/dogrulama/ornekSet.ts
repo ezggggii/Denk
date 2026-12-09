@@ -1,6 +1,6 @@
 import { Defter, DefterHatasi, type FisSatiri, type Kullanici } from '../cekirdek/defter.ts';
 import { tlOku, tlYaz, type Kurus } from '../cekirdek/para.ts';
-import { mizanCikar } from '../cekirdek/mizan.ts';
+import { bakiyeleriCikar } from '../cekirdek/bakiyeler.ts';
 import { SqliteDepo } from '../depo/sqlite.ts';
 import { firmaKaydet, type Firma } from '../kartlar/firma.ts';
 import { cariAc } from '../kartlar/cari.ts';
@@ -12,13 +12,13 @@ import { kdvBeyani, kdvMahsupKaydet } from '../vergi/kdv.ts';
  * Mali müşavirin örnek işlem seti (yükümlülük: kayit-dogrulama; hizmet: defter.kural-motoru).
  *
  * Mali müşavir bir JSON dosyasına (ya da bizim JSON'a çevirdiğimiz bir Excel'e) gerçekçi işlemleri ve kendi elle hesapladığı
- * sonuçları yazar: mizan bakiyeleri, KDV beyanı, bordro. Program bu işlemleri boş bir defterde baştan uygular ve her sonucu
+ * sonuçları yazar: hesap bakiyeleri, KDV beyanı, bordro. Program bu işlemleri boş bir defterde baştan uygular ve her sonucu
  * kuruşu kuruşuna karşılaştırır. Tek kuruş fark "geçmedi" demektir.
  *
  * Yayın şartı: en az bir set mali müşavir onaylı (onay alanı dolu) olmalı ve bütün setler geçmeli. Onaysız setler (bizim
  * hesapladıklarımız) testleri çalıştırır ama yayın şartını karşılamaz.
  *
- * Tutarlar Türkçe yazılır: "1.234,56". Mizan bakiyesi sonuna B (borç) ya da A (alacak) eklenir: "1.200,00 B". Sıfır bakiye "0".
+ * Tutarlar Türkçe yazılır: "1.234,56". Hesap bakiyesi sonuna B (borç) ya da A (alacak) eklenir: "1.200,00 B". Sıfır bakiye "0".
  */
 export interface OrnekKalem {
   aciklama: string; miktar: string; birim?: string; birimFiyat: string; kdvOrani: number;
@@ -43,7 +43,7 @@ export interface OrnekSet {
   personeller?: { ref: string; ad: string; tckn: string; giris: string; brut: string; imalat?: boolean; engelli?: boolean }[];
   islemler: OrnekIslem[];
   beklenen: {
-    mizan?: { bas?: string; bit: string; hesaplar: Record<string, string> };
+    bakiyeler?: { bas?: string; bit: string; hesaplar: Record<string, string> };
     kdv?: { donem: string; hesaplanan?: string; indirilecek?: string; odenecek?: string; sonrakiDevreden?: string; ikiNoluKdv?: string }[];
     bordro?: { donem: string; personel: string; net?: string; gv?: string; damga?: string; sgkIsci?: string; issizlikIsci?: string; isverenMaliyeti?: string }[];
   };
@@ -120,12 +120,12 @@ export function ornekSetiCalistir(set: OrnekSet): OrnekSonucu {
   });
 
   const b = set.beklenen;
-  if (b.mizan) {
-    const m = mizanCikar(depo.fisler(), b.mizan.bas ?? '0000-01-01', b.mizan.bit, 6);
+  if (b.bakiyeler) {
+    const m = bakiyeleriCikar(depo.fisler(), b.bakiyeler.bas ?? '0000-01-01', b.bakiyeler.bit, 6);
     const bakiye = (hesap: string) => m.satirlar.filter(s => s.hesap === hesap || s.hesap.startsWith(`${hesap}.`)).reduce((t, s) => t + s.borc - s.alacak, 0n);
-    for (const [hesap, beklenen] of Object.entries(b.mizan.hesaplar)) karsilastir(`Mizan ${hesap}`, beklenen, bakiye(hesap), bakiyeOku, bakiyeYaz);
+    for (const [hesap, beklenen] of Object.entries(b.bakiyeler.hesaplar)) karsilastir(`Bakiye ${hesap}`, beklenen, bakiye(hesap), bakiyeOku, bakiyeYaz);
     kontrolSayisi++;
-    if (!m.dengede) farklar.push({ alan: 'Mizan dengesi', beklenen: 'borç = alacak', bulunan: `${tlYaz(m.toplam.borc)} / ${tlYaz(m.toplam.alacak)}` });
+    if (!m.dengede) farklar.push({ alan: 'Bakiye dengesi', beklenen: 'borç = alacak', bulunan: `${tlYaz(m.toplam.borc)} / ${tlYaz(m.toplam.alacak)}` });
   }
   for (const k of b.kdv ?? []) {
     const d = kdvBeyani(depo, k.donem);

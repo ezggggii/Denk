@@ -1,4 +1,4 @@
-// Nizam masaüstü kabuğu (Tauri 2).
+// Denk masaüstü kabuğu (Tauri 2).
 //
 // Görevi: pencereyi açmak, iş kuralları motorunu (src/arayuz/motor.ts) yan süreç olarak çalıştırmak ve veritabanı
 // anahtarını bilgisayarın güvenli kasasında tutmak. Hesap, kayıt, vergi mantığı burada yazılmaz; hepsi motorda ve testli.
@@ -15,8 +15,8 @@
 // kapatılır; motor veritabanını düzgünce kapatıp çıkar.
 //
 // Dağıtım: motor `node scripts/paketle.ts` ile Node gerektirmeyen tek dosyaya çevrilir; Tauri onu "externalBin" olarak
-// uygulamanın yanına, şifreli SQLite eklentisini (nizam-sqlite.node) kaynak dosyası olarak koyar.
-// Geliştirme: yanında paket yoksa motor `node scripts/motor.ts` ile çalışır (NIZAM_NODE ile başka bir node, NIZAM_KOK
+// uygulamanın yanına, şifreli SQLite eklentisini (denk-sqlite.node) kaynak dosyası olarak koyar.
+// Geliştirme: yanında paket yoksa motor `node scripts/motor.ts` ile çalışır (DENK_NODE ile başka bir node, DENK_KOK
 // ile başka bir proje klasörü verilebilir).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -92,9 +92,9 @@ fn sir_istegi(v: &Value, veri: &Path) -> Value {
 /// Uygulamanın yanındaki paketlenmiş motor (Tauri externalBin onu ana programla aynı klasöre koyar).
 fn paket_motoru() -> Option<PathBuf> {
     let ad = if cfg!(windows) {
-        "nizam-motor.exe"
+        "denk-motor.exe"
     } else {
-        "nizam-motor"
+        "denk-motor"
     };
     let yol = std::env::current_exe().ok()?.parent()?.join(ad);
     yol.is_file().then_some(yol)
@@ -131,18 +131,18 @@ fn motoru_baslat(
     eklenti: Option<PathBuf>,
 ) -> Result<(Child, Arc<Mutex<Option<ChildStdin>>>, MotorBilgisi), String> {
     let mut komut = match paket_motoru() {
-        Some(motor) if std::env::var("NIZAM_NODE").is_err() => Command::new(motor),
+        Some(motor) if std::env::var("DENK_NODE").is_err() => Command::new(motor),
         _ => {
-            let kok = std::env::var("NIZAM_KOK")
+            let kok = std::env::var("DENK_KOK")
                 .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../..").to_string());
-            let node = std::env::var("NIZAM_NODE").unwrap_or_else(|_| "node".to_string());
+            let node = std::env::var("DENK_NODE").unwrap_or_else(|_| "node".to_string());
             let mut k = Command::new(node);
             k.current_dir(kok).arg("scripts/motor.ts");
             k
         }
     };
     if let Some(e) = eklenti {
-        komut.env("NIZAM_SQLITE_EKLENTI", e);
+        komut.env("DENK_SQLITE_EKLENTI", e);
     }
     #[cfg(windows)]
     {
@@ -195,9 +195,9 @@ fn main() {
                 .path()
                 .resource_dir()
                 .ok()
-                .map(|d| d.join("nizam-sqlite.node"))
+                .map(|d| d.join("denk-sqlite.node"))
                 .filter(|p| p.is_file());
-            let (surec, girdi, bilgi) = motoru_baslat(&klasor.join("nizam.db"), eklenti)?;
+            let (surec, girdi, bilgi) = motoru_baslat(&klasor.join("denk.db"), eklenti)?;
             app.manage(Motor {
                 bilgi,
                 surec: Mutex::new(Some(surec)),

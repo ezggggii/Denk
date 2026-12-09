@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
-import { mizanCikar } from '../cekirdek/mizan.ts';
+import { bakiyeleriCikar } from '../cekirdek/bakiyeler.ts';
 import { belgeEkle, kuyrukOku } from '../belge/kuyruk.ts';
 import { cariler } from '../kartlar/cari.ts';
 import { HIZMETLER } from '../bilgi/index.ts';
@@ -10,7 +10,7 @@ import { URUN } from '../urun.ts';
 
 /**
  * Geliştirici API'si (hizmet: genel.api). Programın kendi servisleri yerel bir HTTP uç noktası olarak açılır:
- * belge gönder (kuyruğa düşer, okunan alanlar JSON döner), mizan, cariler, hizmet kataloğu.
+ * belge gönder (kuyruğa düşer, okunan alanlar JSON döner), hesap bakiyeleri, cariler, hizmet kataloğu.
  *
  * Güvenlik: yalnız 127.0.0.1'de dinler (dışarı açmak ayrı karar); anahtar kullanıcı başınadır ve kapsamlıdır ('oku', 'belge');
  * veritabanında anahtarın kendisi değil SHA-256 özeti tutulur, anahtar yalnız oluşturulduğu anda bir kez gösterilir.
@@ -70,10 +70,10 @@ export function apiBaslat(depo: TamDepo, port = 0, dakikalikSinir = 60): Promise
       depo.kartYaz(GUNLUK, `${new Date().toISOString()}-${depo.seriSonraki('api-gunluk')}`, { anahtar: k.id, yol: url.pathname, yontem: req.method });
       const gerek = (x: ApiKapsami) => { if (!k.kapsam.includes(x)) throw new DefterHatasi('YETKI', `Bu anahtarın "${x}" yetkisi yok`); };
       if (req.method === 'GET' && url.pathname === '/hizmetler') { gerek('oku'); return gonder(200, HIZMETLER.map(h => ({ kod: h.kod, ad: h.ad, amac: h.amac, durum: h.durum }))); }
-      if (req.method === 'GET' && url.pathname === '/mizan') {
+      if (req.method === 'GET' && url.pathname === '/hesap-bakiyeleri') {
         gerek('oku');
         const bas = url.searchParams.get('bas') ?? '0000-01-01', bit = url.searchParams.get('bit') ?? '9999-12-31';
-        return gonder(200, mizanCikar(depo.fisler(), bas, bit));
+        return gonder(200, bakiyeleriCikar(depo.fisler(), bas, bit));
       }
       if (req.method === 'GET' && url.pathname === '/cariler') { gerek('oku'); return gonder(200, cariler(depo).map(c => ({ kod: c.kod, unvan: c.unvan, tur: c.tur }))); }
       if (req.method === 'POST' && url.pathname === '/belge') {

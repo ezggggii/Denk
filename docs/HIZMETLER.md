@@ -18,7 +18,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 - Müşteri ve tedarikçi cari hesaplarını, bakiye ve ekstreyi tutmak
 - Kasa, banka, çek ve senet hareketlerini izlemek
 - Stok giriş-çıkışını ve maliyeti izlemek
-- Her işlemi çift taraflı yevmiye kaydına çevirmek; kebir, mizan, gelir tablosu ve bilanço çıkarmak
+- Her işlemi çift taraflı yevmiye kaydına çevirmek; kebir, hesap bakiyeleri, gelir tablosu ve bilanço çıkarmak
 - KDV ve diğer beyannameler için hesap ve listeleri hazırlamak (KDV, muhtasar, Ba-Bs)
 - e-Defter ve Defter Beyan Sistemi ile uyumlu kayıt tutmak
 - Kullanıcı yetkileri, yedekleme ve geçmişe dönük denetim izi sağlamak
@@ -80,7 +80,7 @@ Toplam 62 hizmet: 39 temel muhasebe işlevi, 23 Denk farkı.
 - **Otomasyon:** Orijinal fişin tam tersini üretir; İki fişi birbirine bağlar; Gerekçeyi denetim izine yazar
 - **Kurallar:** Kesinleşmiş kayıt silinmez; Gerekçe zorunlu; Ters kaydın tersi alınamaz, yeni kayıt girilir
 - **Mevzuat:** VUK, TTK
-- **Nasıl çalışır:** Silme yerine iptal; mizanda ikisi birbirini sıfırlar, denetimde ikisi de görünür.
+- **Nasıl çalışır:** Silme yerine iptal; hesap bakiyelerinde ikisi birbirini sıfırlar, denetimde ikisi de görünür.
 - **Yeri:** Faturalar > fatura detayı > İptal et · Faz 1 · çalışıyor
 
 #### Dönem kilidi
@@ -433,12 +433,12 @@ Toplam 62 hizmet: 39 temel muhasebe işlevi, 23 Denk farkı.
 
 ### Raporlar
 
-#### Mizan, gelir tablosu, bilanço
+#### Hesap bakiyeleri, gelir tablosu, bilanço
 
 - **Amaç:** İşletmenin mali durumunu resmî tablolar halinde göstermek.
 - **Kim kullanır:** mali müşavir, işletme sahibi
-- **Ne için:** Ay sonunda mizan almak; Yıl sonu bilanço ve gelir tablosu; Bankaya mali tablo vermek
-- **Otomasyon:** Defterden anında hesaplar; Mizanın dengede olup olmadığını kontrol eder
+- **Ne için:** Ay sonunda hesap bakiyelerini almak; Yıl sonu bilanço ve gelir tablosu; Bankaya mali tablo vermek
+- **Otomasyon:** Defterden anında hesaplar; Hesap bakiyelerinin dengede olup olmadığını kontrol eder
 - **Kurallar:** Ters kayıtlar dahil tüm fişler toplanır
 - **Mevzuat:** MSUGT, VUK 177
 - **Nasıl çalışır:** Raporlar ayrı veri tutmaz, her zaman defterden üretilir.
@@ -506,7 +506,7 @@ Toplam 62 hizmet: 39 temel muhasebe işlevi, 23 Denk farkı.
 - **Amaç:** Yasal defterleri GİB'e uygun biçimde oluşturmak ve süresinde beratlamak.
 - **Kim kullanır:** mali müşavir
 - **Ne için:** Aylık e-Defter berat yüklemesi; İşletme defteri tutanlarda DBS kaydı
-- **Otomasyon:** Berat takvimini izler ve uyarır; Berat sonrası dönemi kilitlemeyi önerir; DBS'ye işletme, çiftçi işletme, serbest meslek, amortisman, envanter ve damga vergisi defter kayıtlarını matrah, KDV, stopaj ve tevkifat satırlarıyla gönderir; onaysız gönderim yok; Fatura, perakende satış fişi, Z raporu ve günlük hasılatı DBS'ye toplu aktarır; DBS alt kullanıcılarını ve mükellef bazlı yetkileri izler
+- **Otomasyon:** Yevmiye ve büyük defteri mali mühürle (XAdES) imzalar, imza değerini berata yazar, beratı imzalar ve GİB kurallarına göre denetler; GİB'in onay mührüyle dönen beratın bizim imzamızı taşıdığını kontrol eder; Berat takvimini izler ve uyarır; Berat sonrası dönemi kilitlemeyi önerir; DBS'ye işletme, çiftçi işletme, serbest meslek, amortisman, envanter ve damga vergisi defter kayıtlarını matrah, KDV, stopaj ve tevkifat satırlarıyla gönderir; onaysız gönderim yok; Fatura, perakende satış fişi, Z raporu ve günlük hasılatı DBS'ye toplu aktarır; DBS alt kullanıcılarını ve mükellef bazlı yetkileri izler
 - **Kurallar:** Berat yükleme süreleri ve uzatmalar; Defter türü (işletme / bilanço) sınırlara göre
 - **Mevzuat:** e-Defter GT, DBS, VUK GT 532, VUK 177, VUK sirküler
 - **Nasıl çalışır:** Doğrudan veya mali müşavirin programı üzerinden; çift yükleme engellenir.
@@ -809,7 +809,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 | e-Belge gönderimi GİB izinli özel entegratör üzerinden; entegratörde ISO 27001 ve TÜRKAK şartı aranır. | Kendimiz entegratör olmuyoruz; tek entegratör adaptörü. Kodda: her faturaya bir kez ETTN, göndermeden önce kilit (aynı anda ikinci gönderim yok), bağlantı kopunca belge belirsiz sayılır ve yeniden göndermeden önce entegratöre sorulur, geçici hatada 1, 5, 30, 120, 720 dakika aralıklarla otomatik deneme, kalıcı hatada bildirim (src/ebelge/entegrator.ts). Bekleyen: gerçek entegratör seçimi ve API bağlantısı (araştırma 7). | e-Fatura, e-Arşiv ve diğer e-belgeler, Bağlantılar ve uygulamalar |  | [Sovos: Özel entegratör nedir](https://sovos.com/tr/blog/kdv/ozel-entegrator-nedir/), [Müşavirler Kulübü: Özel entegrasyon kılavuzu ve ISO şartı](https://musavirlerkulubu.com.tr/makale/e-fatura-ozel-entegrasyon-kilavuzu-guncellendi-iso-belgesi-sarti-geldi) | planlı (araştırma 7) |
 | Kira, serbest meslek ve benzeri ödemelerde vergi kesintisi yapılır ve muhtasarla beyan edilir. | Ödeme türüne göre stopaj oranı tablodan; muhtasar listesi. | Stopaj ve muhtasar listesi, Gider şablonları |  | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda (araştırma 8) |
 | Şartları oluştuğunda mali tablolar Yİ-ÜFE ile enflasyon düzeltmesine tabi tutulur. | Katsayılar referans veride; düzeltme fişi ayrı. | Enflasyon düzeltmesi |  | [TÜİK (Yİ-ÜFE endeksleri, NACE)](https://www.tuik.gov.tr) | kodda (araştırma 6) |
-| Program, mali müşavirin hazırladığı örnek işlem setinden kuruşu kuruşuna geçmeden yayına çıkmaz; ilk yayından önce SMMM kapsamlı inceleme yapar. | Sınav düzeni kodda (src/dogrulama/ornekSet.ts, npm run ornek-set): mali müşavir ornek-set/ klasörüne işlemleri ve elle hesapladığı mizan, KDV ve bordro sonuçlarını yazar; program bunları boş defterde uygular, tek kuruş farkı gösterir, her test çalışmasında tekrarlanır. Yayın şartı: en az bir mali müşavir onaylı set ve bütün setlerin geçmesi. Şu an yalnız bizim elle hesapladığımız set var, onaylı set bekleniyor. Her kuralın dogrulandi işareti ancak resmî metin ve SMMM onayıyla açılır. | Yürürlük tarihli kural tabloları |  | [Resmî Gazete](https://www.resmigazete.gov.tr), [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
+| Program, mali müşavirin hazırladığı örnek işlem setinden kuruşu kuruşuna geçmeden yayına çıkmaz; ilk yayından önce SMMM kapsamlı inceleme yapar. | Sınav düzeni kodda (src/dogrulama/ornekSet.ts, npm run ornek-set): mali müşavir ornek-set/ klasörüne işlemleri ve elle hesapladığı hesap bakiyeleri, KDV ve bordro sonuçlarını yazar; program bunları boş defterde uygular, tek kuruş farkı gösterir, her test çalışmasında tekrarlanır. Yayın şartı: en az bir mali müşavir onaylı set ve bütün setlerin geçmesi. Şu an yalnız bizim elle hesapladığımız set var, onaylı set bekleniyor. Her kuralın dogrulandi işareti ancak resmî metin ve SMMM onayıyla açılır. | Yürürlük tarihli kural tabloları |  | [Resmî Gazete](https://www.resmigazete.gov.tr), [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
 
 ## Referans veriler
 
@@ -858,7 +858,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 23. Binek otomobil amortismanında kıst amortisman ve sınırın ÖTV-KDV dahil/haric seçimi; finansman gider kısıtlaması oranı (%10) güncelliği (açık)
 24. Asgari kurumlar vergisi (KVK 32/C): matraha eklenecek ve düşülebilecek kalemler, istisnalar. 2026-12-09: GİB Yurt İçi Asgari KV Rehberi (Nisan 2026) ile kodlandı; SMMM son incelemesinde (kapandi)
 25. Nakit yemek bedeli istisnasının SGK tarafı, bordroda SGK teşvikleri (5510 dışı) ve eksik gün kodları (açık)
-26. e-Defter berat süreleri: kurumlar için geçici vergi dönemli yükleme seçeneği ve Aralık beratı istisnası; e-Defter paket şeması (XBRL GL) doğrulayıcısı. 2026-12-09: berat süreleri Tebliğ 5 kuralıyla kodlandı; şema doğrulayıcısı açık (devam)
+26. e-Defter berat süreleri: kurumlar için geçici vergi dönemli yükleme seçeneği ve Aralık beratı istisnası; e-Defter paket şeması (XBRL GL) doğrulayıcısı. 2026-12-09: berat süreleri Tebliğ 5 kuralıyla kodlandı; berat yapısı ve imza GİB paketine göre kodlandı (YB/KB/EB, vergi detayı, XAdES); GİB Uyumluluk Test Aracı ile tam şema denetimi açık (devam)
 27. Enflasyon düzeltmesinde 7571 ertelemesinin geçici vergi dönemlerini de kapsadığı ve uzatma yetkisi; düzeltmeye tabi kalem listesi (VUK GT 555) (açık)
 28. Stokta irsaliyeli satışta stok çıkışının irsaliye tarihinde mi fatura tarihinde mi yapılacağı (envanter ve maliyet etkisi). 2026-12-09: iki yöntem de kodda, varsayılan fatura günü; karar SMMM son incelemesinde (devam)
 29. e-Defter hazırlayan yazılımlar için GİB uyumluluk/onay şartı var mı; varsa başvuru ve test adımları (e-Defter Uygulama Kılavuzu). 2026-12-09: EVET, zorunlu (edefter.gov.tr Yazılım Uyumluluk Başvurusu sayfası); başvuru kullanıcı sorularında (kapandi)
@@ -970,7 +970,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Mihsap (Ana sayfa) | Telefon veya tablet üzerinden yükleme | Belge gönderme kanalları |
 | Mihsap (Ana sayfa) | Yüklenen evrakların paket programa otomatik aktarımı | Muhasebe programına aktarım |
 | Mihsap (Ana sayfa) | Evrak tasnifi, tek tıkla görüntüleme, temassız arşivleme | Diğer belgeler arşivi, Belge yükleme ve okuma |
-| Mihsap (Ana sayfa) | Mükellef bazında, toplu ve ay bazlı raporlama | Müşavir paneli ve mükellefler, Mizan, gelir tablosu, bilanço |
+| Mihsap (Ana sayfa) | Mükellef bazında, toplu ve ay bazlı raporlama | Müşavir paneli ve mükellefler, Hesap bakiyeleri, gelir tablosu, bilanço |
 | Mihsap (Ana sayfa) | Makine öğrenimi ile sürekli gelişim | Onay bekleyen belgeler |
 | Mihsap (Ana sayfa) | Uçtan uca şifreleme (TLS 1.3, AES-256, alan bazlı) | Güvenlik, yedek ve KVKK |
 | Mihsap (Ana sayfa) | 7/24 kesintisiz erişim | Güvenlik, yedek ve KVKK |
@@ -1062,7 +1062,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Paraşüt | Nakit (kasa, banka, çek) | Banka hareketleri ve eşleştirme, Çek ve senet |
 | Paraşüt | Stok ve depo | Stok takibi |
 | Paraşüt | Teklif | Teklif, sipariş ve irsaliye |
-| Paraşüt | Raporlar | Gelir-gider ve nakit akış, Mizan, gelir tablosu, bilanço |
+| Paraşüt | Raporlar | Gelir-gider ve nakit akış, Hesap bakiyeleri, gelir tablosu, bilanço |
 | Paraşüt | Fiş okuma | Belge yükleme ve okuma |
 | Paraşüt | Soru-cevap raporlama ve yardım asistanı | Asistan |
 | Paraşüt | Kullanıcı ekleme ve kişi başı yetki | Kullanıcılar ve roller |
@@ -1076,7 +1076,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Luca | GİB e-Beyanname'ye tek tıkla gönderim | Beyanname hazırlığı ve gönderimi |
 | Logo İşbaşı | Kasa, banka, cari, stok, teklif, sipariş | Kasa, banka hesapları ve fiş serileri, Cari hesaplar, Stok takibi, Teklif, sipariş ve irsaliye |
 | Logo İşbaşı | Sesli komutla fatura | Asistan |
-| Evobulut | e-Defter, mizan, bilanço | e-Defter ve Defter Beyan Sistemi, Mizan, gelir tablosu, bilanço |
+| Evobulut | e-Defter, hesap bakiyeleri, bilanço | e-Defter ve Defter Beyan Sistemi, Hesap bakiyeleri, gelir tablosu, bilanço |
 
 ### Entegrasyon hedefleri
 
@@ -1086,7 +1086,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 
 ### Bize özgü
 
-- Kendi defterimiz: fatura, cari, stok, kasa, çek/senet, mizan; paket programa ihtiyaç yok
+- Kendi defterimiz: fatura, cari, stok, kasa, çek/senet, hesap bakiyeleri; paket programa ihtiyaç yok
 - İşletme sahibinin günlük programı (Mihsap yalnız mali müşavir aracı)
 - İnternet yokken çalışan masaüstü program
 - 7 gün fatura süresi, fatura sınırı, bilanço sınırı gibi yasal uyarıların işletme tarafında verilmesi

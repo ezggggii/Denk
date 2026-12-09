@@ -108,7 +108,7 @@ test('dijital denetim: temiz defterde kritik bulgu yok, ortaklardan alacak ve ka
 });
 
 test('veritabanı sürüm 1 → 2 yükseltmesi: kdv_matrahi sütunu eklenir, zincir bozulmaz', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'nizam-'));
+  const dir = mkdtempSync(join(tmpdir(), 'denk-'));
   try {
     const yol = join(dir, 'eski.db');
     const d1 = new SqliteDepo(yol);

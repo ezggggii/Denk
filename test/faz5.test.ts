@@ -7,7 +7,7 @@ import { bordroHesapla, nettenBrute, personelEkle, bordroKaydet } from '../src/b
 import { muhtasarListesi } from '../src/vergi/muhtasar.ts';
 import { apiBaslat, apiAnahtariOlustur, apiAnahtariIptal } from '../src/genel/api.ts';
 import { denemeVerisiKur, denemeBaslat, abonelikDurumu, kullanim, PAKETLER } from '../src/genel/deneme.ts';
-import { mizanCikar } from '../src/cekirdek/mizan.ts';
+import { bakiyeleriCikar } from '../src/cekirdek/bakiyeler.ts';
 import { dijitalDenetim } from '../src/rapor/denetim.ts';
 
 test('bordro: 2026 asgari ücret neti 28.075,50 TL, vergi ve damga istisnası, işveren maliyeti', () => {
@@ -61,8 +61,8 @@ test('yerel API: anahtarsız 401, kapsam dışı 403, belge kuyruğa düşer, ip
     const adr = `http://127.0.0.1:${(s.address() as { port: number }).port}`;
     const iste = (yol: string, anahtar?: string, govde?: unknown) => fetch(adr + yol, { method: govde ? 'POST' : 'GET', headers: { ...(anahtar ? { authorization: `Bearer ${anahtar}` } : {}), 'content-type': 'application/json' }, ...(govde ? { body: JSON.stringify(govde) } : {}) });
     assert.equal((await iste('/saglik')).status, 200);
-    assert.equal((await iste('/mizan')).status, 401);
-    assert.equal((await iste('/mizan', oku.anahtar)).status, 200);
+    assert.equal((await iste('/hesap-bakiyeleri')).status, 401);
+    assert.equal((await iste('/hesap-bakiyeleri', oku.anahtar)).status, 200);
     assert.equal((await iste('/belge', oku.anahtar, { dosyaAdi: 'a', icerik: 'b' })).status, 403);
     const r = await iste('/belge', belge.anahtar, { dosyaAdi: 'fis.txt', icerik: 'okunamaz' });
     assert.equal(r.status, 201);
@@ -78,7 +78,7 @@ test('deneme verisi: dolu ve tutarlı örnek işletme, yalnız boş veritabanın
   const depo = new SqliteDepo(':memory:');
   const r = denemeVerisiKur(depo);
   assert.equal(r.faturalar, 9);
-  assert.equal(mizanCikar(depo.fisler(), '2026-01-01', '2026-12-31').dengede, true);
+  assert.equal(bakiyeleriCikar(depo.fisler(), '2026-01-01', '2026-12-31').dengede, true);
   assert.equal(new Defter(depo).dogrula(), null);
   assert.equal(dijitalDenetim(depo, '2026-11-30').filter(b => b.seviye === 'kritik').length, 0);
   assert.throws(() => denemeVerisiKur(depo), hata('DENEME'));

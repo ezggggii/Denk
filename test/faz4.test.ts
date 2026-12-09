@@ -8,8 +8,10 @@ import { geciciVergiTaslagi, geciciVergiKaydet, geciciVergiOdemesi, yillikBeyanT
 import { enflasyonDuzeltmesiHesapla, enflasyonDuzeltmesiKaydet, duzeltmeSarti } from '../src/defter/enflasyon.ts';
 import { aktarimHazirla, aktarildiIsaretle, aktarimGeriAl } from '../src/musavir/aktarim.ts';
 import { xmlOku, type XmlDugum } from '../src/ebelge/xml.ts';
+import { imzaDogrula } from '../src/edefter/imza.ts';
+import { testMuhru } from './yardim/muhur.ts';
 const hepsi = (d: XmlDugum, ad: string): XmlDugum[] => [...(d.ad === ad ? [d] : []), ...d.cocuk.flatMap(c => hepsi(c, ad))];
-import { mizanCikar } from '../src/cekirdek/mizan.ts';
+import { bakiyeleriCikar } from '../src/cekirdek/bakiyeler.ts';
 import { firmaOku } from '../src/kartlar/firma.ts';
 
 const kalem = (birimFiyat: bigint): FaturaKalemi => ({ aciklama: 'Hizmet', miktar: '1', birim: 'C62', birimFiyat, kdvOrani: 20n });
@@ -66,13 +68,16 @@ test('e-Defter: kilitsiz dönem reddedilir, yevmiye ve kebir GİB kurallarına u
   // Sirkülerle uzatma (VUK Sirküleri 202: 30 Haziran 2026)
   assert.equal(beratSonGunu({ hukukiYapi: 'limited' }, '2026-02', [{ ad: 'e-Defter berat yükleme', donem: '2026-02', yeniSonGun: '2026-06-30', sirkuler: 'VUK-202' }]), '2026-06-30');
   assert.equal(edefterDizini('1234567890', '2026-10'), '1234567890/2026/10');
-  const muhur: MaliMuhur = { sahibi: 'Lezzet', async imzala(x) { return `<imzali>${x.length}</imzali>`; } };
-  const gonderici: EDefterGonderici = { async yukle() { return { beratYevmiye: 'BY', beratKebir: 'BK', zaman: '2026-11-15T10:00:00Z' }; } };
+  const muhur: MaliMuhur = testMuhru();
+  // GİB'i taklit eder: beratı aynen (bizim imzamızla) GIB- önekiyle döndürür.
+  const gonderici: EDefterGonderici = { async yukle(p) { return { gibBeratlari: p.beratlar.map(b => ({ dosyaAdi: `GIB-${b.dosyaAdi}`, xml: b.xml })), zaman: '2026-11-15T10:00:00Z' }; } };
   // GİB yazılım uyumluluk onayı yokken gönderim reddedilir
   await assert.rejects(edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi), hata('UYUMLULUK'));
   const onay = { onayli: true, yazilim: yaz };
   const r = await edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi, onay);
   assert.equal(r.durum, 'berat-alindi');
+  assert.deepEqual(r.dosyalar.map(d => d.dosyaAdi.replace(/\d{10,11}-/, '')), ['202610-Y-000000.xml', '202610-K-000000.xml', '202610-YB-000000.xml', '202610-KB-000000.xml', 'GIB-202610-YB-000000.xml', 'GIB-202610-KB-000000.xml']);
+  for (const d of r.dosyalar) assert.ok(imzaDogrula(d.xml).gecerli, d.dosyaAdi);
   assert.equal(edefterKaydi(depo, '2026-10')!.yevmiyeOzet, y.ozet);
   await assert.rejects(edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi, onay), hata('TEKRAR'));
   const env = envanterDefteri(depo, 2026);
@@ -150,7 +155,7 @@ test('enflasyon düzeltmesi: hesap ve şart; ertelenen yılda kayıt reddedilir,
   const f = enflasyonDuzeltmesiKaydet(depo, defter, '2024-12-31', endeks, mm)!;
   assert.ok(f.satirlar.some(s => s.hesap === '502'));
   assert.ok(f.satirlar.some(s => s.hesap === '658' || s.hesap === '648'));
-  assert.equal(mizanCikar(defter.fisler(), '2024-01-01', '2024-12-31').dengede, true);
+  assert.equal(bakiyeleriCikar(defter.fisler(), '2024-01-01', '2024-12-31').dengede, true);
   assert.throws(() => enflasyonDuzeltmesiKaydet(depo, defter, '2026-06-30', endeks, mm), hata('ENFLASYON'));
   assert.match(enflasyonDuzeltmesiHesapla(defter.fisler(), '2026-06-30', endeks).notlar[0]!, /7571/);
   assert.throws(() => enflasyonDuzeltmesiHesapla(defter.fisler(), '2024-12-31', new Map([['2024-12', '1']])), hata('ENDEKS'));

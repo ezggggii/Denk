@@ -19,8 +19,8 @@ async function motor(depo: SqliteDepo, yonetici: BulutYoneticisi, bulutAdresi?: 
   const m = await motorBaslat(depo, { kullanici: sahip, bugun: () => '2026-11-30', belirtec: 'belirtec-bulut', bulut: yonetici, ...(bulutAdresi ? { bulutAdresi } : {}) });
   const adres = `http://127.0.0.1:${m.port}/api`;
   const api = async (yol: string, govde?: unknown) => {
-    const r = await fetch(`${adres}${yol}`, govde === undefined ? { headers: { 'x-nizam-belirtec': 'belirtec-bulut' } }
-      : { method: 'POST', headers: { 'x-nizam-belirtec': 'belirtec-bulut', 'content-type': 'application/json', 'x-nizam-istek': crypto.randomUUID().replace(/-/g, '') }, body: JSON.stringify(govde) });
+    const r = await fetch(`${adres}${yol}`, govde === undefined ? { headers: { 'x-denk-belirtec': 'belirtec-bulut' } }
+      : { method: 'POST', headers: { 'x-denk-belirtec': 'belirtec-bulut', 'content-type': 'application/json', 'x-denk-istek': crypto.randomUUID().replace(/-/g, '') }, body: JSON.stringify(govde) });
     const v = await r.json() as any;
     if (!r.ok) throw Object.assign(new Error(v.hata), { kod: r.status });
     return v;

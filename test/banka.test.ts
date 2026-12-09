@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Defter, DefterHatasi, type Kullanici } from '../src/cekirdek/defter.ts';
-import { mizanCikar } from '../src/cekirdek/mizan.ts';
+import { bakiyeleriCikar } from '../src/cekirdek/bakiyeler.ts';
 import { SqliteDepo } from '../src/depo/sqlite.ts';
 import { cariAc, cariBakiyesi } from '../src/kartlar/cari.ts';
 import { nakitHesapAc } from '../src/kartlar/nakit.ts';
@@ -82,7 +82,7 @@ test('onay: fiş yazılır, cari kapanır, masraf ayrı satır; onaylanmış har
   assert.throws(() => hareketOnayla(depo, defter, hareketler(depo, banka.kod, 'bekliyor')[0]!.id, { karsiSatirlar: [{ hesap: '780', tutar: 1n }] }, mert), hata('DENGE'));
   assert.throws(() => depo.kartYaz('banka-hareket', tahsilat!.id, { ...tahsilat, durum: 'bekliyor' }), /değiştirilemez/);
   assert.throws(() => depo.db.exec("DELETE FROM kart WHERE tur = 'banka-hareket'"), /silinemez/);
-  assert.equal(mizanCikar(defter.fisler(), '2026-01-01', '2026-12-31').dengede, true);
+  assert.equal(bakiyeleriCikar(defter.fisler(), '2026-01-01', '2026-12-31').dengede, true);
 });
 
 test('toplu onay yalnız güvenilir öneriyle; yok sayma gerekçeli ve geri alınabilir; mutabakat', () => {

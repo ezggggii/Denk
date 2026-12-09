@@ -1,4 +1,4 @@
-// Nizam masaüstü arayüzü. İş kuralları burada değil, motorda (src/arayuz/motor.ts). Bu dosya yalnız gösterir.
+// Denk masaüstü arayüzü. İş kuralları burada değil, motorda (src/arayuz/motor.ts). Bu dosya yalnız gösterir.
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -13,7 +13,7 @@ const tarih = t => (t ? t.slice(0, 10).split('-').reverse().join('.') : '');
 
 // ── Oturum: Tauri'de pencere motordan port ve belirteci komutla alır; geliştirmede sayfaya gömülüdür. ──
 async function oturum() {
-  if (window.__NIZAM__) return window.__NIZAM__;
+  if (window.__DENK__) return window.__DENK__;
   const invoke = window.__TAURI__?.core?.invoke;
   if (!invoke) throw new Error('Motor bilgisi yok');
   const m = await invoke('motor_bilgisi');
@@ -22,9 +22,9 @@ async function oturum() {
 let OT, OTURUM = '';
 async function api(yol, govde) {
   OT ??= await oturum();
-  const h = { 'x-nizam-belirtec': OT.belirtec, ...(OTURUM ? { 'x-nizam-oturum': OTURUM } : {}) };
+  const h = { 'x-denk-belirtec': OT.belirtec, ...(OTURUM ? { 'x-denk-oturum': OTURUM } : {}) };
   // Kayıt yazan her isteğe yeni kimlik: çift tıklamada motor işlemi ikinci kez yapmaz.
-  if (govde) Object.assign(h, { 'content-type': 'application/json', 'x-nizam-istek': crypto.randomUUID().replace(/-/g, '') });
+  if (govde) Object.assign(h, { 'content-type': 'application/json', 'x-denk-istek': crypto.randomUUID().replace(/-/g, '') });
   const r = await fetch(`${OT.adres}/api${yol}`, govde ? { method: 'POST', headers: h, body: JSON.stringify(govde) } : { headers: h });
   const v = await r.json();
   if (!r.ok) { const e = new Error(v.hata ?? `Hata ${r.status}`); e.kod = v.kod; throw e; }
@@ -98,7 +98,7 @@ async function girisEkrani() {
 const MENU = [
   ['Genel', [['ana', 'Ana Sayfa'], ['faturalar', 'Faturalar', true], ['belgeler', 'Belgeler']]],
   ['Hesaplar', [['cariler', 'Cari Hesaplar'], ['kasa', 'Kasa & Banka'], ['stok', 'Stok', true]]],
-  ['Raporlar', [['mizan', 'Mizan'], ['vergi', 'Vergi & Beyanname', true], ['bordro', 'Personel & Bordro', true]]],
+  ['Raporlar', [['bakiyeler', 'Hesap Bakiyeleri'], ['vergi', 'Vergi & Beyanname', true], ['bordro', 'Personel & Bordro', true]]],
   ['Sistem', [['ayarlar', 'Ayarlar']]],
 ];
 let rozet = {};
@@ -168,9 +168,9 @@ const SAYFALAR = {
     </tbody></table></div>`;
   },
 
-  async mizan() {
-    const m = await api('/mizan');
-    return `<div class="head"><div><h1>Mizan</h1><div class="sub">${tarih(m.bas)} – ${tarih(m.bit)} · ${m.dengede ? '<span class="pill p-ok">Dengede</span>' : '<span class="pill p-bad">Denge bozuk</span>'}</div></div></div>
+  async bakiyeler() {
+    const m = await api('/hesap-bakiyeleri');
+    return `<div class="head"><div><h1>Hesap Bakiyeleri</h1><div class="sub">${tarih(m.bas)} – ${tarih(m.bit)} · ${m.dengede ? '<span class="pill p-ok">Dengede</span>' : '<span class="pill p-bad">Denge bozuk</span>'}</div></div></div>
     <div class="card tbl-wrap"><table><thead><tr><th>Hesap</th><th>Adı</th><th class="r">Borç</th><th class="r">Alacak</th><th class="r">Borç bakiye</th><th class="r">Alacak bakiye</th></tr></thead><tbody>
     ${m.satirlar.map(s => `<tr><td class="num">${esc(s.hesap)}</td><td>${esc(s.ad)}</td><td class="r num">${tl(s.borc)}</td><td class="r num">${tl(s.alacak)}</td><td class="r num">${tl(s.borcBakiye)}</td><td class="r num">${tl(s.alacakBakiye)}</td></tr>`).join('')}
     </tbody><tfoot><tr><td colspan="2">Toplam</td><td class="r num">${tl(m.toplam.borc)}</td><td class="r num">${tl(m.toplam.alacak)}</td><td class="r num">${tl(m.toplam.borcBakiye)}</td><td class="r num">${tl(m.toplam.alacakBakiye)}</td></tr></tfoot></table></div>`;
@@ -278,9 +278,9 @@ function tema(t) {
   document.documentElement.dataset.theme = t;
   $('#tema').setAttribute('aria-pressed', t === 'dark');
   $('#tema').textContent = t === 'dark' ? '☀ Açık' : '☾ Koyu';
-  try { localStorage.setItem('nizam-tema', t); } catch {}
+  try { localStorage.setItem('denk-tema', t); } catch {}
 }
-let kayitli = 'light'; try { kayitli = localStorage.getItem('nizam-tema') || 'light'; } catch {}
+let kayitli = 'light'; try { kayitli = localStorage.getItem('denk-tema') || 'light'; } catch {}
 tema(kayitli);
 $('#tema').addEventListener('click', () => tema(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 

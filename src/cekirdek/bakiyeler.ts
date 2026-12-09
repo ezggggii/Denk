@@ -2,7 +2,7 @@ import { anaHesap } from './hesapPlani.ts';
 import type { Fis } from './defter.ts';
 import type { Kurus } from './para.ts';
 
-export interface MizanSatiri {
+export interface BakiyeSatiri {
   hesap: string;
   ad: string;
   borc: Kurus;
@@ -11,17 +11,17 @@ export interface MizanSatiri {
   alacakBakiye: Kurus;
 }
 
-export interface Mizan {
-  satirlar: MizanSatiri[];
+export interface HesapBakiyeleri {
+  satirlar: BakiyeSatiri[];
   toplam: { borc: Kurus; alacak: Kurus; borcBakiye: Kurus; alacakBakiye: Kurus };
   dengede: boolean;
 }
 
 /**
- * Mizan (geçici mizan). Ters kayıtlar dahil tüm fişler toplanır, böylece iptal edilen fiş ile iptali birbirini sıfırlar.
+ * Hesap bakiyeleri listesi. Ters kayıtlar dahil tüm fişler toplanır, böylece iptal edilen fiş ile iptali birbirini sıfırlar.
  * @param duzey 3 = ana hesap, 6 = "770.01" gibi alt hesap düzeyi (nokta dahil karakter sayısı)
  */
-export function mizanCikar(fisler: readonly Fis[], bas: string, bit: string, duzey = 3): Mizan {
+export function bakiyeleriCikar(fisler: readonly Fis[], bas: string, bit: string, duzey = 3): HesapBakiyeleri {
   const m = new Map<string, { borc: Kurus; alacak: Kurus }>();
   for (const f of fisler) {
     if (f.tarih < bas || f.tarih > bit) continue;

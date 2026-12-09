@@ -33,7 +33,7 @@ interface GelenOzet { UUID: string; CreatedDate?: string; EnvelopeDate?: string;
 interface EFaturaDurumu { InvoiceStatus?: { Code?: string; Description?: string | null }; Answer?: { AnswerCode?: string } }
 interface EArsivDurumu { StatusCode?: string; StatusDetail?: string | null; CancelStatus?: boolean }
 
-/** Nilvera e-Fatura durumunu Nizam durumuna çevirir. */
+/** Nilvera e-Fatura durumunu Denk durumuna çevirir. */
 export function nilveraEFaturaDurumu(d: EFaturaDurumu): EBelgeDurumu {
   const kod = d.InvoiceStatus?.Code, cevap = d.Answer?.AnswerCode;
   if (kod === 'error') return 'hata';
@@ -43,7 +43,7 @@ export function nilveraEFaturaDurumu(d: EFaturaDurumu): EBelgeDurumu {
   return 'gonderildi';
 }
 
-/** Nilvera e-Arşiv durumunu Nizam durumuna çevirir. */
+/** Nilvera e-Arşiv durumunu Denk durumuna çevirir. */
 export function nilveraEArsivDurumu(d: EArsivDurumu): EBelgeDurumu {
   if (d.CancelStatus) return 'iptal';
   if (d.StatusCode === 'error') return 'hata';

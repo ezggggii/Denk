@@ -44,7 +44,7 @@ interface Sayfa<T> { page: number; pageSize: number; totalCount: number; data: T
 
 const NES_HATA = new Set(['ErrorHasBeenDetectedInEnvelopeByGib', 'EnvelopeCouldNotTransferredToReceiverByGib', 'ErrorHasBeenDetectedInEnvelopeByReceiver', 'FileNotFound', 'XmlParseError']);
 
-/** NES giden e-Fatura durumunu Nizam durumuna çevirir. */
+/** NES giden e-Fatura durumunu Denk durumuna çevirir. */
 export function nesEFaturaDurumu(d: GidenDetay): EBelgeDurumu {
   if (d.outgoingStatus && NES_HATA.has(d.outgoingStatus)) return 'hata';
   if (d.documentAnswer === 'Accepted') return 'kabul';
@@ -53,7 +53,7 @@ export function nesEFaturaDurumu(d: GidenDetay): EBelgeDurumu {
   return 'gonderildi';
 }
 
-/** NES e-Arşiv durumunu Nizam durumuna çevirir. */
+/** NES e-Arşiv durumunu Denk durumuna çevirir. */
 export function nesEArsivDurumu(d: ArsivDetay): EBelgeDurumu {
   if (d.isCanceled) return 'iptal';
   if (d.archiveDocumentStatus === 'Signed') return 'teslim';

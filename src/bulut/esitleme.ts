@@ -10,7 +10,7 @@ import { BulutHatasi, type BulutIstemci } from './istemci.ts';
 import { anahtarAcAcik, anahtarCiftiUret, anahtarSarAcik, ciftTuret, coz, parmakIziAcik, sifrele, turet, vknOzeti, type AnahtarCifti } from './sifre.ts';
 
 /**
- * Bulut eşitlemesi (hizmet: ayar.bulut): yerel veritabanı ↔ Nizam bulut servisi.
+ * Bulut eşitlemesi (hizmet: ayar.bulut): yerel veritabanı ↔ Denk bulut servisi.
  *
  * Program her zaman önce yerelde çalışır; bulut kapalıyken ya da internet yokken hiçbir iş durmaz. Eşitleme açıkken:
  *  1. Yerelde yapılan her değişiklik günlüğe düşer (gunluk.ts), paketlenip şifrelenir ve buluta gönderilir.
@@ -28,8 +28,8 @@ export type EsitlemeDurumu = 'kapali' | 'anahtar-bekleniyor' | 'hazir' | 'cakism
 export interface EsitlemeSonucu { alinan: number; gonderilen: number; bekleyen: number; durum: EsitlemeDurumu }
 
 const PAKET_SURUMU = 1;
-const paketAad = (firma: string, cihaz: string, ilk: number, son: number) => `nizam-paket-1|${firma}|${cihaz}|${ilk}|${son}`;
-const goruntuAad = (firma: string, sira: number) => `nizam-goruntu-1|${firma}|${sira}`;
+const paketAad = (firma: string, cihaz: string, ilk: number, son: number) => `denk-paket-1|${firma}|${cihaz}|${ilk}|${son}`;
+const goruntuAad = (firma: string, sira: number) => `denk-goruntu-1|${firma}|${sira}`;
 const kapat = (k: Buffer, v: Degisiklik[], aad: string) => sifrele(k, gzipSync(Buffer.from(JSON.stringify({ surum: PAKET_SURUMU, degisiklikler: v }))), aad);
 function ac(k: Buffer, paket: Buffer, aad: string): Degisiklik[] {
   const v = JSON.parse(gunzipSync(coz(k, paket, aad)).toString('utf8'));

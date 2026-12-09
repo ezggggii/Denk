@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="UTF-8"?><?xml-stylesheet type="text/xsl" href="berat.xslt"?>
+<edefter:berat xmlns:edefter="http://www.edefter.gov.tr" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" xmlns:xades="http://uri.etsi.org/01903/v1.3.2#" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.edefter.gov.tr ../xsd/edefter.xsd">
+	<xbrli:xbrl xmlns:gl-bus="http://www.xbrl.org/int/gl/bus/2006-10-25" xmlns:gl-cor="http://www.xbrl.org/int/gl/cor/2006-10-25" xmlns:gl-plt="http://www.xbrl.org/int/gl/plt/2006-10-25" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:iso639="http://www.xbrl.org/2005/iso639" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:xlink="http://www.w3.org/1999/xlink">
+		<link:schemaRef xlink:href="../xsd/2006-10-25/plt/case-c-b/gl-plt-2006-10-25.xsd" xlink:type="simple"/>
+		<xbrli:context id="journal_context">
+			<xbrli:entity>
+				<xbrli:identifier scheme="http://www.gib.gov.tr">1234567808</xbrli:identifier>
+				<xbrli:segment>
+					<gl-bus:numberOfEntries contextRef="journal_context" unitRef="countable">11</gl-bus:numberOfEntries>
+					<gl-cor:uniqueID contextRef="journal_context">2f14e41c-0367-4084-a6e1-9d70e3a1ec58</gl-cor:uniqueID>
+					<gl-bus:measurableQuantity contextRef="journal_context" unitRef="countable">0.06</gl-bus:measurableQuantity>
+				</xbrli:segment>
+			</xbrli:entity>
+			<xbrli:period>
+				<xbrli:instant>2018-05-01</xbrli:instant>
+			</xbrli:period>
+		</xbrli:context>
+		<xbrli:unit id="try">
+			<xbrli:measure>iso4217:TRY</xbrli:measure>
+		</xbrli:unit>
+		<xbrli:unit id="countable">
+			<xbrli:measure>xbrli:pure</xbrli:measure>
+		</xbrli:unit>
+		<gl-cor:accountingEntries>
+			<gl-cor:documentInfo>
+				<gl-cor:entriesType contextRef="journal_context">journal</gl-cor:entriesType>
+				<gl-cor:uniqueID contextRef="journal_context">YEV201804000004</gl-cor:uniqueID>
+				<gl-cor:language contextRef="journal_context">iso639:tr</gl-cor:language>
+				<gl-cor:creationDate contextRef="journal_context">2018-05-01</gl-cor:creationDate>
+				<gl-bus:creator contextRef="journal_context">Ali Can</gl-bus:creator>
+				<gl-cor:entriesComment contextRef="journal_context">1 Nisan 2018 - 30 Nisan 2018 arası XYZ Anonim Şirketine ait yevmiye defteri beratı.</gl-cor:entriesComment>
+				<gl-cor:periodCoveredStart contextRef="journal_context">2018-04-01</gl-cor:periodCoveredStart>
+				<gl-cor:periodCoveredEnd contextRef="journal_context">2018-04-30</gl-cor:periodCoveredEnd>
+				<gl-bus:sourceApplication contextRef="journal_context">1234567808##Gelir İdaresi Başkanlığı##ABC e-Defter Uygulaması##1.0</gl-bus:sourceApplication>
+			</gl-cor:documentInfo>
+			<gl-cor:entityInformation>
+				<gl-bus:entityPhoneNumber>
+					<gl-bus:phoneNumberDescription contextRef="journal_context">main</gl-bus:phoneNumberDescription>
+					<gl-bus:phoneNumber contextRef="journal_context">03121111111</gl-bus:phoneNumber>
+				</gl-bus:entityPhoneNumber>
+				<gl-bus:entityFaxNumberStructure>
+					<gl-bus:entityFaxNumber contextRef="journal_context">03121111112</gl-bus:entityFaxNumber>
+				</gl-bus:entityFaxNumberStructure>
+				<gl-bus:entityEmailAddressStructure>
+					<gl-bus:entityEmailAddress contextRef="journal_context">info@a.com.tr</gl-bus:entityEmailAddress>
+				</gl-bus:entityEmailAddressStructure>
+				<gl-bus:organizationIdentifiers>
+					<gl-bus:organizationIdentifier contextRef="journal_context">XYZ Anonim Şirketi</gl-bus:organizationIdentifier>
+					<gl-bus:organizationDescription contextRef="journal_context">Kurum Unvanı</gl-bus:organizationDescription>
+				</gl-bus:organizationIdentifiers>
+				<gl-bus:organizationAddress>
+					<gl-bus:organizationBuildingNumber contextRef="journal_context">26/4</gl-bus:organizationBuildingNumber>
+					<gl-bus:organizationAddressStreet contextRef="journal_context">Atatürk Caddesi</gl-bus:organizationAddressStreet>
+					<gl-bus:organizationAddressStreet2 contextRef="journal_context">Gümüş Sokak</gl-bus:organizationAddressStreet2>
+					<gl-bus:organizationAddressCity contextRef="journal_context">Ankara</gl-bus:organizationAddressCity>
+					<gl-bus:organizationAddressZipOrPostalCode contextRef="journal_context">06110</gl-bus:organizationAddressZipOrPostalCode>
+					<gl-bus:organizationAddressCountry contextRef="journal_context">Türkiye</gl-bus:organizationAddressCountry>
+				</gl-bus:organizationAddress>
+				<gl-bus:entityWebSite>
+					<gl-bus:webSiteURL contextRef="journal_context">www.a.com.tr</gl-bus:webSiteURL>
+				</gl-bus:entityWebSite>
+				<gl-bus:businessDescription contextRef="journal_context">19.84.1.1.00</gl-bus:businessDescription>
+				<gl-bus:fiscalYearStart contextRef="journal_context">2018-01-01</gl-bus:fiscalYearStart>
+				<gl-bus:fiscalYearEnd contextRef="journal_context">2018-12-31</gl-bus:fiscalYearEnd>
+				<gl-bus:accountantInformation>
+					<gl-bus:accountantName contextRef="journal_context">SMMM Ali Can</gl-bus:accountantName>
+					<gl-bus:accountantAddress>
+						<gl-bus:accountantBuildingNumber contextRef="journal_context">10/15</gl-bus:accountantBuildingNumber>
+						<gl-bus:accountantStreet contextRef="journal_context">Cumhuriyet Caddesi</gl-bus:accountantStreet>
+						<gl-bus:accountantAddressStreet2 contextRef="journal_context">Yaprak Sokak</gl-bus:accountantAddressStreet2>
+						<gl-bus:accountantCity contextRef="journal_context">Ankara</gl-bus:accountantCity>
+						<gl-bus:accountantCountry contextRef="journal_context">Türkiye</gl-bus:accountantCountry>
+						<gl-bus:accountantZipOrPostalCode contextRef="journal_context">06500</gl-bus:accountantZipOrPostalCode>
+					</gl-bus:accountantAddress>
+					<gl-bus:accountantEngagementTypeDescription contextRef="journal_context">SMMM sözleşmesi, 2017-01-01, M10120</gl-bus:accountantEngagementTypeDescription>
+					<gl-bus:accountantContactInformation>
+						<gl-bus:accountantContactPhone>
+							<gl-bus:accountantContactPhoneNumberDescription contextRef="journal_context">bookkeeper</gl-bus:accountantContactPhoneNumberDescription>
+							<gl-bus:accountantContactPhoneNumber contextRef="journal_context">03122222222</gl-bus:accountantContactPhoneNumber>
+						</gl-bus:accountantContactPhone>
+						<gl-bus:accountantContactFax>
+							<gl-bus:accountantContactFaxNumber contextRef="journal_context">03122222223</gl-bus:accountantContactFaxNumber>
+						</gl-bus:accountantContactFax>
+						<gl-bus:accountantContactEmail>
+							<gl-bus:accountantContactEmailAddress contextRef="journal_context">alican@a.com.tr</gl-bus:accountantContactEmailAddress>
+						</gl-bus:accountantContactEmail>
+					</gl-bus:accountantContactInformation>
+				</gl-bus:accountantInformation>
+				<gl-bus:accountantInformation>
+					<gl-bus:accountantName contextRef="journal_context">YMMM Veli Can</gl-bus:accountantName>
+					<gl-bus:accountantAddress>
+						<gl-bus:accountantBuildingNumber contextRef="journal_context">11/15</gl-bus:accountantBuildingNumber>
+						<gl-bus:accountantStreet contextRef="journal_context">10 Kasım Caddesi</gl-bus:accountantStreet>
+						<gl-bus:accountantAddressStreet2 contextRef="journal_context">Çiçek Sokak</gl-bus:accountantAddressStreet2>
+						<gl-bus:accountantCity contextRef="journal_context">İstanbul</gl-bus:accountantCity>
+						<gl-bus:accountantCountry contextRef="journal_context">Türkiye</gl-bus:accountantCountry>
+						<gl-bus:accountantZipOrPostalCode contextRef="journal_context">34500</gl-bus:accountantZipOrPostalCode>
+					</gl-bus:accountantAddress>
+					<gl-bus:accountantEngagementTypeDescription contextRef="journal_context">YMMM sözleşmesi, 2017-01-01, M10121</gl-bus:accountantEngagementTypeDescription>
+					<gl-bus:accountantContactInformation>
+						<gl-bus:accountantContactPhone>
+							<gl-bus:accountantContactPhoneNumberDescription contextRef="journal_context">bookkeeper</gl-bus:accountantContactPhoneNumberDescription>
+							<gl-bus:accountantContactPhoneNumber contextRef="journal_context">02122222224</gl-bus:accountantContactPhoneNumber>
+						</gl-bus:accountantContactPhone>
+						<gl-bus:accountantContactFax>
+							<gl-bus:accountantContactFaxNumber contextRef="journal_context">02122222225</gl-bus:accountantContactFaxNumber>
+						</gl-bus:accountantContactFax>
+						<gl-bus:accountantContactEmail>
+							<gl-bus:accountantContactEmailAddress contextRef="journal_context">velican@ymmm.com.tr</gl-bus:accountantContactEmailAddress>
+						</gl-bus:accountantContactEmail>
+					</gl-bus:accountantContactInformation>
+				</gl-bus:accountantInformation>
+			</gl-cor:entityInformation>
+			<gl-cor:entryHeader>
+				<gl-cor:qualifierEntry contextRef="journal_context">standard</gl-cor:qualifierEntry>
+				<gl-cor:entryDetail>
+					<gl-cor:lineNumber contextRef="journal_context">1</gl-cor:lineNumber>
+					<gl-cor:account>
+						<gl-cor:accountMainID contextRef="journal_context">391</gl-cor:accountMainID>
+						<gl-cor:accountMainDescription contextRef="journal_context">Hesaplanan KDV</gl-cor:accountMainDescription>
+					</gl-cor:account>
+					<gl-cor:amount contextRef="journal_context" decimals="INF" unitRef="try">216</gl-cor:amount>
+					<gl-cor:debitCreditCode contextRef="journal_context">D</gl-cor:debitCreditCode>
+					<gl-cor:xbrlInfo>
+						<gl-cor:xbrlInclude contextRef="journal_context">period_change</gl-cor:xbrlInclude>
+					</gl-cor:xbrlInfo>
+				</gl-cor:entryDetail>
+				<gl-cor:entryDetail>
+					<gl-cor:lineNumber contextRef="journal_context">2</gl-cor:lineNumber>
+					<gl-cor:account>
+						<gl-cor:accountMainID contextRef="journal_context">391</gl-cor:accountMainID>
+						<gl-cor:accountMainDescription contextRef="journal_context">Hesaplanan KDV</gl-cor:accountMainDescription>
+					</gl-cor:account>
+					<gl-cor:amount contextRef="journal_context" decimals="INF" unitRef="try">216</gl-cor:amount>
+					<gl-cor:debitCreditCode contextRef="journal_context">C</gl-cor:debitCreditCode>
+					<gl-cor:xbrlInfo>
+						<gl-cor:xbrlInclude contextRef="journal_context">period_change</gl-cor:xbrlInclude>
+					</gl-cor:xbrlInfo>
+				</gl-cor:entryDetail>
+				<gl-cor:entryDetail>
+					<gl-cor:lineNumber contextRef="journal_context">3</gl-cor:lineNumber>
+					<gl-cor:account>
+						<gl-cor:accountMainID contextRef="journal_context">191</gl-cor:accountMainID>
+						<gl-cor:accountMainDescription contextRef="journal_context">İndirilecek KDV</gl-cor:accountMainDescription>
+					</gl-cor:account>
+					<gl-cor:amount contextRef="journal_context" decimals="INF" unitRef="try">270</gl-cor:amount>
+					<gl-cor:debitCreditCode contextRef="journal_context">D</gl-cor:debitCreditCode>
+					<gl-cor:xbrlInfo>
+						<gl-cor:xbrlInclude contextRef="journal_context">period_change</gl-cor:xbrlInclude>
+					</gl-cor:xbrlInfo>
+				</gl-cor:entryDetail>
+				<gl-cor:entryDetail>
+					<gl-cor:lineNumber contextRef="journal_context">4</gl-cor:lineNumber>
+					<gl-cor:account>
+						<gl-cor:accountMainID contextRef="journal_context">191</gl-cor:accountMainID>
+						<gl-cor:accountMainDescription contextRef="journal_context">İndirilecek KDV</gl-cor:accountMainDescription>
+					</gl-cor:account>
+					<gl-cor:amount contextRef="journal_context" decimals="INF" unitRef="try">270</gl-cor:amount>
+					<gl-cor:debitCreditCode contextRef="journal_context">C</gl-cor:debitCreditCode>
+					<gl-cor:xbrlInfo>
+						<gl-cor:xbrlInclude contextRef="journal_context">period_change</gl-cor:xbrlInclude>
+					</gl-cor:xbrlInfo>
+				</gl-cor:entryDetail>
+				<gl-cor:entryDetail>
+					<gl-cor:lineNumber contextRef="journal_context">5</gl-cor:lineNumber>
+					<gl-cor:account>
+						<gl-cor:accountMainID contextRef="journal_context">600</gl-cor:accountMainID>
+						<gl-cor:accountMainDescription contextRef="journal_context">Yurt İçi Satışlar</gl-cor:accountMainDescription>
+					</gl-cor:account>
+					<gl-cor:amount contextRef="journal_context" decimals="INF" unitRef="try">0</gl-cor:amount>
+					<gl-cor:debitCreditCode contextRef="journal_context">D</gl-cor:debitCreditCode>
+					<gl-cor:xbrlInfo>
+						<gl-cor:xbrlInclude contextRef="journal_context">period_change</gl-cor:xbrlInclude>
+					</gl-cor:xbrlInfo>
+				</gl-cor:entryDetail>
+				<gl-cor:entryDetail>
+					<gl-cor:lineNumber contextRef="journal_context">6</gl-cor:lineNumber>
+					<gl-cor:account>
+						<gl-cor:accountMainID contextRef="journal_context">600</gl-cor:accountMainID>
+						<gl-cor:accountMainDescription contextRef="journal_context">Yurt İçi Satışlar</gl-cor:accountMainDescription>
+					</gl-cor:account>
+					<gl-cor:amount contextRef="journal_context" decimals="INF" unitRef="try">42373</gl-cor:amount>
+					<gl-cor:debitCreditCode contextRef="journal_context">C</gl-cor:debitCreditCode>
+					<gl-cor:xbrlInfo>
+						<gl-cor:xbrlInclude contextRef="journal_context">period_change</gl-cor:xbrlInclude>
+					</gl-cor:xbrlInfo>
+				</gl-cor:entryDetail>
+				<gl-cor:entryDetail>
+					<gl-cor:lineNumber contextRef="journal_context">7</gl-cor:lineNumber>
+					<gl-cor:account>
+						<gl-cor:accountMainID contextRef="journal_context">601</gl-cor:accountMainID>
+						<gl-cor:accountMainDescription contextRef="journal_context">Yurt Dışı Satışlar</gl-cor:accountMainDescription>
+					</gl-cor:account>
+					<gl-cor:amount contextRef="journal_context" decimals="INF" unitRef="try">0</gl-cor:amount>
+					<gl-cor:debitCreditCode contextRef="journal_context">D</gl-cor:debitCreditCode>
+					<gl-cor:xbrlInfo>
+						<gl-cor:xbrlInclude contextRef="journal_context">period_change</gl-cor:xbrlInclude>
+					</gl-cor:xbrlInfo>
+				</gl-cor:entryDetail>
+				<gl-cor:entryDetail>
+					<gl-cor:lineNumber contextRef="journal_context">8</gl-cor:lineNumber>
+					<gl-cor:account>
+						<gl-cor:accountMainID contextRef="journal_context">601</gl-cor:accountMainID>
+						<gl-cor:accountMainDescription contextRef="journal_context">Yurt Dışı Satışlar</gl-cor:accountMainDescription>
+					</gl-cor:account>
+					<gl-cor:amount contextRef="journal_context" decimals="INF" unitRef="try">0</gl-cor:amount>
+					<gl-cor:debitCreditCode contextRef="journal_context">C</gl-cor:debitCreditCode>
+					<gl-cor:xbrlInfo>
+						<gl-cor:xbrlInclude contextRef="journal_context">period_change</gl-cor:xbrlInclude>
+					</gl-cor:xbrlInfo>
+				</gl-cor:entryDetail><gl-cor:entryDetail>
+					<gl-cor:lineNumber contextRef="journal_context">9</gl-cor:lineNumber>
+					<gl-cor:account>
+						<gl-cor:accountMainID contextRef="journal_context">602</gl-cor:accountMainID>
+						<gl-cor:accountMainDescription contextRef="journal_context">Diğer Gelirler Hesabı</gl-cor:accountMainDescription>
+					</gl-cor:account>
+					<gl-cor:amount contextRef="journal_context" decimals="INF" unitRef="try">0</gl-cor:amount>
+					<gl-cor:debitCreditCode contextRef="journal_context">D</gl-cor:debitCreditCode>
+					<gl-cor:xbrlInfo>
+						<gl-cor:xbrlInclude contextRef="journal_context">period_change</gl-cor:xbrlInclude>
+					</gl-cor:xbrlInfo>
+				</gl-cor:entryDetail>
+				<gl-cor:entryDetail>
+					<gl-cor:lineNumber contextRef="journal_context">10</gl-cor:lineNumber>
+					<gl-cor:account>
+						<gl-cor:accountMainID contextRef="journal_context">602</gl-cor:accountMainID>
+						<gl-cor:accountMainDescription contextRef="journal_context">Diğer Gelirler Hesabı</gl-cor:accountMainDescription>
+					</gl-cor:account>
+					<gl-cor:amount contextRef="journal_context" decimals="INF" unitRef="try">0</gl-cor:amount>
+					<gl-cor:debitCreditCode contextRef="journal_context">C</gl-cor:debitCreditCode>
+					<gl-cor:xbrlInfo>
+						<gl-cor:xbrlInclude contextRef="journal_context">period_change</gl-cor:xbrlInclude>
+					</gl-cor:xbrlInfo>
+				</gl-cor:entryDetail>				
+			</gl-cor:entryHeader>
+		</gl-cor:accountingEntries>
+	</xbrli:xbrl>
+	<ds:SignatureValue>KXnQ8iKtzfDpEMe07djT6s9W1qoOH+3lWcXBA0fPOGQKHJltRc81W3Qm9Q5nucO+TOHXsyCbcsoe
+if7romVuJL4UJnxAl2HzjfhMBFghogTXcqv7gUvmvZnxtxGAg2WIKRx8xy9m7nzuDIK0DBT0W3/T
+5NlbsNmtwzO/fwWQsg92MjwIgpdjQ55BDNOs9WmX+06to+UtXM5Pbj/miqGPBxxrFLicEAOOD9Ze
+twlLHrZNX6bhKO7eFHe1VyOnVlMrTzCdnSgpM+d+OVwvzv90fbES7FtGRpVPlpChaE8+OJqdAdI5
+CalEDl+zjMa0cbRqzoyz0ucv0YIF1IlWeWIwjg==</ds:SignatureValue>
+<ds:Signature Id="Signature_Id_9dd0751a-bfbc-4aeb-b0fe-cf4e128e5913"><ds:SignedInfo Id="Signed_Info_70230eee-30c0-43c9-a82f-78d5939fd235"><ds:CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments"/><ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/><ds:Reference URI=""><ds:Transforms><ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/></ds:Transforms><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><ds:DigestValue>V03Qx6/YMPA/Q6M9LvTR1/NmNWuQN4lmIXRZ8MJcGRA=</ds:DigestValue></ds:Reference><ds:Reference Id="Prop_Ref_Id_f731ab66-baf3-49bb-ba02-e79cf79c0c9c" Type="http://uri.etsi.org/01903#SignedProperties" URI="#Prop_Id_4616f080-1126-4c6d-b127-76a0f72364e9"><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><ds:DigestValue>CbYAtuP7aLJ7m2bj5JqkPmL2rqPmtofnSM4GLV5vq0E=</ds:DigestValue></ds:Reference></ds:SignedInfo><ds:SignatureValue Id="Signature_Value_b60ef134-87bb-4b7e-b171-c8e95e45701a">J0gWkfjJwWKtM8evde7lmfvAp79C0xMn192LbVUnyl3bzsm/683fnpQjRKsBBNgNh8ZpYZw2IUw1
+BZZXmBqmDvTKrV3iAMMJHPU4lYKgYhB/V8s13n9GjK+14JtHwsXLezkUHALuPmfi7VbcuhbXhNJD
+l8MVgornU7SLBj7I+afzJ/rTVJeG6WfermakqfZ5y6LRR3ny/HcJASVuKxMAbcJl7dhKiaJITOFz
+sVyDRq+U6Qng2MiFX4AtRniCT2G9+tUlvYirr8Yoqrr0qLvUn+Oj6Yb5zQO/3Vugln4BQJO5HPFl
+8ZvtxD8k1XhthWpOmvDJvtGH9H0VGZRpfdPvcw==</ds:SignatureValue><ds:KeyInfo><ds:KeyValue><ds:RSAKeyValue><ds:Modulus>hzz1s1AZoYRMCk8HEzcX2f5mNlSP1ZtvHF1iwZPl+mJm3nm2t2enYxccyxuUZukJfHL+dgsn8Wc3
+GojAfZGp7HFKDGwTYf+rxaHbjooyUzbZIYGiR1RLwXs1J3nwwnoty9QHLqF0FL8gIWhs5Em/Celd
+V02CVtL8rgkUWA+42flOAYS69WPvB0192gw26vTTf+yIlnmggm3dOEipiGZUCkJ6wmFFfV2f6GDx
+0TF6ztXA4iVDadEtbKDaH+ucGdHOIMAihP1YwK18oYfJLZsLlsrx+3U4kBOwLOSPU06/lALEC1pN
++zLU+Qi52nfyTI95Csw/VNNtSvVI8FaoZo2QEQ==</ds:Modulus><ds:Exponent>AQAB</ds:Exponent></ds:RSAKeyValue></ds:KeyValue><ds:X509Data><ds:X509SubjectName>CN=Test Kurum Sekiz,2.5.4.5=#130a31323334353637383038</ds:X509SubjectName><ds:X509Certificate>MIIFiTCCBHGgAwIBAgIIAPSDtsQCYcEwDQYJKoZIhvcNAQELBQAwXDELMAkGA1UEBhMCVFIxTTBL
+BgNVBAMMRE1hbGkgTcO8aMO8ciBFbGVrdHJvbmlrIFNlcnRpZmlrYSBIaXptZXQgU2HEn2xhecSx
+Y8Sxc8SxIC0gU8O8csO8bSAxMB4XDTE2MDIxMDE1MTAzM1oXDTE5MDIwOTE1MTAzM1owMDETMBEG
+A1UEBRMKMTIzNDU2NzgwODEZMBcGA1UEAwwQVGVzdCBLdXJ1bSBTZWtpejCCASIwDQYJKoZIhvcN
+AQEBBQADggEPADCCAQoCggEBAIc89bNQGaGETApPBxM3F9n+ZjZUj9WbbxxdYsGT5fpiZt55trdn
+p2MXHMsblGbpCXxy/nYLJ/FnNxqIwH2RqexxSgxsE2H/q8Wh246KMlM22SGBokdUS8F7NSd58MJ6
+LcvUBy6hdBS/ICFobORJvwnpXVdNglbS/K4JFFgPuNn5TgGEuvVj7wdNfdoMNur003/siJZ5oIJt
+3ThIqYhmVApCesJhRX1dn+hg8dExes7VwOIlQ2nRLWyg2h/rnBnRziDAIoT9WMCtfKGHyS2bC5bK
+8ft1OJATsCzkj1NOv5QCxAtaTfsy1PkIudp38kyPeQrMP1TTbUr1SPBWqGaNkBECAwEAAaOCAnkw
+ggJ1MB8GA1UdIwQYMBaAFEYgqVMbKAwcrvIoUYOzHr7yUxR8MB0GA1UdDgQWBBTi+/Z/uhu1Gxo8
+y9cuLIShB0aLPzAOBgNVHQ8BAf8EBAMCB4AwggEzBgNVHSAEggEqMIIBJjCCASIGC2CGGAECAQEF
+BwQBMIIBETAqBggrBgEFBQcCARYeaHR0cDovL2RlcG8ua2FtdXNtLmdvdi50ci9pbGtlMIHiBggr
+BgEFBQcCAjCB1R6B0gBCAHUAIABzAGUAcgB0AGkAZgBpAGsAYQAgAGkAbABlACAAaQBsAGcAaQBs
+AGkAIABzAGUAcgB0AGkAZgBpAGsAYQAgAHUAeQBnAHUAbABhAG0AYQAgAGUAcwBhAHMAbABhAHIB
+MQBuATEAIABvAGsAdQBtAGEAawAgAGkA5wBpAG4AIABiAGUAbABpAHIAdABpAGwAZQBuACAAdwBl
+AGIAIABzAGkAdABlAHMAaQBuAGkAIAB6AGkAeQBhAHIAZQB0ACAAZQBkAGkAbgBpAHoALjAMBgNV
+HRMBAf8EAjAAMBYGA1UdJQQPMA0GC2CGGAECAQEFBzIBMEEGA1UdHwQ6MDgwNqA0oDKGMGh0dHA6
+Ly9kZXBvLmthbXVzbS5nb3YudHIva3VydW1zYWwvbW1lc2hzLXMxLmNybDCBggYIKwYBBQUHAQEE
+djB0MDwGCCsGAQUFBzAChjBodHRwOi8vZGVwby5rYW11c20uZ292LnRyL2t1cnVtc2FsL21tZXNo
+cy1zMS5jcnQwNAYIKwYBBQUHMAGGKGh0dHA6Ly9jaXNkdXBtbXMxLmt1cnVtc2FsLmthbXVzbS5n
+b3YudHIwDQYJKoZIhvcNAQELBQADggEBAIrY0OlTatDnCNPg6o49ZrTAubYb9+iHEH9LNF73WbgM
+3okmaSNnJGo8bwqlACbbKbZhXTh6MUqBo12RqbWxn9t5MdKTjGa/pQtuxmCDMpi/nYzAw6OZ9xMt
+5y8Ask0mBGAQA2K4tdfGmjuBox+K7o/rNfYkUmYi3JjPtl3XvVjOzWgD9FQn5/SVbELaR21omJNh
+nKXO3B+8aZHE/2UP5kXwXBdSRNOQkUAt+oRwl+s4tX6BGbx3TPMM0gmd51op8nzT4A07063v0Z2X
+z8+dhIR3S40MVErJDxqkMTMuw/Kpue6Fpv2Wg6sndvOXjNnMIXUtKvFh3Iqb+zDeAo0NTVw=</ds:X509Certificate></ds:X509Data></ds:KeyInfo><ds:Object><xades:QualifyingProperties Target="#Signature_Id_9dd0751a-bfbc-4aeb-b0fe-cf4e128e5913"><xades:SignedProperties Id="Prop_Id_4616f080-1126-4c6d-b127-76a0f72364e9"><xades:SignedSignatureProperties><xades:SigningTime>2018-10-12T15:08:42.829+03:00</xades:SigningTime><xades:SigningCertificate><xades:Cert><xades:CertDigest><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><ds:DigestValue>k+Em8GKG/ahjqDmwrDylKkac9bzuC/5RmitlEwNFNuM=</ds:DigestValue></xades:CertDigest><xades:IssuerSerial><ds:X509IssuerName>CN=Mali Mühür Elektronik Sertifika Hizmet Sağlayıcısı - Sürüm 1, C=TR</ds:X509IssuerName><ds:X509SerialNumber>68824715313177025</ds:X509SerialNumber></xades:IssuerSerial></xades:Cert></xades:SigningCertificate><xades:SignerRole><xades:ClaimedRoles><xades:ClaimedRole>TedarikÃ§i</xades:ClaimedRole></xades:ClaimedRoles></xades:SignerRole></xades:SignedSignatureProperties></xades:SignedProperties></xades:QualifyingProperties></ds:Object></ds:Signature></edefter:berat>

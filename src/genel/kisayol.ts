@@ -17,7 +17,7 @@ export const KISAYOLLAR: readonly Kisayol[] = [
   { tus: 'F12', islem: 'Asistanı aç', ekran: 'Sağ panel', hizmet: 'asistan.sohbet' },
   { tus: 'Ctrl+U', islem: 'Belge yükle', ekran: 'Giderler ve Fişler > Belge yükle', hizmet: 'belge.yukle' },
   { tus: 'Ctrl+O', islem: 'Onay bekleyenler', ekran: 'Giderler ve Fişler > Onay bekleyen', hizmet: 'belge.onay' },
-  { tus: 'Ctrl+M', islem: 'Mizan', ekran: 'Raporlar > Muhasebe', hizmet: 'rapor.mali-tablolar' },
+  { tus: 'Ctrl+M', islem: 'Hesap bakiyeleri', ekran: 'Raporlar > Muhasebe', hizmet: 'rapor.mali-tablolar' },
   { tus: 'Ctrl+E', islem: 'Excel\'e aktar', ekran: 'Her liste', hizmet: 'genel.excel' },
   { tus: 'Ctrl+P', islem: 'Yazdır / PDF', ekran: 'Her belge', hizmet: 'genel.kisayol' },
   { tus: 'Ctrl+K', islem: 'Komut ara (her ekrana ve işleme hızlı geçiş)', ekran: 'Her ekran', hizmet: 'genel.kisayol' },

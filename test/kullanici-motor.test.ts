@@ -56,9 +56,9 @@ const m = await motorBaslat(depo, { belirtec: 'b', saat: () => simdi, bugun: () 
 after(() => { m.sunucu.close(); depo.kapat(); });
 function iste(yol: string, g: { govde?: object; oturum?: string; istek?: string } = {}): Promise<{ kod: number; v: any; tekrar: boolean }> {
   return new Promise((ok, red) => {
-    const h: Record<string, string> = { 'x-nizam-belirtec': 'b', ...(g.oturum ? { 'x-nizam-oturum': g.oturum } : {}), ...(g.istek ? { 'x-nizam-istek': g.istek } : {}) };
+    const h: Record<string, string> = { 'x-denk-belirtec': 'b', ...(g.oturum ? { 'x-denk-oturum': g.oturum } : {}), ...(g.istek ? { 'x-denk-istek': g.istek } : {}) };
     const r = request({ host: '127.0.0.1', port: m.port, path: `/api${yol}`, method: g.govde ? 'POST' : 'GET', headers: h }, res => {
-      let s = ''; res.on('data', c => (s += c)); res.on('end', () => ok({ kod: res.statusCode ?? 0, v: s ? JSON.parse(s) : null, tekrar: res.headers['x-nizam-tekrar'] === '1' }));
+      let s = ''; res.on('data', c => (s += c)); res.on('end', () => ok({ kod: res.statusCode ?? 0, v: s ? JSON.parse(s) : null, tekrar: res.headers['x-denk-tekrar'] === '1' }));
     });
     r.on('error', red); if (g.govde) r.write(JSON.stringify(g.govde)); r.end();
   });

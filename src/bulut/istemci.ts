@@ -37,7 +37,7 @@ export class BulutIstemci {
     const basliklar: Record<string, string> = { accept: 'application/json' };
     if (govde !== undefined) basliklar['content-type'] = 'application/json';
     if (!kimliksiz) { if (!this.jeton) throw new BulutHatasi(401, 'Bu cihaz buluta bağlanmamış'); basliklar.authorization = `Bearer ${this.jeton}`; }
-    if (this.lisans) basliklar['x-nizam-lisans'] = this.lisans;
+    if (this.lisans) basliklar['x-denk-lisans'] = this.lisans;
     let y: Response;
     try {
       y = await this.f(`${this.adres}${yol}`, { method: yontem, headers: basliklar, ...(govde !== undefined ? { body: JSON.stringify(govde) } : {}), signal: AbortSignal.timeout(this.zamanAsimi) });

@@ -10,7 +10,7 @@ import { createInterface } from 'node:readline';
 
 const dosya = process.argv[2];
 if (!dosya) throw new Error('Motor dosyası verilmedi');
-const veri = join(mkdtempSync(join(tmpdir(), 'nizam-')), 'deneme.db');
+const veri = join(mkdtempSync(join(tmpdir(), 'denk-')), 'deneme.db');
 
 async function ac(anahtar: string | null): Promise<{ kasaya?: string; oturum: Record<string, unknown> }> {
   const p = spawn(dosya!, ['--veri', veri], { env: { PATH: '', ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}) }, stdio: ['pipe', 'pipe', 'inherit'] });
@@ -25,7 +25,7 @@ async function ac(anahtar: string | null): Promise<{ kasaya?: string; oturum: Re
     p.once('exit', k => red(new Error(`Motor açılmadan çıktı (${k})`)));
     setTimeout(() => red(new Error('Motor 30 saniyede açılmadı')), 30_000);
   });
-  const r = await fetch(`http://127.0.0.1:${hazir.port}/api/oturum`, { headers: { 'x-nizam-belirtec': hazir.belirtec } });
+  const r = await fetch(`http://127.0.0.1:${hazir.port}/api/oturum`, { headers: { 'x-denk-belirtec': hazir.belirtec } });
   const oturum = await r.json() as Record<string, unknown>;
   if (!r.ok) throw new Error(`Beklenmeyen cevap: ${r.status} ${JSON.stringify(oturum)}`);
   p.stdin!.end();

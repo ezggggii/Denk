@@ -18,11 +18,11 @@ for (const [dosya, set] of setler) {
 test('tek kuruş fark ve hatalı işlem yakalanır; onaysız set yayın şartını karşılamaz', () => {
   const set = structuredClone(setler[0]![1]);
   set.beklenen.kdv![0]!.odenecek = '118,01';
-  set.beklenen.mizan!.hesaplar['600'] = '1.180,00 B';
+  set.beklenen.bakiyeler!.hesaplar['600'] = '1.180,00 B';
   set.islemler.push({ tur: 'satis-faturasi', cari: 'YOK', tarih: '2026-11-25', kalemler: [] });
   const s = ornekSetiCalistir(set);
   assert.equal(s.gecti, false);
-  assert.deepEqual(s.farklar.map(f => f.alan), ['Mizan 600', 'KDV 2026-11 ödenecek']);
+  assert.deepEqual(s.farklar.map(f => f.alan), ['Bakiye 600', 'KDV 2026-11 ödenecek']);
   assert.equal(s.farklar[1]!.bulunan, '118,00');
   assert.match(s.hatalar[0]!, /İşlem 5 .*YOK/);
   assert.equal(yayinSarti([s]).hazir, false);

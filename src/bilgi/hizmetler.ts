@@ -23,7 +23,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     kimKullanir: [M, S], neIcinKullanilir: ['Hatalı girilen faturayı iptal etmek', 'Yanlış hesaba atılan gideri düzeltmek'],
     otomasyon: ['Orijinal fişin tam tersini üretir', 'İki fişi birbirine bağlar', 'Gerekçeyi denetim izine yazar'],
     kurallar: ['Kesinleşmiş kayıt silinmez', 'Gerekçe zorunlu', 'Ters kaydın tersi alınamaz, yeni kayıt girilir'],
-    mevzuat: ['VUK', 'TTK'], strateji: 'Silme yerine iptal; mizanda ikisi birbirini sıfırlar, denetimde ikisi de görünür.',
+    mevzuat: ['VUK', 'TTK'], strateji: 'Silme yerine iptal; hesap bakiyelerinde ikisi birbirini sıfırlar, denetimde ikisi de görünür.',
     ekran: 'Faturalar > fatura detayı > İptal et', faz: 1, durum: 'cekirdekte', anahtarKelimeler: ['iptal', 'sil', 'düzelt', 'hata'],
   },
   {
@@ -268,13 +268,13 @@ export const HIZMETLER: readonly Hizmet[] = [
 
   // ───────────── Raporlar ve Vergi ─────────────
   {
-    kod: 'rapor.mali-tablolar', ad: 'Mizan, gelir tablosu, bilanço', alan: 'Raporlar', tur: 'temel',
+    kod: 'rapor.mali-tablolar', ad: 'Hesap bakiyeleri, gelir tablosu, bilanço', alan: 'Raporlar', tur: 'temel',
     amac: 'İşletmenin mali durumunu resmî tablolar halinde göstermek.',
-    kimKullanir: [M, S], neIcinKullanilir: ['Ay sonunda mizan almak', 'Yıl sonu bilanço ve gelir tablosu', 'Bankaya mali tablo vermek'],
-    otomasyon: ['Defterden anında hesaplar', 'Mizanın dengede olup olmadığını kontrol eder'],
+    kimKullanir: [M, S], neIcinKullanilir: ['Ay sonunda hesap bakiyelerini almak', 'Yıl sonu bilanço ve gelir tablosu', 'Bankaya mali tablo vermek'],
+    otomasyon: ['Defterden anında hesaplar', 'Hesap bakiyelerinin dengede olup olmadığını kontrol eder'],
     kurallar: ['Ters kayıtlar dahil tüm fişler toplanır'],
     mevzuat: ['THP', 'VUK-177'], strateji: 'Raporlar ayrı veri tutmaz, her zaman defterden üretilir.',
-    ekran: 'Raporlar > Muhasebe', faz: 1, durum: 'cekirdekte', anahtarKelimeler: ['mizan', 'bilanço', 'gelir tablosu', 'kâr', 'zarar'],
+    ekran: 'Raporlar > Muhasebe', faz: 1, durum: 'cekirdekte', anahtarKelimeler: ['hesap bakiyeleri', 'bakiye', 'bilanço', 'gelir tablosu', 'kâr', 'zarar'],
   },
   {
     kod: 'rapor.ozet', ad: 'Gelir-gider ve nakit akış', alan: 'Raporlar', tur: 'temel',
@@ -326,7 +326,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     kod: 'vergi.edefter', ad: 'e-Defter ve Defter Beyan Sistemi', alan: 'Vergi', tur: 'temel',
     amac: 'Yasal defterleri GİB\'e uygun biçimde oluşturmak ve süresinde beratlamak.',
     kimKullanir: [M], neIcinKullanilir: ['Aylık e-Defter berat yüklemesi', 'İşletme defteri tutanlarda DBS kaydı'],
-    otomasyon: ['Berat takvimini izler ve uyarır', 'Berat sonrası dönemi kilitlemeyi önerir', 'DBS\'ye işletme, çiftçi işletme, serbest meslek, amortisman, envanter ve damga vergisi defter kayıtlarını matrah, KDV, stopaj ve tevkifat satırlarıyla gönderir; onaysız gönderim yok', 'Fatura, perakende satış fişi, Z raporu ve günlük hasılatı DBS\'ye toplu aktarır', 'DBS alt kullanıcılarını ve mükellef bazlı yetkileri izler'],
+    otomasyon: ['Yevmiye ve büyük defteri mali mühürle (XAdES) imzalar, imza değerini berata yazar, beratı imzalar ve GİB kurallarına göre denetler', 'GİB\'in onay mührüyle dönen beratın bizim imzamızı taşıdığını kontrol eder', 'Berat takvimini izler ve uyarır', 'Berat sonrası dönemi kilitlemeyi önerir', 'DBS\'ye işletme, çiftçi işletme, serbest meslek, amortisman, envanter ve damga vergisi defter kayıtlarını matrah, KDV, stopaj ve tevkifat satırlarıyla gönderir; onaysız gönderim yok', 'Fatura, perakende satış fişi, Z raporu ve günlük hasılatı DBS\'ye toplu aktarır', 'DBS alt kullanıcılarını ve mükellef bazlı yetkileri izler'],
     kurallar: ['Berat yükleme süreleri ve uzatmalar', 'Defter türü (işletme / bilanço) sınırlara göre'],
     mevzuat: ['E-DEFTER', 'DBS', 'DBS-532', 'VUK-177', 'VUK-SIRKULER'], strateji: 'Doğrudan veya mali müşavirin programı üzerinden; çift yükleme engellenir.',
     ekran: 'Mali Müşavirim ve Müşavir Paneli > Dönem kontrol', faz: 4, durum: 'cekirdekte', anahtarKelimeler: ['e-defter', 'berat', 'dbs'],

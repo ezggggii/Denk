@@ -77,7 +77,7 @@ async function ortam(depo: BulutDeposu) {
 function senaryo(ad: string, depoKur: () => Promise<BulutDeposu | undefined>) {
   test(`bulut (${ad}): sahip açar, müşavir davetle katılır, parmak iziyle anahtar alır, iki yönlü eşitlenir`, async t => {
     const depo = await depoKur();
-    if (!depo) { t.skip('PostgreSQL yok (NIZAM_PG_TEST)'); return; }
+    if (!depo) { t.skip('PostgreSQL yok (DENK_PG_TEST)'); return; }
     const o = await ortam(depo);
     try {
       // İşletme sahibi: mevcut veriyle eşitlemeyi açar
@@ -166,7 +166,7 @@ function senaryo(ad: string, depoKur: () => Promise<BulutDeposu | undefined>) {
 
   test(`bulut (${ad}): sunucu paket tekrarını ve sırasızlığı reddeder`, async t => {
     const depo = await depoKur();
-    if (!depo) { t.skip('PostgreSQL yok (NIZAM_PG_TEST)'); return; }
+    if (!depo) { t.skip('PostgreSQL yok (DENK_PG_TEST)'); return; }
     try {
       const g = await depo.firmaOlustur({ ad: 'A', acikAnahtar: anahtarCiftiUret().acik }, saat());
       const p = { ilkSira: 1, sonSira: 3, anahtarNo: 1, veri: Buffer.from('x') };
@@ -187,7 +187,7 @@ function senaryo(ad: string, depoKur: () => Promise<BulutDeposu | undefined>) {
 
 senaryo('bellek', async () => new BellekBulut());
 senaryo('PostgreSQL', async () => {
-  const url = process.env.NIZAM_PG_TEST;
+  const url = process.env.DENK_PG_TEST;
   if (!url) return undefined;
   const pg = new PostgresBulut(url);
   await pg.havuz.query('DROP TABLE IF EXISTS bulut_kurtarma, bulut_goruntu, bulut_paket, bulut_anahtar, bulut_davet, bulut_cihaz, bulut_firma, bulut_sema CASCADE');
@@ -197,8 +197,8 @@ senaryo('PostgreSQL', async () => {
 });
 
 test('PostgreSQL: bulut paketi değiştirilemez ve silinemez', async t => {
-  const url = process.env.NIZAM_PG_TEST;
-  if (!url) { t.skip('PostgreSQL yok (NIZAM_PG_TEST)'); return; }
+  const url = process.env.DENK_PG_TEST;
+  if (!url) { t.skip('PostgreSQL yok (DENK_PG_TEST)'); return; }
   const pg = new PostgresBulut(url);
   try {
     await pg.kur();

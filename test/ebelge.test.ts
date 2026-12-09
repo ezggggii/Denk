@@ -7,7 +7,7 @@ import { ublCoz, karekodCoz, ublOku, ublTutar } from '../src/ebelge/ubl.ts';
 import { xmlOku } from '../src/ebelge/xml.ts';
 import { TestEntegratoru, ebelgeHazirla, ebelgeGonder, gelenleriCek, durumlariGuncelle, ticariYanit, ebelgeOku } from '../src/ebelge/entegrator.ts';
 import { belgeEkle, belgeOnayla, belgeSil, copuGeriAl, copuTemizle, kuyrukDurumu, otomatikOnayAyarla, otomatikOnayla, belgeDuzelt } from '../src/belge/kuyruk.ts';
-import { mizanCikar } from '../src/cekirdek/mizan.ts';
+import { bakiyeleriCikar } from '../src/cekirdek/bakiyeler.ts';
 
 test('UBL: satış faturası üretilir ve geri okunduğunda tutarlar kuruşu kuruşuna aynı', () => {
   const { depo, defter } = ortam();
@@ -82,7 +82,7 @@ test('kuyruk: gelen e-Fatura okunur, onaylanınca alış faturası olur, ikinci 
   otomatikOnayAyarla(depo, { acik: true, enAzGuven: 90, azamiTutar: 100_000n, turler: ['alis-faturasi'] }, mm, simdi);
   const oo = otomatikOnayla(depo, defter, simdi);
   assert.deepEqual(oo.onaylanan, [b2.id]);
-  assert.equal(mizanCikar(defter.fisler(), '2026-01-01', '2026-12-31').dengede, true);
+  assert.equal(bakiyeleriCikar(defter.fisler(), '2026-01-01', '2026-12-31').dengede, true);
   assert.deepEqual(karekodCoz(qr).kdvler.get(10n), 1000n);
 });
 

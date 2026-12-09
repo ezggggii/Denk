@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Defter, type Kullanici } from '../src/cekirdek/defter.ts';
-import { mizanCikar } from '../src/cekirdek/mizan.ts';
+import { bakiyeleriCikar } from '../src/cekirdek/bakiyeler.ts';
 import { SqliteDepo, BellekKartDepo } from '../src/depo/sqlite.ts';
 
 const mert: Kullanici = { id: 'u1', ad: 'Mert Aydın', rol: 'sahip' };
@@ -16,7 +16,7 @@ const satis = (tutar: bigint) => ({
 });
 
 test('sqlite: defter aynı kurallarla çalışır, kapatıp açınca zincir sağlam kalır', () => {
-  const klasor = mkdtempSync(join(tmpdir(), 'nizam-'));
+  const klasor = mkdtempSync(join(tmpdir(), 'denk-'));
   const yol = join(klasor, 'firma.db');
   try {
     let depo = new SqliteDepo(yol);
@@ -38,7 +38,7 @@ test('sqlite: defter aynı kurallarla çalışır, kapatıp açınca zincir sağ
     assert.equal(d.dogrula(), null);
     assert.ok(depo.kilitliDonemler().has('2026-10'));
     assert.equal(d.denetimKayitlari().length, 4);
-    assert.equal(mizanCikar(f, '2026-01-01', '2026-12-31').dengede, true);
+    assert.equal(bakiyeleriCikar(f, '2026-01-01', '2026-12-31').dengede, true);
     depo.kapat();
   } finally { rmSync(klasor, { recursive: true, force: true }); }
 });
@@ -99,7 +99,7 @@ test('sqlite: kartlar BigInt dahil aynen saklanır; bellek deposu aynı davranı
 });
 
 test('sqlite: daha yeni sürümle oluşturulmuş veritabanı açılmaz', () => {
-  const klasor = mkdtempSync(join(tmpdir(), 'nizam-'));
+  const klasor = mkdtempSync(join(tmpdir(), 'denk-'));
   const yol = join(klasor, 'f.db');
   try {
     const d = new SqliteDepo(yol);

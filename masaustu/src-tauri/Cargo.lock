@@ -2262,7 +2262,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "nizam"
+name = "denk"
 version = "0.1.0"
 dependencies = [
  "keyring",
