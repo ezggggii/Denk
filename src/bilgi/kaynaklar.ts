@@ -67,6 +67,7 @@ const liste: Kaynak[] = [
 
   // Rakip kaynakları
   { kimlik: 'logo-go3', ad: 'Logo GO 3 tanıtım broşürü', adres: 'https://cdn.logo.com.tr/files/logocomtr/Uploads/Documents/logo-go-3-tan%C4%B1t%C4%B1m-bro%C5%9F%C3%BCr%C3%BC-tr.pdf', tur: 'rakip', okundu: OKUNDU },
+  { kimlik: 'logo-tiger3', ad: 'Logo Tiger 3 tanıtım broşürü', adres: 'https://cdn.logo.com.tr/files/logocomtr/Uploads/Documents/logo-tiger-3-tanitim-brosuru-tr.pdf', tur: 'rakip', okundu: '2026-12-10' },
   { kimlik: 'parasut-ozellik', ad: 'Paraşüt özellikleri', adres: 'https://www.parasut.com/kullanim-kilavuzu/parasut-on-muhasebe-programi-ozellikleri', tur: 'rakip', okundu: OKUNDU },
   { kimlik: 'parasut-ai', ad: 'Paraşüt yapay zekâ özellikleri', adres: 'https://www.parasut.com/yapay-zeka-ozellikleri', tur: 'rakip', okundu: OKUNDU },
   { kimlik: 'luca-brosur', ad: 'Luca genel broşür', adres: 'https://www.turmobeimza.com.tr/upload/docs/genel_brosur_luca.pdf', tur: 'rakip', okundu: OKUNDU },

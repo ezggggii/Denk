@@ -105,7 +105,10 @@ const r = (rakip: string, ozellik: string, kaynak: string, ...hizmetler: string[
 /** Logo GO 3, Paraşüt, Luca, Logo İşbaşı'nın çekirdek modülleri ve kullanıcının alıştığı davranışlar. */
 export const DIGER_RAKIPLER: readonly RakipOzelligi[] = [
   r('Logo GO 3', 'Cari hesaplar', 'logo-go3', 'cari.hesap'),
-  r('Logo GO 3', 'Stok (seri/lot, çoklu birim)', 'logo-go3', 'stok.kart'),
+  r('Logo GO 3', 'Stok (seri/lot, çoklu birim)', 'logo-go3', 'stok.kart', 'stok.lot'),
+  r('Logo GO 3', 'Fiyat listeleri ve geçerlilik süreli fiyat koşulları', 'logo-go3', 'stok.fiyat'),
+  r('Logo GO 3', 'Bütçe yönetimi', 'logo-go3', 'rapor.butce'),
+  r('Logo Tiger 3', 'Yönetimsel raporlama için masraf merkezi ve proje kartları', 'logo-tiger3', 'rapor.masraf-merkezi'),
   r('Logo GO 3', 'Sipariş, irsaliye, fatura döngüsü tek tıkla', 'logo-go3', 'satis.siparis-irsaliye'),
   r('Logo GO 3', 'Kasa', 'logo-go3', 'banka.hesap'),
   r('Logo GO 3', 'Banka', 'logo-go3', 'banka.hareket', 'banka.hesap'),
@@ -117,7 +120,7 @@ export const DIGER_RAKIPLER: readonly RakipOzelligi[] = [
   r('Logo GO 3', 'Klavye kısayolları (F2 ile yeni fatura)', 'logo-go3', 'genel.kisayol'),
   r('Paraşüt', 'Satışlar ve giderler', 'parasut-ozellik', 'fatura.satis', 'fatura.alis'),
   r('Paraşüt', 'Nakit (kasa, banka, çek)', 'parasut-ozellik', 'banka.hareket', 'banka.cek-senet'),
-  r('Paraşüt', 'Stok ve depo', 'parasut-ozellik', 'stok.kart'),
+  r('Paraşüt', 'Stok ve depo', 'parasut-ozellik', 'stok.kart', 'stok.depo'),
   r('Paraşüt', 'Teklif', 'parasut-ozellik', 'satis.siparis-irsaliye'),
   r('Paraşüt', 'Raporlar', 'parasut-ozellik', 'rapor.ozet', 'rapor.mali-tablolar'),
   r('Paraşüt', 'Fiş okuma', 'parasut-ai', 'belge.yukle'),

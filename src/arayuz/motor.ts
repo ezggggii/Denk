@@ -25,6 +25,10 @@ import { satisFaturasiKes, alisFaturasiKaydet, faturaIptalEt, type FaturaKalemi 
 import { belgeOnayla } from '../belge/kuyruk.ts';
 import { belgeYukle } from '../belge/okuyucu.ts';
 import { ekstreDosyasiYukle } from '../banka/ekstreOku.ts';
+import { depoAc, depolar, depoStoklari, depoTransferi } from '../stok/depolar.ts';
+import { fiyatBul } from '../stok/fiyat.ts';
+import { miktarOku } from '../stok/stok.ts';
+import { butceKarsilastir, merkezAc, merkezler, merkezRaporu, satirEtiketle } from '../rapor/masrafMerkezi.ts';
 import { girisYap, kullaniciEkle, kurulumGerekli, hesaplar, hesapOzeti, hesapGuncelle } from '../guvenlik/kullanicilar.ts';
 import { GuvenliVeritabani } from '../guvenlik/veritabani.ts';
 import type { BulutYoneticisi } from '../bulut/yonetici.ts';
@@ -142,6 +146,8 @@ function kalemler(v: unknown): FaturaKalemi[] {
     ...(typeof k.iskonto === 'string' ? { iskonto: k.iskonto } : {}), ...(typeof k.istisnaKodu === 'string' ? { istisnaKodu: k.istisnaKodu } : {}),
     ...(typeof k.tevkifatIsTuru === 'string' ? { tevkifatIsTuru: k.tevkifatIsTuru } : {}), ...(typeof k.hesap === 'string' ? { hesap: k.hesap } : {}),
     ...(typeof k.stokKodu === 'string' ? { stokKodu: k.stokKodu } : {}), ...(k.oranKontroluDisi === true ? { oranKontroluDisi: true } : {}),
+    ...(typeof k.depoKodu === 'string' ? { depoKodu: k.depoKodu } : {}),
+    ...(Array.isArray(k.lotlar) ? { lotlar: (k.lotlar as Record<string, unknown>[]).map(l => ({ no: metin(l.no, 'Lot/seri no'), miktar: metin(l.miktar, 'Lot miktarı'), ...(typeof l.skt === 'string' ? { skt: l.skt } : {}) })) } : {}),
   }));
 }
 
@@ -210,6 +216,20 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (req.method === 'GET' && yol === '/ana-sayfa') return gonder(200, { ...anaSayfa(depo, g), ...(guvenlik ? { guvenlik } : {}) });
       if (req.method === 'GET' && yol === '/cariler') return gonder(200, cariListesi(depo, g));
       if (req.method === 'GET' && yol === '/belgeler') return gonder(200, belgeListesi(depo));
+      if (req.method === 'GET' && yol === '/depolar') return gonder(200, { depolar: depolar(depo, true), stoklar: depoStoklari(depo, g) });
+      if (req.method === 'GET' && yol === '/fiyat') {
+        const miktar = url.searchParams.get('miktar');
+        return gonder(200, fiyatBul(depo, metin(url.searchParams.get('stok'), 'Stok'), { tarih: url.searchParams.get('tarih') ?? g,
+          ...(url.searchParams.get('cari') ? { cariKodu: url.searchParams.get('cari')! } : {}), ...(miktar ? { miktar: miktarOku(miktar) } : {}) }) ?? null);
+      }
+      if (req.method === 'GET' && yol === '/masraf-merkezleri') {
+        const bas = url.searchParams.get('bas') ?? `${g.slice(0, 4)}-01-01`, bit = url.searchParams.get('bit') ?? g;
+        return gonder(200, { bas, bit, merkezler: merkezler(depo, true), rapor: merkezRaporu(depo, bas, bit) });
+      }
+      if (req.method === 'GET' && yol === '/butce') {
+        const yil = Number(url.searchParams.get('yil') ?? g.slice(0, 4)), ay = Number(url.searchParams.get('ay') ?? g.slice(5, 7));
+        return gonder(200, butceKarsilastir(depo, yil, metin(url.searchParams.get('kod'), 'Bütçe kodu'), ay));
+      }
       if (req.method === 'GET' && yol === '/hesap-bakiyeleri') {
         const bas = url.searchParams.get('bas') ?? `${g.slice(0, 4)}-01-01`, bit = url.searchParams.get('bit') ?? g;
         return gonder(200, { bas, bit, ...bakiyeleriCikar(depo.fisler(), bas, bit) });
@@ -289,6 +309,10 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
           if (yol === '/fatura/satis') return satisFaturasiKes(depo, defter, { cariKodu: metin(b.cariKodu, 'Müşteri'), tarih: metin(b.tarih, 'Tarih'), kalemler: kalemler(b.kalemler), ...(typeof b.teslimTarihi === 'string' ? { teslimTarihi: b.teslimTarihi } : {}), ...(typeof b.vadeTarihi === 'string' ? { vadeTarihi: b.vadeTarihi } : {}), ...(typeof b.not === 'string' ? { not: b.not } : {}) }, kim, simdi);
           if (yol === '/fatura/alis') return alisFaturasiKaydet(depo, defter, { cariKodu: metin(b.cariKodu, 'Tedarikçi'), no: metin(b.no, 'Fatura numarası'), tarih: metin(b.tarih, 'Tarih'), kalemler: kalemler(b.kalemler), ...(typeof b.vadeTarihi === 'string' ? { vadeTarihi: b.vadeTarihi } : {}) }, kim, simdi);
           if (yol === '/fatura/iptal') return faturaIptalEt(depo, defter, metin(b.no, 'Fatura'), metin(b.tarih, 'Tarih'), metin(b.gerekce, 'Gerekçe'), kim);
+          if (yol === '/depo') return depoAc(depo, { kod: metin(b.kod, 'Depo kodu'), ad: metin(b.ad, 'Depo adı'), ...(typeof b.adres === 'string' ? { adres: b.adres } : {}) }, kim);
+          if (yol === '/depo/transfer') return depoTransferi(depo, { stokKodu: metin(b.stokKodu, 'Stok'), tarih: metin(b.tarih, 'Tarih'), kaynak: metin(b.kaynak, 'Kaynak depo'), hedef: metin(b.hedef, 'Hedef depo'), miktar: miktarOku(metin(b.miktar, 'Miktar')), belge: metin(b.belge, 'Belge') }, kim);
+          if (yol === '/masraf-merkezi') return merkezAc(depo, { kod: metin(b.kod, 'Merkez kodu'), ad: metin(b.ad, 'Merkez adı'), ...(typeof b.ust === 'string' ? { ust: b.ust } : {}) }, kim);
+          if (yol === '/masraf-merkezi/etiket') { satirEtiketle(depo, Number(b.yevmiyeNo), Number(b.sira), Array.isArray(b.paylar) ? (b.paylar as { merkez: string; pay: number }[]).map(p => ({ merkez: String(p.merkez), pay: Number(p.pay) })) : [], kim, simdi); return { tamam: true }; }
           if (yol === '/belge/onayla') return belgeOnayla(depo, defter, metin(b.id, 'Belge'), (b.girdi ?? {}) as Parameters<typeof belgeOnayla>[3], kim, simdi);
           if (yol === '/kullanici') return hesapOzeti(kullaniciEkle(depo, { ad: metin(b.ad, 'Ad'), rol: metin(b.rol, 'Rol') as never, parola: metin(b.parola, 'Parola'), ...(typeof b.eposta === 'string' ? { eposta: b.eposta } : {}) }, kim, simdi));
           if (yol === '/kullanici/guncelle') return hesapOzeti(hesapGuncelle(depo, metin(b.id, 'Kullanıcı'), { ...(typeof b.rol === 'string' ? { rol: b.rol as never } : {}), ...(typeof b.aktif === 'boolean' ? { aktif: b.aktif } : {}) }, kim, simdi));

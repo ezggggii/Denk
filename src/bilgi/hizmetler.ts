@@ -274,6 +274,33 @@ export const HIZMETLER: readonly Hizmet[] = [
     mevzuat: ['VUK', 'THP'], strateji: 'Stok hareketi her zaman bir belgeye bağlı.',
     ekran: 'Stok', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['stok', 'ürün', 'envanter', 'depo'],
   },
+  {
+    kod: 'stok.depo', ad: 'Çoklu depo ve depolar arası aktarım', alan: 'Stok', tur: 'temel',
+    amac: 'Malın hangi depoda, şubede ya da araçta olduğunu bilmek ve yerini değiştirmek.',
+    kimKullanir: [S, C], neIcinKullanilir: ['Şubedeki stoğu görmek', 'Merkezden şubeye mal göndermek', 'Depo sayımı'],
+    otomasyon: ['Tek depolu işletmede depo seçtirmez (merkez depo kendiliğinden)', 'Depoda olmayan malın satışını engeller', 'Aktarım maliyeti korur, muhasebe fişi yazmaz', 'Faturanın iptali malı aynı depoya geri koyar', 'İçinde mal olan depo kapatılamaz'],
+    kurallar: ['Maliyet depo başına değil işletme geneline tek ortalamadır (VUK 274)', 'Aktarım satış ya da alış sayılmaz'],
+    mevzuat: ['VUK-274-275'], strateji: 'Depo stok hareketinin bir alanıdır; maliyet ve defter değişmez, yalnız yer bilgisi eklenir.',
+    ekran: 'Stok > Depolar', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['depo', 'şube', 'aktarım', 'transfer', 'ambar'],
+  },
+  {
+    kod: 'stok.lot', ad: 'Seri numarası ve lot (parti) takibi', alan: 'Stok', tur: 'temel',
+    amac: 'Satılan cihazın seri numarasını, gıda ve ilacın parti ve son kullanma tarihini izlemek.',
+    kimKullanir: [S, C], neIcinKullanilir: ['Garantide hangi cihazın kime satıldığını bulmak', 'Son kullanma tarihi yaklaşan partiyi önce satmak', 'Geri çağırmada partiyi bulmak'],
+    otomasyon: ['Lotta son kullanma tarihi en yakın parti önce çıkar (FEFO)', 'Aynı seri numarası iki kez stoğa giremez', 'Fatura iptali aynı seri numarasını geri koyar'],
+    kurallar: ['Seri numarası yalnız adetli üründe, her numara bir birim'],
+    mevzuat: [], strateji: 'Lot/seri stok hareketine bağlı; eldeki lotlar hareketlerden hesaplanır, ayrı tablo tutulmaz.',
+    ekran: 'Stok > Seri ve lot', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['seri no', 'imei', 'lot', 'parti', 'son kullanma', 'skt'],
+  },
+  {
+    kod: 'stok.fiyat', ad: 'Fiyat listeleri', alan: 'Stok', tur: 'temel',
+    amac: 'Müşteriye, miktara ve tarihe göre doğru satış fiyatını önermek.',
+    kimKullanir: [S, C], neIcinKullanilir: ['Bayiye ayrı fiyat', 'Toptan alımda indirimli basamak', 'Zam listesini belli bir günden geçerli yapmak'],
+    otomasyon: ['Cari listesi > genel liste > stok kartı sırasıyla fiyat bulur', 'KDV dahil listeden KDV hariç birim fiyatı ayırır', 'Yeni başlayan liste eskisini kendiliğinden geçer'],
+    kurallar: ['Fiyat öneridir, faturada değiştirilebilir'],
+    mevzuat: [], strateji: 'Liste geçerlilik aralığıyla saklanır, geçmiş fiyatlar kaybolmaz.',
+    ekran: 'Stok > Fiyat listeleri', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['fiyat listesi', 'bayi fiyatı', 'toptan', 'zam'],
+  },
 
   // ───────────── Raporlar ve Vergi ─────────────
   {
@@ -284,6 +311,24 @@ export const HIZMETLER: readonly Hizmet[] = [
     kurallar: ['Ters kayıtlar dahil tüm fişler toplanır'],
     mevzuat: ['THP', 'VUK-177'], strateji: 'Raporlar ayrı veri tutmaz, her zaman defterden üretilir.',
     ekran: 'Raporlar > Muhasebe', faz: 1, durum: 'cekirdekte', anahtarKelimeler: ['hesap bakiyeleri', 'bakiye', 'bilanço', 'gelir tablosu', 'kâr', 'zarar'],
+  },
+  {
+    kod: 'rapor.masraf-merkezi', ad: 'Masraf merkezi ve proje bazında kâr/zarar', alan: 'Raporlar', tur: 'temel',
+    amac: 'Şube, proje, araç ya da bölüm başına ne kazanıldığını ve harcandığını görmek.',
+    kimKullanir: [S, M], neIcinKullanilir: ['Hangi şube kâr ediyor', 'Proje maliyeti', 'Ortak gideri (kira) şubelere paylaştırmak'],
+    otomasyon: ['Fiş satırını yüzdeyle birkaç merkeze dağıtır', 'Hesap ve açıklama kuralıyla yeni kayıtları kendiliğinden merkeze atar', 'Dağıtılmamış tutarı ayrı gösterir; toplam dönem sonucuna eşittir'],
+    kurallar: ['Yönetim bilgisidir: yasal deftere ve e-Defter\'e girmez, fiş değişmez'],
+    mevzuat: [], strateji: 'Etiket fiş satırına ayrı kayıtla bağlanır; sonradan düzeltilebilir.',
+    ekran: 'Raporlar > Masraf merkezleri', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['masraf merkezi', 'proje', 'şube kârı', 'maliyet merkezi'],
+  },
+  {
+    kod: 'rapor.butce', ad: 'Bütçe ve gerçekleşen karşılaştırması', alan: 'Raporlar', tur: 'temel',
+    amac: 'Yıl için gelir-gider planı yapıp ay ay sapmayı görmek.',
+    kimKullanir: [S, M], neIcinKullanilir: ['Gider bütçesi aşıldı mı', 'Satış hedefine ne kadar kaldı'],
+    otomasyon: ['Hesap ve masraf merkezi bazında aylık plan', 'Giderde aşımı, gelirde hedefin altını işaretler'],
+    kurallar: ['Bütçe gelir ya da gider hesabına (6, 7. sınıf) yapılır'],
+    mevzuat: [], strateji: 'Gerçekleşen defterden ve masraf merkezi dağılımından hesaplanır.',
+    ekran: 'Raporlar > Bütçe', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['bütçe', 'hedef', 'sapma', 'plan'],
   },
   {
     kod: 'rapor.ozet', ad: 'Gelir-gider ve nakit akış', alan: 'Raporlar', tur: 'temel',

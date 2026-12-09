@@ -6,7 +6,7 @@ import type { TamDepo } from '../depo/sqlite.ts';
 import { cariOku, type Cari } from '../kartlar/cari.ts';
 import { firmaOku } from '../kartlar/firma.ts';
 import { naceKdvUyarilari } from '../vergi/nace.ts';
-import { miktarOku, stokHareketiKontrol, stokHareketiOku, stokHareketiYaz, stokOku } from '../stok/stok.ts';
+import { miktarOku, stokHareketiKontrol, stokHareketiOku, stokHareketiYaz, stokOku, type LotPayi } from '../stok/stok.ts';
 
 /**
  * Satış ve alış faturası (hizmetler: fatura.satis, fatura.alis, fatura.tevkifat, fatura.dovizli).
@@ -47,6 +47,10 @@ export interface FaturaKalemi {
   /** Satışta gelir, alışta gider/stok hesabı. Satışta varsayılan 600. */
   hesap?: string;
   stokKodu?: string;
+  /** Çoklu depoda malın çıktığı/girdiği depo; yoksa merkez depo */
+  depoKodu?: string;
+  /** Seri/lot takipli üründe lot ya da seri numaraları (miktar kalem miktarı gibi ondalık metin) */
+  lotlar?: { no: string; miktar: string; skt?: string }[];
 }
 
 export interface FaturaGirdisi {
@@ -105,7 +109,7 @@ export interface FaturaSonucu { fatura: Fatura; fis: Fis; uyarilar: string[] }
 
 // ───────────────────────── Stok bağlantısı ─────────────────────────
 
-interface StokPlani { stokKodu: string; miktar: bigint; tutar: Kurus }
+interface StokPlani { stokKodu: string; miktar: bigint; tutar: Kurus; depoKodu?: string; lotlar?: LotPayi[] }
 
 /**
  * Stoklu kalemleri stok bazında toplar ve kontrol eder (işlem dışında, hiçbir şey yazmadan):
@@ -121,12 +125,14 @@ function stokPlani(depo: TamDepo, kalemler: readonly HesaplanmisKalem[], tur: Fa
     if (kart.birim !== k.birim) throw new DefterHatasi('BIRIM', `${kart.ad} stokta ${kart.birim} biriminde; faturada ${k.birim} kullanılamaz`);
     if (tur === 'alis' && k.hesap?.slice(0, 3) !== kart.stokHesabi.slice(0, 3)) throw new DefterHatasi('HESAP', `${kart.ad} stoklu kalemdir; ${kart.stokHesabi} hesabına alınmalı`);
     if (tur === 'satis' && !['600', '601', '602'].includes(k.hesap!.slice(0, 3))) throw new DefterHatasi('HESAP', `${kart.ad} satışı 60x gelir hesabına yazılmalı`);
-    const p = m.get(kart.kod) ?? { stokKodu: kart.kod, miktar: 0n, tutar: 0n };
+    const anahtar = `${kart.kod}|${k.depoKodu ?? ''}`;
+    const p = m.get(anahtar) ?? { stokKodu: kart.kod, miktar: 0n, tutar: 0n, ...(k.depoKodu ? { depoKodu: k.depoKodu } : {}) };
     p.miktar += miktarOku(k.miktar); p.tutar += k.matrahTL;
-    m.set(kart.kod, p);
+    if (k.lotlar?.length) p.lotlar = [...(p.lotlar ?? []), ...k.lotlar.map(l => ({ no: l.no, miktar: miktarOku(l.miktar), ...(l.skt ? { skt: l.skt } : {}) }))];
+    m.set(anahtar, p);
   }
   const plan = [...m.values()];
-  for (const p of plan) stokHareketiKontrol(depo, { stokKodu: p.stokKodu, tarih, tur: tur === 'satis' ? 'cikis' : 'giris', miktar: p.miktar, belge, ...(tur === 'alis' ? { tutar: p.tutar } : {}) });
+  for (const p of plan) stokHareketiKontrol(depo, { stokKodu: p.stokKodu, tarih, tur: tur === 'satis' ? 'cikis' : 'giris', miktar: p.miktar, belge, ...(tur === 'alis' ? { tutar: p.tutar } : {}), ...(p.depoKodu ? { depoKodu: p.depoKodu } : {}), ...(p.lotlar ? { lotlar: p.lotlar } : {}) });
   return plan;
 }
 
@@ -136,6 +142,7 @@ function stokYaz(depo: TamDepo, defter: Defter, plan: StokPlani[], tur: FaturaTu
     const r = stokHareketiYaz(depo, {
       stokKodu: p.stokKodu, tarih, tur: tur === 'satis' ? 'cikis' : 'giris', miktar: p.miktar, belge,
       aciklama: tur === 'satis' ? `Satış ${belge}` : `Alış ${belge}`, ...(tur === 'alis' ? { tutar: p.tutar } : {}),
+      ...(p.depoKodu ? { depoKodu: p.depoKodu } : {}), ...(p.lotlar ? { lotlar: p.lotlar } : {}),
     }, kim, defter);
     if (r.uyari) uyarilar.push(r.uyari);
     return r.hareket.no;
@@ -394,11 +401,13 @@ export function faturaIptalEt(depo: TamDepo, defter: Defter, anahtar: string, ta
   if (faturaIptali(depo, anahtar)) throw new DefterHatasi('ZATEN_IPTAL', `${f.no} zaten iptal edildi`);
   // Stok hareketleri aynı maliyetle tersine çevrilir; alış iptalinde mal elde değilse iptal reddedilir.
   const stokTersi = (f.stokHareketleri ?? []).map(n => stokHareketiOku(depo, n)!);
-  for (const sh of stokTersi) if (sh.tur === 'giris') stokHareketiKontrol(depo, { stokKodu: sh.stokKodu, tarih, tur: 'cikis', miktar: sh.miktar, tutar: sh.tutar, belge: f.no });
+  // İptal, hareketi aynı depo ve aynı lot/seri numaralarıyla geri alır.
+  const yer = (sh: (typeof stokTersi)[number]) => ({ ...(sh.depoKodu ? { depoKodu: sh.depoKodu } : {}), ...(sh.lotlar ? { lotlar: sh.lotlar } : {}) });
+  for (const sh of stokTersi) stokHareketiKontrol(depo, { stokKodu: sh.stokKodu, tarih, tur: sh.tur === 'giris' ? 'cikis' : 'giris', miktar: sh.miktar, tutar: sh.tutar, belge: f.no, ...yer(sh) });
   return depo.islemde(() => {
     const ters = defter.tersKayit(f.yevmiyeNo, tarih, `Fatura iptali ${f.no}: ${gerekce}`, kim);
     for (const sh of stokTersi) {
-      stokHareketiYaz(depo, { stokKodu: sh.stokKodu, tarih, tur: sh.tur === 'giris' ? 'cikis' : 'giris', miktar: sh.miktar, tutar: sh.tutar, belge: `İptal ${f.no}`, aciklama: gerekce }, kim);
+      stokHareketiYaz(depo, { stokKodu: sh.stokKodu, tarih, tur: sh.tur === 'giris' ? 'cikis' : 'giris', miktar: sh.miktar, tutar: sh.tutar, belge: `İptal ${f.no}`, aciklama: gerekce, ...yer(sh) }, kim);
       if (sh.yevmiyeNo) defter.tersKayit(sh.yevmiyeNo, tarih, `Fatura iptali ${f.no}: satılan mal maliyeti`, kim);
     }
     const kayit = { no: f.no, tarih, gerekce, yevmiyeNo: ters.yevmiyeNo };

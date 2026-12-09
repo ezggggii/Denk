@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
+Toplam 68 hizmet: 45 temel muhasebe işlevi, 23 Denk farkı.
 
 ### Defter
 
@@ -442,6 +442,37 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Nasıl çalışır:** Stok hareketi her zaman bir belgeye bağlı.
 - **Yeri:** Stok · Faz 2 · çalışıyor
 
+#### Çoklu depo ve depolar arası aktarım
+
+- **Amaç:** Malın hangi depoda, şubede ya da araçta olduğunu bilmek ve yerini değiştirmek.
+- **Kim kullanır:** işletme sahibi, çalışan
+- **Ne için:** Şubedeki stoğu görmek; Merkezden şubeye mal göndermek; Depo sayımı
+- **Otomasyon:** Tek depolu işletmede depo seçtirmez (merkez depo kendiliğinden); Depoda olmayan malın satışını engeller; Aktarım maliyeti korur, muhasebe fişi yazmaz; Faturanın iptali malı aynı depoya geri koyar; İçinde mal olan depo kapatılamaz
+- **Kurallar:** Maliyet depo başına değil işletme geneline tek ortalamadır (VUK 274); Aktarım satış ya da alış sayılmaz
+- **Mevzuat:** VUK 274
+- **Nasıl çalışır:** Depo stok hareketinin bir alanıdır; maliyet ve defter değişmez, yalnız yer bilgisi eklenir.
+- **Yeri:** Stok > Depolar · Faz 2 · çalışıyor
+
+#### Seri numarası ve lot (parti) takibi
+
+- **Amaç:** Satılan cihazın seri numarasını, gıda ve ilacın parti ve son kullanma tarihini izlemek.
+- **Kim kullanır:** işletme sahibi, çalışan
+- **Ne için:** Garantide hangi cihazın kime satıldığını bulmak; Son kullanma tarihi yaklaşan partiyi önce satmak; Geri çağırmada partiyi bulmak
+- **Otomasyon:** Lotta son kullanma tarihi en yakın parti önce çıkar (FEFO); Aynı seri numarası iki kez stoğa giremez; Fatura iptali aynı seri numarasını geri koyar
+- **Kurallar:** Seri numarası yalnız adetli üründe, her numara bir birim
+- **Nasıl çalışır:** Lot/seri stok hareketine bağlı; eldeki lotlar hareketlerden hesaplanır, ayrı tablo tutulmaz.
+- **Yeri:** Stok > Seri ve lot · Faz 2 · çalışıyor
+
+#### Fiyat listeleri
+
+- **Amaç:** Müşteriye, miktara ve tarihe göre doğru satış fiyatını önermek.
+- **Kim kullanır:** işletme sahibi, çalışan
+- **Ne için:** Bayiye ayrı fiyat; Toptan alımda indirimli basamak; Zam listesini belli bir günden geçerli yapmak
+- **Otomasyon:** Cari listesi > genel liste > stok kartı sırasıyla fiyat bulur; KDV dahil listeden KDV hariç birim fiyatı ayırır; Yeni başlayan liste eskisini kendiliğinden geçer
+- **Kurallar:** Fiyat öneridir, faturada değiştirilebilir
+- **Nasıl çalışır:** Liste geçerlilik aralığıyla saklanır, geçmiş fiyatlar kaybolmaz.
+- **Yeri:** Stok > Fiyat listeleri · Faz 2 · çalışıyor
+
 ### Raporlar
 
 #### Hesap bakiyeleri, gelir tablosu, bilanço
@@ -454,6 +485,26 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Mevzuat:** MSUGT, VUK 177
 - **Nasıl çalışır:** Raporlar ayrı veri tutmaz, her zaman defterden üretilir.
 - **Yeri:** Raporlar > Muhasebe · Faz 1 · çalışıyor
+
+#### Masraf merkezi ve proje bazında kâr/zarar
+
+- **Amaç:** Şube, proje, araç ya da bölüm başına ne kazanıldığını ve harcandığını görmek.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Hangi şube kâr ediyor; Proje maliyeti; Ortak gideri (kira) şubelere paylaştırmak
+- **Otomasyon:** Fiş satırını yüzdeyle birkaç merkeze dağıtır; Hesap ve açıklama kuralıyla yeni kayıtları kendiliğinden merkeze atar; Dağıtılmamış tutarı ayrı gösterir; toplam dönem sonucuna eşittir
+- **Kurallar:** Yönetim bilgisidir: yasal deftere ve e-Defter'e girmez, fiş değişmez
+- **Nasıl çalışır:** Etiket fiş satırına ayrı kayıtla bağlanır; sonradan düzeltilebilir.
+- **Yeri:** Raporlar > Masraf merkezleri · Faz 3 · çalışıyor
+
+#### Bütçe ve gerçekleşen karşılaştırması
+
+- **Amaç:** Yıl için gelir-gider planı yapıp ay ay sapmayı görmek.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Gider bütçesi aşıldı mı; Satış hedefine ne kadar kaldı
+- **Otomasyon:** Hesap ve masraf merkezi bazında aylık plan; Giderde aşımı, gelirde hedefin altını işaretler
+- **Kurallar:** Bütçe gelir ya da gider hesabına (6, 7. sınıf) yapılır
+- **Nasıl çalışır:** Gerçekleşen defterden ve masraf merkezi dağılımından hesaplanır.
+- **Yeri:** Raporlar > Bütçe · Faz 3 · çalışıyor
 
 #### Gelir-gider ve nakit akış
 
@@ -877,7 +928,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 
 ## Rakiplerin yaptıklarının karşılığı
 
-Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfalarından (fiyat tablosu, ana sayfa, entegrasyonlar, DBS, API, SSS) 104 madde ile Logo GO 3, Paraşüt, Luca, Logo İşbaşı ve Evobulut'un 30 çekirdek özelliğinin her biri bizde en az bir hizmete bağlı.
+Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfalarından (fiyat tablosu, ana sayfa, entegrasyonlar, DBS, API, SSS) 104 madde ile Logo GO 3, Paraşüt, Luca, Logo İşbaşı ve Evobulut'un 33 çekirdek özelliğinin her biri bizde en az bir hizmete bağlı.
 
 | Rakip | Özellik | Bizdeki hizmet |
 | --- | --- | --- |
@@ -1059,7 +1110,10 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Mihsap (Sık sorulan sorular) | Muhasebe programı bağlantısını kurma | Muhasebe programına aktarım |
 | Mihsap (Sık sorulan sorular) | İşlenmiş belgeleri Excel ile alma | Excel içe ve dışa aktarım |
 | Logo GO 3 | Cari hesaplar | Cari hesaplar |
-| Logo GO 3 | Stok (seri/lot, çoklu birim) | Stok takibi |
+| Logo GO 3 | Stok (seri/lot, çoklu birim) | Stok takibi, Seri numarası ve lot (parti) takibi |
+| Logo GO 3 | Fiyat listeleri ve geçerlilik süreli fiyat koşulları | Fiyat listeleri |
+| Logo GO 3 | Bütçe yönetimi | Bütçe ve gerçekleşen karşılaştırması |
+| Logo Tiger 3 | Yönetimsel raporlama için masraf merkezi ve proje kartları | Masraf merkezi ve proje bazında kâr/zarar |
 | Logo GO 3 | Sipariş, irsaliye, fatura döngüsü tek tıkla | Teklif, sipariş ve irsaliye |
 | Logo GO 3 | Kasa | Kasa, banka hesapları ve fiş serileri |
 | Logo GO 3 | Banka | Banka hareketleri ve eşleştirme, Kasa, banka hesapları ve fiş serileri |
@@ -1071,7 +1125,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Logo GO 3 | Klavye kısayolları (F2 ile yeni fatura) | Klavye kısayolları ve hızlı giriş |
 | Paraşüt | Satışlar ve giderler | Satış faturası, Alış ve gider faturası |
 | Paraşüt | Nakit (kasa, banka, çek) | Banka hareketleri ve eşleştirme, Çek ve senet |
-| Paraşüt | Stok ve depo | Stok takibi |
+| Paraşüt | Stok ve depo | Stok takibi, Çoklu depo ve depolar arası aktarım |
 | Paraşüt | Teklif | Teklif, sipariş ve irsaliye |
 | Paraşüt | Raporlar | Gelir-gider ve nakit akış, Hesap bakiyeleri, gelir tablosu, bilanço |
 | Paraşüt | Fiş okuma | Belge yükleme ve okuma |
@@ -1159,6 +1213,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 ### Rakip kaynakları
 
 - [Logo GO 3 tanıtım broşürü](https://cdn.logo.com.tr/files/logocomtr/Uploads/Documents/logo-go-3-tan%C4%B1t%C4%B1m-bro%C5%9F%C3%BCr%C3%BC-tr.pdf) (okundu 2026-11-28)
+- [Logo Tiger 3 tanıtım broşürü](https://cdn.logo.com.tr/files/logocomtr/Uploads/Documents/logo-tiger-3-tanitim-brosuru-tr.pdf) (okundu 2026-12-10)
 - [Paraşüt özellikleri](https://www.parasut.com/kullanim-kilavuzu/parasut-on-muhasebe-programi-ozellikleri) (okundu 2026-11-28)
 - [Paraşüt yapay zekâ özellikleri](https://www.parasut.com/yapay-zeka-ozellikleri) (okundu 2026-11-28)
 - [Luca genel broşür](https://www.turmobeimza.com.tr/upload/docs/genel_brosur_luca.pdf) (okundu 2026-11-28)

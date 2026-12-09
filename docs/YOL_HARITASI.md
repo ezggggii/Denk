@@ -31,6 +31,7 @@ Son güncelleme: 10 Aralık 2026. Bu dosya projenin ana takip listesidir. İşle
 | 9 Ara | e-Defter imzası ve beratı: yevmiye, büyük defter ve envanter mali mühürle imzalanıyor (XAdES), YB/KB/EB beratları GİB paketine göre üretilip denetleniyor; doğrulayıcımız GİB'in gerçek imzalı örnek beratını doğruluyor (iş 2) |
 | 9 Ara | NES gerçek testinde bulunan hataların düzeltmesi: e-Arşiv gönderim şekli, mükerrer kodu, alıcı posta kutusu seçimi, Türkiye saati ([PR 10](https://github.com/ezggggii/denk/pull/10), birleşti) |
 | 9 Ara | e-İrsaliye, e-Serbest Meslek Makbuzu ve e-Müstahsil Makbuzu üretimi (GİB kurallarıyla denetleniyor), müstahsil makbuzu kesintileri ve yevmiye kaydı, NES ve Nilvera'ya gönderim (iş 3). NES test ortamında canlı denendi: e-İrsaliye ve e-SMM kabul edildi ve teslim oldu; e-MM'de yalnız SMS sağlayıcı kodu bekleniyor |
+| 10 Ara | Çoklu depo ve aktarım, seri numarası ve lot takibi, fiyat listeleri, masraf merkezi ve bütçe (iş 8) |
 | 10 Ara | Banka ekstresi PDF, Excel, CSV, MT940 ve camt.053 olarak yüklenebiliyor: sütunlar ve banka kendiliğinden bulunuyor, her satırın bakiyesi kontrol ediliyor, yanlış hesaba yükleme engelleniyor (iş 6) |
 | 10 Ara | Fiş ve fatura fotoğrafı, PDF ve taranmış PDF bilgisayarda okunup onay kuyruğuna düşüyor: önce GİB karekodu, sonra PDF metni, en son Türkçe OCR; belge internete gönderilmiyor, her okumaya güven puanı veriliyor (iş 5) |
 | 10 Ara | Gelen e-Faturalar her gece kendiliğinden çekilip onay kuyruğuna düşüyor (kaçırılan gece açılışta, hatada artan aralıkla tekrar); alıcının birden çok posta kutusu varsa seçim cari kartta saklanıyor; deneme firmasında GİB test VKN'leri kabul ediliyor (iş 4) |
@@ -71,8 +72,8 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 | R8 | e-Defter **berat alma ve mali mühürle imzalama** | Tüm e-Defter yazılımları | 🟡 | İmza ve berat yazıldı, GİB'in gerçek imzalı örneğiyle sınandı. Mühür kartına bağlantı ve GİB'e gerçek yükleme, mali mühür ve uyumluluk onayı gelince. |
 | R9 | e-İrsaliye ve e-Müstahsil makbuzu düzenleme | Logo, Paraşüt, Luca, entegratörler | ✅ | Üç belge de üretiliyor ve denetleniyor; e-İrsaliye ve e-SMM NES test ortamında teslim oldu, e-MM SMS sağlayıcı kodunu bekliyor. |
 | R10 | SGK e-Bildirge (APHB) dosyası, teşvikler, izin ve avans takibi | Luca, Logo, Mikro | ⛔ | Bordro hesabı var; SGK dosyası ve teşvikler yok (bordronun kapsamı kararı sizde). |
-| R11 | Çoklu depo, seri/lot takibi, fiyat listeleri | Logo GO 3, Mikro, Paraşüt | 🟡 | Tek depolu stok, birim ve ortalama maliyet var; depo, seri/lot ve fiyat listesi yok. |
-| R12 | Masraf merkezi / proje bazlı raporlama, bütçe | Logo, Mikro | ⛔ | Yok. |
+| R11 | Çoklu depo, seri/lot takibi, fiyat listeleri | Logo GO 3, Mikro, Paraşüt | ✅ | Depolar ve aktarım, seri numarası ve lot (son kullanma tarihli, FEFO), cariye ve miktara göre fiyat listeleri. Ekranları arayüz işinde. |
+| R12 | Masraf merkezi / proje bazlı raporlama, bütçe | Logo, Mikro | ✅ | Fiş satırı yüzdeyle merkezlere dağıtılır (yasal defter değişmez), kuralla otomatik atama, merkez kâr/zarar raporu, aylık bütçe ve sapma. |
 | R13 | Paket programa aktarımın gerçek dosyalarla denenmesi | Mihsap | 🟡 | Luca/Zirve/Logo/Mikro/ETA şablonları genel bilgilerle yazıldı; gerçek programda denenmedi. |
 | R14 | MCP bağlantısı (Claude gibi yapay zekâ araçlarının programa bağlanması) | Mihsap | ⛔ | Yerel geliştirici API'si var; MCP sunucusu yok. |
 | R15 | Z raporu ve yazar kasa (ÖKC) bağlantısı | Mihsap, Luca | 🟡 | Z raporu elle ya da kuyruktan giriliyor; cihaz bağlantısı yok (marka kararı sizde). |
@@ -99,8 +100,8 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 4. ✅ Gelen e-Fatura için gece otomatik çekim zamanlayıcısı (R5); posta kutusu seçimi ve deneme firması (test VKN) ayarı (10 Aralık).
 5. ✅ Belge fotoğrafı ve PDF okuma (R1): bilgisayarda çalışan Türkçe OCR, karekod ve PDF okuma; kurulum paketinde Node'suz denendi (10 Aralık).
 6. ✅ Banka ekstresi okuma (R4): PDF, Excel, CSV, MT940, camt.053; banka tanıma, bakiye kontrolü, aynı hareketin iki kez girmemesi (10 Aralık). Kalan: gerçek ekstrelerle deneme.
-7. 🤖 e-Beyanname dosyası (KDV, muhtasar, geçici vergi) üretimi (R6); gönderim GİB şartları araştırılarak.
-8. 🤖 Stok genişletme: çoklu depo, seri/lot, fiyat listeleri (R11); masraf merkezi ve bütçe (R12).
+7. 🟡 e-Beyanname dosyası (KDV, muhtasar, geçici vergi) üretimi (R6). Araştırma bitti (10 Aralık): KDV beyannameleri artık yeni e-Beyan sisteminde; doğrudan gönderim (REST API) yalnız şirketlere açık, sabit IP ve GİB onayı istiyor, kılavuzu giriş yapınca görülüyor. Eski sistemin yazılım kılavuzu (V134, 01.11.2026) GİB sitesinde; indirmek için onayınız gerekiyor. Onay gelince beyanname dosyaları bu kılavuza göre yazılacak.
+8. ✅ Stok genişletme: çoklu depo, seri/lot, fiyat listeleri (R11); masraf merkezi ve bütçe (R12) (10 Aralık).
 9. 🤖 DBS toplu yükleme biçimi (R7) ve paket program aktarımının gerçek dosyalarla denenmesi (R13; bir muhasebeci tanıdığınızdan örnek dosya gerekebilir).
 10. 🤖 MCP sunucusu (R14), vergi numarası sorgulama (R16).
 11. 🤖 Araştırma kuyruğundaki 25 açık maddeyi resmî metinle kapatmak (KDV oranları, tevkifat tablosu, kod listeleri, stopaj, tatil günleri vb.) ve kural tablolarını "doğrulandı" yapmak.
