@@ -21,6 +21,7 @@ const liste: Kaynak[] = [
   { kimlik: 'gib-mevzuat', ad: 'GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)', adres: 'https://www.gib.gov.tr/mevzuat', tur: 'resmi' },
   { kimlik: 'gib-ebelge', ad: 'GİB e-Belge portalı (UBL-TR paketi, kod listeleri, kılavuzlar)', adres: 'https://ebelge.gib.gov.tr', tur: 'resmi' },
   { kimlik: 'gib-edefter', ad: 'e-Defter portalı (XBRL GL şeması, berat ve envanter kılavuzu)', adres: 'https://edefter.gov.tr', tur: 'resmi' },
+  { kimlik: 'tcmb-fast-katilimcilar', ad: 'TCMB FAST/EFT katılımcıları ve banka kodları', adres: 'https://www.tcmb.gov.tr/wps/wcm/connect/fast/katilimcilar', tur: 'resmi', okundu: '2026-12-09' },
   { kimlik: 'tcmb-kur', ad: 'TCMB gösterge niteliğindeki kurlar (XML)', adres: 'https://www.tcmb.gov.tr/kurlar/today.xml', tur: 'resmi' },
   { kimlik: 'tuik', ad: 'TÜİK (Yİ-ÜFE endeksleri, NACE)', adres: 'https://www.tuik.gov.tr', tur: 'resmi' },
   { kimlik: 'mevzuat-gov', ad: 'Mevzuat Bilgi Sistemi (kanunların güncel metni)', adres: 'https://www.mevzuat.gov.tr', tur: 'resmi' },

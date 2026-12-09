@@ -24,6 +24,7 @@ import { cariAc, type CariGirdisi } from '../kartlar/cari.ts';
 import { satisFaturasiKes, alisFaturasiKaydet, faturaIptalEt, type FaturaKalemi } from '../belge/fatura.ts';
 import { belgeOnayla } from '../belge/kuyruk.ts';
 import { belgeYukle } from '../belge/okuyucu.ts';
+import { ekstreDosyasiYukle } from '../banka/ekstreOku.ts';
 import { girisYap, kullaniciEkle, kurulumGerekli, hesaplar, hesapOzeti, hesapGuncelle } from '../guvenlik/kullanicilar.ts';
 import { GuvenliVeritabani } from '../guvenlik/veritabani.ts';
 import type { BulutYoneticisi } from '../bulut/yonetici.ts';
@@ -182,8 +183,8 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       }
       const depo: TamDepo = depoAni;
       const defter = defterAl(depo);
-      // Belge yüklemede gövde base64 dosya taşır (en çok 25 MB dosya ≈ 34 MB metin).
-      const girdi = async () => JSON.parse((await govde(req, yol === '/belge/yukle' ? 35_000_000 : 100_000)) || '{}') as Record<string, unknown>;
+      // Belge ve ekstre yüklemede gövde base64 dosya taşır (belge en çok 25, ekstre 50 MB; base64 ≈ 4/3 katı).
+      const girdi = async () => JSON.parse((await govde(req, yol === '/belge/yukle' || yol === '/banka/ekstre-dosyasi' ? 70_000_000 : 100_000)) || '{}') as Record<string, unknown>;
 
       // ── Oturum ──
       if (req.method === 'GET' && yol === '/oturum') {
@@ -295,10 +296,12 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         };
         let kod = 200, sonuc: unknown;
         try {
-          // Belge okuma (OCR) zaman alır ve eşzamansızdır; diğer kayıtlar eşzamanlı yaz() içinde.
+          // Belge okuma (OCR) ve ekstre okuma (PDF) zaman alır ve eşzamansızdır; diğer kayıtlar eşzamanlı yaz() içinde.
           sonuc = yol === '/belge/yukle'
             ? await belgeYukle(depo, { dosyaAdi: metin(b.dosyaAdi, 'Dosya adı'), veri: Buffer.from(metin(b.veri, 'Dosya'), 'base64') }, kim, simdi)
-            : yaz();
+            : yol === '/banka/ekstre-dosyasi'
+              ? await ekstreDosyasiYukle(depo, metin(b.hesapKodu, 'Banka hesabı'), Buffer.from(metin(b.veri, 'Dosya'), 'base64'), metin(b.dosyaAdi, 'Dosya adı'), kim, simdi)
+              : yaz();
           if (sonuc === undefined) return gonder(404, { hata: 'Uç nokta yok' });
         } catch (e) {
           if (!(e instanceof DefterHatasi)) throw e;

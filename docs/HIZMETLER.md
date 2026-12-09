@@ -355,7 +355,7 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Amaç:** Banka hareketlerini fatura ve cariyle eşleştirip toplu muhasebeleştirmek.
 - **Kim kullanır:** işletme sahibi, mali müşavir, müşavir ofis çalışanı
 - **Ne için:** Ekstreyi yükleyip ayın bankasını kapatmak; Kayıt gerektirmeyen hareketi yok saymak
-- **Otomasyon:** Ekstre dosyasını (CSV) okur; okunamayan satırı listeler, aynı ekstre ikinci kez yüklenirse tekrar eklemez; Açıklamadaki vergi numarası ya da unvandan cariyi bulur, tutar açık bakiyeye eşitse güveni yükseltir; Güvenilir önerileri toplu onaylar; Banka masrafını ana tutardan ayrı satıra yazar; Ekstre bakiyesiyle defter bakiyesini karşılaştırır (mutabakat); Açık bankacılıktan hareket çeker (planlı)
+- **Otomasyon:** Ekstre dosyasını okur: PDF, Excel (.xlsx), CSV, MT940 ve camt.053; sütunları başlıktan kendisi bulur, çok satırlı açıklamayı birleştirir; Bankayı IBAN'daki EFT kodundan tanır; ekstredeki IBAN seçilen hesabınkiyle çelişirse yüklemez; Her satırda bakiyeyi kontrol eder (önceki bakiye + tutar = bakiye); tutmazsa ya da borç/alacak karışmışsa uyarır; Okunamayan satırı listeler, aynı ekstre ikinci kez (başka biçimde de olsa) yüklenirse tekrar eklemez; Açıklamadaki vergi numarası ya da unvandan cariyi bulur, tutar açık bakiyeye eşitse güveni yükseltir; Güvenilir önerileri toplu onaylar; Banka masrafını ana tutardan ayrı satıra yazar; Ekstre bakiyesiyle defter bakiyesini karşılaştırır (mutabakat); Açık bankacılıktan hareket çeker (planlı)
 - **Yapay zekâ:** Eşleşmeyen hareketin açıklamasından hesap önerir.
 - **Kurallar:** Masraf ve komisyon ayrı satır; Eşleşme insan onayıyla kesinleşir; Onaylanmış hareketi olan ekstre silinemez; önce ters kayıt
 - **Mevzuat:** MSUGT, KDVK 29, 34
@@ -1113,6 +1113,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 - [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat)
 - [GİB e-Belge portalı (UBL-TR paketi, kod listeleri, kılavuzlar)](https://ebelge.gib.gov.tr)
 - [e-Defter portalı (XBRL GL şeması, berat ve envanter kılavuzu)](https://edefter.gov.tr)
+- [TCMB FAST/EFT katılımcıları ve banka kodları](https://www.tcmb.gov.tr/wps/wcm/connect/fast/katilimcilar) (okundu 2026-12-09)
 - [TCMB gösterge niteliğindeki kurlar (XML)](https://www.tcmb.gov.tr/kurlar/today.xml)
 - [TÜİK (Yİ-ÜFE endeksleri, NACE)](https://www.tuik.gov.tr)
 - [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr)

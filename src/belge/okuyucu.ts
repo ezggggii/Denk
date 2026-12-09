@@ -246,6 +246,26 @@ const pdfYukle = () => (pdfjs ??= (async () => {
   } finally { console.log = log; console.warn = warn; }
 })());
 
+export interface PdfOgesi { x: number; y: number; g: number; s: string }
+
+/**
+ * PDF'in metin öğelerini konumlarıyla verir (sayfa sayfa; x soldan, y alttan, g genişlik, nokta biriminde).
+ * Banka ekstresi gibi tablolu belgelerde sütunları bulmak için kullanılır. Şifreli ya da bozuk PDF'te hata fırlatır.
+ */
+export async function pdfMetinOgeleri(veri: Uint8Array, enCokSayfa = 200): Promise<PdfOgesi[][]> {
+  const pdf = await pdfYukle();
+  const gorev = pdf.getDocument({ data: new Uint8Array(veri), disableFontFace: true, useSystemFonts: false, verbosity: 0 } as Parameters<typeof pdf.getDocument>[0]);
+  try {
+    const doc = await gorev.promise, sayfalar: PdfOgesi[][] = [];
+    for (let n = 1; n <= Math.min(doc.numPages, enCokSayfa); n++) {
+      const ic = await (await doc.getPage(n)).getTextContent();
+      sayfalar.push((ic.items as { str?: string; transform: number[]; width: number }[]).filter(it => it.str?.trim())
+        .map(it => ({ x: it.transform[4]!, y: it.transform[5]!, g: it.width, s: it.str! })));
+    }
+    return sayfalar;
+  } finally { await gorev.destroy(); }
+}
+
 /** PDF'in metin katmanını satırlara dizer ve sayfalardaki görselleri (RGBA) çıkarır. */
 async function pdfAc(veri: Uint8Array): Promise<{ metin: string; gorseller: Piksel[] }> {
   const pdf = await pdfYukle();
