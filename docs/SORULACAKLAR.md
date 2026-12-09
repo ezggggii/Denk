@@ -4,6 +4,7 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 
 ## Onayınızı bekleyenler
 
+- **GİB'in resmî e-Defter Paketi (şemalar, örnek dosyalar) edefter.gov.tr'den indirilsin mi? Bulut ortamı siteye erişemiyor; sizin bilgisayarınızdaki tarayıcıyla indirip programa koymam gerekiyor.** Şimdiki varsayım: İndirilmedi; XML biçimi basitleştirilmiş, gibOnayli false.
 
 ## Sizin kararınız
 
@@ -18,6 +19,7 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 ## Erişim ve hesap gerekenler
 
 - **Özel entegratör seçildi (kullanıcı, 2026-12-06): birincil Nilvera, yedek NES Bilişim. İkisinden yazılım ortaklığı teklifi (bayi fiyatı, SLA, arşiv dışa aktarma, e-Defter dosya kabulü) ve test ortamı API anahtarı alınacak.** Şimdiki varsayım: İki bağlayıcı yazıldı (src/ebelge/nilvera.ts, nes.ts) ve sahte sunucuyla sınandı; gerçek test hesabıyla denenmedi. Karşılaştırma: https://claude.ai/artifact/1CMtuHQsG34k1Tcu64ATNr
+- **e-Defter için GİB yazılım uyumluluk onayı ZORUNLU. Başvuruyu kim, hangi adla yapacak (dilekçe, taahhütname, tanıtım raporu; adres GİB Dışkapı/Ankara)? Şirket kurulmadan şahıs olarak başvurulabilir mi?** Şimdiki varsayım: Kod onay olmadan e-Defter göndermiyor (EDEFTER_UYUMLULUK.onayli = false). Başvuru belgeleri hazırlanabilir; onaydan sonra uygtest.edefter.gov.tr test senaryoları (yevmiye, kebir, envanter) tamamlanacak. Her yeni sürümde test tekrarlanır. e-Defter satışa çıkana kadar müşteriler e-Defteri entegratör ya da mevcut programla yükleyebilir.
 - **e-Defter için mali mühür (ya da e-imza) ve GİB e-Defter test ortamı erişimi nasıl sağlanacak?** Şimdiki varsayım: Mühür ve berat yükleme arayüzle soyutlandı; XBRL GL üretimi ve ön kontroller hazır.
 - **Bulut sağlayıcı seçildi (kullanıcı, 2026-12-07): Huawei Cloud Türkiye, İstanbul, RDS for PostgreSQL. Hesap ne zaman açılsın, veri işleyen sözleşmesi (KVKK) avukata ne zaman gönderilsin?** Şimdiki varsayım: Bulut katmanı yazıldı (src/bulut: uçtan uca şifreli eşitleme, müşavir daveti, anlık görüntü, kurtarma; yerel PostgreSQL 16 ile sınandı). Şimdilik hesap ve ödeme yok; hesap, eşitleme ya da müşavir erişimi canlıya çıkarken açılacak (2 çekirdek/4 GB/40 GB yedekli ≈ 110 USD/ay + destek; saatlik ödeme mümkün). Ankara bölgesine günlük yedek; yalnız standart PostgreSQL, taşınabilir.
 
@@ -29,14 +31,15 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 - **Ba-Bs'ye e-Fatura ve e-Arşiv belgeleri dahil mi, sınır KDV hariç mi?** Şimdiki varsayım: Hepsi dahil, KDV hariç toplam üzerinden (araştırma 19).
 - **Gecikme zammı: oran geçmişi (%3,5, 21.05.2024'ten %4,5, 13.11.2025'ten %3,7, 27.11.2026'dan %3,2) ve ay içinde oran değişince o ayın tamamına eski oran, gün kesirlerine günün oranı uygulaması doğru mu?** Şimdiki varsayım: Tablo 2026-12-06'da ikincil kaynaklardan düzeltildi (önceki kayıt %4,5'i 15.05.2024'ten süresiz sayıyordu); resmî metinle doğrulanmadı (araştırma 20).
 - **2026-2027 resmî tatil ve bayram günleri, arife yarım günleri vergi süresini kaydırır mı?** Şimdiki varsayım: Tam gün tatiller kaydırıyor, arifeler kaydırmıyor (araştırma 21).
-- **İrsaliyeli satışta stok çıkışı irsaliye tarihinde mi yapılmalı?** Şimdiki varsayım: Stok çıkışı fatura anında; faturalanmamış irsaliye 7 günde uyarı (araştırma 28).
+- **İrsaliyeli satışta stok çıkışı irsaliye (fiili sevk) gününde mi yapılmalı? Önerimiz teslim günü; onaylanırsa varsayılan "irsaliye" yapılacak.** Şimdiki varsayım: İki yöntem de kodda (Ayarlar > Stok çıkış günü, stok.ts irsaliyeStokGunu). Varsayılan şimdilik "fatura" (eski davranış); "irsaliye" seçilince stok ve sürekli envanterde satılan mal maliyeti sevk gününde düşer, fatura tekrar düşürmez, faturalanmamış irsaliye iptal edilebilir (araştırma 28).
 - **Döviz değerlemesinde ve dövizli faturada hangi TCMB kuru (alış/efektif) ve hangi gün kullanılmalı?** Şimdiki varsayım: Döviz alış kuru, işlem gününden önceki iş günü bülteni (araştırma 15).
 - **Binek otomobilde kıst amortisman ve gider sınırının ÖTV-KDV dahil/haric uygulaması doğru mu?** Şimdiki varsayım: Binekte alış ayından itibaren kıst; sınır aşan oran KKEG (araştırma 23).
 - **Finansman gider kısıtlaması %10 oranı ve hesaplama yöntemi güncel mi?** Şimdiki varsayım: %10, yabancı kaynağın öz kaynağı aşan kısmına isabet eden gider üzerinden.
-- **Asgari kurumlar vergisinin matrahı (ticari kâr + KKEG) ve düşülebilecek istisnalar doğru mu?** Şimdiki varsayım: Ticari kâr + KKEG üzerinden %10; istisnalar düşülmeden (araştırma 24).
+- **Asgari kurumlar vergisi: düşülebilen istisna listesi, ilk üç yıl muafiyeti ve teşvik indirimi doğru uygulanıyor mu?** Şimdiki varsayım: GİB Yurt İçi Asgari KV Rehberi (Nisan 2026) ve KV GT 23'e göre: matrah ticari kâr + KKEG − yalnız izinli 12 istisna/indirim (iştirak kazancı, Ar-Ge, serbest bölge, teknokent vb.); geçmiş yıl zararı düşülmez; ilk üç hesap dönemi (devirle kurulanlar hariç) kapsam dışı; 02.08.2024 öncesi teşvik belgesi ve indirimli oran nedeniyle alınmayan vergi asgari vergiden düşülür (mali müşavir girer). Geçici vergi dönemlerine de uygulanır; geçici taslakta istisna girişi henüz yok (araştırma 24 kapandı).
+- **Defter sınıfı değiştirme: sınır %20'den fazla aşılırsa ya da iki yıl üst üste aşılırsa ertesi yıl bilanço; %20'den fazla altında kalınırsa ya da üç yıl üst üste altında kalınırsa işletme esasına dönüş hakkı. Doğru mu?** Şimdiki varsayım: Kodda böyle (firma.ts defterTuruUyarisi). 2025 (GT 577) ve 2026 (GT 588) sınırları girildi: 2026 alış 2,5 M, satış 3,5 M, hizmet 1,2 M, karma 2,5 M TL. Kanun metni ikincil kaynaklardan; çiftçi işletme defteri sınırları hâlâ boş (araştırma 14).
 - **Geçici vergiden mahsup edilecek peşin vergiler (193) ile ödenen geçici vergilerin ayrımı doğru mu?** Şimdiki varsayım: Ayrım hesapla yapılıyor: 193.01 ödenen geçici vergi (mahsup beyan kayıtlarından), 193.02 kesinti yoluyla ödenen vergi (mahsup edilir); alt hesabı belirtilmemiş 193 mahsup edilmez, uyarılır.
 - **Nakit yemek bedeli istisnasını aşan kısım SGK primine de tabi mi; bordro hesapları örnek bordrolarla tutuyor mu?** Şimdiki varsayım: 2026 asgari ücret neti 28.075,50 TL testte tutuyor; aşan yemek bedeli hem SGK hem vergiye ekleniyor (araştırma 25).
-- **e-Defter XBRL GL paketi GİB şema doğrulayıcısından geçiyor mu; berat süreleri (Aralık istisnası) doğru mu?** Şimdiki varsayım: Basitleştirilmiş şema, üç ay sonu kuralı (araştırma 9 ve 26).
+- **e-Defter XBRL GL paketi GİB şema doğrulayıcısından geçiyor mu?** Şimdiki varsayım: Basitleştirilmiş şema. Berat süreleri 2026-12-09'da Tebliğ 5 kuralına göre düzeltildi: aylıkta dördüncü ayın 10'u (gelir) ya da 14'ü (kurum), geçici vergi tercihinde dönem sonunu izleyen üçüncü ay, Aralıkta yıllık beyan ayını izleyen ay. Kebir dosyası GİB'e yüklenmiyor (2025). Resmî e-Defter Paketi (şemalar, schematron) indirilip karşılaştırılacak (araştırma 9 ve 26).
 - **Luca, Zirve, Logo, Mikro, ETA fiş aktarma şablonları gerçek dosyalarla tutuyor mu?** Şimdiki varsayım: Genel şablonlara göre yazıldı (araştırma 12); ilk aktarımda birkaç fişle denenecek.
 - **DBS (Defter Beyan Sistemi) toplu yükleme biçimi.** Şimdiki varsayım: Okunur döküm üretiliyor; resmî biçim araştırma 18.
 - **Program, mali müşavirin hazırlayacağı örnek işlem setinden kuruşu kuruşuna geçmeli (yayın öncesi şart).** Şimdiki varsayım: Sınav düzeni hazır (ornek-set/BENI-OKU.md). Mali müşavirden 3-5 gerçekçi ay bekleniyor: satış, alış, iade, tevkifat, bordro, KDV mahsubu ve elle hesaplanmış sonuçlar. Şimdilik yalnız bizim elle hesapladığımız basit set var.
@@ -49,7 +52,8 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 | KDV oranları | 2023-07-10 | Cumhurbaşkanı Kararı (doğrulanacak) |
 | VUK tutarları | 2026-01-01 | VUK GT 588 (PwC ve muhasebetr üzerinden) |
 | Fatura düzenleme süresi | 2026-01-01 | VUK 231/5 (alomaliye 08.01.2026) |
-| Bilanço esası sınırları | 2026-01-01 | VUK 177, VUK GT 588 (muhasebetr) |
+| Bilanço esası sınırları | 2025-01-01 | VUK 177, VUK GT 577 (PwC had ve tutarlar tablosu, okundu 2026-12-09) |
+| Bilanço esası sınırları | 2026-01-01 | VUK 177, VUK GT 588 (RG 31.12.2025/33124 5. mük.; alomaliye tebliğ metni, PwC ve muhasebetr ile tutarlı, okundu 2026-12-09) |
 | Saklama süreleri | 2026-01-01 | VUK 253, TTK 82, 5510 (TÜRMOB) |
 | e-Belge eşikleri | 2026-01-01 | VUK GT 509 değişiklikleri (Sovos 2026 takvimi) |
 | e-Belge eşikleri | 2027-01-01 | Beklenen düzenleme (Sovos), kesin metin bekleniyor |
@@ -71,7 +75,7 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 | Bordro parametreleri | 2026-01-01 | Asgari Ücret Tespit Komisyonu 2026 kararı (brüt 33.030 TL); 5510 s.K. 81-82; 7566 (tavan 9 kat); 7577 (yemek 300 TL) — Kolay İK 2026 bordro parametreleri, okundu 2026-12-01 |
 | Enflasyon düzeltmesi uygulaması | 2024-01-01 | VUK mük. 298/A; 2024 geçici vergi dönemleri hariç (7491) |
 | Enflasyon düzeltmesi uygulaması | 2025-01-01 | 7571 sayılı Kanun, VUK geçici 37 (RG 25.12.2025); Cumhurbaşkanı 3 döneme kadar uzatabilir |
-| Asgari kurumlar vergisi | 2025-01-01 | 7524 sayılı Kanun ile KVK 32/C (2025 hesap dönemi kazançlarından itibaren); istisnaları KV Genel Tebliği ile doğrulanacak |
+| Asgari kurumlar vergisi | 2025-01-01 | 7524 sayılı Kanun ile KVK 32/C; KV Genel Tebliği (Seri No: 23); GİB Yurt İçi Asgari Kurumlar Vergisi Rehberi (Nisan 2026) bölüm 1.2, 2.6, 3.1-3.3 (alomaliye kopyası, okundu 2026-12-09) |
 | Geçici vergi oranları | 2023-01-01 | GVK 120, KVK 32 |
 | NACE KDV oranı kontrolü | 2026-01-01 | GİB e-Belge duyuruları 16.03.2026 ve 27.03.2026 (erteleme; Narcon 2026/24 üzerinden) |
 
@@ -90,7 +94,7 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 11. Zirve, Mikro ve ETA'nın demo sürümlerini açıp menü ağacını çıkarmak
 12. Mali müşavir programlarının (Luca, Zirve, Logo) içe aktarma formatları
 13. Bordro kapsamda mı: SGK, asgari ücret, AGİ istisnası
-14. VUK 177 ve 178-179: 2026 hizmet (gayrisafi iş hasılatı) sınırı, karma faaliyet hesabı, sınıf değiştirme şartları (kaç yıl üst üste sınırın altında/üstünde) ve çiftçi işletme defteri sınırları; GT 588 metninden
+14. VUK 177 ve 178-179: 2026 hizmet (gayrisafi iş hasılatı) sınırı, karma faaliyet hesabı, sınıf değiştirme şartları (kaç yıl üst üste sınırın altında/üstünde) ve çiftçi işletme defteri sınırları; GT 588 metninden. 2026-12-09: 2025 ve 2026 sınırları (GT 577, 588), karma sınırı ve 179-180 sınıf değiştirme kodlandı; çiftçi sınırları ve kanun metni açık
 15. Dövizli işlemde hangi günün ve hangi TCMB kurunun (döviz alış / satış) kullanılacağı: fatura, tahsilat-ödeme ve dönem sonu değerleme için ayrı ayrı (VUK 280, KDVK 24 ve GİB e-Fatura kılavuzu)
 16. VUK 274 stok maliyet yöntemleri (ağırlıklı ortalama, FIFO), yöntem seçimi ve değiştirme şartı; aralıklı ve sürekli envanterin hangi işletmede kullanılacağı
 17. Tevkifat kodları (601-627 vb.) ve KDV istisna kodları (301, 350, 351...) listesini GİB e-Fatura kod listesinden indirmek; 0 KDV'li alışta 350 kodunun doğruluğu
@@ -100,10 +104,8 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 21. 2026 ve 2027 resmî tatil ve dini bayram günleri (arife yarım günü vergi süresini etkiler mi); Diyanet ve 2429 sayılı Kanun
 22. Serbest meslek kazancında giderlerin ödeme esası (GVK 68) ve işletme defterinde tahakkuk/tahsil ayrımı
 23. Binek otomobil amortismanında kıst amortisman ve sınırın ÖTV-KDV dahil/haric seçimi; finansman gider kısıtlaması oranı (%10) güncelliği
-24. Asgari kurumlar vergisi (KVK 32/C): matraha eklenecek ve düşülebilecek kalemler, istisnalar
 25. Nakit yemek bedeli istisnasının SGK tarafı, bordroda SGK teşvikleri (5510 dışı) ve eksik gün kodları
-26. e-Defter berat süreleri: kurumlar için geçici vergi dönemli yükleme seçeneği ve Aralık beratı istisnası; e-Defter paket şeması (XBRL GL) doğrulayıcısı
+26. e-Defter berat süreleri: kurumlar için geçici vergi dönemli yükleme seçeneği ve Aralık beratı istisnası; e-Defter paket şeması (XBRL GL) doğrulayıcısı. 2026-12-09: berat süreleri Tebliğ 5 kuralıyla kodlandı; şema doğrulayıcısı açık
 27. Enflasyon düzeltmesinde 7571 ertelemesinin geçici vergi dönemlerini de kapsadığı ve uzatma yetkisi; düzeltmeye tabi kalem listesi (VUK GT 555)
-28. Stokta irsaliyeli satışta stok çıkışının irsaliye tarihinde mi fatura tarihinde mi yapılacağı (envanter ve maliyet etkisi)
-29. e-Defter hazırlayan yazılımlar için GİB uyumluluk/onay şartı var mı; varsa başvuru ve test adımları (e-Defter Uygulama Kılavuzu)
+28. Stokta irsaliyeli satışta stok çıkışının irsaliye tarihinde mi fatura tarihinde mi yapılacağı (envanter ve maliyet etkisi). 2026-12-09: iki yöntem de kodda, varsayılan fatura günü; karar SMMM son incelemesinde
 30. NACE KDV kontrolü: GİB ertelemesinin (27.03.2026) son durumu, resmî NACE → oran eşleşmesi yayımlanacak mı, 555 kodunun UBL-TR içindeki yeri (Kod Listeleri Kılavuzu) ve kontrolün red mi uyarı mı olacağı

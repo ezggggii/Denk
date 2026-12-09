@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ortam, mert, calisan, simdi, hata } from './yardim/ortam.ts';
 import { cariAc, cariOku } from '../src/kartlar/cari.ts';
-import { stokKartiAc, stokHareketiYaz, miktarOku, stokDurumu } from '../src/stok/stok.ts';
-import { satisBelgesiOlustur, teklifSonuclandir, sonrakiBelge, belgedenFatura, faturalanmamisIrsaliyeler, satisBelgesi, eIrsaliyeZorunluMu } from '../src/satis/siparis.ts';
+import { stokKartiAc, stokHareketiYaz, miktarOku, stokDurumu, irsaliyeStokGunu, irsaliyeStokGunuYaz } from '../src/stok/stok.ts';
+import { satisBelgesiOlustur, teklifSonuclandir, sonrakiBelge, belgedenFatura, irsaliyeIptal, faturalanmamisIrsaliyeler, satisBelgesi, eIrsaliyeZorunluMu } from '../src/satis/siparis.ts';
 import { carileriIceAl, carilerDisa, stoklariIceAl, yevmiyeDisa, BOM } from '../src/genel/excel.ts';
 import { bildir, bildirimler, okundu } from '../src/genel/bildirim.ts';
 import { KISAYOLLAR } from '../src/genel/kisayol.ts';
@@ -37,6 +37,31 @@ test('teklif → sipariş → kısmi irsaliye → fatura; stok faturayla düşer
   assert.equal(stokDurumu(depo, s.kod).miktar, miktarOku('96'));
   assert.deepEqual(faturalanmamisIrsaliyeler(depo, '2026-11-12'), []);
   assert.equal(eIrsaliyeZorunluMu(depo, '2026-08-01', 2_000_000_000n).zorunlu, true);
+});
+
+test('stok çıkış günü irsaliye seçilirse stok sevk gününde düşer, fatura tekrar düşürmez; irsaliye iptali geri alır', () => {
+  const { depo, defter } = ortam();
+  const m = cariAc(depo, { tur: 'musteri', unvan: 'Müşteri', vergiNo: '9876543217' }, mert, simdi);
+  const s = stokKartiAc(depo, { ad: 'Kahve', birim: 'KGM', kdvOrani: 10n }, mert);
+  stokHareketiYaz(depo, { stokKodu: s.kod, tarih: '2026-11-01', tur: 'giris', miktar: miktarOku('100'), tutar: 1_000_000n, belge: 'A' }, mert);
+  assert.equal(irsaliyeStokGunu(depo), 'fatura');
+  assert.throws(() => irsaliyeStokGunuYaz(depo, 'irsaliye', calisan, false), hata('YETKI'));
+  irsaliyeStokGunuYaz(depo, 'irsaliye', mert, false);
+  const kal = [{ aciklama: 'Kahve', miktar: '10', birim: 'KGM', birimFiyat: 20_000n, kdvOrani: 10n, stokKodu: s.kod }];
+  const sip = satisBelgesiOlustur(depo, { tur: 'siparis', cariKodu: m.kod, tarih: '2026-11-02', kalemler: kal }, mert);
+  const irs = sonrakiBelge(depo, sip.no, 'irsaliye', '2026-11-04', mert, ['4'], '2026-11-04');
+  assert.equal(stokDurumu(depo, s.kod, '2026-11-04').miktar, miktarOku('96'));
+  assert.throws(() => irsaliyeStokGunuYaz(depo, 'fatura', mert, faturalanmamisIrsaliyeler(depo, '2026-11-30').length > 0), hata('YONTEM'));
+  belgedenFatura(depo, defter, irs.no, '2026-11-08', mert, simdi);
+  assert.equal(stokDurumu(depo, s.kod).miktar, miktarOku('96'), 'fatura stoğu ikinci kez düşürmez');
+  // Faturalanmamış irsaliyenin iptali stoğu ve siparişin açık miktarını geri açar
+  const irs2 = sonrakiBelge(depo, sip.no, 'irsaliye', '2026-11-09', mert, ['3'], '2026-11-09');
+  assert.equal(stokDurumu(depo, s.kod).miktar, miktarOku('93'));
+  assert.throws(() => irsaliyeIptal(depo, irs.no, '2026-11-10', 'x', mert), hata('DURUM'));
+  irsaliyeIptal(depo, irs2.no, '2026-11-10', 'Müşteri vazgeçti', mert);
+  assert.equal(stokDurumu(depo, s.kod).miktar, miktarOku('96'));
+  assert.equal(satisBelgesi(depo, sip.no)!.aktarilan[0], miktarOku('4'));
+  assert.equal(satisBelgesi(depo, irs2.no)!.durum, 'iptal');
 });
 
 test('excel: cari içe aktarımı satır satır doğrular, dışa aktarım BOM ve ; ile', () => {

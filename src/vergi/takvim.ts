@@ -13,8 +13,8 @@ export const RESMI_TATILLER = new KuralTablosu<readonly string[]>('Resmî tatill
   ], kaynak: '2429 sayılı Kanun; dini bayramlar Diyanet 2026 takvimi (arife yarım günler hariç, doğrulanacak)', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false },
   { baslangic: '2027-01-01', bitis: '2027-12-31', deger: [
     '2027-01-01', '2027-03-09', '2027-03-10', '2027-03-11', '2027-04-23', '2027-05-01', '2027-05-16', '2027-05-17', '2027-05-18', '2027-05-19',
-    '2027-05-20', '2027-07-15', '2027-08-30', '2027-10-29',
-  ], kaynak: '2429 sayılı Kanun; dini bayramlar Diyanet 2027 takvimi (doğrulanacak)', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false },
+    '2027-07-15', '2027-08-30', '2027-10-29',
+  ], kaynak: '2429 sayılı Kanun; Diyanet 2027 takvimi (Evrensel 24.08.2026: Ramazan 9-11 Mart; Milli Gazete 22.08.2026: Kurban 16-19 Mayıs, 19 Mayıs ile çakışıyor). 2026-12-09 düzeltme: 20 Mayıs 2027 yanlışlıkla tatil sayılmıştı', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false },
 ]);
 
 /** Süre uzatmaları: ad + dönem → yeni son gün (GİB sirküleri). */
@@ -36,9 +36,38 @@ export function ilkIsGunu(t: string): string {
 
 export interface TakvimSatiri { ad: string; donem: string; sonGun: string; asilSonGun: string; mevzuat: string; uzatildi?: string }
 
+const GERCEK_KISI = ['sahis', 'serbest-meslek', 'adi-ortaklik'];
+
+/**
+ * e-Defter ve berat dosyalarının yükleme son günü (e-Defter Genel Tebliği Sıra No: 1, 4.3.4; Sıra No: 5 ile değişik,
+ * 01.01.2025'ten itibaren). Kaynak: edefter.gov.tr duyuruları 20.01.2026 ve 11.05.2026 (VUK Sirküleri 198), alomaliye
+ * Tebliğ 5 metni, muhasebenews 2026 tablosu; dördü birbiriyle tutarlı.
+ * - Gün: gelir vergisi mükellefinde 10, diğerlerinde (kurumlar) 14.
+ * - Aylık tercih: ilgili ayı izleyen dördüncü ay (Ocak → Mayıs).
+ * - Geçici vergi dönemi tercihi: dönemin son ayını izleyen üçüncü ay (Ocak-Mart → Haziran).
+ * - Hesap döneminin son ayı (Aralık; geçici tercihinde Ekim-Aralık): yıllık beyannamenin verildiği ayı izleyen ay
+ *   (gelir vergisi Mart → Nisan 10, kurumlar Nisan → Mayıs 14).
+ * Hafta sonu ve resmî tatilde izleyen iş günü; sirkülerle uzatmalar ayrıca verilir. Özel hesap dönemi desteklenmez.
+ */
+export function eDefterBeratSonGunu(f: Pick<Firma, 'hukukiYapi' | 'eDefterYukleme'>, donem: string, uzatmalar: SureUzatma[] = []): { sonGun: string; asilSonGun: string; uzatildi?: string } {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(donem)) throw new Error(`Dönem YYYY-AA olmalı: ${donem}`);
+  const yil = Number(donem.slice(0, 4)), ay = Number(donem.slice(5));
+  const gercek = GERCEK_KISI.includes(f.hukukiYapi);
+  const gun = gercek ? 10 : 14;
+  const gecici = f.eDefterYukleme === 'gecici-vergi';
+  const sonAy = gecici ? Math.ceil(ay / 3) * 3 : ay;
+  let y = yil, a: number;
+  if (sonAy === 12) { y = yil + 1; a = (gercek ? 3 : 4) + 1; }
+  else a = sonAy + (gecici ? 3 : 4);
+  while (a > 12) { a -= 12; y++; }
+  const asil = tarih(y, a, gun);
+  const u = uzatmalar.find(x => x.ad === 'e-Defter berat yükleme' && x.donem === donem);
+  return { sonGun: ilkIsGunu(u?.yeniSonGun ?? asil), asilSonGun: asil, ...(u ? { uzatildi: u.sirkuler } : {}) };
+}
+
 function firmaKimler(f: Pick<Firma, 'defterTuru' | 'hukukiYapi' | 'eDefter'>, isveren: boolean): Set<TakvimKurali['kimler'][number]> {
   const s = new Set<TakvimKurali['kimler'][number]>(['hepsi']);
-  const kurum = !['sahis', 'serbest-meslek', 'adi-ortaklik'].includes(f.hukukiYapi);
+  const kurum = !GERCEK_KISI.includes(f.hukukiYapi);
   s.add(kurum ? 'kurum' : 'gercek-kisi');
   if (f.defterTuru === 'bilanco') s.add('bilanco'); else s.add(f.defterTuru === 'serbest-meslek' ? 'serbest-meslek' : 'isletme');
   if (f.eDefter) s.add('e-defter');
@@ -47,7 +76,7 @@ function firmaKimler(f: Pick<Firma, 'defterTuru' | 'hukukiYapi' | 'eDefter'>, is
 }
 
 /** Bir yılın dönemleri için takvim; yıllık beyanlar o yılın hesap dönemi içindir (beyanı izleyen yılda). */
-export function vergiTakvimi(f: Pick<Firma, 'defterTuru' | 'hukukiYapi' | 'eDefter'>, yil: number, isveren = false, uzatmalar: SureUzatma[] = []): TakvimSatiri[] {
+export function vergiTakvimi(f: Pick<Firma, 'defterTuru' | 'hukukiYapi' | 'eDefter' | 'eDefterYukleme'>, yil: number, isveren = false, uzatmalar: SureUzatma[] = []): TakvimSatiri[] {
   const kimler = firmaKimler(f, isveren);
   const kurallar = VERGI_TAKVIMI_KURALLARI.gecerli(`${yil}-01-01`).deger;
   const out: TakvimSatiri[] = [];
@@ -66,6 +95,11 @@ export function vergiTakvimi(f: Pick<Firma, 'defterTuru' | 'hukukiYapi' | 'eDeft
       const son = ilkIsGunu(u?.yeniSonGun ?? asil);
       out.push({ ad: k.ad, donem: d.donem, sonGun: son, asilSonGun: asil, mevzuat: k.mevzuat, ...(u ? { uzatildi: u.sirkuler } : {}) });
     }
+  }
+  if (f.eDefter) for (let ay = 1; ay <= 12; ay++) {
+    const donem = `${yil}-${String(ay).padStart(2, '0')}`;
+    const b = eDefterBeratSonGunu(f, donem, uzatmalar);
+    out.push({ ad: 'e-Defter berat yükleme', donem, sonGun: b.sonGun, asilSonGun: b.asilSonGun, mevzuat: 'E-DEFTER', ...(b.uzatildi ? { uzatildi: b.uzatildi } : {}) });
   }
   return out.sort((a, b) => a.sonGun.localeCompare(b.sonGun) || a.ad.localeCompare(b.ad));
 }

@@ -78,6 +78,7 @@ export function geciciVergiTaslagi(depo: TamDepo, yil: number, ceyrek: 1 | 2 | 3
   if (belirsiz) notlar.push(belirsizNot(belirsiz));
   if (donemKari < 0n) notlar.push('Dönem zararı: geçici vergi çıkmaz; zarar yıllık beyanda dikkate alınır.');
   if (!kurum) notlar.push('Gerçek kişide matraha diğer kazanç unsurları eklenmez; yalnız ticari/mesleki kazanç.');
+  else notlar.push('Asgari kurumlar vergisi geçici vergi dönemlerinde de uygulanır; bu taslakta istisna ve zarar düşülmediği için asgari tutar hesaplanandan yüksek olamaz. İstisna düşülecekse yıllık taslaktaki asgari hesap esas alınır.');
   return { donem: `${yil}-Ç${ceyrek}`, donemKari, kkeg: k, matrah, oran, hesaplanan, oncekiGeciciVergi: onceki, pesinOdenenVergi: pesin > 0n ? pesin : 0n, odenecek: net > 0n ? net : 0n, notlar };
 }
 
@@ -88,28 +89,64 @@ export function geciciVergiKaydet(depo: TamDepo, t: GeciciVergiTaslagi, kim: Kul
   depo.kartYaz<GeciciKaydi>(KART, t.donem, { donem: t.donem, hesaplanan: t.hesaplanan, odenen: t.odenecek, kaydeden: `${kim.ad} (${kim.rol})` });
 }
 
-export interface YillikTaslak {
-  yil: number; tur: 'kurumlar' | 'gelir'; ticariKar: Kurus; kkeg: Kurus; istisnalar: Kurus; gecmisZarar: Kurus; matrah: Kurus;
-  hesaplanan: Kurus; asgari?: Kurus; tahakkukEden: Kurus; geciciVergiMahsubu: Kurus; pesinVergiMahsubu: Kurus; odenecek: Kurus; iade: Kurus; notlar: string[];
+/** İstisna ya da indirim kalemi; kod ASGARI_KURUMLAR_VERGISI.dusulebilir anahtarlarından biriyse asgari matrahtan da düşülür. */
+export interface IstisnaKalemi { kod: string; ad?: string; tutar: Kurus }
+
+export interface AsgariKvAyrinti {
+  kapsamDisi?: string; matrah: Kurus; dusulenIstisna: Kurus; dusulmeyenIstisna: Kurus; hesaplanan: Kurus; tesvikIndirimi: Kurus; vergi: Kurus;
 }
 
-export function yillikBeyanTaslagi(depo: TamDepo, yil: number, g: { istisnalar?: Kurus; gecmisZarar?: Kurus } = {}): YillikTaslak {
+export interface YillikTaslak {
+  yil: number; tur: 'kurumlar' | 'gelir'; ticariKar: Kurus; kkeg: Kurus; istisnalar: Kurus; gecmisZarar: Kurus; matrah: Kurus;
+  hesaplanan: Kurus; asgari?: Kurus; asgariAyrinti?: AsgariKvAyrinti; tahakkukEden: Kurus; geciciVergiMahsubu: Kurus; pesinVergiMahsubu: Kurus; odenecek: Kurus; iade: Kurus; notlar: string[];
+}
+
+/**
+ * Yurt içi asgari kurumlar vergisi (KVK 32/C). Matrah: ticari kâr + KKEG − yalnız izin verilen istisna/indirimler; geçmiş yıl
+ * zararı düşülmez. Kapsam dışı: faaliyete başlanan yıl dahil ilk üç hesap dönemi (birleşme, devir, tür değişikliği ve
+ * bölünmeyle kurulanlar hariç). Asgari vergiden yalnız 02.08.2024'ten önce alınmış teşvik belgesinde 32/A ile alınmayan vergi
+ * ve indirimli oran (ihracat, üretim, halka arz) nedeniyle alınmayan vergi indirilir (tesvikIndirimi, mali müşavir girer).
+ */
+export function asgariKurumlarVergisi(depo: TamDepo, yil: number, ham: Kurus, kalemler: readonly IstisnaKalemi[], tesvikIndirimi: Kurus = 0n): AsgariKvAyrinti {
+  const k = ASGARI_KURUMLAR_VERGISI.gecerli(`${yil}-12-31`).deger;
+  const f = firmaOku(depo);
+  const dus = kalemler.filter(x => k.dusulebilir.has(x.kod)).reduce((a, x) => a + x.tutar, 0n);
+  const dusme = kalemler.filter(x => !k.dusulebilir.has(x.kod)).reduce((a, x) => a + x.tutar, 0n);
+  const baslama = f?.iseBaslama ? Number(f.iseBaslama.slice(0, 4)) : undefined;
+  if (baslama !== undefined && !f?.devirYoluylaKuruldu && yil < baslama + k.ilkDonemMuafiyeti)
+    return { kapsamDisi: `Faaliyete ${baslama} yılında başlandı; ilk ${k.ilkDonemMuafiyeti} hesap dönemi (${baslama}-${baslama + k.ilkDonemMuafiyeti - 1}) asgari kurumlar vergisi dışında`, matrah: 0n, dusulenIstisna: dus, dusulmeyenIstisna: dusme, hesaplanan: 0n, tesvikIndirimi: 0n, vergi: 0n };
+  const m = ham - dus;
+  const matrah = m > 0n ? m : 0n;
+  const hesaplanan = oranla(matrah, BigInt(k.oran), 100n);
+  const ind = tesvikIndirimi > hesaplanan ? hesaplanan : tesvikIndirimi;
+  return { matrah, dusulenIstisna: dus, dusulmeyenIstisna: dusme, hesaplanan, tesvikIndirimi: ind, vergi: hesaplanan - ind };
+}
+
+export function yillikBeyanTaslagi(depo: TamDepo, yil: number, g: { istisnalar?: Kurus; istisnaKalemleri?: readonly IstisnaKalemi[]; gecmisZarar?: Kurus; asgaridenIndirilecekTesvik?: Kurus } = {}): YillikTaslak {
   const kurum = kurumMu(depo);
   const bas = `${yil}-01-01`, bit = `${yil}-12-31`;
   const fisler = depo.fisler();
   const ticariKar = gelirTablosu(fisler, bas, bit).donemKari;
   const k = kkeg(depo, bas, bit);
-  const istisnalar = g.istisnalar ?? 0n, gecmisZarar = g.gecmisZarar ?? 0n;
+  const kalemler: IstisnaKalemi[] = [...(g.istisnaKalemleri ?? []), ...(g.istisnalar ? [{ kod: 'DIGER', ad: 'Türü belirtilmemiş istisna', tutar: g.istisnalar }] : [])];
+  const istisnalar = kalemler.reduce((a, x) => a + x.tutar, 0n), gecmisZarar = g.gecmisZarar ?? 0n;
   const ham = ticariKar + k;
   const m = ham - istisnalar - gecmisZarar;
   const matrah = m > 0n ? m : 0n;
   const notlar: string[] = [];
-  let hesaplanan: Kurus, asgari: Kurus | undefined;
+  let hesaplanan: Kurus, asgari: Kurus | undefined, asgariAyrinti: AsgariKvAyrinti | undefined;
   if (kurum) {
     hesaplanan = kurumlarVergisi(matrah, yil);
     try {
-      asgari = oranla(ham > 0n ? ham : 0n, BigInt(ASGARI_KURUMLAR_VERGISI.gecerli(bit).deger.oran), 100n);
-      if (asgari > hesaplanan) notlar.push('Asgari kurumlar vergisi hesaplanandan yüksek; asgari tutar tahakkuk eder (KVK 32/C). Asgari vergiden düşülebilecek istisnalar mali müşavirce kontrol edilmeli.');
+      asgariAyrinti = asgariKurumlarVergisi(depo, yil, ham, kalemler, g.asgaridenIndirilecekTesvik ?? 0n);
+      if (asgariAyrinti.kapsamDisi) notlar.push(asgariAyrinti.kapsamDisi);
+      else {
+        asgari = asgariAyrinti.vergi;
+        if (asgari > hesaplanan) notlar.push('Asgari kurumlar vergisi hesaplanandan yüksek; asgari tutar tahakkuk eder (KVK 32/C).');
+        if (asgariAyrinti.dusulmeyenIstisna > 0n) notlar.push(`${tlYaz(asgariAyrinti.dusulmeyenIstisna)} TL istisna/indirim asgari matrahtan düşülmedi (izin verilenler listesinde değil ya da türü belirtilmedi).`);
+        if (gecmisZarar > 0n) notlar.push('Geçmiş yıl zararı asgari kurumlar vergisi matrahından düşülmez.');
+      }
+      if (!firmaOku(depo)?.iseBaslama) notlar.push('Firma kartında işe başlama tarihi yok; ilk üç yıl muafiyeti kontrol edilemedi.');
     } catch { /* tablo yok */ }
   } else {
     hesaplanan = gelirVergisi(matrah, yil).vergi;
@@ -122,7 +159,7 @@ export function yillikBeyanTaslagi(depo: TamDepo, yil: number, g: { istisnalar?:
   if (belirsiz) notlar.push(belirsizNot(belirsiz));
   const net = tahakkukEden - gecici - p;
   if (net < 0n) notlar.push('Mahsup edilemeyen geçici vergi ve peşin vergi, süresinde istenirse iade veya mahsup edilir.');
-  return { yil, tur: kurum ? 'kurumlar' : 'gelir', ticariKar, kkeg: k, istisnalar, gecmisZarar, matrah, hesaplanan, ...(asgari !== undefined ? { asgari } : {}), tahakkukEden, geciciVergiMahsubu: gecici, pesinVergiMahsubu: p, odenecek: net > 0n ? net : 0n, iade: net < 0n ? -net : 0n, notlar };
+  return { yil, tur: kurum ? 'kurumlar' : 'gelir', ticariKar, kkeg: k, istisnalar, gecmisZarar, matrah, hesaplanan, ...(asgari !== undefined ? { asgari } : {}), ...(asgariAyrinti ? { asgariAyrinti } : {}), tahakkukEden, geciciVergiMahsubu: gecici, pesinVergiMahsubu: p, odenecek: net > 0n ? net : 0n, iade: net < 0n ? -net : 0n, notlar };
 }
 
 /** Ayın beyanname paketi: KDV-1 ve muhtasar taslağı ile ekleri. */

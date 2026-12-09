@@ -9,7 +9,8 @@ import { e as eleman, t as metinEl } from '../ebelge/xml.ts';
 
 /** Kısa yazım: metin verilirse kaçışlı metin düğümü, dizi verilirse alt düğümler. */
 const e = (ad: string, icerik: string | string[], nitelik?: Record<string, string>) => typeof icerik === 'string' ? metinEl(ad, icerik, nitelik) : eleman(ad, nitelik ?? null, ...icerik);
-import { vergiTakvimi } from '../vergi/takvim.ts';
+import { eDefterBeratSonGunu, type SureUzatma } from '../vergi/takvim.ts';
+import { bilanco } from '../rapor/maliTablolar.ts';
 import { faturaOku } from '../belge/fatura.ts';
 
 /**
@@ -18,6 +19,18 @@ import { faturaOku } from '../belge/fatura.ts';
  * Akış: dönem kapanır (kilit) → ön kontroller → yevmiye ve büyük defter XBRL GL belgeleri üretilir → mali mühürle imzalanır →
  * GİB'e yüklenip berat alınır → GİB'in imzaladığı berat saklanır. İmzalama ve yükleme dışarıdaki bağlayıcıdadır
  * (MaliMuhur, EDefterGonderici arayüzleri); burada belge ve kontrol üretilir.
+ *
+ * GİB YAZILIM UYUMLULUK ONAYI ŞARTTIR (edefter.gov.tr "Yazılım Uyumluluk Başvurusu", okundu 2026-12-09): e-Defter oluşturan
+ * mükellefler uyumluluk onayı almış yazılım kullanmak zorundadır. Yazılım üreticisi GİB'e (Yeni Ziraat Mah. Etlik Cad. No:16
+ * Dışkapı/Ankara) yazılı başvurur: dilekçe, yazılımın adı ve sürümü, ticari amaçlı olduğu, e-Defter Yazılım Geliştirici
+ * Taahhütnamesi, Yazılım Uyumluluk Tanıtım Raporu. Uygun bulunursa Uyumluluk Test Aracı (uygtest.edefter.gov.tr) açılır;
+ * test planı e-Defter Yazılım Uyumluluk Onay Kılavuzu'nda (15.01.2026 güncel) ve envanter defteri senaryolarını da içerir.
+ * Onaya kadar program e-Defteri GİB'e gönderemez: EDEFTER_UYUMLULUK.onayli false iken edefterGonder reddeder.
+ *
+ * Büyük defter (kebir) dosyası 2025'ten itibaren GİB'e yüklenmez, yalnız oluşturulup mükellefçe saklanır
+ * (edefter.gov.tr duyurusu 03.01.2025, e-Defter GT 4.4.1-e). Yevmiye dosyası ve beratlar yüklenir.
+ * Envanter defteri e-Defter olarak isteğe bağlıdır (duyurular 13.10.2025, 06.05.2026, 25.05.2026); başvuru e-Defter
+ * uygulamasından yapılır ve yevmiye/kebirle aynı yazılım ve sürümle oluşturulmalıdır.
  *
  * XBRL GL şeması basitleştirilmiş biçimdedir: alan adları gl-cor/gl-bus taksonomisinden, paket yapısı ve zorunlu alanlar
  * GİB e-Defter Paket Kılavuzu ile karşılaştırılacak (araştırma 9). Bu yüzden "gibOnayli" false döner; gerçek yükleme öncesi
@@ -139,6 +152,10 @@ export function xbrlGlUret(depo: TamDepo, donem: string, tur: 'Y' | 'K', zaman =
 
 // ── İmza, yükleme, berat ──
 export interface MaliMuhur { readonly sahibi: string; imzala(xml: string): Promise<string> }
+/**
+ * GİB'e gönderim. kebir: imzalı büyük defter; bağlayıcı yalnız beratını yükler, defter dosyasının kendisi 2025'ten beri
+ * yüklenmez (duyuru 03.01.2025) ve yerelde edefterDizini altında saklanır.
+ */
 export interface EDefterGonderici { yukle(paket: { donem: string; yevmiye: string; kebir: string }): Promise<{ beratYevmiye: string; beratKebir: string; zaman: string }> }
 
 export type EDefterDurumu = 'olusturuldu' | 'imzalandi' | 'berat-alindi';
@@ -146,16 +163,43 @@ export interface EDefterKaydi { donem: string; durum: EDefterDurumu; yevmiyeOzet
 const KART = 'edefter';
 export const edefterKaydi = (depo: TamDepo, donem: string) => depo.kart<EDefterKaydi>(KART, donem);
 
-/** Berat yükleme son günü: vergi takviminden. */
-export function beratSonGunu(f: Pick<Firma, 'defterTuru' | 'hukukiYapi' | 'eDefter'>, donem: string): string {
-  const t = vergiTakvimi({ ...f, eDefter: true }, Number(donem.slice(0, 4))).find(x => x.ad === 'e-Defter berat yükleme' && x.donem === donem);
-  if (!t) throw new DefterHatasi('TAKVIM', 'e-Defter berat süresi takvimde yok');
-  return t.sonGun;
+/** Berat yükleme son günü (aylık ya da geçici vergi dönemi tercihine göre; sirkülerle uzatmalar verilebilir). */
+export function beratSonGunu(f: Pick<Firma, 'hukukiYapi' | 'eDefterYukleme'>, donem: string, uzatmalar: SureUzatma[] = []): string {
+  try { return eDefterBeratSonGunu(f, donem, uzatmalar).sonGun; } catch (e) { throw new DefterHatasi('TAKVIM', (e as Error).message); }
+}
+
+/**
+ * GİB yazılım uyumluluk onayı durumu. Onay alınınca GİB'in ilan ettiği yazılım adı, sürüm ve onay tarihi buraya yazılır;
+ * her yeni sürüm için test senaryoları yeniden tamamlanır (kılavuz 15.01.2026).
+ */
+export const EDEFTER_UYUMLULUK: { onayli: boolean; surum?: string; onayTarihi?: string; kaynak: string } = {
+  onayli: false,
+  kaynak: 'https://www.edefter.gov.tr/edefteryazilimuyumlulukbasvurusu.html (okundu 2026-12-09)',
+};
+
+/** Yerel saklama dizini: kılavuz 2.2 (15.01.2026) standart ağaç VKN/HESAP DÖNEMİ/AY. */
+export function edefterDizini(vergiNo: string, donem: string): string {
+  if (!/^\d{10,11}$/.test(vergiNo)) throw new DefterHatasi('VKN', 'Vergi numarası 10 ya da 11 hane olmalı');
+  donemAraligi(donem);
+  return `${vergiNo}/${donem.slice(0, 4)}/${donem.slice(5, 7)}`;
+}
+
+/**
+ * Envanter defteri içeriği (VUK 183-188): hesap dönemi sonu bilanço ve hesap bazında kalanlar. e-Envanter defterinin GİB XML
+ * şeması (e-Defter Paketi 06.05.2026) henüz indirilip karşılaştırılmadı; bu yüzden yalnız içerik üretilir, XML gibOnayli değildir.
+ */
+export function envanterDefteri(depo: TamDepo, yil: number) {
+  const bit = `${yil}-12-31`;
+  const fisler = depo.fisler();
+  const m = mizanCikar(fisler, '0000-01-01', bit, 99);
+  const kalanlar = m.satirlar.filter(s => s.borcBakiye || s.alacakBakiye).map(s => ({ hesap: s.hesap, ad: s.ad, borc: s.borcBakiye, alacak: s.alacakBakiye }));
+  return { yil, tarih: bit, bilanco: bilanco(fisler, bit), kalanlar, gibOnayli: false as const };
 }
 
 /** Dönemi oluşturur, mühürle imzalar ve gönderir. Mali müşavir ya da işletme sahibi yapar; aynı dönem iki kez gönderilmez. */
-export async function edefterGonder(depo: TamDepo, donem: string, muhur: MaliMuhur, gonderici: EDefterGonderici, kim: Kullanici, zaman = new Date()): Promise<EDefterKaydi> {
+export async function edefterGonder(depo: TamDepo, donem: string, muhur: MaliMuhur, gonderici: EDefterGonderici, kim: Kullanici, zaman = new Date(), uyumluluk: { onayli: boolean } = EDEFTER_UYUMLULUK): Promise<EDefterKaydi> {
   if (kim.rol !== 'mali-musavir' && kim.rol !== 'sahip') throw new DefterHatasi('YETKI', 'e-Defteri mali müşavir ya da işletme sahibi gönderir');
+  if (!uyumluluk.onayli) throw new DefterHatasi('UYUMLULUK', 'GİB yazılım uyumluluk onayı alınmadan e-Defter gönderilemez');
   if (edefterKaydi(depo, donem)?.durum === 'berat-alindi') throw new DefterHatasi('TEKRAR', `${donem} beratı zaten alındı`);
   const f = firmaOku(depo);
   if (!f) throw new DefterHatasi('FIRMA', 'Firma kartı yok');

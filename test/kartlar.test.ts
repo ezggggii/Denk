@@ -71,16 +71,29 @@ test('firma: kayıt yetkisi, hatalı kart yazılmaz, değişiklik denetim izine 
   assert.deepEqual(d.map(x => x.ayrinti), ['ilk kayıt', 'nace']);
 });
 
-test('firma: bilanço sınırı uyarısı (VUK 177), doğrulanmamış sınırda tahmin yok', () => {
+test('firma: bilanço sınırı ve sınıf değiştirme (VUK 177, 179, 180), doğrulanmamış sınırda tahmin yok', () => {
   const isletme = { hukukiYapi: 'sahis' as const, faaliyet: 'alim-satim' as const, defterTuru: 'isletme' as const };
   assert.equal(defterTuruUyarisi(isletme, { yil: 2026, alis: 100_000_000n, satis: 200_000_000n }).durum, 'uygun');
   assert.equal(defterTuruUyarisi(isletme, { yil: 2026, alis: 230_000_000n, satis: 200_000_000n }).durum, 'yaklasiyor');
-  const asti = defterTuruUyarisi(isletme, { yil: 2026, alis: 100_000_000n, satis: 350_000_001n });
+  // %20'den fazla aşma: tek yıl yeter
+  const asti = defterTuruUyarisi(isletme, { yil: 2026, alis: 100_000_000n, satis: 420_000_001n });
   assert.equal(asti.durum, 'gecis-gerekli');
   assert.match(asti.mesaj, /2027 başından/);
-  assert.equal(defterTuruUyarisi({ ...isletme, faaliyet: 'hizmet' }, { yil: 2026, hizmetHasilati: 1n }).durum, 'dogrulanamadi');
+  // %20'ye kadar aşma: önceki yıl bilinmiyorsa tahmin yok, önceki yıl aşılmadıysa izlenir, iki yıl üst üste ise geçiş
+  assert.equal(defterTuruUyarisi(isletme, { yil: 2026, alis: 100_000_000n, satis: 350_000_001n }).durum, 'dogrulanamadi');
+  assert.equal(defterTuruUyarisi(isletme, { yil: 2026, alis: 100_000_000n, satis: 350_000_001n }, [{ yil: 2025, alis: 1n, satis: 1n }]).durum, 'yaklasiyor');
+  const iki = defterTuruUyarisi(isletme, { yil: 2026, alis: 100_000_000n, satis: 350_000_001n }, [{ yil: 2025, alis: 200_000_001n, satis: 1n }]);
+  assert.equal(iki.durum, 'gecis-gerekli');
+  assert.throws(() => defterTuruUyarisi(isletme, { yil: 2026, alis: 1n, satis: 1n }, [{ yil: 2024, alis: 1n, satis: 1n }]), (e: unknown) => e instanceof DefterHatasi && e.kod === 'HACIM');
+  // Hizmet ve karma (karma sınırı alış sınırına eşit: 2.500.000 TL)
+  assert.equal(defterTuruUyarisi({ ...isletme, faaliyet: 'hizmet' }, { yil: 2026, hizmetHasilati: 145_000_000n }).durum, 'gecis-gerekli');
+  assert.equal(defterTuruUyarisi({ ...isletme, faaliyet: 'karma' }, { yil: 2026, hizmetHasilati: 50_000_000n, satis: 60_000_000n }).durum, 'gecis-gerekli'); // 5 × 500.000 + 600.000 = 3.100.000 TL, %124
+  // Bilançodan dönüş hakkı: %80'in altı
+  const bil = { ...isletme, defterTuru: 'bilanco' as const };
+  assert.equal(defterTuruUyarisi(bil, { yil: 2026, alis: 100_000_000n, satis: 100_000_000n }).durum, 'donus-hakki');
+  assert.equal(defterTuruUyarisi(bil, { yil: 2026, alis: 240_000_000n, satis: 100_000_000n }).durum, 'uygun');
   assert.equal(defterTuruUyarisi({ ...isletme, hukukiYapi: 'anonim' }, { yil: 2026 }).durum, 'gecis-gerekli');
-  assert.throws(() => defterTuruUyarisi(isletme, { yil: 2025, alis: 1n, satis: 1n }), /geçerli kural yok/, 'kural olmayan yılda tahmin yürütmez');
+  assert.equal(defterTuruUyarisi(isletme, { yil: 2024, alis: 1n, satis: 1n }).durum, 'dogrulanamadi', 'kural olmayan yılda tahmin yürütmez');
 });
 
 for (const [ad, yeni] of [['sqlite', () => new SqliteDepo(':memory:')], ['bellek', () => new BellekKartDepo()]] as const) {

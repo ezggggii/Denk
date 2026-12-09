@@ -77,14 +77,14 @@ export const FATURA_SURESI = new KuralTablosu<{ gun: number; uyariGunu: number }
   { baslangic: Y2026, deger: { gun: 7, uyariGunu: 5 }, kaynak: 'VUK 231/5 (alomaliye 08.01.2026)', mevzuat: 'VUK-231-5', dogrulandi: false },
 ]);
 
-/** Bilanço esasına geçiş sınırları (kuruş): yıllık alış veya yıllık satış. */
 /**
- * VUK 177: alış/satış sınırı (alım-satım ve imalat), gayrisafi iş hasılatı sınırı (hizmet).
- * Karma faaliyette hizmet hasılatının 5 katı ile satış toplamı satış sınırıyla karşılaştırılır.
- * Hizmet sınırı henüz kaynaktan doğrulanmadığı için boş (araştırma kuyruğu madde 14); boşken program tahmin yürütmez.
+ * VUK 177 bilanço esası sınırları (kuruş). 177/1: yıllık alış VEYA yıllık satış (alım-satım, imalat); 177/2: gayrisafi iş
+ * hasılatı (hizmet); 177/3: karma faaliyette iş hasılatının 5 katı ile yıllık satışın toplamı (karma sınırı alış sınırına eşit).
+ * Sınıf değiştirme kuralları (VUK 179-180) firma.ts defterSinifi içinde.
  */
-export const BILANCO_SINIRLARI = new KuralTablosu<{ alis: bigint; satis: bigint; hizmet: bigint | null }>('Bilanço esası sınırları', [
-  { baslangic: Y2026, bitis: '2026-12-31', deger: { alis: 250_000_000n, satis: 350_000_000n, hizmet: null }, kaynak: 'VUK 177, VUK GT 588 (muhasebetr)', mevzuat: 'VUK-177', dogrulandi: false },
+export const BILANCO_SINIRLARI = new KuralTablosu<{ alis: bigint; satis: bigint; hizmet: bigint | null; karma: bigint | null }>('Bilanço esası sınırları', [
+  { baslangic: '2025-01-01', bitis: '2025-12-31', deger: { alis: 200_000_000n, satis: 280_000_000n, hizmet: 99_000_000n, karma: 200_000_000n }, kaynak: 'VUK 177, VUK GT 577 (PwC had ve tutarlar tablosu, okundu 2026-12-09)', mevzuat: 'VUK-177', dogrulandi: false },
+  { baslangic: Y2026, bitis: '2026-12-31', deger: { alis: 250_000_000n, satis: 350_000_000n, hizmet: 120_000_000n, karma: 250_000_000n }, kaynak: 'VUK 177, VUK GT 588 (RG 31.12.2025/33124 5. mük.; alomaliye tebliğ metni, PwC ve muhasebetr ile tutarlı, okundu 2026-12-09)', mevzuat: 'VUK-177', dogrulandi: false },
 ]);
 
 /** Saklama süreleri (yıl). Amortismana tabi varlık belgesi: itfadan sonra ayrıca 5 yıl. */
@@ -172,7 +172,6 @@ export const VERGI_TAKVIMI_KURALLARI = new KuralTablosu<readonly TakvimKurali[]>
     { ad: 'KDV beyannamesi ve ödemesi', donem: 'aylik', ayOfset: 1, gun: 28, kimler: ['hepsi'], mevzuat: 'KDVK' },
     { ad: 'Muhtasar ve prim hizmet beyannamesi', donem: 'aylik', ayOfset: 1, gun: 26, kimler: ['isveren'], mevzuat: 'MUHSGK' },
     { ad: 'Ba-Bs formları', donem: 'aylik', ayOfset: 1, gun: 0, kimler: ['bilanco', 'kurum'], mevzuat: 'VUK-GT-396' },
-    { ad: 'e-Defter berat yükleme', donem: 'aylik', ayOfset: 3, gun: 0, kimler: ['e-defter'], mevzuat: 'E-DEFTER' },
     { ad: 'Geçici vergi beyannamesi', donem: 'ceyrek', ayOfset: 2, gun: 17, kimler: ['bilanco', 'isletme', 'serbest-meslek', 'kurum'], mevzuat: 'GVK' },
     { ad: 'Yıllık gelir vergisi beyannamesi', donem: 'yillik', ayOfset: 3, gun: 31, kimler: ['gercek-kisi'], mevzuat: 'GVK' },
     { ad: 'Kurumlar vergisi beyannamesi', donem: 'yillik', ayOfset: 4, gun: 30, kimler: ['kurum'], mevzuat: 'KVK' },
@@ -210,8 +209,22 @@ export const BORDRO = new KuralTablosu<{
  * şartlar oluşsa da yapılmaz (istisnaları araştırma 6).
  */
 /** Yurt içi asgari kurumlar vergisi: indirim ve istisnalar düşülmeden önceki kurum kazancı üzerinden (7524 sayılı Kanun, KVK 32/C). */
-export const ASGARI_KURUMLAR_VERGISI = new KuralTablosu<{ oran: number }>('Asgari kurumlar vergisi', [
-  { baslangic: Y2025, deger: { oran: 10 }, kaynak: '7524 sayılı Kanun ile KVK 32/C (2025 hesap dönemi kazançlarından itibaren); istisnaları KV Genel Tebliği ile doğrulanacak', mevzuat: 'KVK-32-C', dogrulandi: false },
+export interface AsgariKvKurali {
+  oran: number;
+  /** Asgari matrahtan düşülebilen istisna ve indirimler (kod → ad). Listede olmayan hiçbir istisna düşülmez. */
+  dusulebilir: ReadonlyMap<string, string>;
+  /** Faaliyete başlanan yıl dahil kaç hesap dönemi kapsam dışı. */
+  ilkDonemMuafiyeti: number;
+  /** Bu tarihten önce alınmış yatırım teşvik belgesinde 32/A ile alınmayan vergi asgari vergiden indirilir. */
+  tesvikBelgesiSonTarih: string;
+}
+export const ASGARI_KURUMLAR_VERGISI = new KuralTablosu<AsgariKvKurali>('Asgari kurumlar vergisi', [
+  { baslangic: Y2025, deger: { oran: 10, ilkDonemMuafiyeti: 3, tesvikBelgesiSonTarih: '2024-08-02', dusulebilir: new Map([
+    ['KVK-5/1-a', 'İştirak kazançları'], ['KVK-5/1-ç', 'Emisyon primi kazancı'], ['KVK-5/1-d', 'Yatırım fonu ve ortaklığı portföy kazancı (taşınmaz hariç)'],
+    ['KVK-5/1-i', 'Risturn kazancı'], ['KVK-5/1-j', 'Sat-kirala-geri al kazancı'], ['KVK-5/1-k', 'Varlık kiralama kazancı'],
+    ['4490-12', 'Türk Uluslararası Gemi Sicili kazancı'], ['3218-GEC', 'Serbest bölge kazancı'], ['4691-GEC2', 'Teknoloji geliştirme bölgesi kazancı'],
+    ['5746-3', 'Ar-Ge ve tasarım indirimi'], ['KVK-10/1-g', 'Girişim sermayesi fonu indirimi'], ['KVK-10/1-h', 'Korumalı işyeri indirimi'],
+  ]) }, kaynak: '7524 sayılı Kanun ile KVK 32/C; KV Genel Tebliği (Seri No: 23); GİB Yurt İçi Asgari Kurumlar Vergisi Rehberi (Nisan 2026) bölüm 1.2, 2.6, 3.1-3.3 (alomaliye kopyası, okundu 2026-12-09)', mevzuat: 'KVK-32-C', dogrulandi: false },
 ]);
 
 /** Geçici vergi oranları: gerçek kişilerde tarifenin ilk dilimi (GVK 120), kurumlarda kurumlar vergisi oranı (KVK 32). */

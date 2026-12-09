@@ -33,7 +33,7 @@ test('bağ: rakamlar kural tablosundan okunur ve rehberle aynı', () => {
   assert.equal(d('fatura-siniri').faturaSiniri, 1_200_000n); // 12.000 TL
   assert.equal(d('dogrudan-gider').dogrudanGiderSiniri, 1_200_000n);
   assert.equal(d('supheli-alacak').supheliAlacakSiniri, 2_500_000n); // 25.000 TL
-  assert.deepEqual(d('bilanco-siniri'), { alis: 250_000_000n, satis: 350_000_000n, hizmet: null }); // hizmet sınırı araştırma 14
+  assert.deepEqual(d('bilanco-siniri'), { alis: 250_000_000n, satis: 350_000_000n, hizmet: 120_000_000n, karma: 250_000_000n }); // VUK GT 588
   assert.deepEqual(d('saklama'), { vuk: 5, ttk: 10, sgk: 10, amortismanSonrasi: 5 });
   assert.equal(d('fatura-7-gun').gun, 7);
   assert.equal(d('fatura-7-gun').uyariGunu, 5);

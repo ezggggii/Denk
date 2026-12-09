@@ -63,7 +63,11 @@ export interface FaturaGirdisi {
   not?: string;
 }
 
-export interface SatisFaturasiGirdisi extends FaturaGirdisi { seri?: string }
+export interface SatisFaturasiGirdisi extends FaturaGirdisi {
+  seri?: string;
+  /** Stok irsaliyeyle (sevk gününde) düşürüldü; fatura stok hareketi yazmaz. Yalnız siparis.ts belgedenFatura verir. */
+  stokIrsaliyedeDustu?: boolean;
+}
 export interface AlisFaturasiGirdisi extends FaturaGirdisi { /** Tedarikçinin fatura numarası */ no: string }
 
 export interface HesaplanmisKalem extends FaturaKalemi {
@@ -320,7 +324,7 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
   if (firma) uyarilar.push(...naceKdvUyarilari(firma, g.kalemler, g.tarih));
   const toplam = toplamlar(h.kalemler);
   if (toplam.odenecekTL <= 0n) throw new DefterHatasi('TUTAR', 'Fatura toplamı pozitif olmalı');
-  const plan = stokPlani(depo, h.kalemler, 'satis', g.tarih, 'kontrol');
+  const plan = g.stokIrsaliyedeDustu ? [] : stokPlani(depo, h.kalemler, 'satis', g.tarih, 'kontrol');
 
   return depo.islemde(() => {
     const sira = depo.seriSonraki(`fatura-${seri}-${yil}`);
