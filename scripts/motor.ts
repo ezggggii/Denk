@@ -9,6 +9,9 @@ import { motorBaslat } from '../src/arayuz/motor.ts';
 import { AnthropicIstemcisi } from '../src/asistan/anthropic.ts';
 import { GuvenliVeritabani, type AnahtarKasasi } from '../src/guvenlik/veritabani.ts';
 import { BulutYoneticisi, type SirKasasi } from '../src/bulut/yonetici.ts';
+import { GeceZamanlayici } from '../src/ebelge/gece.ts';
+import { acikEntegrator } from '../src/ebelge/entegratorler.ts';
+import type { TamDepo } from '../src/depo/sqlite.ts';
 
 /**
  * Arayüz motorunu başlatır.
@@ -110,8 +113,13 @@ async function calistir() {
   const k = kaynak;
   const bulut = new BulutYoneticisi(() => (k instanceof GuvenliVeritabani ? k.depo ?? undefined : k), kasa, {}, k instanceof GuvenliVeritabani ? k : undefined);
   await bulut.baslat().catch(e => console.error(`Bulut başlatılamadı: ${(e as Error).message}`));
+  const depoAl = () => (k instanceof GuvenliVeritabani ? k.depo ?? undefined : k);
+  const entegrator = (d: TamDepo) => acikEntegrator(d, { oku: async ad => (await kasa.oku(ad)) ?? undefined });
+  // Deneme verisinde gece işleri çalışmaz (gerçek entegratöre bağlanılmaz).
+  const gece = deneme ? undefined : new GeceZamanlayici({ depo: depoAl, entegrator: () => { const d = depoAl(); return d ? entegrator(d) : undefined; } });
+  gece?.baslat();
   const m = await motorBaslat(kaynak, {
-    bulut, ...(process.env.DENK_BULUT_ADRES ? { bulutAdresi: process.env.DENK_BULUT_ADRES } : {}),
+    bulut, entegrator, ...(gece ? { gece } : {}), ...(process.env.DENK_BULUT_ADRES ? { bulutAdresi: process.env.DENK_BULUT_ADRES } : {}),
     port: Number(deger('--port') ?? 0),
     // Deneme verisinde girişsiz çalışılır; gerçek veride kullanıcı girişi zorunludur (ilk açılışta işletme sahibi hesabı kurulur).
     ...(deneme ? { kullanici: { id: 'sahip', ad: 'İşletme sahibi', rol: 'sahip' as const }, bugun: () => '2026-11-30' } : {}),
@@ -120,7 +128,7 @@ async function calistir() {
   });
   yaz({ port: m.port, belirtec: m.belirtec });
   if (arg.includes('--arayuz')) console.error(`${URUN.ad} arayüzü: http://127.0.0.1:${m.port}/`);
-  const kapat = () => { bulut.durdur(); m.sunucu.close(); kaynak.kapat(); process.exit(0); };
+  const kapat = () => { bulut.durdur(); gece?.durdur(); m.sunucu.close(); kaynak.kapat(); process.exit(0); };
   process.on('SIGINT', kapat); process.on('SIGTERM', kapat);
   // Tauri penceresi kapanınca girdi akışı kapanır; motor da kapanır (yetim süreç kalmaz).
   if (!arg.includes('--arayuz')) { if (girdiBitti) kapat(); else girdi.on('close', kapat); }

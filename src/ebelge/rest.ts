@@ -15,6 +15,11 @@ export interface RestAyarlari {
   /** Testte sahte sunucu vermek için */
   fetch?: typeof fetch;
   zamanAsimiMs?: number;
+  /**
+   * Alıcının birden çok posta kutusu varsa seçim: kullanıcının seçip cari kartta sakladığı etiket (cariEtiketSecici).
+   * undefined dönerse etiketSec tahmini kullanılır.
+   */
+  etiketSec?: (vkn: string, adaylar: EtiketAdayi[]) => string | undefined;
 }
 
 export class RestIstemci {

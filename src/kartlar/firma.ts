@@ -36,6 +36,11 @@ export interface Firma {
   /** Defteri tutan mali müşavir: adı ve sözleşme açıklaması ("SMMM sözleşmesi, 2026-01-01, M10120" gibi). e-Defterde zorunlu. */
   musavir?: { ad: string; sozlesme: string };
   mersisNo?: string;
+  /**
+   * Deneme firması: entegratörün test ortamında denemek için. GİB test VKN'leri (1234567801...) kabul edilir,
+   * e-belge bağlantısı canlı ortama açılamaz. Gerçek firmada kapalı kalır.
+   */
+  testFirmasi?: boolean;
   ticaretSicilNo?: string;
   eFatura: boolean; eArsiv: boolean; eDefter: boolean; eIrsaliye: boolean;
   /**
@@ -59,7 +64,7 @@ const DUZENLEYEBILIR = new Set(['sahip', 'mali-musavir']);
 /** Kartın kendi içinde tutarlı ve yasal olup olmadığını kontrol eder; hataların listesini döndürür. */
 export function firmaHatalari(f: Omit<Firma, 'kimlikTuru'> & { kimlikTuru?: VergiKimlikTuru }): string[] {
   const h: string[] = [];
-  const tur = vergiKimligi(f.vergiNo);
+  const tur = vergiKimligi(f.vergiNo, { testVkn: f.testFirmasi });
   if (!tur) h.push('Vergi numarası geçersiz: 10 haneli VKN ya da 11 haneli T.C. kimlik numarası olmalı ve kontrol hanesi tutmalı');
   if (tur === 'tckn' && !['sahis', 'serbest-meslek', 'adi-ortaklik'].includes(f.hukukiYapi)) h.push('Şirketler T.C. kimlik numarasıyla değil, 10 haneli vergi numarasıyla kaydedilir');
   if (!f.unvan.trim()) h.push('Unvan boş olamaz');
@@ -85,7 +90,7 @@ export function firmaKaydet(depo: TamDepo, girdi: Omit<Firma, 'kimlikTuru'>, kim
   if (!DUZENLEYEBILIR.has(kim.rol)) throw new DefterHatasi('YETKI', 'Firma bilgilerini yalnız işletme sahibi veya mali müşavir değiştirir');
   const hatalar = firmaHatalari(girdi);
   if (hatalar.length) throw new DefterHatasi('FIRMA', hatalar.join('; '));
-  const firma: Firma = { ...girdi, vergiNo: girdi.vergiNo.replace(/\s/g, ''), kimlikTuru: vergiKimligi(girdi.vergiNo)! };
+  const firma: Firma = { ...girdi, vergiNo: girdi.vergiNo.replace(/\s/g, ''), kimlikTuru: vergiKimligi(girdi.vergiNo, { testVkn: girdi.testFirmasi })! };
   const eski = firmaOku(depo);
   const degisen = eski
     ? (Object.keys(firma) as (keyof Firma)[]).filter(k => JSON.stringify(eski[k]) !== JSON.stringify(firma[k]))

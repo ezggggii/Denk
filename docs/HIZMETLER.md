@@ -180,7 +180,7 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Amaç:** Alınan faturayı gider veya stok olarak kaydedip KDV'sini indirime almak.
 - **Kim kullanır:** işletme sahibi, çalışan, mali müşavir
 - **Ne için:** Tedarikçi faturasını işlemek; İndirilecek KDV'yi doğru hesaba almak
-- **Otomasyon:** Gider veya stok / 191 / 320 fişini üretir; Aynı tedarikçinin aynı faturasının ikinci kez girilmesini engeller; KDV indirim süresi geçmiş faturayı yakalar; Gelen e-Faturayı kendisi çeker (planlı)
+- **Otomasyon:** Gider veya stok / 191 / 320 fişini üretir; Aynı tedarikçinin aynı faturasının ikinci kez girilmesini engeller; KDV indirim süresi geçmiş faturayı yakalar; Gelen e-Faturayı her gece kendisi çeker ve onay kuyruğuna düşürür
 - **Yapay zekâ:** Faturanın içeriğine göre gider hesabını önerir; benzer faturalardan öğrenir.
 - **Kurallar:** KDV indirimi için belge şartı; İndirim hakkı süresi; Binek oto ve finansman gideri kısıtlamaları
 - **Mevzuat:** KDVK 29, 34, GVK 40, 68, GVK 41, KVK
@@ -563,7 +563,7 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Amaç:** Elektronik belgeleri entegratör üzerinden göndermek ve almak.
 - **Kim kullanır:** işletme sahibi, çalışan, mali müşavir
 - **Ne için:** e-Fatura göndermek; Gelen faturaları toplu kabul etmek; Kontör takibi
-- **Otomasyon:** Her gece son 10 günün faturalarını çeker (GİB portalı e-Arşiv dahil); Gönderimi tekrar dener, çift göndermez; e-İrsaliye, e-SMM ve e-Müstahsil belgelerini üretir ve GİB kurallarıyla göndermeden önce denetler; Alıcı e-İrsaliye kayıtlı değilse kâğıt irsaliye gerektiğini söyler
+- **Otomasyon:** Her gece (varsayılan 02:30) gelen e-Faturaları çeker, gönderilmiş belgelerin durumunu günceller; bilgisayar kapalıysa açılışta kaçırılan çekimi yapar, hata olursa artan aralıkla yeniden dener; Alıcının birden çok posta kutusu varsa seçtirir ve cari kartta saklar; Gönderimi tekrar dener, çift göndermez; e-İrsaliye, e-SMM ve e-Müstahsil belgelerini üretir ve GİB kurallarıyla göndermeden önce denetler; Alıcı e-İrsaliye kayıtlı değilse kâğıt irsaliye gerektiğini söyler
 - **Kurallar:** UBL-TR formatı ve GİB doğrulama kuralları; e-Belge zorunluluk kapsamı; Kâğıt fatura modülü yok; her fatura e-Fatura veya e-Arşiv; UBL-TR şeması ve kod listeleri dışarıdan güncellenen tablo; Entegratör ISO 27001 ve TÜRKAK şartını taşımalı
 - **Mevzuat:** VUK GT 509, VUK mük. 242, UBL-TR, Özel entegratör
 - **Nasıl çalışır:** Entegratörden bağımsız tek arayüz; birincil Nilvera, yedek NES (müşterinin mevcut entegratörü de seçilebilir); birden fazla entegratörden çekim; her belge GİB şemasıyla doğrulanır.

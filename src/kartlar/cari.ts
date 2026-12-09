@@ -27,6 +27,10 @@ export interface Cari {
   vadeGun?: number;
   /** GİB e-Fatura kayıtlı kullanıcısı mı: evetse satış e-Fatura, değilse e-Arşiv ile kesilir. GİB listesinden sorgu planlı. */
   eFatura?: boolean;
+  /** Alıcının birden çok e-Fatura posta kutusu varsa kullanıcının seçtiği etiket (urn:mail:...pk@...). */
+  ebelgeEtiketi?: string;
+  /** Aynı seçim e-İrsaliye posta kutusu için */
+  irsaliyeEtiketi?: string;
   /** 120.xxxx: müşteriden alacak */
   alacakHesabi?: string;
   /** 320.xxxx: tedarikçiye borç */
@@ -43,18 +47,21 @@ const KART = 'cari';
 const YAZABILIR = new Set(['sahip', 'calisan', 'mali-musavir', 'sistem']);
 const musteriMi = (t: CariTuru) => t !== 'tedarikci';
 const tedarikciMi = (t: CariTuru) => t !== 'musteri';
+/** Deneme firmasında (firma.testFirmasi) GİB test VKN'li cari açılabilir. Firma kartı doğrudan okunur (döngüsel içe aktarma olmasın). */
+const testFirmasi = (depo: TamDepo) => depo.kart<{ testFirmasi?: boolean }>('firma', 'firma')?.testFirmasi === true;
 
 function yetki(kim: Kullanici) {
   if (!YAZABILIR.has(kim.rol)) throw new DefterHatasi('YETKI', `${kim.rol} rolü cari kart açamaz veya değiştiremez`);
 }
 
 /** Bilgi alanlarını kontrol eder; hata listesini döndürür. */
-export function cariHatalari(g: Partial<CariGirdisi>): string[] {
+export function cariHatalari(g: Partial<CariGirdisi>, testVkn = false): string[] {
   const h: string[] = [];
   if (g.unvan !== undefined && !g.unvan.trim()) h.push('Unvan boş olamaz');
-  if (g.vergiNo !== undefined && !vergiKimligi(g.vergiNo)) h.push(`Vergi numarası geçersiz: ${g.vergiNo}`);
+  if (g.vergiNo !== undefined && !vergiKimligi(g.vergiNo, { testVkn })) h.push(`Vergi numarası geçersiz: ${g.vergiNo}`);
   if (g.eposta !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(g.eposta)) h.push(`E-posta geçersiz: ${g.eposta}`);
   if (g.iban !== undefined && !ibanGecerli(g.iban)) h.push('IBAN geçersiz');
+  for (const e of [g.ebelgeEtiketi, g.irsaliyeEtiketi]) if (e !== undefined && !/^urn:mail:\S+@\S+$/.test(e)) h.push(`Posta kutusu etiketi biçimi hatalı: ${e} (örnek: urn:mail:defaultpk@firma.com)`);
   if (g.vadeGun !== undefined && (!Number.isInteger(g.vadeGun) || g.vadeGun < 0 || g.vadeGun > 365)) h.push('Vade 0 ile 365 gün arasında olmalı');
   return h;
 }
@@ -78,7 +85,7 @@ export const cariBul = (depo: TamDepo, vergiNo: string) => depo.kartlar<Cari>(KA
 export function cariAc(depo: TamDepo, g: CariGirdisi, kim: Kullanici, zaman = new Date()): Cari {
   yetki(kim);
   if (!g.unvan?.trim()) throw new DefterHatasi('CARI', 'Unvan boş olamaz');
-  const hatalar = cariHatalari(g);
+  const hatalar = cariHatalari(g, testFirmasi(depo));
   if (hatalar.length) throw new DefterHatasi('CARI', hatalar.join('; '));
   const vergiNo = g.vergiNo?.replace(/\s/g, '');
   if (vergiNo) {
@@ -87,7 +94,7 @@ export function cariAc(depo: TamDepo, g: CariGirdisi, kim: Kullanici, zaman = ne
   }
   return depo.islemde(() => {
     const kod = `C${String(depo.seriSonraki('cari')).padStart(5, '0')}`;
-    const kimlikTuru = vergiNo ? vergiKimligi(vergiNo)! : undefined;
+    const kimlikTuru = vergiNo ? vergiKimligi(vergiNo, { testVkn: testFirmasi(depo) })! : undefined;
     const c: Cari = {
       ...g, kod, unvan: g.unvan.trim(),
       ...(vergiNo ? { vergiNo, kimlikTuru } : {}),
@@ -110,7 +117,7 @@ export function cariGuncelle(depo: TamDepo, kod: string, degisiklik: Partial<Car
   yetki(kim);
   const eski = cariOku(depo, kod);
   if (!eski) throw new DefterHatasi('BULUNAMADI', `Cari yok: ${kod}`);
-  const hatalar = cariHatalari(degisiklik);
+  const hatalar = cariHatalari(degisiklik, testFirmasi(depo));
   if (hatalar.length) throw new DefterHatasi('CARI', hatalar.join('; '));
   const tur = degisiklik.tur ?? eski.tur;
   if ((musteriMi(eski.tur) && !musteriMi(tur)) || (tedarikciMi(eski.tur) && !tedarikciMi(tur))) {
@@ -123,7 +130,7 @@ export function cariGuncelle(depo: TamDepo, kod: string, degisiklik: Partial<Car
   }
   return depo.islemde(() => {
     const yeni: Cari = { ...eski, ...degisiklik, tur, kod };
-    if (vergiNo) { yeni.vergiNo = vergiNo; yeni.kimlikTuru = vergiKimligi(vergiNo)!; yeni.kisiselVeri = yeni.kimlikTuru === 'tckn'; }
+    if (vergiNo) { yeni.vergiNo = vergiNo; yeni.kimlikTuru = vergiKimligi(vergiNo, { testVkn: testFirmasi(depo) })!; yeni.kisiselVeri = yeni.kimlikTuru === 'tckn'; }
     if (degisiklik.iban) yeni.iban = ibanDuzelt(degisiklik.iban);
     if (musteriMi(tur) && !yeni.alacakHesabi) yeni.alacakHesabi = altHesapAc(depo, '120');
     if (tedarikciMi(tur) && !yeni.borcHesabi) yeni.borcHesabi = altHesapAc(depo, '320');

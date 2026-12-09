@@ -32,10 +32,17 @@ export function tcknGecerli(tckn: string): boolean {
 
 export type VergiKimlikTuru = 'vkn' | 'tckn';
 
-/** Faturada alıcı/satıcı kimliği: 10 hane VKN ya da 11 hane TCKN. */
-export function vergiKimligi(no: string): VergiKimlikTuru | null {
+/**
+ * GİB ve entegratör test ortamlarının deneme VKN'leri (Test Kurum 01-10: 1234567801...1234567810). Kontrol haneleri
+ * tutmaz; yalnız deneme firmasında (firma.testFirmasi) kabul edilir, gerçek firmada geçersiz sayılır.
+ */
+export const GIB_TEST_VKN = /^12345678(0[1-9]|10)$/;
+
+/** Faturada alıcı/satıcı kimliği: 10 hane VKN ya da 11 hane TCKN. `testVkn` açıksa GİB test VKN'leri de kabul edilir. */
+export function vergiKimligi(no: string, secenek: { testVkn?: boolean | undefined } = {}): VergiKimlikTuru | null {
   const s = no.replace(/\s/g, '');
   if (vknGecerli(s)) return 'vkn';
+  if (secenek.testVkn && GIB_TEST_VKN.test(s)) return 'vkn';
   if (tcknGecerli(s)) return 'tckn';
   return null;
 }

@@ -31,6 +31,7 @@ Son güncelleme: 9 Aralık 2026. Bu dosya projenin ana takip listesidir. İşler
 | 9 Ara | e-Defter imzası ve beratı: yevmiye, büyük defter ve envanter mali mühürle imzalanıyor (XAdES), YB/KB/EB beratları GİB paketine göre üretilip denetleniyor; doğrulayıcımız GİB'in gerçek imzalı örnek beratını doğruluyor (iş 2) |
 | 9 Ara | NES gerçek testinde bulunan hataların düzeltmesi: e-Arşiv gönderim şekli, mükerrer kodu, alıcı posta kutusu seçimi, Türkiye saati ([PR 10](https://github.com/ezggggii/denk/pull/10), birleşti) |
 | 9 Ara | e-İrsaliye, e-Serbest Meslek Makbuzu ve e-Müstahsil Makbuzu üretimi (GİB kurallarıyla denetleniyor), müstahsil makbuzu kesintileri ve yevmiye kaydı, NES ve Nilvera'ya gönderim (iş 3). NES test ortamında canlı denendi: e-İrsaliye ve e-SMM kabul edildi ve teslim oldu; e-MM'de yalnız SMS sağlayıcı kodu bekleniyor |
+| 10 Ara | Gelen e-Faturalar her gece kendiliğinden çekilip onay kuyruğuna düşüyor (kaçırılan gece açılışta, hatada artan aralıkla tekrar); alıcının birden çok posta kutusu varsa seçim cari kartta saklanıyor; deneme firmasında GİB test VKN'leri kabul ediliyor (iş 4) |
 
 Rakamlarla bugün: 62 hizmet (61'i çalışan kodda, 1'i yalnız demoda), yaklaşık 170 otomatik test, yaklaşık 60 mevzuat kaydı, 31 araştırma maddesi (2'si kapandı, 4'ü sürüyor, 25'i açık).
 
@@ -62,7 +63,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 | R2 | Telefondan QR ile, e-postayla, WhatsApp'tan belge gönderme | Mihsap | ⛔ | Kuyrukta kanal etiketi var; gerçek bağlantı yok (hesap ve alan adı kararı sizde). |
 | R3 | Mükellef için mobil ve web uygulama | Mihsap, Paraşüt, BizimHesap, Logo İşbaşı | ⛔ | Yalnız masaüstü program var. |
 | R4 | Banka ekstresini **PDF**'ten okuma, bankalardan otomatik hareket çekme | Mihsap, Paraşüt, Luca | 🟡 | CSV ekstre okunuyor; PDF ve açık bankacılık yok (açık bankacılık lisanslı aracı ister). |
-| R5 | Gelen e-Faturaları gece kendiliğinden çekme | Mihsap | 🟡 | Çekme işlevi var; zamanlayıcı yok. |
+| R5 | Gelen e-Faturaları gece kendiliğinden çekme | Mihsap | ✅ | Her gece 02:30'da çekilip onay kuyruğuna düşüyor; bilgisayar kapalıysa açılışta yapılıyor. |
 | R6 | GİB'e **e-Beyanname gönderme** (tek tıkla) | Luca, Zirve, Logo | ⛔ | Beyanname taslakları hesaplanıyor; GİB'e yüklenecek beyanname dosyası ve gönderim yok. |
 | R7 | Defter Beyan Sistemi (DBS) bağlantısı | Mihsap, Luca | 🟡 | Okunur döküm var; resmî toplu yükleme biçimi araştırılmadı (araştırma 18). |
 | R8 | e-Defter **berat alma ve mali mühürle imzalama** | Tüm e-Defter yazılımları | 🟡 | İmza ve berat yazıldı, GİB'in gerçek imzalı örneğiyle sınandı. Mühür kartına bağlantı ve GİB'e gerçek yükleme, mali mühür ve uyumluluk onayı gelince. |
@@ -93,7 +94,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 
 2. ✅ e-Defter berat ve mali mühür imzası (9 Aralık). Kalan iki parça mühür ve GİB onayı bekliyor: mali mühür kartına bağlantı (masaüstünde PKCS#11) ve GİB test ortamında yükleme denemesi.
 3. ✅ e-İrsaliye, e-Müstahsil, e-SMM belgelerinin üretimi ve gönderimi (9 Aralık, R9). NES canlı denemesinde e-İrsaliye ve e-SMM geçti. Kalan: e-Müstahsilde SMS sağlayıcısının geçerli kod listesi (NES'e soruldu) ve SMS hizmeti seçimi.
-4. 🤖 Gelen e-Fatura için gece otomatik çekim zamanlayıcısı (R5); NES'te posta kutusu seçimi ve test VKN ayarı.
+4. ✅ Gelen e-Fatura için gece otomatik çekim zamanlayıcısı (R5); posta kutusu seçimi ve deneme firması (test VKN) ayarı (10 Aralık).
 5. 🤖 Belge fotoğrafı ve PDF okuma (R1): yurt dışına veri göndermeden çalışan yöntem araştırması ve kurulumu.
 6. 🤖 PDF banka ekstresi okuma ve banka formatları (R4).
 7. 🤖 e-Beyanname dosyası (KDV, muhtasar, geçici vergi) üretimi (R6); gönderim GİB şartları araştırılarak.

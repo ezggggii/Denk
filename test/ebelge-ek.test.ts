@@ -182,7 +182,7 @@ test('NES ve Nilvera bağlayıcıları: doğru uçlar, etiketler ve mükerrer ce
     if (y.startsWith('/esmm/v1/vouchers?')) return json({ page: 1, pageSize: 1, totalCount: 1, data: [{ archiveDocumentStatus: 'Signed' }] });
     return new Response('', { status: 404 });
   }) });
-  assert.deepEqual(await nes.irsaliyeKayitli('9876543217'), { kayitli: true, etiket: 'urn:mail:irsaliyepk@x' });
+  assert.deepEqual(await nes.irsaliyeKayitli('9876543217'), { kayitli: true, etiket: 'urn:mail:irsaliyepk@x', adaylar: ['urn:mail:irsaliyepk@x'] });
   assert.equal((await nes.ekBelgeGonder('e-irsaliye', '<x/>', ettn, 'urn:mail:irsaliyepk@x')).basarili, true);
   const yuk = istekler.find(i => i.yol === '/edespatch/v1/uploads/document')!;
   assert.equal(yuk.form!.SenderAlias, 'urn:mail:irsaliyegb@biz'); assert.equal(yuk.form!.ReceiverAlias, 'urn:mail:irsaliyepk@x');

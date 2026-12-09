@@ -73,8 +73,10 @@ export class NilveraEntegratoru implements Entegrator, EkBelgeEntegratoru {
   private readonly geriGun: number;
   /** VKN → alıcı posta kutusu etiketi */
   private readonly etiketler = new Map<string, string>();
+  private readonly secici: NilveraAyarlari['etiketSec'];
 
   constructor(ayar: NilveraAyarlari) {
+    this.secici = ayar.etiketSec;
     const ortam = ayar.ortam ?? 'test';
     this.ad = `Nilvera (${ortam === 'canli' ? 'canlı' : 'test'})`;
     this.http = new RestIstemci('Nilvera', NILVERA_ADRES[ortam], ayar.anahtar, ayar);
@@ -84,11 +86,17 @@ export class NilveraEntegratoru implements Entegrator, EkBelgeEntegratoru {
   async kayitliKullanici(vkn: string) {
     const liste = (await this.http.jsonYoksaBos<Mukellef[]>(`/general/GlobalCompany/Check/TaxNumber/${encodeURIComponent(vkn)}?globalUserType=Invoice`, 'mükellef sorgusu')) ?? [];
     if (!liste.length) return { kayitli: false };
-    // Birden çok posta kutusu olabilir: "defaultpk", yoksa PK türü, yoksa ilki.
-    const etiketli = liste.filter(m => m.Name);
-    const sec = etiketli.find(m => /defaultpk/i.test(m.Name!)) ?? etiketli.find(m => (m.Type ?? '').toUpperCase() === 'PK') ?? etiketli[0];
-    if (sec?.Name) { this.etiketler.set(vkn, sec.Name); return { kayitli: true, etiket: sec.Name }; }
+    const sec = this.etiketBelirle(vkn, liste);
+    if (sec) { this.etiketler.set(vkn, sec); return { kayitli: true, etiket: sec, adaylar: liste.filter(m => m.Name).map(m => m.Name!) }; }
     return { kayitli: true };
+  }
+
+  /** Birden çok posta kutusu olabilir: kullanıcının seçtiği (secici), yoksa "defaultpk", yoksa PK türü, yoksa ilki. */
+  private etiketBelirle(vkn: string, liste: Mukellef[]): string | undefined {
+    const etiketli = liste.filter(m => m.Name);
+    const secilen = this.secici?.(vkn, etiketli.map(m => ({ etiket: m.Name! })));
+    if (secilen) return secilen;
+    return (etiketli.find(m => /defaultpk/i.test(m.Name!)) ?? etiketli.find(m => (m.Type ?? '').toUpperCase() === 'PK') ?? etiketli[0])?.Name ?? undefined;
   }
 
   async gonder(xml: string, ettn: string, tur: 'e-fatura' | 'e-arsiv') {
@@ -145,10 +153,9 @@ export class NilveraEntegratoru implements Entegrator, EkBelgeEntegratoru {
 
   async irsaliyeKayitli(vkn: string) {
     const liste = (await this.http.jsonYoksaBos<Mukellef[]>(`/general/GlobalCompany/Check/TaxNumber/${encodeURIComponent(vkn)}?globalUserType=DespatchAdvice`, 'e-İrsaliye mükellef sorgusu')) ?? [];
-    const etiketli = liste.filter(m => m.Name);
     if (!liste.length) return { kayitli: false };
-    const sec = etiketli.find(m => /defaultpk/i.test(m.Name!)) ?? etiketli.find(m => (m.Type ?? '').toUpperCase() === 'PK') ?? etiketli[0];
-    return sec?.Name ? { kayitli: true, etiket: sec.Name } : { kayitli: true };
+    const sec = this.etiketBelirle(vkn, liste);
+    return sec ? { kayitli: true, etiket: sec, adaylar: liste.filter(m => m.Name).map(m => m.Name!) } : { kayitli: true };
   }
 
   async ekBelgeGonder(tur: EkBelgeTuru, xml: string, ettn: string, aliciEtiketi?: string): Promise<EkGonderimSonucu> {

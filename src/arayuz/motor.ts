@@ -26,6 +26,9 @@ import { belgeOnayla } from '../belge/kuyruk.ts';
 import { girisYap, kullaniciEkle, kurulumGerekli, hesaplar, hesapOzeti, hesapGuncelle } from '../guvenlik/kullanicilar.ts';
 import { GuvenliVeritabani } from '../guvenlik/veritabani.ts';
 import type { BulutYoneticisi } from '../bulut/yonetici.ts';
+import type { GeceZamanlayici } from '../ebelge/gece.ts';
+import type { Entegrator } from '../ebelge/entegrator.ts';
+import { postaKutulari, postaKutusuSec } from '../ebelge/entegratorler.ts';
 
 /**
  * Masaüstü arayüzün motoru. Tauri penceresi (ya da geliştirmede tarayıcı) iş kurallarına yalnız bu yerel sunucu
@@ -61,6 +64,10 @@ export interface MotorAyari {
   bulut?: BulutYoneticisi;
   /** Bulut servisinin adresi (https). Verilmezse kullanıcı ekranda yazar. */
   bulutAdresi?: string;
+  /** Gece e-belge işleri (gelen e-Fatura çekimi, durum güncelleme) */
+  gece?: GeceZamanlayici;
+  /** Açık entegratör bağlantısı (posta kutusu sorgusu için); yoksa undefined */
+  entegrator?: (depo: TamDepo) => Promise<Entegrator | undefined>;
 }
 export interface Motor { sunucu: Server; port: number; belirtec: string }
 
@@ -243,6 +250,19 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         }
         return gonder(404, { hata: 'Uç nokta yok' });
       }
+      // ── Gece e-belge işleri ve alıcı posta kutusu ──
+      if (req.method === 'GET' && yol === '/ebelge/gece') return gonder(200, a.gece?.durum() ?? { kullanilabilir: false });
+      if (req.method === 'POST' && yol === '/ebelge/gece/calistir') {
+        if (kim.rol !== 'sahip' && kim.rol !== 'mali-musavir' && kim.rol !== 'calisan') throw new DefterHatasi('YETKI', `${kim.rol} e-belge çekemez`);
+        if (!a.gece) throw new DefterHatasi('BAGLANTI', 'Bu kurulumda gece işleri yok');
+        await girdi();
+        return gonder(200, await a.gece.simdiCalistir());
+      }
+      if (req.method === 'GET' && yol === '/cari/posta-kutulari') {
+        const ent = await a.entegrator?.(depo);
+        if (!ent) throw new DefterHatasi('BAGLANTI', 'Açık bir entegratör bağlantısı yok');
+        return gonder(200, await postaKutulari(depo, ent, metin(url.searchParams.get('kod'), 'Cari')));
+      }
       if (req.method === 'POST' && yol === '/asistan') {
         const { soru } = await girdi() as { soru?: string };
         if (!soru?.trim()) throw new DefterHatasi('SORU', 'Soru boş');
@@ -262,6 +282,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         }
         const yaz = (): unknown => {
           if (yol === '/cari') return cariAc(depo, b as unknown as CariGirdisi, kim, simdi);
+          if (yol === '/cari/posta-kutusu') return postaKutusuSec(depo, metin(b.kod, 'Cari'), metin(b.etiket, 'Posta kutusu'), kim, b.tur === 'e-irsaliye' ? 'e-irsaliye' : 'e-fatura');
           if (yol === '/fatura/satis') return satisFaturasiKes(depo, defter, { cariKodu: metin(b.cariKodu, 'Müşteri'), tarih: metin(b.tarih, 'Tarih'), kalemler: kalemler(b.kalemler), ...(typeof b.teslimTarihi === 'string' ? { teslimTarihi: b.teslimTarihi } : {}), ...(typeof b.vadeTarihi === 'string' ? { vadeTarihi: b.vadeTarihi } : {}), ...(typeof b.not === 'string' ? { not: b.not } : {}) }, kim, simdi);
           if (yol === '/fatura/alis') return alisFaturasiKaydet(depo, defter, { cariKodu: metin(b.cariKodu, 'Tedarikçi'), no: metin(b.no, 'Fatura numarası'), tarih: metin(b.tarih, 'Tarih'), kalemler: kalemler(b.kalemler), ...(typeof b.vadeTarihi === 'string' ? { vadeTarihi: b.vadeTarihi } : {}) }, kim, simdi);
           if (yol === '/fatura/iptal') return faturaIptalEt(depo, defter, metin(b.no, 'Fatura'), metin(b.tarih, 'Tarih'), metin(b.gerekce, 'Gerekçe'), kim);
