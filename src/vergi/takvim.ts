@@ -13,8 +13,8 @@ export const RESMI_TATILLER = new KuralTablosu<readonly string[]>('Resmî tatill
   ], kaynak: '2429 sayılı Kanun; dini bayramlar Diyanet 2026 takvimi (arife yarım günler hariç, doğrulanacak)', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false },
   { baslangic: '2027-01-01', bitis: '2027-12-31', deger: [
     '2027-01-01', '2027-03-09', '2027-03-10', '2027-03-11', '2027-04-23', '2027-05-01', '2027-05-16', '2027-05-17', '2027-05-18', '2027-05-19',
-    '2027-05-20', '2027-07-15', '2027-08-30', '2027-10-29',
-  ], kaynak: '2429 sayılı Kanun; dini bayramlar Diyanet 2027 takvimi (doğrulanacak)', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false },
+    '2027-07-15', '2027-08-30', '2027-10-29',
+  ], kaynak: '2429 sayılı Kanun; Diyanet 2027 takvimi (Evrensel 24.08.2026: Ramazan 9-11 Mart; Milli Gazete 22.08.2026: Kurban 16-19 Mayıs, 19 Mayıs ile çakışıyor). 2026-12-09 düzeltme: 20 Mayıs 2027 yanlışlıkla tatil sayılmıştı', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false },
 ]);
 
 /** Süre uzatmaları: ad + dönem → yeni son gün (GİB sirküleri). */
