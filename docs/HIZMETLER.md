@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
+Toplam 71 hizmet: 46 temel muhasebe işlevi, 25 Denk farkı.
 
 ### Defter
 
@@ -759,6 +759,17 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Kurallar:** Sunucu ve veritabanı Türkiye'de (Huawei Cloud Türkiye, İstanbul; kullanıcı kararı 2026-12-07); Bulutta paketler yalnız eklenir; değiştirilemez, silinemez; Jeton, davet kodu ve kurtarma girişi sunucuda yalnız özetiyle durur; Kullanıcı hesapları, parola özetleri, API anahtarları ve bağlantı ayarları cihazda kalır, buluta gitmez; Program bulut olmadan da tam çalışır
 - **Mevzuat:** KVKK
 - **Nasıl çalışır:** Yerel öncelikli: her iş önce yerel veritabanında; bulut uçtan uca şifreli değişiklik günlüğü. Yalnız standart PostgreSQL, sağlayıcı değiştirilebilir.
+- **Yeri:** Ayarlar > Bulut ve cihazlar · Faz 2 · çalışıyor
+
+#### Bilgisayar kapalıyken çalışma (bulut çalışanı) (fark)
+
+- **Amaç:** İşletme sahibinin bilgisayarı kapalıyken de zamanlanmış işlerin yapılması: gelen e-Faturalar gece çekilsin, gönderilemeyen e-Belgeler yeniden gönderilsin, kur ve hatırlatmalar hazır olsun.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Bilgisayarı akşam kapatıp sabah gelen faturaları hazır bulmak; Tatildeyken e-Belge işlerinin aksamaması; Müşavirin, mükellefin bilgisayarı kapalıyken de güncel veri görmesi
+- **Otomasyon:** Tek tuşla açılır: bulut çalışanı firmaya davetle katılan bir cihaz olur; Çalışanın anahtarı iki ayrı kanaldan karşılaştırılıp otomatik onaylanır; Entegratör API anahtarı yalnız çalışanın açabileceği biçimde mühürlenip doğrudan ona gider; Gece e-Fatura çekimi, e-Belge yeniden gönderimi, TCMB kuru ve süre hatırlatmaları bulutta yapılır; sonuç eşitlemeyle gelir; Bilgisayar açıkken aynı işleri yapmaz; bulut çalışanına ulaşılamazsa bilgisayar yedek olarak yapar; Kapatınca çalışanın kopyası silinir ve yeni firma anahtarına geçilir
+- **Kurallar:** Varsayılan kapalı; yalnız işletme sahibi açar ve kapatır; Eşitleme sunucusu veriyi açamaz; bulut çalışanı ayrı sunucuda ve Türkiye'de; Bulut çalışanı yevmiye fişi yazan iş yapmaz (numara çakışmasını önlemek için); Mali mühürle imza ve cihaz onayı gibi işler bilgisayarda kalır (src/bulut/gorevler.ts CIHAZDA_KALANLAR)
+- **Mevzuat:** KVKK, Özel entegratör
+- **Nasıl çalışır:** Bulut çalışanı, müşavir bilgisayarıyla aynı davet ve şifreleme yolunu kullanan bir cihazdır; ayrı bir güven modeli yoktur. İş listesi ve cihazda kalanlar tek dosyada (gorevler.ts).
 - **Yeri:** Ayarlar > Bulut ve cihazlar · Faz 2 · çalışıyor
 
 #### Bağlantılar ve uygulamalar (fark)

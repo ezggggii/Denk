@@ -45,6 +45,8 @@ import { girisYap, kullaniciEkle, kurulumGerekli, hesaplar, hesapOzeti, hesapGun
 import { GuvenliVeritabani } from '../guvenlik/veritabani.ts';
 import type { BulutYoneticisi } from '../bulut/yonetici.ts';
 import type { GeceZamanlayici } from '../ebelge/gece.ts';
+import type { BulutCalisaniBaglantisi } from '../bulut/calisanBaglanti.ts';
+import type { GorevKodu } from '../bulut/gorevler.ts';
 import type { Entegrator } from '../ebelge/entegrator.ts';
 import { ENTEGRATORLER, entegratorKur, postaKutulari, postaKutusuSec } from '../ebelge/entegratorler.ts';
 import { baglantilar, baglantiKaydet } from '../genel/baglanti.ts';
@@ -89,6 +91,8 @@ export interface MotorAyari {
   bulutAdresi?: string;
   /** Gece e-belge işleri (gelen e-Fatura çekimi, durum güncelleme) */
   gece?: GeceZamanlayici;
+  /** Bilgisayar kapalıyken işleri yapan bulut çalışanı (Ayarlar > Bulut) */
+  bulutCalisani?: BulutCalisaniBaglantisi;
   /** Verilirse motorun portu bu dosyaya yazılır (MCP köprüsü bulur; gizli bilgi içermez) */
   mcpDosyasi?: string;
   /** Açık entegratör bağlantısı (posta kutusu sorgusu için); yoksa undefined */
@@ -573,6 +577,19 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         const b = a.bulut;
         if (!b) throw new DefterHatasi('BULUT', 'Bu kurulumda bulut kullanılamıyor');
         const adres = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : a.bulutAdresi) ?? (() => { throw new DefterHatasi('GIRDI', 'Bulut adresi eksik'); })();
+        if (yol === '/bulut/calisan' || yol.startsWith('/bulut/calisan/')) {
+          const c = a.bulutCalisani;
+          if (!c) throw new DefterHatasi('BULUT', 'Bu kurulumda bulut çalışanı yok');
+          if (req.method === 'GET' && yol === '/bulut/calisan') return gonder(200, await c.durum());
+          if (req.method === 'POST') {
+            const x = await girdi();
+            const isler = Array.isArray(x.gorevler) ? x.gorevler.filter((g: unknown): g is GorevKodu => typeof g === 'string') : undefined;
+            if (yol === '/bulut/calisan/ac') return gonder(200, await c.ac(kim, isler));
+            if (yol === '/bulut/calisan/isler') return gonder(200, c.isleriDegistir(isler ?? [], kim));
+            if (yol === '/bulut/calisan/kapat') { await c.kapat(kim); return gonder(200, { tamam: true }); }
+          }
+          return gonder(404, { hata: 'Uç nokta yok' });
+        }
         if (req.method === 'GET' && yol === '/bulut/cihazlar') return gonder(200, await b.cihazlar());
         if (req.method === 'POST') {
           const x = await girdi();
@@ -620,7 +637,11 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         if (kim.rol !== 'sahip' && kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Entegratör bağlantısını işletme sahibi veya mali müşavir kurar');
         const x = await girdi();
         const eski = baglantilar(depo).find(b => b.tur === 'entegrator');
-        if (yol === '/ebelge/baglanti/kapat') { if (eski) baglantiKaydet(depo, { ...eski, acik: false }, kim, simdi); return gonder(200, { tamam: true }); }
+        if (yol === '/ebelge/baglanti/kapat') {
+          if (eski) baglantiKaydet(depo, { ...eski, acik: false }, kim, simdi);
+          void a.bulutCalisani?.sirGonder().catch(() => {}); // bulut çalışanı da bağlantının kapandığını bilsin
+          return gonder(200, { tamam: true });
+        }
         const saglayici = metin(x.saglayici, 'Entegratör');
         const tanim = ENTEGRATORLER.find(e => e.kod === saglayici);
         if (!tanim) throw new DefterHatasi('GIRDI', `Desteklenmeyen entegratör: ${saglayici}`);
@@ -641,6 +662,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
           sonDeneme = { zaman: simdi.toISOString(), basarili: true, mesaj: r ? (r.kayitli ? 'Bağlantı çalışıyor; firmanız e-Fatura kayıtlı görünüyor' : 'Bağlantı çalışıyor; firmanız GİB e-Fatura listesinde görünmüyor') : 'Bağlantı kuruldu' };
         } catch (e) { sonDeneme = { zaman: simdi.toISOString(), basarili: false, mesaj: (e as Error).message }; }
         baglantiKaydet(depo, { kod: eski?.kod ?? 'entegrator', tur: 'entegrator', ad: tanim.ad, acik: true, ayarlar, ...(saglayici === 'test' ? {} : { gizliAnahtar }), sonDeneme }, kim, simdi);
+        void a.bulutCalisani?.sirGonder().catch(() => {}); // bulut çalışanı açıksa yeni anahtar ona mühürlenip gider
         return gonder(200, sonDeneme);
       }
       if (req.method === 'GET' && yol === '/ebelge/gece') return gonder(200, a.gece?.durum() ?? { kullanilabilir: false });

@@ -119,7 +119,7 @@ export function bulutServisi(depo: BulutDeposu, ayar: ServisAyarlari = {}) {
     if (y === 'POST' && yol === '/v1/davet') {
       sahip(k);
       const g = await govdeOku(r);
-      const rol = g.rol === 'musavir' || g.rol === 'cihaz' ? g.rol : undefined;
+      const rol = g.rol === 'musavir' || g.rol === 'cihaz' || g.rol === 'calisan' ? g.rol : undefined;
       if (!rol) throw new IstekHatasi(400, 'rol geçersiz');
       const gun = Math.min(tamsayi(g.gun ?? 7, 'gün') || 7, 30);
       const bitis = new Date(saat().getTime() + gun * 86400000);

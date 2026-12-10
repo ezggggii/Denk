@@ -1,0 +1,205 @@
+import type { Kullanici } from '../cekirdek/defter.ts';
+import type { TamDepo } from '../depo/sqlite.ts';
+import { ebelgeler, yenidenDene, type Entegrator } from '../ebelge/entegrator.ts';
+import { geceDurumu, geceIsiCalistir, sonrakiCalisma, VARSAYILAN_GECE, type GeceAyari } from '../ebelge/gece.ts';
+import { KurServisi, istanbulTarihi, internettenGetir, type Getirici } from '../kur/tcmb.ts';
+import { uyarilariUret } from '../asistan/uyarilar.ts';
+
+/**
+ * Zamanlanmış işler ve nerede çalıştıkları (hizmet: ayar.bulut-calisan).
+ *
+ * Kullanıcı kararı (2026-12-10): "Olabildiğince çok iş bilgisayar kapalıyken de yapılsın; özellikle bilgisayar açıkken
+ * yapılması gereken işler varsa mecbur öyle olacak." Bu dosya her zamanlanmış işin nerede çalışabildiğini ve cihaz
+ * gerektirenlerin nedenini tek listede tutar. Bulut çalışanı açıksa (src/bulut/calisan.ts) aşağıdaki GOREVLER bulutta
+ * çalışır; masaüstü aynı işleri yalnız yedek olarak yapar (bulut çalışanına ulaşılamıyorsa).
+ */
+
+export interface GorevTanimi {
+  kod: GorevKodu;
+  ad: string;
+  /** Ne yapar, ne sıklıkla */
+  aciklama: string;
+  hizmet: string;
+}
+
+export type GorevKodu = 'ebelge-gece' | 'ebelge-yeniden' | 'kur' | 'uyarilar';
+
+/** Bilgisayar kapalıyken bulutta yapılabilen, programda kodu olan işler. */
+export const GOREVLER: readonly GorevTanimi[] = [
+  { kod: 'ebelge-gece', ad: 'Gelen e-Faturaların gece çekimi', hizmet: 'ebelge.gonder-al', aciklama: 'Her gece 02:30 (Türkiye saati) gelen e-Faturalar entegratörden çekilir ve onay kuyruğuna düşer; gönderilmiş e-Fatura, e-Arşiv, e-İrsaliye, e-SMM ve e-MM durumları güncellenir. Hata olursa 30 dk - 4 sa arayla tekrar denenir.' },
+  { kod: 'ebelge-yeniden', ad: 'Gönderilemeyen e-Belgelerin yeniden gönderimi', hizmet: 'ebelge.gonder-al', aciklama: 'Gönderim sonucu belirsiz kalan ya da entegratörün geçici hatayla geri çevirdiği belgeler 5 dakikada bir kontrol edilir; zamanı gelen yeniden gönderilir (aynı ETTN ile, çift gönderim olmaz).' },
+  { kod: 'kur', ad: 'TCMB döviz kurlarının çekimi', hizmet: 'fatura.dovizli', aciklama: 'Hafta içi 15:35\'ten sonra günün TCMB bülteni çekilir ve saklanır (alınamazsa yarım saatte bir tekrar). Bilgisayar açıldığında kur hazırdır.' },
+  { kod: 'uyarilar', ad: 'Süre ve mevzuat hatırlatmaları', hizmet: 'asistan.mevzuat-uyari', aciklama: 'Her sabah 06:00\'dan sonra vergi günleri, çek-senet vadeleri, faturalanmamış irsaliyeler, kritik stok, e-Belge hataları, sözleşme tarihleri ve KVKK süreleri bildirim kutusuna yazılır.' },
+];
+
+/** Buluta taşınması planlanan, henüz kodu ya da ön koşulu eksik işler. */
+export const BULUTA_TASINACAK: readonly { ad: string; engel: string; hizmet: string }[] = [
+  { ad: 'İleri tarihli ve tekrarlayan faturaların zamanında kesilip gönderilmesi', hizmet: 'fatura.satis', engel: 'Programda ileri tarihli/tekrarlayan fatura özelliği henüz yok. Ayrıca bulutta fatura kesmek yevmiye fişi yazar; aynı anda internetsiz bilgisayarda da fiş yazılırsa numaralar çakışır. Önce "yevmiye ve belge numarası bulutta kesinleşir" kuralı kodlanmalı.' },
+  { ad: 'Hatırlatmaların e-posta / WhatsApp ile gönderilmesi', hizmet: 'genel.bildirim', engel: 'Bildirimler bulutta üretiliyor ama dışarı gönderen kanal (e-posta sağlayıcısı, WhatsApp Business) henüz bağlı değil.' },
+  { ad: 'e-Defter dosyalarının hazırlanması ve imzadan sonra GİB\'e yüklenmesi', hizmet: 'vergi.edefter', engel: 'Hazırlık bulutta yapılabilir; imza mali mühür kartı gerektirdiği için cihazda kalır (aşağıda). GİB yükleme bağlantısı henüz yok.' },
+  { ad: 'Açık bankacılıktan hareket çekimi', hizmet: 'banka.hareket', engel: 'Açık bankacılık bağlantısı henüz yok; geldiğinde gece işi olarak bulutta çalışır.' },
+  { ad: 'Yeni cihaz için günlük anlık görüntü', hizmet: 'ayar.bulut', engel: 'Şu an yalnız işletme sahibinin bilgisayarı bırakıyor; bulut çalışanının da bırakabilmesi için servis yetkisi genişletilecek.' },
+];
+
+/** Zorunlu olarak kullanıcının bilgisayarında kalan işler ve nedenleri. */
+export const CIHAZDA_KALANLAR: readonly { ad: string; neden: string; hizmet: string }[] = [
+  { ad: 'Mali mühürle imza (e-Defter beratı ve parçaları)', hizmet: 'vergi.edefter', neden: 'Mali mühür USB kart/token içindeki gizli anahtarla imzalar; anahtar karttan çıkmaz. Kart takılı bilgisayar açık olmalı.' },
+  { ad: 'Islak imzalı belgeler', hizmet: 'belge.diger', neden: 'Kâğıda atılan imza; tarama/fotoğraf yükleme kullanıcının elinde. (Ayrıntısı kullanıcıyla ayrıca konuşulacak.)' },
+  { ad: 'Yeni cihaz onayı ve erişim kaldırma (parmak izi karşılaştırma)', hizmet: 'ayar.bulut', neden: 'Güvenlik gereği firma anahtarını yalnız işletme sahibinin bilgisayarı verir; bulut sunucusu bu kararı veremez.' },
+  { ad: 'Kurtarma anahtarı üretme ve gösterme', hizmet: 'ayar.guvenlik', neden: 'Kurtarma anahtarı yalnız sahibin ekranında görünür; buluta açık hâli hiç gitmez.' },
+  { ad: 'Bulut çalışanını açma, kapatma ve entegratör anahtarını ona verme', hizmet: 'ayar.bulut-calisan', neden: 'Entegratör API anahtarı bilgisayarın kasasındadır; buluta yalnız sahibin onayıyla, bulut çalışanına mühürlenerek gider.' },
+  { ad: 'Yapay zekâ uygulamasına (MCP) veri verme', hizmet: 'asistan.mcp', neden: 'MCP köprüsü kullanıcının bilgisayarındaki yapay zekâ uygulamasıyla konuşur; salt okunur ve yerel.' },
+  { ad: 'Belge fotoğrafı ve PDF okuma (OCR)', hizmet: 'belge.yukle', neden: 'Kişisel veri bilgisayardan çıkmasın diye (KVKK) yerelde yapılıyor. Belgeyi yükleyen kullanıcı zaten bilgisayar başında olduğu için bulut gerekmez.' },
+];
+
+// ── Çalıştırma ──
+
+export interface GorevBaglami {
+  depo: TamDepo;
+  /** Açık entegratör; bağlantı yoksa undefined */
+  entegrator: () => Promise<Entegrator | undefined>;
+  kim: Kullanici;
+  simdi: Date;
+  getir?: Getirici;
+  gece?: GeceAyari;
+}
+export interface GorevKaydi { sonDeneme?: string; sonBasari?: string; ozet?: string; hata?: string; yer?: 'bulut' | 'cihaz' }
+
+const DAKIKA = 60_000;
+/** Bu süredir "gönderiliyor"da kalan belge yarıda kalmış sayılır (o an süren gönderime dokunulmaz). */
+const TAKILI_MS = 10 * DAKIKA;
+/** TSİ saat:dakika (Türkiye 2016'dan beri sabit UTC+3) */
+const trSaat = (an: Date) => { const d = new Date(an.getTime() + 3 * 3_600_000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+const trHaftaIci = (an: Date) => { const g = new Date(an.getTime() + 3 * 3_600_000).getUTCDay(); return g !== 0 && g !== 6; };
+const gecti = (k: GorevKaydi, ms: number, simdi: Date) => !k.sonDeneme || simdi.getTime() - Date.parse(k.sonDeneme) >= ms;
+
+/** İşin zamanı geldi mi. `k` bu cihazın son çalışma kaydı (bellekte; program yeniden açılınca boş başlar). */
+export function zamaniGeldi(kod: GorevKodu, depo: TamDepo, k: GorevKaydi, simdi: Date, gece: GeceAyari = VARSAYILAN_GECE): boolean {
+  switch (kod) {
+    case 'ebelge-gece':
+      // Durum kartı eşitlenir: bulutta yapılan çekimi bilgisayar da görür, ikinci kez yapmaz.
+      return sonrakiCalisma(simdi, geceDurumu(depo), { ...gece, acilisGecikmesiMs: 0 }).getTime() <= simdi.getTime();
+    case 'ebelge-yeniden':
+      if (!gecti(k, 5 * DAKIKA, simdi)) return false;
+      return ebelgeler(depo, 'belirsiz').length > 0
+        || ebelgeler(depo, 'gonderiliyor').some(b => simdi.getTime() - Date.parse(b.gecmis.at(-1)?.zaman ?? '1970-01-01') >= TAKILI_MS)
+        || ebelgeler(depo, 'hata').some(b => b.geciciHata && b.sonrakiDeneme && b.sonrakiDeneme <= simdi.toISOString());
+    case 'kur':
+      if (!trHaftaIci(simdi) || trSaat(simdi) < 15 * 60 + 35) return false;
+      if (depo.kart('kur-bulteni', istanbulTarihi(simdi))) return false;
+      return gecti(k, 30 * DAKIKA, simdi);
+    case 'uyarilar':
+      return trSaat(simdi) >= 6 * 60 && (!k.sonBasari || istanbulTarihi(new Date(k.sonBasari)) !== istanbulTarihi(simdi));
+  }
+}
+
+/** İşi bir kez çalıştırır; kısa özet döndürür. Hata fırlatabilir (planlayıcı yakalar). */
+export async function gorevCalistir(kod: GorevKodu, b: GorevBaglami): Promise<string> {
+  switch (kod) {
+    case 'ebelge-gece': {
+      const ent = await b.entegrator();
+      if (!ent) return 'entegratör bağlantısı yok; atlandı';
+      const s = await geceIsiCalistir(b.depo, ent, b.simdi, () => b.simdi);
+      if (s.hata) throw new Error(s.hata);
+      return `${s.gelen} gelen fatura, ${s.durumGuncellenen} durum, ${s.ekBelgeGuncellenen} ek belge`;
+    }
+    case 'ebelge-yeniden': {
+      const ent = await b.entegrator();
+      if (!ent) return 'entegratör bağlantısı yok; atlandı';
+      const r = await yenidenDene(b.depo, ent, b.kim, b.simdi, TAKILI_MS);
+      return `${r.denenen} belge denendi, ${r.basarili} gönderildi`;
+    }
+    case 'kur': {
+      const r = await new KurServisi(b.depo, b.getir ?? internettenGetir, () => b.simdi).guncel();
+      if (!r.canli) throw new Error('TCMB\'ye ulaşılamadı');
+      return `${r.bulten.tarih} bülteni (${r.bulten.bultenNo})`;
+    }
+    case 'uyarilar': {
+      const r = uyarilariUret(b.depo, istanbulTarihi(b.simdi));
+      return `${r.uretilen} yeni bildirim`;
+    }
+  }
+}
+
+export interface PlanlayiciSecenegi {
+  depo: () => TamDepo | undefined;
+  /** Bu planlayıcının sorumlu olduğu işler (her turda yeniden sorulur) */
+  gorevler: () => readonly GorevKodu[];
+  entegrator: () => Promise<Entegrator | undefined>;
+  kim: Kullanici;
+  yer: 'bulut' | 'cihaz';
+  /** İş bulutta yapılıyorsa true: bu cihaz o işi atlar (masaüstünde bulut çalışanı açık ve ulaşılabilirken) */
+  atla?: (kod: GorevKodu) => Promise<boolean>;
+  /** İşlerden önce (bulut çalışanında: eşitle, en güncel veriyle çalışılsın) */
+  once?: () => Promise<void>;
+  /** En az bir iş çalıştıktan sonra (eşitle: sonuç diğer cihazlara gitsin) */
+  sonra?: () => Promise<void> | void;
+  saat?: () => Date;
+  getir?: Getirici;
+  gece?: GeceAyari;
+  /** Tur aralığı (varsayılan 60 sn) */
+  aralikMs?: number;
+}
+
+/**
+ * Zamanlanmış işleri dakikada bir kontrol edip zamanı gelenleri çalıştırır. Aynı anda iki tur olmaz; bir işin hatası
+ * diğerlerini durdurmaz. Hem masaüstünde hem bulut çalışanında aynı kod çalışır.
+ */
+export class GorevPlanlayici {
+  private readonly s: PlanlayiciSecenegi;
+  private readonly kayit = new Map<GorevKodu, GorevKaydi>();
+  private zaman: ReturnType<typeof setInterval> | undefined;
+  private calisiyor: Promise<GorevKodu[]> | undefined;
+
+  constructor(s: PlanlayiciSecenegi) { this.s = s; }
+  private get simdi() { return (this.s.saat ?? (() => new Date()))(); }
+
+  baslat() {
+    if (this.zaman) return;
+    this.zaman = setInterval(() => { void this.tur().catch(() => undefined); }, this.s.aralikMs ?? DAKIKA);
+    this.zaman.unref?.();
+    void this.tur().catch(() => undefined);
+  }
+  durdur() { if (this.zaman) clearInterval(this.zaman); this.zaman = undefined; }
+
+  durum(): Record<string, GorevKaydi> { return Object.fromEntries(this.kayit); }
+
+  /** Bir tur: çalıştırılan işlerin kodları. */
+  tur(): Promise<GorevKodu[]> {
+    this.calisiyor ??= this.calistir().finally(() => { this.calisiyor = undefined; });
+    return this.calisiyor;
+  }
+
+  private async calistir(): Promise<GorevKodu[]> {
+    const depo0 = this.s.depo();
+    if (!depo0) return [];
+    const adaylar: GorevKodu[] = [];
+    for (const kod of this.s.gorevler()) {
+      if (!zamaniGeldi(kod, depo0, this.kayit.get(kod) ?? {}, this.simdi, this.s.gece)) continue;
+      if (this.s.atla && await this.s.atla(kod)) continue;
+      adaylar.push(kod);
+    }
+    if (!adaylar.length) return [];
+    if (this.s.once) await this.s.once().catch(() => undefined);
+    const yapilan: GorevKodu[] = [];
+    for (const kod of adaylar) {
+      const depo = this.s.depo();
+      if (!depo) break;
+      const simdi = this.simdi;
+      // Eşitlemeden sonra (başka cihaz yapmış olabilir) tekrar bakılır.
+      if (!zamaniGeldi(kod, depo, this.kayit.get(kod) ?? {}, simdi, this.s.gece)) continue;
+      const k: GorevKaydi = { ...this.kayit.get(kod), sonDeneme: simdi.toISOString(), yer: this.s.yer };
+      try {
+        k.ozet = await gorevCalistir(kod, {
+          depo, entegrator: this.s.entegrator, kim: this.s.kim, simdi,
+          ...(this.s.getir ? { getir: this.s.getir } : {}), ...(this.s.gece ? { gece: this.s.gece } : {}),
+        });
+        k.sonBasari = simdi.toISOString(); delete k.hata;
+      } catch (e) { k.hata = e instanceof Error ? e.message : String(e); }
+      this.kayit.set(kod, k);
+      yapilan.push(kod);
+    }
+    if (yapilan.length && this.s.sonra) await Promise.resolve(this.s.sonra()).catch(() => undefined);
+    return yapilan;
+  }
+}

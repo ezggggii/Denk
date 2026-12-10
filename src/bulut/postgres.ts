@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS bulut_cihaz (
   id uuid PRIMARY KEY,
   firma_id uuid NOT NULL REFERENCES bulut_firma(id),
   ad text NOT NULL CHECK (length(ad) BETWEEN 1 AND 200),
-  rol text NOT NULL CHECK (rol IN ('sahip', 'musavir', 'cihaz')),
+  rol text NOT NULL CHECK (rol IN ('sahip', 'musavir', 'cihaz', 'calisan')),
   acik_anahtar text NOT NULL,
   jeton_ozeti bytea NOT NULL UNIQUE,
   eklenme timestamptz NOT NULL,
@@ -28,7 +28,7 @@ CREATE INDEX IF NOT EXISTS bulut_cihaz_firma ON bulut_cihaz(firma_id);
 CREATE TABLE IF NOT EXISTS bulut_davet (
   kod_ozeti bytea PRIMARY KEY,
   firma_id uuid NOT NULL REFERENCES bulut_firma(id),
-  rol text NOT NULL CHECK (rol IN ('musavir', 'cihaz')),
+  rol text NOT NULL CHECK (rol IN ('musavir', 'cihaz', 'calisan')),
   bitis timestamptz NOT NULL,
   kullanan uuid REFERENCES bulut_cihaz(id)
 );
@@ -74,7 +74,7 @@ CREATE TRIGGER bulut_paket_degismez BEFORE UPDATE OR DELETE ON bulut_paket FOR E
 DROP TRIGGER IF EXISTS bulut_goruntu_degismez ON bulut_goruntu;
 CREATE TRIGGER bulut_goruntu_degismez BEFORE UPDATE OR DELETE ON bulut_goruntu FOR EACH ROW EXECUTE FUNCTION bulut_degismez();
 `;
-const SURUM = 1;
+const SURUM = 2;
 
 export class PostgresBulut implements BulutDeposu {
   readonly havuz: pg.Pool;
@@ -87,9 +87,15 @@ export class PostgresBulut implements BulutDeposu {
     await this.islem(async c => {
       await c.query("SELECT pg_advisory_xact_lock(hashtext('denk-bulut-sema'))");
       await c.query(PG_SEMA);
+      // Sürüm 2: bulut çalışanı rolü (eski kurulumlarda kısıt yenilenir).
+      await c.query(`ALTER TABLE bulut_cihaz DROP CONSTRAINT IF EXISTS bulut_cihaz_rol_check;
+        ALTER TABLE bulut_cihaz ADD CONSTRAINT bulut_cihaz_rol_check CHECK (rol IN ('sahip', 'musavir', 'cihaz', 'calisan'));
+        ALTER TABLE bulut_davet DROP CONSTRAINT IF EXISTS bulut_davet_rol_check;
+        ALTER TABLE bulut_davet ADD CONSTRAINT bulut_davet_rol_check CHECK (rol IN ('musavir', 'cihaz', 'calisan'));`);
       const r = await c.query('SELECT surum FROM bulut_sema');
       if (!r.rowCount) await c.query('INSERT INTO bulut_sema (surum) VALUES ($1)', [SURUM]);
       else if (r.rows[0].surum > SURUM) throw new Error(`Bulut veritabanı daha yeni bir sürümle kurulmuş (${r.rows[0].surum})`);
+      else if (r.rows[0].surum < SURUM) await c.query('UPDATE bulut_sema SET surum = $1', [SURUM]);
     });
   }
   async kapat() { await this.havuz.end(); }

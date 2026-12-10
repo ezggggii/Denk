@@ -514,6 +514,15 @@ export const HIZMETLER: readonly Hizmet[] = [
     ekran: 'Ayarlar > Bulut ve cihazlar', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['bulut', 'eşitle', 'senkron', 'müşavir davet', 'kurtar', 'cihaz'],
   },
   {
+    kod: 'ayar.bulut-calisan', ad: 'Bilgisayar kapalıyken çalışma (bulut çalışanı)', alan: 'Ayarlar ve Güvenlik', tur: 'fark',
+    amac: 'İşletme sahibinin bilgisayarı kapalıyken de zamanlanmış işlerin yapılması: gelen e-Faturalar gece çekilsin, gönderilemeyen e-Belgeler yeniden gönderilsin, kur ve hatırlatmalar hazır olsun.',
+    kimKullanir: [S, M], neIcinKullanilir: ['Bilgisayarı akşam kapatıp sabah gelen faturaları hazır bulmak', 'Tatildeyken e-Belge işlerinin aksamaması', 'Müşavirin, mükellefin bilgisayarı kapalıyken de güncel veri görmesi'],
+    otomasyon: ['Tek tuşla açılır: bulut çalışanı firmaya davetle katılan bir cihaz olur', 'Çalışanın anahtarı iki ayrı kanaldan karşılaştırılıp otomatik onaylanır', 'Entegratör API anahtarı yalnız çalışanın açabileceği biçimde mühürlenip doğrudan ona gider', 'Gece e-Fatura çekimi, e-Belge yeniden gönderimi, TCMB kuru ve süre hatırlatmaları bulutta yapılır; sonuç eşitlemeyle gelir', 'Bilgisayar açıkken aynı işleri yapmaz; bulut çalışanına ulaşılamazsa bilgisayar yedek olarak yapar', 'Kapatınca çalışanın kopyası silinir ve yeni firma anahtarına geçilir'],
+    kurallar: ['Varsayılan kapalı; yalnız işletme sahibi açar ve kapatır', 'Eşitleme sunucusu veriyi açamaz; bulut çalışanı ayrı sunucuda ve Türkiye\'de', 'Bulut çalışanı yevmiye fişi yazan iş yapmaz (numara çakışmasını önlemek için)', 'Mali mühürle imza ve cihaz onayı gibi işler bilgisayarda kalır (src/bulut/gorevler.ts CIHAZDA_KALANLAR)'],
+    mevzuat: ['KVKK', 'OZEL-ENTEGRATOR'], strateji: 'Bulut çalışanı, müşavir bilgisayarıyla aynı davet ve şifreleme yolunu kullanan bir cihazdır; ayrı bir güven modeli yoktur. İş listesi ve cihazda kalanlar tek dosyada (gorevler.ts).',
+    ekran: 'Ayarlar > Bulut ve cihazlar', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['bilgisayar kapalı', 'gece', 'bulut çalışanı', 'otomatik çek', 'kapalıyken'],
+  },
+  {
     kod: 'ayar.baglanti', ad: 'Bağlantılar ve uygulamalar', alan: 'Ayarlar ve Güvenlik', tur: 'fark',
     amac: 'Programı entegratör, banka, muhasebe programı ve diğer araçlarla bağlamak; her cihazdan erişmek.',
     kimKullanir: [S, M], neIcinKullanilir: ['Entegratör bağlamak', 'Banka bağlamak', 'API anahtarı almak', 'Telefona uygulamayı kurmak'],

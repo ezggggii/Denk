@@ -11,6 +11,7 @@
     "arayuz": "node --disable-warning=ExperimentalWarning scripts/motor.ts --deneme --arayuz --port 5174",
     "paketle": "node scripts/paketle.ts",
     "bulut": "node scripts/bulut-sunucu.ts",
+    "bulut-calisan": "node scripts/bulut-calisan.ts",
     "masaustu": "cd masaustu/src-tauri && cargo run"
   },
   "author": "",

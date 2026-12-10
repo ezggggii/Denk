@@ -209,7 +209,7 @@ export class BulutYoneticisi {
   }
 
   private bagli(): Esitleyici { if (!this.e) throw new DefterHatasi('BULUT', 'Bulut eşitlemesi açık değil'); return this.e; }
-  async davetOlustur(rol: 'musavir' | 'cihaz', kim: Kullanici) { this.sahip(kim); return this.bagli().davetOlustur(rol); }
+  async davetOlustur(rol: 'musavir' | 'cihaz' | 'calisan', kim: Kullanici) { this.sahip(kim); return this.bagli().davetOlustur(rol); }
   async cihazlar() {
     const d = this.depo();
     return (await this.bagli().cihazlar()).map(c => ({ ...c, onayli: ayarOku(d.db, `onayli:${c.id}`) === c.parmakIzi }));

@@ -152,7 +152,7 @@ export class Esitleyici {
 
   private sahipMi() { if (this.ayar('rol') !== 'sahip') throw new DefterHatasi('YETKI', 'Bu işlemi işletme sahibinin bilgisayarı yapar'); }
 
-  async davetOlustur(rol: 'musavir' | 'cihaz', gun = 7) { this.sahipMi(); return this.istemci.davetOlustur(rol, gun); }
+  async davetOlustur(rol: 'musavir' | 'cihaz' | 'calisan', gun = 7) { this.sahipMi(); return this.istemci.davetOlustur(rol, gun); }
 
   /** Cihazlar ve parmak izleri; anahtarı olmayanlar "onay bekliyor" görünür. */
   async cihazlar() {

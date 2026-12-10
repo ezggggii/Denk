@@ -183,9 +183,11 @@ export async function ebelgeGonder(depo: TamDepo, ent: Entegrator, faturaNo: str
  * Otomatik yeniden deneme: belirsiz belgeler ve zamanı gelmiş geçici hatalar. Program açıkken periyodik çalışır.
  * Program gönderim sırasında kapandıysa "gonderiliyor" kalan belge belirsiz sayılır (açılışta çağrılır).
  */
-export async function yenidenDene(depo: TamDepo, ent: Entegrator, kim: Kullanici, zaman = new Date()): Promise<{ denenen: number; basarili: number }> {
+export async function yenidenDene(depo: TamDepo, ent: Entegrator, kim: Kullanici, zaman = new Date(), takiliSureMs?: number): Promise<{ denenen: number; basarili: number }> {
   let denenen = 0, basarili = 0;
-  for (const b of ebelgeler(depo, 'gonderiliyor')) durumYaz(depo, b, 'belirsiz', zaman, 'Program gönderim sırasında kapandı');
+  // takiliSureMs verilirse (zamanlanmış iş) yalnız o süredir "gönderiliyor"da kalanlar belirsiz sayılır; o an süren gönderime dokunulmaz.
+  for (const b of ebelgeler(depo, 'gonderiliyor').filter(x => takiliSureMs === undefined || zaman.getTime() - Date.parse(x.gecmis.at(-1)?.zaman ?? '1970-01-01') >= takiliSureMs))
+    durumYaz(depo, b, 'belirsiz', zaman, 'Program gönderim sırasında kapandı');
   const adaylar = [...ebelgeler(depo, 'belirsiz'), ...ebelgeler(depo, 'hata').filter(b => b.geciciHata && b.sonrakiDeneme && b.sonrakiDeneme <= zaman.toISOString())];
   for (const b of adaylar) {
     denenen++;
