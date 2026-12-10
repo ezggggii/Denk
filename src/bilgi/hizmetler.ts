@@ -517,7 +517,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     kod: 'ayar.baglanti', ad: 'Bağlantılar ve uygulamalar', alan: 'Ayarlar ve Güvenlik', tur: 'fark',
     amac: 'Programı entegratör, banka, muhasebe programı ve diğer araçlarla bağlamak; her cihazdan erişmek.',
     kimKullanir: [S, M], neIcinKullanilir: ['Entegratör bağlamak', 'Banka bağlamak', 'API anahtarı almak', 'Telefona uygulamayı kurmak'],
-    otomasyon: ['Bağlantı koptuğunda veya entegratör / program şifresi hatalı olduğunda uyarır, şifre güncelleme ekranı açar', 'Masaüstü çevrimdışı çalışır, bağlanınca eşitler', 'Masaüstü Windows ve Mac için, mobil iOS, Android ve Huawei AppGallery için dağıtılır', 'Web uygulaması güncel tarayıcılarda çalışır'],
+    otomasyon: ['Bağlantı koptuğunda veya entegratör / program şifresi hatalı olduğunda uyarır, şifre güncelleme ekranı açar', 'Masaüstü çevrimdışı çalışır, bağlanınca eşitler', 'Masaüstü Windows, Mac ve Linux için imzalı kurulum paketiyle dağıtılır; yeni sürüm imzası doğrulanarak kullanıcı onayıyla kurulur', 'Mobil iOS, Android ve Huawei AppGallery için dağıtılır (planlı)', 'Web uygulaması güncel tarayıcılarda çalışır'],
     kurallar: ['Belge numarası ve yevmiye sırası bulutta kesinleşir'],
     mevzuat: ['OZEL-ENTEGRATOR', 'KVKK'], strateji: 'Masaüstü ana ürün (yerel veritabanı), bulut eşitleme; mobil ve web ek kanal.',
     ekran: 'Ayarlar > Bağlantılar, Uygulamalar', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['api', 'mcp', 'banka bağla', 'mobil', 'cihaz'],

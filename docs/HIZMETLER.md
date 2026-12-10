@@ -766,7 +766,7 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Amaç:** Programı entegratör, banka, muhasebe programı ve diğer araçlarla bağlamak; her cihazdan erişmek.
 - **Kim kullanır:** işletme sahibi, mali müşavir
 - **Ne için:** Entegratör bağlamak; Banka bağlamak; API anahtarı almak; Telefona uygulamayı kurmak
-- **Otomasyon:** Bağlantı koptuğunda veya entegratör / program şifresi hatalı olduğunda uyarır, şifre güncelleme ekranı açar; Masaüstü çevrimdışı çalışır, bağlanınca eşitler; Masaüstü Windows ve Mac için, mobil iOS, Android ve Huawei AppGallery için dağıtılır; Web uygulaması güncel tarayıcılarda çalışır
+- **Otomasyon:** Bağlantı koptuğunda veya entegratör / program şifresi hatalı olduğunda uyarır, şifre güncelleme ekranı açar; Masaüstü çevrimdışı çalışır, bağlanınca eşitler; Masaüstü Windows, Mac ve Linux için imzalı kurulum paketiyle dağıtılır; yeni sürüm imzası doğrulanarak kullanıcı onayıyla kurulur; Mobil iOS, Android ve Huawei AppGallery için dağıtılır (planlı); Web uygulaması güncel tarayıcılarda çalışır
 - **Kurallar:** Belge numarası ve yevmiye sırası bulutta kesinleşir
 - **Mevzuat:** Özel entegratör, KVKK
 - **Nasıl çalışır:** Masaüstü ana ürün (yerel veritabanı), bulut eşitleme; mobil ve web ek kanal.

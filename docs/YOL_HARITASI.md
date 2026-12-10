@@ -31,6 +31,7 @@ Son güncelleme: 10 Aralık 2026. Bu dosya projenin ana takip listesidir. İşle
 | 9 Ara | e-Defter imzası ve beratı: yevmiye, büyük defter ve envanter mali mühürle imzalanıyor (XAdES), YB/KB/EB beratları GİB paketine göre üretilip denetleniyor; doğrulayıcımız GİB'in gerçek imzalı örnek beratını doğruluyor (iş 2) |
 | 9 Ara | NES gerçek testinde bulunan hataların düzeltmesi: e-Arşiv gönderim şekli, mükerrer kodu, alıcı posta kutusu seçimi, Türkiye saati ([PR 10](https://github.com/ezggggii/denk/pull/10), birleşti) |
 | 9 Ara | e-İrsaliye, e-Serbest Meslek Makbuzu ve e-Müstahsil Makbuzu üretimi (GİB kurallarıyla denetleniyor), müstahsil makbuzu kesintileri ve yevmiye kaydı, NES ve Nilvera'ya gönderim (iş 3). NES test ortamında canlı denendi: e-İrsaliye ve e-SMM kabul edildi ve teslim oldu; e-MM'de yalnız SMS sağlayıcı kodu bekleniyor |
+| 10 Ara | Otomatik güncelleme ve dört işletim sistemi için kurulum paketi üreten sürüm iş akışı; imza ve sertifikalar eklenince imzalı dağıtım (iş 12) |
 | 10 Ara | Kural tablolarının çoğu Resmî Gazete ve Mevzuat Bilgi Sistemi metniyle karşılaştırıldı, hepsi tuttu; 2027'de yürürlüğe girecek yeni e-belge tebliği (VUK GT 598) bulundu (iş 11, devam) |
 | 10 Ara | Claude gibi yapay zekâ uygulamaları Denk verisini yalnız okuyarak sorgulayabiliyor (MCP; varsayılan kapalı, sahip KVKK onayıyla açar); vergi numarasından e-Fatura kaydı ve unvan bulunuyor (iş 10) |
 | 10 Ara | Çoklu depo ve aktarım, seri numarası ve lot takibi, fiyat listeleri, masraf merkezi ve bütçe (iş 8) |
@@ -82,7 +83,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 | R16 | TÜRMOB KPS / GİB'den vergi numarası sorgulama | Mihsap, Luca | 🟡 | Kontrol hanesi + entegratörden e-Fatura kaydı ve unvan (iş 10). e-Fatura'ya kayıtlı olmayanın unvanı için resmî açık servis yok (GİB ekranı robot doğrulaması istiyor; TÜRMOB KPS yalnız meslek mensubuna). |
 | R17 | Pazaryeri (Trendyol, Hepsiburada) ve e-ticaret bağlantısı | Paraşüt, BizimHesap | ⛔ | Yok; bağlantılar listesinde yer tutucu. |
 | R18 | Müşteriye ödeme linki / sanal POS ile tahsilat | Paraşüt, KolayBi' | ⛔ | Yok. |
-| R19 | Uygulama mağazalarından kurulum, otomatik güncelleme, imzalı kurulum dosyası | Mihsap, Paraşüt | 🟡 | Kurulum paketi üretiliyor; kod imzası ve otomatik güncelleme yok. |
+| R19 | Uygulama mağazalarından kurulum, otomatik güncelleme, imzalı kurulum dosyası | Mihsap, Paraşüt | 🟡 | Otomatik güncelleme (imzalı, kullanıcı onaylı) ve sürüm iş akışı yazıldı (iş 12); imza anahtarı, herkese açık güncelleme yeri, Apple ve Windows sertifikaları sizin kararınız (docs/DAGITIM.md). |
 | R20 | Fatura, Stok, Vergi ve Bordro **ekranları** | Hepsi | 🟡 | Altyapı hazır; masaüstünde ekranları yok (arayüz aşaması). |
 
 **Rakiplerde olmayıp bizde olanlar:** kendi defterimiz (paket programa ihtiyaç yok), işletme sahibinin günlük programı ile müşavir aracının tek yerde olması, internetsiz çalışan masaüstü, 7 gün fatura süresi ve defter sınıfı gibi yasal uyarılar, tahsilat takibi, fişlerde de toplu onay, sunucunun bile okuyamadığı şifreli bulut.
@@ -107,7 +108,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 9. ⏸️ DBS toplu yükleme biçimi (R7) ve paket program aktarımının gerçek dosyalarla denenmesi (R13). Bekliyor (10 Aralık): GİB'in DBS örnek Excel dosyası yalnız DBS'ye giriş yapınca indiriliyor (Mükellef > Muhasebe Bilgileri > Toplu Gider Belgesi Ekle); paket program aktarımı için de bir muhasebeciden gerçek dışa aktarım dosyası gerekiyor. Dosyalar gelince yapılır.
 10. ✅ MCP sunucusu (R14), vergi numarası sorgulama (R16) (10 Aralık). Kalan: yurt dışı veri aktarımı için avukat görüşü; GİB'in e-Fatura listesinde olmayanların unvanı elle yazılıyor.
 11. 🟡 Araştırma kuyruğundaki açık maddeleri resmî metinle kapatmak. 10 Aralık: Resmî Gazete ve Mevzuat Bilgi Sistemi metinleri bilgisayarınızdaki tarayıcıyla okunmaya başlandı. Gecikme zammı, KDV oranları, 2026 gelir vergisi tarifesi, binek oto sınırları, VUK tutarları ve cezaları, kâğıt fatura sınırı, asgari ücret, tevkifat (temizlik, yapım), kurumlar ve geçici vergi oranları, fatura süresi, saklama süreleri ve sabit tatiller resmî metinle tuttu (her satırda hangi metinle karşılaştırıldığı yazılı; "doğrulandı" işareti yine mali müşavir onayıyla açılır). Yeni bulgu: 1 Ocak 2027'den geçerli VUK GT 598. Kalan: KDV mal listeleri, stopaj kararı, Ba-Bs, e-İrsaliye eşiği, dini bayram tarihleri, hesap planı metni, KVKK, bordro prim oranları.
-12. 🤖 Dağıtım: kod imzası, otomatik güncelleme, Windows/Mac kurulumu (R19).
+12. ✅ Dağıtım (R19) (10 Aralık): programa imzalı otomatik güncelleme eklendi (yeni sürüm başlık çubuğunda görünür, iki basışla kurulur, motor önce veritabanını kapatır); etiketle Windows, iki Mac ve Linux paketlerini üretip taslak sürüm açan iş akışı; Windows ve Apple imzası sırlar eklenince kendiliğinden devreye girer. Kalan sizde: imza anahtarı, herkese açık güncelleme yeri, Apple (yıllık 99 USD) ve Windows sertifikası (docs/DAGITIM.md).
 
 ### C. Sizin kararınızı bekleyen altyapı işleri (karar gelince yaparım)
 

@@ -284,4 +284,22 @@ let kayitli = 'light'; try { kayitli = localStorage.getItem('denk-tema') || 'lig
 tema(kayitli);
 $('#tema').addEventListener('click', () => tema(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 
-girisEkrani().then(() => git('ana')).catch(e => { $('#sayfa').innerHTML = `<div class="err">Motora ulaşılamadı: ${esc(e.message)}</div>`; });
+// ── Güncelleme: kabuk yeni sürümü denetler; kurulum yalnız kullanıcı düğmeye basınca. Ağ yoksa sessizce geçer. ──
+async function guncellemeDenetle() {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (!invoke) return;
+  let y; try { y = await invoke('guncelleme_denetle'); } catch { return; }
+  if (!y) return;
+  const d = $('#guncelleme');
+  d.hidden = false; d.textContent = `Yeni sürüm ${y.surum}`;
+  d.title = `Şimdiki sürüm ${y.simdiki}.${y.notlar ? ` ${y.notlar}` : ''} Kayıtlarınız etkilenmez; program kapanıp yeniden açılır.`;
+  let onay = false;
+  d.onclick = async () => {
+    // İki adım: ilk basışta ne olacağı söylenir, ikinci basışta kurulur (pencere içi onay kutusu her sistemde çalışmaz).
+    if (!onay) { onay = true; d.textContent = `${y.surum} kurulsun mu? Program yeniden açılır, kayıtlar etkilenmez. Onay için tekrar basın`; return; }
+    d.disabled = true; d.textContent = 'İndiriliyor…';
+    try { await invoke('guncelleme_kur'); } catch (e) { d.disabled = false; d.textContent = 'Güncelleme olmadı'; d.title = String(e); }
+  };
+}
+
+girisEkrani().then(() => { git('ana'); guncellemeDenetle(); }).catch(e => { $('#sayfa').innerHTML = `<div class="err">Motora ulaşılamadı: ${esc(e.message)}</div>`; });
