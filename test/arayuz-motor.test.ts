@@ -110,3 +110,14 @@ test('motor: vergi özeti KDV, muhtasar, takvim ve çeyrek sonunda geçici vergi
   assert.equal((await iste('/api/vergi?donem=2026-10', { baslik: B })).v.gecici, undefined);
   assert.equal((await iste('/api/vergi?donem=2026-13', { baslik: B })).kod, 400);
 });
+
+test('motor: belge ayrıntısı; okunamamış belge onaylanamaz', async () => {
+  const l = (await iste('/api/belgeler', { baslik: B })).v;
+  const b = (await iste(`/api/belge?id=${encodeURIComponent(l[0].id)}`, { baslik: B })).v;
+  assert.equal(b.id, l[0].id); assert.ok(Array.isArray(b.uyarilar));
+  assert.equal((await iste('/api/belge?id=yok', { baslik: B })).kod >= 400, true);
+  if (b.durum !== 'okundu') {
+    const o = await iste('/api/belge/onayla', { yontem: 'POST', baslik: { ...B, 'content-type': 'application/json', 'x-denk-istek': 'belge-ekran-istek-1' }, govde: JSON.stringify({ id: b.id }) });
+    assert.equal(o.kod, 400);
+  }
+});

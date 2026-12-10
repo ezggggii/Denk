@@ -122,7 +122,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 
 ### D. Arayüz (altyapı bitince derinlemesine)
 
-19. 🟡 Eksik ekranlar: Faturalar, Stok, Vergi & Beyanname, Personel & Bordro, Müşavir paneli, Belge onay, Raporlar, e-Belge posta kutusu seçimi. 10 Aralık: Faturalar (satış ve alış listesi, ayrıntı, iptal, yeni fatura) , Stok (kartlar, eldeki miktar ve maliyet, kritik seviye, hareketler, yeni kart) ve Vergi & Beyanname (aylık KDV ve muhtasar taslağı, geçici vergi, yılın vergi takvimi) ekranları açıldı; tutar ve vergi hesabı motorda. Ekranlar 21. maddede birlikte incelenecek; tasarım değişebilir.
+19. 🟡 Eksik ekranlar: Faturalar, Stok, Vergi & Beyanname, Personel & Bordro, Müşavir paneli, Belge onay, Raporlar, e-Belge posta kutusu seçimi. 10 Aralık: Faturalar (satış ve alış listesi, ayrıntı, iptal, yeni fatura) , Stok (kartlar, eldeki miktar ve maliyet, kritik seviye, hareketler, yeni kart) , Vergi & Beyanname (aylık KDV ve muhtasar taslağı, geçici vergi, yılın vergi takvimi) ve Belge onayı (yükleme, okunan alanlar, gider hesabı seçimi, onaylayıp deftere yazma) ekranları açıldı; tutar ve vergi hesabı motorda. Ekranlar 21. maddede birlikte incelenecek; tasarım değişebilir.
 20. 🤖 Var olan 6 ekranın gözden geçirilmesi; Logo/Paraşüt/Luca alışkanlıklarına göre menü düzeni; açık tema varsayılan, koyu mod düğmeyle.
 21. 👤 Ekranları birlikte tek tek inceleyip değişiklikleri vermeniz.
 

@@ -100,7 +100,7 @@ tr.tikla:hover td,tr.tikla:focus td{background:var(--side)}
 #kalemler input,#kalemler select{width:100%;min-width:72px}
 #kalemler input[name=aciklama]{min-width:180px}
 #kalemler .x{border:0;background:none;font-size:18px;color:var(--muted);cursor:pointer}
-#faturaFormu label{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+#faturaFormu label,#stokFormu label,#belgeOnayFormu label{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
 #iptalFormu{display:flex;gap:8px;align-items:center;margin-top:10px}
 select{font:inherit;color:inherit}
 .card input:not([type=checkbox]),.card select{border:1px solid var(--line);border-radius:7px;padding:6px 9px;background:var(--panel)}

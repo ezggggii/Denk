@@ -13,7 +13,7 @@ import { firmaOku } from '../kartlar/firma.ts';
 import { cariler, cariBakiyesi } from '../kartlar/cari.ts';
 import { nakitHesaplar, nakitBakiyesi } from '../kartlar/nakit.ts';
 import { yaslandirma } from '../kartlar/tahsilat.ts';
-import { kuyruk } from '../belge/kuyruk.ts';
+import { kuyruk, kuyrukOku } from '../belge/kuyruk.ts';
 import { kdvBeyani } from '../vergi/kdv.ts';
 import { vergiTakvimi, yaklasanlar } from '../vergi/takvim.ts';
 import { stopajKayitlari, muhtasarListesi } from '../vergi/muhtasar.ts';
@@ -313,6 +313,11 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (req.method === 'GET' && yol === '/stoklar') return gonder(200, stokListesi(depo, g));
       if (req.method === 'GET' && yol === '/stok/hareketler') return gonder(200, stokHareketListesi(depo, metin(url.searchParams.get('kod'), 'Stok')));
       if (req.method === 'GET' && yol === '/vergi') return gonder(200, vergiOzeti(depo, url.searchParams.get('donem') ?? g.slice(0, 7), g));
+      if (req.method === 'GET' && yol === '/belge') {
+        const b = kuyrukOku(depo, metin(url.searchParams.get('id'), 'Belge'));
+        if (!b || b.durum === 'silindi') throw new DefterHatasi('BULUNAMADI', 'Belge bulunamadı');
+        return gonder(200, b);
+      }
       if (req.method === 'GET' && yol === '/faturalar') return gonder(200, faturaListesi(depo, url.searchParams.get('tur') === 'alis' ? 'alis' : 'satis'));
       if (req.method === 'GET' && yol === '/fatura') return gonder(200, faturaAyrintisi(depo, metin(url.searchParams.get('anahtar'), 'Fatura')));
       if (req.method === 'GET' && yol === '/vkn-sorgu') return gonder(200, await vknSorgula(depo, metin(url.searchParams.get('no'), 'Vergi numarası'), await a.entegrator?.(depo)));

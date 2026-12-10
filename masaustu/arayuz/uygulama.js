@@ -231,9 +231,11 @@ const SAYFALAR = {
     const b = await api('/belgeler');
     const DURUM = { okundu: ['Onay bekliyor', 'p-warn'], okunamadi: ['Okunamadı', 'p-bad'], mukerrer: ['Mükerrer', 'p-bad'], onaylandi: ['Kaydedildi', 'p-ok'] };
     const KANAL = { yukleme: 'Yükleme', eposta: 'E-posta', whatsapp: 'WhatsApp', klasor: 'Klasör', qr: 'QR', 'e-fatura': 'e-Fatura', mobil: 'Mobil', api: 'API' };
-    return `<div class="head"><div><h1>Belgeler</h1><div class="sub">Gelen fiş ve faturalar. Hiçbiri onayınız olmadan deftere yazılmaz.</div></div></div>
+    return `<div class="head"><div><h1>Belgeler</h1><div class="sub">Gelen fiş ve faturalar. Hiçbiri onayınız olmadan deftere yazılmaz. Okuma bu bilgisayarda yapılır, belge internete gönderilmez.</div></div>
+      <div class="sp"></div><label class="btn ai" style="cursor:pointer">Belge yükle<input type="file" id="belgeDosya" accept="image/*,application/pdf,.xml,.zip" multiple hidden></label></div>
+    <div id="belgePanel"></div>
     <div class="card tbl-wrap"><table><thead><tr><th>Geldi</th><th>Kanal</th><th>Dosya</th><th>Satıcı</th><th class="r">Tutar</th><th>Durum</th><th>Not</th></tr></thead><tbody>
-    ${b.length ? b.map(x => `<tr><td class="num">${tarih(x.geldi)}</td><td>${KANAL[x.kanal] ?? esc(x.kanal)}</td><td>${esc(x.dosyaAdi)}</td><td>${esc(x.unvan ?? '–')}</td><td class="r num">${x.toplam ? tl(x.toplam) : '–'}</td><td><span class="pill ${(DURUM[x.durum] ?? ['', 'p-ink'])[1]}">${(DURUM[x.durum] ?? [esc(x.durum)])[0]}</span></td><td class="sub">${esc(x.hata ?? x.uyarilar?.[0] ?? '')}</td></tr>`).join('') : '<tr><td colspan="7" class="empty">Belge yok.</td></tr>'}
+    ${b.length ? b.map(x => `<tr class="tikla" data-belge="${esc(x.id)}" tabindex="0"><td class="num">${tarih(x.geldi)}</td><td>${KANAL[x.kanal] ?? esc(x.kanal)}</td><td>${esc(x.dosyaAdi)}</td><td>${esc(x.unvan ?? '–')}</td><td class="r num">${x.toplam ? tl(x.toplam) : '–'}</td><td><span class="pill ${(DURUM[x.durum] ?? ['', 'p-ink'])[1]}">${(DURUM[x.durum] ?? [esc(x.durum)])[0]}</span></td><td class="sub">${esc(x.hata ?? x.uyarilar?.[0] ?? '')}</td></tr>`).join('') : '<tr><td colspan="7" class="empty">Belge yok.</td></tr>'}
     </tbody></table></div>`;
   },
 
@@ -461,6 +463,63 @@ $('#sayfa').addEventListener('submit', async e => {
   const d = f.querySelector('[type=submit]'); d.disabled = true;
   try { const k = await api('/stok', v); await git('stok'); await stokGoster(k.kod); }
   catch (er) { hata(er.message); d.disabled = false; }
+});
+
+// ── Belge onayı ve yükleme ──
+const BELGE_TURU = { 'alis-faturasi': 'Alış faturası', 'perakende-fis': 'Perakende fiş (gider)', 'z-raporu': 'Z raporu (satış)', dekont: 'Banka dekontu', diger: 'Diğer' };
+async function belgeGoster(id) {
+  const [b, nakit] = await Promise.all([api(`/belge?id=${encodeURIComponent(id)}`), api('/kasa-banka')]);
+  SECENEK ??= await api('/fatura-secenekleri');
+  const o = b.okunan;
+  const onaylanir = b.durum === 'okundu' && o && ['alis-faturasi', 'perakende-fis', 'z-raporu'].includes(o.tur);
+  const hesaplar = SECENEK.alisHesaplari.some(h => h.kod === b.oneri?.giderHesabi) || !b.oneri ? SECENEK.alisHesaplari : [{ kod: b.oneri.giderHesabi, ad: 'önerilen' }, ...SECENEK.alisHesaplari];
+  $('#belgePanel').innerHTML = `<div class="card" style="margin-bottom:14px"><h2>${esc(b.dosyaAdi)}</h2>
+    ${o ? `<div class="list">
+      <div class="row"><div>Belge türü</div><span>${esc(BELGE_TURU[o.tur] ?? o.tur)}</span></div>
+      <div class="row"><div>Satıcı</div><span>${esc(o.unvan ?? '–')}${o.vkn ? ` <small class="num">${esc(o.vkn)}</small>` : ''}</span></div>
+      <div class="row"><div>Belge no ve tarih</div><span class="num">${esc(o.no ?? '–')} · ${o.tarih ? tarih(o.tarih) : 'tarih okunmadı'}</span></div>
+      ${o.kdvGruplari.map(x => `<div class="row"><div>KDV %${esc(x.oran)}</div><span class="num">${tl(x.matrah)} + ${tl(x.kdv)}</span></div>`).join('')}
+      ${o.tevkifat && BigInt(o.tevkifat) ? `<div class="row"><div>Tevkifat</div><span class="num">${tl(o.tevkifat)}</span></div>` : ''}
+      <div class="row"><div><b>Toplam</b></div><span class="num"><b>${tl(o.toplam)}</b></span></div>
+      <div class="row"><div>Okuma güveni</div><span class="pill ${o.guven >= 90 ? 'p-ok' : o.guven >= 80 ? 'p-ink' : 'p-warn'}">%${esc(o.guven)}</span></div>
+    </div>` : `<div class="empty">${esc(b.hata ?? 'Belge okunamadı.')}</div>`}
+    ${b.uyarilar.length ? `<div class="err" style="margin-top:8px">${b.uyarilar.map(esc).join('<br>')}</div>` : ''}
+    ${b.durum === 'mukerrer' ? `<div class="err" style="margin-top:8px">Bu belge daha önce gelmiş (${esc(b.mukerrerOlan ?? '')}); ikinci kez kaydedilmez.</div>` : ''}
+    ${b.durum === 'onaylandi' ? `<p class="sub">Kaydedildi: yevmiye ${esc(b.yevmiyeNo)}, onaylayan ${esc(b.onaylayan)}.</p>` : ''}
+    ${onaylanir ? `<form id="belgeOnayFormu" data-id="${esc(b.id)}" class="grid two" style="margin-top:10px">
+      ${o.tur === 'z-raporu' ? '' : `<label>Gider ya da stok hesabı<select name="giderHesabi">${hesaplar.map(h => `<option value="${esc(h.kod)}" ${h.kod === b.oneri?.giderHesabi ? 'selected' : ''}>${esc(h.kod)} ${esc(h.ad)}</option>`).join('')}</select>${b.oneri ? `<small class="sub">Öneri: ${esc(b.oneri.neden)}</small>` : ''}</label>`}
+      ${o.tur === 'alis-faturasi' ? '' : `<label>${o.tur === 'z-raporu' ? 'Tahsil edilen hesap' : 'Ödendiği hesap'}<select name="karsiHesap">${nakit.map(h => `<option value="${esc(h.hesap)}">${esc(h.ad)} (${esc(h.hesap)})</option>`).join('')}</select></label>`}
+      <div><button class="btn pri" type="submit">Onayla ve deftere yaz</button></div></form>` : ''}
+    <button type="button" class="btn sm" data-belge-kapat style="margin-top:8px">Kapat</button><div class="err" id="belgeHata" hidden></div></div>`;
+}
+const dosyaBase64 = f => new Promise((ok, red) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => red(r.error); r.readAsDataURL(f); });
+$('#sayfa').addEventListener('change', async e => {
+  if (e.target.id !== 'belgeDosya' || !e.target.files.length) return;
+  const dosyalar = [...e.target.files];
+  $('#belgePanel').innerHTML = `<div class="card" style="margin-bottom:14px"><div class="empty">${dosyalar.length} belge okunuyor…</div></div>`;
+  const hatalar = [];
+  for (const f of dosyalar) {
+    try { await api('/belge/yukle', { dosyaAdi: f.name, veri: await dosyaBase64(f) }); }
+    catch (er) { hatalar.push(`${f.name}: ${er.message}`); }
+  }
+  await git('belgeler');
+  if (hatalar.length) $('#belgePanel').innerHTML = `<div class="err" style="margin-bottom:14px">${hatalar.map(esc).join('<br>')}</div>`;
+});
+$('#sayfa').addEventListener('click', async e => {
+  if (e.target.closest('[data-belge-kapat]')) { $('#belgePanel').innerHTML = ''; return; }
+  const r = e.target.closest('[data-belge]'); if (r) { try { await belgeGoster(r.dataset.belge); } catch (er) { $('#belgePanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; } }
+});
+$('#sayfa').addEventListener('keydown', e => { const r = e.target.closest?.('[data-belge]'); if (r && e.key === 'Enter') r.click(); });
+$('#sayfa').addEventListener('submit', async e => {
+  if (e.target.id !== 'belgeOnayFormu') return;
+  e.preventDefault();
+  const f = e.target, girdi = Object.fromEntries(new FormData(f));
+  const d = f.querySelector('button'); d.disabled = true;
+  try {
+    const r = await api('/belge/onayla', { id: f.dataset.id, girdi });
+    await git('belgeler'); await belgeGoster(f.dataset.id);
+    if (r.uyarilar?.length) $('#belgePanel .card').insertAdjacentHTML('afterbegin', `<div class="err" style="margin-bottom:8px">${r.uyarilar.map(esc).join('<br>')}</div>`);
+  } catch (er) { const h = $('#belgeHata'); h.hidden = false; h.textContent = er.message; d.disabled = false; }
 });
 
 let aktif = 'ana';
