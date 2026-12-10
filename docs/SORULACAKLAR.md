@@ -63,7 +63,7 @@ Resmî metin sütunu doluysa değer Resmî Gazete metniyle karşılaştırılıp
 | e-Belge eşikleri | 2027-01-01 | VUK GT 509 IV.2.4.3 (GT 589 ile basit usul ve işletme esası 1.1.2027'den tutarsız); VUK GT 598 | 2026-12-10: RG 31.12.2025/33124 5. mük. VUK GT 589 md. 1; RG 24.11.2026/33440 VUK GT 598 md. 2, 7, 15 (1.1.2027 yürürlük) |
 | KDV tevkifat oranları | 2026-01-01 | KDV GUT I/C-2.1.3.2.1-15 (mevzuat.gov.tr birleştirilmiş metin, Tebliğ no 19631) | 2026-12-10: mevzuat.gov.tr KDV Genel Uygulama Tebliği güncel birleştirilmiş metni (RG 26.04.2014/28983 ve değişiklikleri) I/C-2.1.3.2.1-15: yapım 4/10, etüt-proje-danışmanlık 9/10, makine bakım-onarım 7/10, yemek ve organizasyon 5/10, işgücü temini ve özel güvenlik 9/10, yapı denetim 9/10, fason tekstil-ayakkabı 7/10, turistik mağaza 9/10, spor kulübü 9/10, temizlik-çevre-bahçe 9/10, yük taşıma 2/10, servis taşıma 5/10, baskı-basım 7/10, diğer hizmetler 5/10, ticari reklam 3/10. Seri 35 (RG 16.02.2021/31397) değişiklikleri işlenmiş |
 | Cezalar | 2026-01-01 | VUK 353/6, VUK GT 588 (RG 31.12.2025/33124 5. mük.) | 2026-12-10: RG 31.12.2025/33124 5. mük., VUK GT 588 eki liste md. 353 bent 6: muhasebe standartları, tek düzen hesap planı ve mali tablolara uymayanlara 110.000 TL (353, 352 değil) |
-| Stopaj oranları | 2025-01-01 | GVK 94 ve 2009/14592 sayılı BKK (güncel hali doğrulanacak) |  |
+| Stopaj oranları | 2025-01-01 | GVK 94 ve 2009/14592 sayılı BKK (güncel hali doğrulanacak); kâr payı CBK 9286 (RG 22.12.2024/32760) |  |
 | Müstahsil stopaj oranları | 2025-01-01 | GVK 94/11, 2009/14592 sayılı BKK; GİB Zirai Kazançlar Rehberi 2026 |  |
 | Gelir vergisi tarifesi | 2025-01-01 | GVK GT 324 (2025 tarifesi) |  |
 | Gelir vergisi tarifesi | 2026-01-01 | GVK GT 332 md. 3/3, RG 31.12.2025/33124 5. mük. | 2026-12-10: RG 31.12.2025/33124 5. mük., GVK GT 332 md. 3/3: 190.000 / 400.000 / 1.000.000 (ücrette 1.500.000) / 5.300.000 TL; %15, 20, 27, 35, 40 |
@@ -87,13 +87,13 @@ Resmî metin sütunu doluysa değer Resmî Gazete metniyle karşılaştırılıp
 
 ## Açık araştırma maddeleri
 
-1. KDV oranları (%1, %10, %20) ve mal/hizmet listelerini Resmî Gazete'deki güncel karar metninden indirmek. 2026-12-10: oranlar CBK 7346 (RG 07.07.2023) metniyle karşılaştırıldı ve tuttu; mal/hizmet listeleri (2007/13033 BKK ekleri) açık
+1. KDV oranları (%1, %10, %20) ve mal/hizmet listelerini Resmî Gazete'deki güncel karar metninden indirmek. 2026-12-10: oranlar CBK 7346 (RG 07.07.2023) metniyle karşılaştırıldı ve tuttu; mal/hizmet listeleri (2007/13033 BKK ekleri) açık. 7346 sonrası tek değişiklik CBK 9126 (RG 14.11.2024): özel tıbbi amaçlı gıdaların oranı (liste düzeyi; genel oranlar değişmedi). Kararların hepsi Mevzuat Bilgi Sistemi'nde yalnız PDF
 2. Güncel KDV tevkifat tablosu: elimizdeki 2020 tarihli, KDV GUT'un güncel metniyle karşılaştırmak. 2026-12-10: hizmetler (I/C-2.1.3.2, 15 tür) mevzuat.gov.tr birleştirilmiş GUT metniyle tabloya işlendi; kalan teslimler (I/C-2.1.3.3) ve yeni türlerin GİB e-Fatura tevkifat kodları (kod listesi)
 3. Fatura iptal ve itiraz kuralları (e-Fatura, e-Arşiv), e-Arşiv raporlama süreleri, 7 gün sayma yöntemi için GİB görüşü
 4. 01.01.2027 e-belge zorunluluğunun kesin metni ve 2027 e-Defter kapsamı. 2026-12-10: VUK GT 573 ve 589 metni okundu (basit usul ve işletme esasında 3 Bin TL sınırı 31.12.2026'ya kadar, 1.1.2027'den tutarsız e-Arşiv); VUK GT 598 (RG 24.11.2026) 1.1.2027'den e-Arşiv'e dahil olmayanlara GMÖ, taksi mali cihaz ve YN ÖKC üzerinden e-Arşiv yolu açıyor, ÖKC fatura bilgi fişini kaldırıyor. 2027 e-Defter kapsamı açık
 6. Tekdüzen Hesap Planı ve MSUGT tam metni; enflasyon düzeltmesi (VUK mük. 298) 2026 uygulaması
 7. Özel entegratör seçimi: API'si açık, yazılım firması işbirliği yapan 3 entegratörün fiyat ve teknik kılavuzu. 2026-12-06: 7 entegratör karşılaştırıldı, Nilvera + NES seçildi ve bağlayıcıları yazıldı. 2026-12-09: NES gerçek test ortamında uçtan uca sınandı (sorgu, e-Fatura, e-Arşiv, durum, gelen, kabul). NES ortaklığı vergi levhası istiyor (şirket yok); Nilvera ortaklık formu bekliyor; fiyat paylaşılmadı
-8. Stopaj oranları ve muhtasar ve prim hizmet beyannamesine aktarılacak alanlar
+8. Stopaj oranları ve muhtasar ve prim hizmet beyannamesine aktarılacak alanlar. 2026-12-10: CBK 9286 (RG 22.12.2024) kâr payı stopajını %10'dan %15'e çıkardı, tabloya eklendi (ikincil kaynak); 2009/14592 ana metni hâlâ okunmadı
 9. e-Defter XBRL GL teknik kılavuzu ve berat akışı. 2026-12-09: GİB e-Defter Paketi okundu; yevmiye, kebir, envanter belgeleri resmî örnek ve schematron kurallarına göre üretiliyor; berat dosyaları açık
 10. KVKK: muhasebe verisinin yurt dışı yapay zekâ servisine gönderilmesi şartları (açık rıza, maskeleme, yurt dışı aktarım)
 11. Zirve, Mikro ve ETA'nın demo sürümlerini açıp menü ağacını çıkarmak

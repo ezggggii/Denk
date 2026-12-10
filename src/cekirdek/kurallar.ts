@@ -154,8 +154,10 @@ const Y2025 = '2025-01-01';
 
 /** Gelir vergisi stopaj oranları (yüzde), GVK 94. Anahtar: ödeme türü. */
 export const STOPAJ_ORANLARI = new KuralTablosu<ReadonlyMap<string, number>>('Stopaj oranları', [
-  { baslangic: Y2025, deger: new Map([['serbest-meslek', 20], ['kira-isyeri', 20], ['yillara-yaygin-insaat', 5], ['zirai-urun', 2], ['esnaf-muafiyeti', 2]]),
-    kaynak: 'GVK 94 ve 2009/14592 sayılı BKK (güncel hali doğrulanacak)', mevzuat: 'GVK-94', dogrulandi: false },
+  // 2026-12-10: kâr payı (2009/14592 1/1-6) CBK 9286 ile 22.12.2024'ten beri %15 (eskiden %10); KVK 15 ve 30'daki karşılıkları da %15.
+  // Kaynak ikincil (alomaliye.com, CBK 9286 metni, RG 22.12.2024/32760); resmî PDF okunmadı.
+  { baslangic: Y2025, deger: new Map([['serbest-meslek', 20], ['kira-isyeri', 20], ['yillara-yaygin-insaat', 5], ['zirai-urun', 2], ['esnaf-muafiyeti', 2], ['kar-payi', 15]]),
+    kaynak: 'GVK 94 ve 2009/14592 sayılı BKK (güncel hali doğrulanacak); kâr payı CBK 9286 (RG 22.12.2024/32760)', mevzuat: 'GVK-94', dogrulandi: false },
 ]);
 
 /**
