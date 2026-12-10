@@ -38,7 +38,7 @@ export function entegratorKur(b: Pick<Baglanti, 'tur' | 'acik' | 'ayarlar'>, ana
   if (ortam === 'canli' && secenek.testFirmasi) throw new DefterHatasi('BAGLANTI', 'Deneme firması canlı entegratöre bağlanamaz; yalnız test ortamı kullanılabilir');
   if (saglayici !== 'nilvera' && saglayici !== 'nes') throw new DefterHatasi('BAGLANTI', `Desteklenmeyen entegratör: "${b.ayarlar.saglayici ?? ''}"`);
   const anahtar = anahtarOku();
-  if (!anahtar) throw new DefterHatasi('BAGLANTI', 'Entegratör API anahtarı anahtar zincirinde bulunamadı; Ayarlar > Bağlantılar\'dan girin');
+  if (!anahtar) throw new DefterHatasi('BAGLANTI', 'Entegratör API anahtarı anahtar zincirinde bulunamadı; Ayarlar > e-Belge\'dan girin');
   const ortak = { anahtar, ortam, ...(secenek.fetch ? { fetch: secenek.fetch } : {}), ...(secenek.etiketSec ? { etiketSec: secenek.etiketSec } : {}) } as const;
   if (saglayici === 'nilvera') return new NilveraEntegratoru(ortak);
   return new NesEntegratoru({ ...ortak, ...(b.ayarlar.gondericiEtiketi ? { gondericiEtiketi: b.ayarlar.gondericiEtiketi } : {}) });

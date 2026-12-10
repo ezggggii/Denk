@@ -207,3 +207,15 @@ test('motor: kasa & banka hesap ayrıntısı, hareket girişi, virman ve banka h
   assert.ok((await P('/api/kasa-banka/virman', { cikisHesabi: kasa.kod, girisHesabi: banka.kod, tarih: '2026-11-30', tutar: '50000' }, 'kasa-virman-00001')).v.yevmiyeNo > 0);
   assert.equal((await P('/api/kasa-banka/hesap', { tur: 'banka', ad: 'Yeni', iban: 'TR00' }, 'kasa-hesap-000001')).kod, 400);
 });
+
+test('motor: firma bilgisi okunur ve güncellenir; vergi no ve defter türü buradan değişmez', async () => {
+  const P = (yol: string, govde: unknown, istek: string) => iste(yol, { yontem: 'POST', baslik: { ...B, 'content-type': 'application/json', 'x-denk-istek': istek }, govde: JSON.stringify(govde) });
+  const f = (await iste('/api/firma', { baslik: B })).v;
+  assert.equal(f.duzenleyebilir, true);
+  const y = await P('/api/firma', { unvan: 'Lezzet Durağı Gıda Ltd. Şti. (DENEME)', vergiDairesi: 'Moda', vergiNo: '1111111111', defterTuru: 'isletme', eFatura: true, eArsiv: true, eDefter: true, telefon: '0216 000 00 00', musavirAd: 'Deneme SMMM', musavirSozlesme: 'SMMM sözleşmesi, 2026-01-01' }, 'firma-guncelle-0001');
+  assert.equal(y.kod, 200, JSON.stringify(y.v));
+  assert.equal(y.v.vergiNo, f.firma.vergiNo); assert.equal(y.v.defterTuru, f.firma.defterTuru);
+  assert.equal(y.v.vergiDairesi, 'Moda'); assert.equal(y.v.musavir.ad, 'Deneme SMMM'); assert.equal(y.v.adres, undefined);
+  // Kural ihlali (e-Defter e-Fatura olmadan) kaydedilmez.
+  assert.equal((await P('/api/firma', { unvan: 'X', vergiDairesi: 'Moda', eFatura: false, eDefter: true }, 'firma-guncelle-0002')).kod, 400);
+});

@@ -125,7 +125,7 @@ async function calistir() {
   const gece = deneme ? undefined : new GeceZamanlayici({ depo: depoAl, entegrator: () => { const d = depoAl(); return d ? entegrator(d) : undefined; } });
   gece?.baslat();
   const m = await motorBaslat(kaynak, {
-    bulut, entegrator, ...(gece ? { gece } : {}), ...(process.env.DENK_BULUT_ADRES ? { bulutAdresi: process.env.DENK_BULUT_ADRES } : {}),
+    bulut, entegrator, sirKasasi: kasa, ...(gece ? { gece } : {}), ...(process.env.DENK_BULUT_ADRES ? { bulutAdresi: process.env.DENK_BULUT_ADRES } : {}),
     port: Number(deger('--port') ?? 0),
     ...(deneme ? {} : { mcpDosyasi: `${deger('--veri') ?? 'denk.db'}.mcp.json` }),
     // Deneme verisinde girişsiz çalışılır; gerçek veride kullanıcı girişi zorunludur (ilk açılışta işletme sahibi hesabı kurulur).

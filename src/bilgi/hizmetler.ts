@@ -463,7 +463,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     asistan: 'Araç listesi ve açıklamaları yapay zekâ uygulamasına verilir; tutarlar kuruş olarak döner.',
     kurallar: ['Varsayılan kapalı; yalnız işletme sahibi, verinin yapay zekâ sağlayıcısına (yurt dışına olabilir) aktarılmasını onaylayarak açar', 'Yurt dışı aktarım için hukuki dayanak avukatla netleşmeden satışta açık tutulmaz'],
     mevzuat: ['KVKK'], strateji: 'Model Context Protocol (JSON-RPC) üzerinden motorun salt okunur uçlarına vekil; erişim tek anahtarla ve denetim kaydıyla.',
-    ekran: 'Ayarlar > Bağlantılar > Yapay zekâ bağlantısı', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['mcp', 'claude', 'chatgpt', 'yapay zekâ bağlantısı'],
+    ekran: 'Ayarlar > e-Belge > Yapay zekâ bağlantısı', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['mcp', 'claude', 'chatgpt', 'yapay zekâ bağlantısı'],
   },
   {
     kod: 'asistan.mevzuat-uyari', ad: 'Süre ve mevzuat uyarıları', alan: 'Asistan', tur: 'fark',
@@ -520,7 +520,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Bağlantı koptuğunda veya entegratör / program şifresi hatalı olduğunda uyarır, şifre güncelleme ekranı açar', 'Masaüstü çevrimdışı çalışır, bağlanınca eşitler', 'Masaüstü Windows, Mac ve Linux için imzalı kurulum paketiyle dağıtılır; yeni sürüm imzası doğrulanarak kullanıcı onayıyla kurulur', 'Mobil iOS, Android ve Huawei AppGallery için dağıtılır (planlı)', 'Web uygulaması güncel tarayıcılarda çalışır'],
     kurallar: ['Belge numarası ve yevmiye sırası bulutta kesinleşir'],
     mevzuat: ['OZEL-ENTEGRATOR', 'KVKK'], strateji: 'Masaüstü ana ürün (yerel veritabanı), bulut eşitleme; mobil ve web ek kanal.',
-    ekran: 'Ayarlar > Bağlantılar, Uygulamalar', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['api', 'mcp', 'banka bağla', 'mobil', 'cihaz'],
+    ekran: 'Ayarlar > e-Belge, Uygulamalar', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['api', 'mcp', 'banka bağla', 'mobil', 'cihaz'],
   },
   {
     kod: 'ayar.abonelik', ad: 'Abonelik ve kontör', alan: 'Ayarlar ve Güvenlik', tur: 'temel',
@@ -621,7 +621,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Sütunları kendisi eşler', 'Hatalı satırları ayrı gösterir, içeri almaz'],
     kurallar: ['İçe alınan her kayıt normal doğrulamalardan geçer'],
     mevzuat: ['KVKK'], strateji: 'İçe aktarım taslak üretir, onaydan sonra kayda döner.',
-    ekran: 'Her listede Excel düğmesi; Ayarlar > Bağlantılar', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['excel', 'içe aktar', 'dışa aktar', 'geçiş'],
+    ekran: 'Her listede Excel düğmesi; Ayarlar > e-Belge', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['excel', 'içe aktar', 'dışa aktar', 'geçiş'],
   },
   {
     kod: 'genel.kisayol', ad: 'Klavye kısayolları ve hızlı giriş', alan: 'Genel', tur: 'temel',
@@ -648,7 +648,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     otomasyon: ['Belge yükle (JPEG, PNG, PDF, XML, HTML) → matrah, KDV, tevkifat, tarih alanlarını JSON döndürür', 'Banka ekstresi PDF\'ini (Akbank, Garanti, Halkbank, İş Bankası, QNB, Vakıfbank, Ziraat Katılım ve diğerleri) hareket bazında veriye çevirir', 'Anahtarla kimlik doğrulama, istek kaydı, kullanım sınırı'],
     kurallar: ['API anahtarı kullanıcı başına, yetkisi sınırlı', 'API\'den gelen kayıt da onay kuyruğuna düşer', 'Kişisel veri KVKK kurallarına göre'],
     mevzuat: ['KVKK'], strateji: 'Programın kendi kullandığı servislerin aynısı dışarı açılır; örnek koleksiyon ve belge sayfası yayımlanır.',
-    ekran: 'Ayarlar > Bağlantılar > API', faz: 5, durum: 'cekirdekte', anahtarKelimeler: ['api', 'geliştirici', 'entegrasyon', 'json'],
+    ekran: 'Ayarlar > e-Belge > API', faz: 5, durum: 'cekirdekte', anahtarKelimeler: ['api', 'geliştirici', 'entegrasyon', 'json'],
   },
   {
     kod: 'genel.deneme', ad: 'Ücretsiz deneme ve canlı demo', alan: 'Genel', tur: 'fark',

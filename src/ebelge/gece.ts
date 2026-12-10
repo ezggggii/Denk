@@ -136,7 +136,7 @@ export class GeceZamanlayici {
   /** Ekrandaki "Şimdi çek" düğmesi de bunu çağırır; aynı anda iki çalışma olmaz. */
   async simdiCalistir(): Promise<GeceSonucu> {
     const s = await this.calistir();
-    if (!s) throw new DefterHatasi('BAGLANTI', 'Açık bir entegratör bağlantısı yok; Ayarlar > Bağlantılar\'dan kurun');
+    if (!s) throw new DefterHatasi('BAGLANTI', 'Açık bir entegratör bağlantısı yok; Ayarlar > e-Belge\'dan kurun');
     return s;
   }
 

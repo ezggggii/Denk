@@ -388,12 +388,15 @@ const SAYFALAR = {
   },
 
   // Ayarlar: şimdilik yalnız "Bulut ve cihazlar" (diğer ayarlar arayüz çalışmasında).
-  async ayarlar() {
+  async ayarlar() { return ayarSayfasi(); },
+
+  // Ayarlar > Bulut ve cihazlar (ayarSayfasi içinden çağrılır)
+  async _bulut() {
     const b = await api('/bulut');
     const DURUM = { hazir: ['Eşitlendi', 'p-ok'], 'baglanti-yok': ['Bağlantı yok', 'p-warn'], 'anahtar-bekleniyor': ['İşletme sahibinin onayı bekleniyor', 'p-warn'], cakisma: ['Eşitleme durdu', 'p-bad'], kapali: ['Kapalı', 'p-ink'] };
     const adresAlani = b.varsayilanAdres ? '' : '<label>Bulut adresi<input name="adres" placeholder="https://..." required></label>';
     const cihazAlani = '<label>Bu bilgisayarın adı<input name="cihazAdi" placeholder="Örn. Dükkândaki bilgisayar" required></label>';
-    const bas = `<div class="head"><div><h1>Ayarlar</h1><div class="sub">Bulut ve cihazlar</div></div></div>`;
+    const bas = '';
     if (!b.kullanilabilir) return `${bas}<div class="card"><div class="empty">Bu kurulumda bulut kullanılamıyor.</div></div>`;
     if (!b.bagli) return `${bas}
       <div class="card"><h2>Bulut kapalı</h2><p class="sub">Kayıtlarınız yalnız bu bilgisayarda. Bulutu açarsanız mali müşaviriniz ve diğer bilgisayarlarınız aynı kayıtları görür; bilgisayar kaybolursa veriler geri gelir. Veriler bilgisayardan çıkmadan şifrelenir, sunucu Türkiye'dedir ve içeriği göremez.</p>${b.mesaj ? `<div class="err">${esc(b.mesaj)}</div>` : ''}</div>
@@ -411,7 +414,7 @@ const SAYFALAR = {
     return `${bas}
       <div class="card"><h2>Bulut açık <span class="pill ${sinif}">${ad}</span></h2>
         <div class="list">
-          <div class="row"><div>Gönderilmeyi bekleyen değişiklik<small>${b.sonEsitleme ? `Son eşitleme ${tarih(b.sonEsitleme)} ${b.sonEsitleme.slice(11, 16)}` : 'Henüz eşitlenmedi'}</small></div><span class="pill p-ink">${b.bekleyen}</span></div>
+          <div class="row"><div>Gönderilmeyi bekleyen değişiklik<small>${b.sonEsitleme ? `Son eşitleme ${zamanYaz(b.sonEsitleme)}` : 'Henüz eşitlenmedi'}</small></div><span class="pill p-ink">${b.bekleyen}</span></div>
           <div class="row"><div>Bu bilgisayarın parmak izi<small>İşletme sahibi erişim verirken bunu sizinle karşılaştırır</small></div><span class="num">${esc(b.parmakIzi ?? '')}</span></div>
         </div>
         ${b.mesaj ? `<div class="err">${esc(b.mesaj)}</div>` : ''}
@@ -873,6 +876,126 @@ $('#sayfa').addEventListener('submit', async e => {
     if (f.id === 'virmanFormu') { await api('/kasa-banka/virman', { ...v, tutar }); await git('kasa'); return; }
     if (f.id === 'kasaHareketFormu') { await api('/kasa-banka/hareket', { ...v, hesapKodu: KASA.kod, tutar }); await kasaYenile(); }
   } catch (er) { kasaHata(er.message); d.disabled = false; }
+});
+
+// ── Ayarlar: firma, kullanıcılar, bulut, e-Belge, yapay zekâ bağlantısı, kurtarma anahtarı ──
+const AYAR = { sekme: 'firma', mcpAnahtar: '' };
+const AYAR_SEKMELER = [['firma', 'Firma'], ['kullanicilar', 'Kullanıcılar'], ['bulut', 'Bulut ve cihazlar'], ['ebelge', 'e-Belge'], ['yz', 'Yapay zekâ bağlantısı'], ['guvenlik', 'Kurtarma anahtarı']];
+const HUKUKI = { sahis: 'Şahıs işletmesi', 'adi-ortaklik': 'Adi ortaklık', 'serbest-meslek': 'Serbest meslek', kollektif: 'Kollektif şirket', komandit: 'Komandit şirket', limited: 'Limited şirket', anonim: 'Anonim şirket', kooperatif: 'Kooperatif', 'dernek-vakif-iktisadi': 'Dernek/vakıf iktisadi işletmesi', 'kamu-iktisadi': 'Kamu iktisadi işletmesi' };
+const FAALIYET = { 'alim-satim': 'Alım satım (ticaret)', imalat: 'İmalat', hizmet: 'Hizmet', karma: 'Karma', 'serbest-meslek': 'Serbest meslek', tarim: 'Tarım' };
+const DEFTER = { bilanco: 'Bilanço esası', isletme: 'İşletme hesabı', 'serbest-meslek': 'Serbest meslek kazanç defteri', 'ciftci-isletme': 'Çiftçi işletme defteri' };
+const KUL_ROL = { sahip: 'İşletme sahibi', calisan: 'Çalışan', 'mali-musavir': 'Mali müşavir', 'salt-okunur': 'Yalnız görüntüler' };
+const zamanYaz = t => `${tarih(new Date(t).toLocaleDateString('sv-SE'))} ${new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
+const ayarHata = m => { const h = $('#ayarHata'); if (h) { h.hidden = !m; h.textContent = m ?? ''; } };
+const secimListesi = (ad, liste, deger) => `<select name="${ad}">${Object.entries(liste).map(([k, v]) => `<option value="${k}" ${k === deger ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
+async function ayarSayfasi() {
+  const sekmeler = AYAR_SEKMELER.map(([k, ad]) => `<button class="${AYAR.sekme === k ? 'btn pri sm' : 'btn sm'}" data-ayar-sekme="${k}" aria-pressed="${AYAR.sekme === k}">${ad}</button>`).join(' ');
+  let ic;
+  try { ic = await AYAR_BOLUM[AYAR.sekme](); } catch (er) { ic = `<div class="err">${esc(er.message)}</div>`; }
+  return `<div class="head"><div><h1>Ayarlar</h1></div></div><div class="sekmeler">${sekmeler}</div>${ic}<div class="err" id="ayarHata" hidden></div>`;
+}
+const AYAR_BOLUM = {
+  async firma() {
+    const { firma: f, duzenleyebilir } = await api('/firma');
+    const yeni = !f, k = f ?? { eFatura: false, eArsiv: true, eDefter: false, eIrsaliye: false };
+    const alan = (ad, etiket, ek = '') => `<label>${etiket}<input name="${ad}" value="${esc(k[ad] ?? '')}" ${ek} ${duzenleyebilir ? '' : 'disabled'}></label>`;
+    const kutu = (ad, etiket) => `<label><span><input type="checkbox" name="${ad}" ${k[ad] ? 'checked' : ''} ${duzenleyebilir ? '' : 'disabled'}> ${etiket}</span></label>`;
+    return `<form class="card" id="firmaFormu"><h2>${yeni ? 'Firma bilgilerini girin' : 'Firma bilgileri'}</h2>
+      ${yeni ? '<p class="sub">Program faturaları, beyannameleri ve e-Defteri bu bilgilerle hazırlar. Vergi numarası, hukuki yapı ve defter türü sonradan buradan değiştirilemez; emin değilseniz mali müşavirinize sorun.</p>' : '<p class="sub">Vergi numarası, hukuki yapı, faaliyet ve defter türü değişikliği yıl başında mali müşavirle yapılır (VUK 177-180). Her değişiklik kimin yaptığıyla kayda geçer.</p>'}
+      <div class="grid two">
+        ${yeni ? alan('vergiNo', 'Vergi no ya da T.C. kimlik no', 'inputmode="numeric" maxlength="11" required') : `<label>Vergi no<input value="${esc(f.vergiNo)}" disabled></label>`}
+        ${alan('unvan', 'Unvan', 'required')}${alan('vergiDairesi', 'Vergi dairesi', 'required')}
+        ${yeni ? `<label>Hukuki yapı${secimListesi('hukukiYapi', HUKUKI, 'sahis')}</label><label>Faaliyet${secimListesi('faaliyet', FAALIYET, 'alim-satim')}</label><label>Defter türü${secimListesi('defterTuru', DEFTER, 'isletme')}</label>`
+          : `<label>Hukuki yapı<input value="${esc(HUKUKI[f.hukukiYapi] ?? f.hukukiYapi)}" disabled></label><label>Faaliyet<input value="${esc(FAALIYET[f.faaliyet] ?? f.faaliyet)}" disabled></label><label>Defter türü<input value="${esc(DEFTER[f.defterTuru] ?? f.defterTuru)}" disabled></label>`}
+        ${alan('nace', 'NACE faaliyet kodu', 'placeholder="47.11.01"')}${alan('iseBaslama', 'İşe başlama tarihi', 'type="date"')}
+        ${alan('adres', 'Adres')}${alan('binaNo', 'Bina no')}${alan('ilce', 'İlçe')}${alan('il', 'İl')}${alan('postaKodu', 'Posta kodu')}
+        ${alan('telefon', 'Telefon')}${alan('eposta', 'E-posta', 'type="email"')}${alan('webSitesi', 'Web sitesi')}
+        ${alan('mersisNo', 'MERSİS no', 'inputmode="numeric" maxlength="16"')}${alan('ticaretSicilNo', 'Ticaret sicil no')}
+        <label>Mali müşavirin adı<input name="musavirAd" value="${esc(k.musavir?.ad ?? '')}" ${duzenleyebilir ? '' : 'disabled'}></label>
+        <label>Sözleşme (tarih ve no)<input name="musavirSozlesme" value="${esc(k.musavir?.sozlesme ?? '')}" placeholder="SMMM sözleşmesi, 2026-01-01, M10120" ${duzenleyebilir ? '' : 'disabled'}></label>
+      </div>
+      <h2 style="margin-top:10px">e-Belge kullanımı</h2><div class="grid two">${kutu('eFatura', 'e-Fatura mükellefi')}${kutu('eArsiv', 'e-Arşiv fatura')}${kutu('eIrsaliye', 'e-İrsaliye')}${kutu('eDefter', 'e-Defter')}</div>
+      ${duzenleyebilir ? `<button class="btn pri">${yeni ? 'Kaydet' : 'Değişiklikleri kaydet'}</button>` : '<p class="sub">Firma bilgilerini işletme sahibi ya da mali müşavir değiştirir.</p>'}</form>`;
+  },
+  async kullanicilar() {
+    const k = await api('/kullanicilar');
+    return `<div class="card tbl-wrap"><h2>Kullanıcılar</h2><table><thead><tr><th>Ad</th><th>Rol</th><th>İki adımlı giriş</th><th>Son giriş</th><th>Durum</th><th></th></tr></thead><tbody>
+      ${k.length ? '' : '<tr><td colspan="6" class="empty">Bu kurulumda kullanıcı girişi yok (deneme verisi).</td></tr>'}${k.map(h => `<tr><td>${esc(h.ad)}${h.eposta ? `<small class="sub" style="display:block">${esc(h.eposta)}</small>` : ''}</td><td>${h.rol === 'sahip' ? KUL_ROL.sahip : `<select data-kul-rol="${esc(h.id)}">${Object.entries(KUL_ROL).filter(([r]) => r !== 'sahip').map(([r, ad]) => `<option value="${r}" ${r === h.rol ? 'selected' : ''}>${ad}</option>`).join('')}</select>`}</td>
+        <td>${h.ikiAdimli ? '<span class="pill p-ok">Açık</span>' : '<span class="pill p-ink">Kapalı</span>'}</td><td class="num">${h.sonGiris ? tarih(h.sonGiris) : ''}</td><td>${h.aktif ? '<span class="pill p-ok">Etkin</span>' : '<span class="pill p-ink">Kapalı</span>'}</td>
+        <td>${h.rol === 'sahip' ? '' : `<button class="btn sm" data-kul-aktif="${esc(h.id)}" data-aktif="${h.aktif ? 0 : 1}">${h.aktif ? 'Girişini kapat' : 'Girişini aç'}</button>`}</td></tr>`).join('')}
+      </tbody></table></div>
+      <form class="card" id="kullaniciFormu" style="margin-top:14px"><h2>Kullanıcı ekle</h2><div class="grid two">
+        <label>Kullanıcı adı<input name="ad" required autocomplete="off"></label><label>Rol${secimListesi('rol', Object.fromEntries(Object.entries(KUL_ROL).filter(([r]) => r !== 'sahip')), 'calisan')}</label>
+        <label>Geçici parola<input name="parola" type="password" required autocomplete="new-password"></label><label>E-posta (isteğe bağlı)<input name="eposta" type="email"></label></div>
+        <p class="sub">Çalışan kayıt girer ama kullanıcı ve firma ayarlarını değiştiremez; mali müşavir defteri kapatır ve bordroyu kesinleştirir. Kullanıcı silinmez, girişi kapatılır (kayıtlarda adı kalır).</p>
+        <button class="btn pri">Ekle</button></form>`;
+  },
+  async bulut() { return SAYFALAR._bulut(); },
+  async ebelge() {
+    const [b, g] = await Promise.all([api('/ebelge/baglanti'), api('/ebelge/gece')]);
+    const k = b.baglanti;
+    const baglanti = `<form class="card" id="entegratorFormu"><h2>Entegratör bağlantısı ${k ? (k.acik ? '<span class="pill p-ok">Açık</span>' : '<span class="pill p-ink">Kapalı</span>') : '<span class="pill p-ink">Kurulmadı</span>'}</h2>
+      <p class="sub">e-Fatura, e-Arşiv, e-İrsaliye ve e-Defter GİB'e özel entegratör üzerinden gider. API anahtarı veritabanına yazılmaz; bilgisayarın anahtar zincirinde saklanır.</p>
+      ${k?.sonDeneme ? `<div class="list"><div class="row"><div>Son deneme<small>${zamanYaz(k.sonDeneme.zaman)} · ${esc(k.sonDeneme.mesaj ?? '')}</small></div><span class="pill ${k.sonDeneme.basarili ? 'p-ok' : 'p-bad'}">${k.sonDeneme.basarili ? 'Başarılı' : 'Hata'}</span></div></div>` : ''}
+      <div class="grid two">
+        <label>Entegratör${secimListesi('saglayici', Object.fromEntries(b.entegratorler.map(e => [e.kod, e.ad])), k?.saglayici ?? 'nilvera')}</label>
+        <label>Ortam${secimListesi('ortam', b.testFirmasi ? { test: 'Test ortamı' } : { test: 'Test ortamı', canli: 'Canlı (gerçek gönderim)' }, k?.ortam ?? 'test')}</label>
+        <label>API anahtarı<input name="anahtar" type="password" autocomplete="off" placeholder="${k?.anahtarVar ? 'Kayıtlı; değiştirmek için yeni anahtarı yazın' : 'Entegratör panelinden alınan anahtar'}"></label>
+        <label>Gönderici posta kutusu (NES, isteğe bağlı)<input name="gondericiEtiketi" value="${esc(k?.gondericiEtiketi ?? '')}" placeholder="urn:mail:defaultgb@..."></label>
+      </div>
+      ${b.kasaVar ? '' : '<p class="sub">Bu kurulumda anahtar zinciri yok (deneme verisi); yalnız "Test" entegratörü denenebilir.</p>'}
+      <button class="btn pri">Kaydet ve bağlantıyı dene</button> ${k?.acik ? '<button type="button" class="btn" data-entegrator-kapat>Bağlantıyı kapat</button>' : ''}</form>`;
+    const gece = g.ayar ? `<div class="card" style="margin-top:14px"><h2>Gelen e-Fatura çekimi</h2><div class="list">
+      <div class="row"><div>Son çekim<small>${g.sonBasari ? zamanYaz(g.sonBasari) : 'Henüz yok'}${g.son && !g.son.hata ? ` · ${g.son.gelen} yeni e-Fatura` : ''}</small></div></div>
+      <div class="row"><div>Sıradaki çekim<small>${g.sonraki ? zamanYaz(g.sonraki) : '-'}</small></div>${g.calisiyor ? '<span class="pill p-warn">Çalışıyor</span>' : ''}</div>
+      ${g.ardisikHata ? `<div class="row"><div>Art arda hata<small>${esc(g.son?.hata ?? '')}</small></div><span class="pill p-bad">${g.ardisikHata}</span></div>` : ''}
+    </div><button class="btn" data-ebelge-cek style="margin-top:10px">Şimdi çek</button><div id="ebelgeSonuc" class="sub"></div></div>`
+      : '<div class="card" style="margin-top:14px"><h2>Gelen e-Fatura çekimi</h2><div class="empty">Deneme verisinde gece çekimi çalışmaz. Gerçek firmada gelen e-Faturalar her gece kendiliğinden çekilip Belgeler ekranına düşer.</div></div>';
+    return baglanti + gece;
+  },
+  async yz() {
+    const m = await api('/mcp');
+    return `<div class="card"><h2>Yapay zekâ bağlantısı (MCP) ${m.acik ? '<span class="pill p-ok">Açık</span>' : '<span class="pill p-ink">Kapalı</span>'}</h2>
+      <p class="sub">Claude gibi bir yapay zekâ uygulaması Denk kayıtlarınızı yalnız okuyarak sorgulayabilir: cariler, bakiyeler, kasa ve banka, belgeler. Kayıt yazamaz, silemez. Her okuma kayda geçer.</p>
+      ${m.acik ? `<p class="sub">${m.acilis ? `${tarih(m.acilis)} tarihinde açıldı.` : ''}</p>${AYAR.mcpAnahtar ? `<div class="list"><div class="row"><div>Bağlantı anahtarı<small>Bir kez gösterilir. Yapay zekâ uygulamanızın MCP ayarına DENK_MCP_ANAHTAR olarak yazın.</small></div><span class="num">${esc(AYAR.mcpAnahtar)}</span></div></div>` : ''}<button class="btn" data-mcp="kapat">Bağlantıyı kapat</button>`
+        : `<form id="mcpFormu"><label><span><input type="checkbox" name="kvkk" required> Okunan verilerin seçtiğim yapay zekâ uygulamasına (sunucuları yurt dışında olabilir) aktarılacağını biliyorum ve onaylıyorum (KVKK md. 9).</span></label><div style="margin-top:8px"><button class="btn pri">Bağlantıyı aç</button></div></form>`}</div>`;
+  },
+  async guvenlik() {
+    let k;
+    try { k = await api('/kurtarma-anahtari'); } catch { return '<div class="card"><h2>Kurtarma anahtarı</h2><div class="empty">Bu kurulumda veritabanı şifrelemesi yok (deneme verisi).</div></div>'; }
+    return `<div class="card"><h2>Kurtarma anahtarı</h2><p class="sub">Bilgisayar bozulur ya da kaybolursa şifreli kayıtlarınızı yalnız bu anahtarla açabilirsiniz. Kâğıda yazıp güvenli bir yerde saklayın; kimseyle paylaşmayın.</p>
+      ${k.kod ? `<div class="list"><div class="row"><div>Anahtar<small>Kaydettiğinizi onaylayınca bir daha gösterilmez</small></div><span class="num">${esc(k.kod)}</span></div></div><button class="btn pri" data-kurtarma="onayla">Kâğıda yazdım</button>` : '<p class="sub">Anahtarı kaydettiğinizi onayladınız. Kaybettiyseniz yenisini üretin; eski anahtar geçersiz olur.</p><button class="btn" data-kurtarma="yenile">Yeni anahtar üret</button>'}</div>`;
+  },
+};
+$('#sayfa').addEventListener('click', async e => {
+  const s = e.target.closest('[data-ayar-sekme]'); if (s) { AYAR.sekme = s.dataset.ayarSekme; AYAR.mcpAnahtar = ''; return git('ayarlar'); }
+  const a = e.target.closest('[data-kul-aktif]');
+  if (a) { a.disabled = true; try { await api('/kullanici/guncelle', { id: a.dataset.kulAktif, aktif: a.dataset.aktif === '1' }); await git('ayarlar'); } catch (er) { ayarHata(er.message); a.disabled = false; } return; }
+  if (e.target.closest('[data-ebelge-cek]')) { const d = e.target.closest('[data-ebelge-cek]'); d.disabled = true; try { const r = await api('/ebelge/gece/calistir', {}); $('#ebelgeSonuc').textContent = r.hata ? `Çekim tamamlanamadı: ${r.hata}` : `${r.gelen} yeni e-Fatura geldi, ${r.durumGuncellenen} gönderilen belgenin durumu güncellendi.`; } catch (er) { ayarHata(er.message); } d.disabled = false; return; }
+  if (e.target.closest('[data-entegrator-kapat]')) { try { await api('/ebelge/baglanti/kapat', {}); await git('ayarlar'); } catch (er) { ayarHata(er.message); } return; }
+  const m = e.target.closest('[data-mcp]'); if (m) { try { await api('/mcp/kapat', {}); AYAR.mcpAnahtar = ''; await git('ayarlar'); } catch (er) { ayarHata(er.message); } return; }
+  const k = e.target.closest('[data-kurtarma]');
+  if (k) { try { if (k.dataset.kurtarma === 'onayla') await api('/kurtarma-anahtari/onayla', {}); else await api('/kurtarma-anahtari/yenile', {}); await git('ayarlar'); } catch (er) { ayarHata(er.message); } }
+});
+$('#sayfa').addEventListener('change', async e => {
+  const r = e.target.closest('[data-kul-rol]'); if (!r) return;
+  try { await api('/kullanici/guncelle', { id: r.dataset.kulRol, rol: r.value }); await git('ayarlar'); } catch (er) { ayarHata(er.message); }
+});
+$('#sayfa').addEventListener('submit', async e => {
+  const f = e.target; if (!['firmaFormu', 'kullaniciFormu', 'mcpFormu', 'entegratorFormu'].includes(f.id)) return;
+  e.preventDefault();
+  const v = Object.fromEntries(new FormData(f)), d = f.querySelector('button'); if (d) d.disabled = true;
+  try {
+    if (f.id === 'firmaFormu') {
+      for (const k of ['eFatura', 'eArsiv', 'eIrsaliye', 'eDefter']) v[k] = v[k] === 'on';
+      await api('/firma', v); await git('ana'); AYAR.sekme = 'firma'; await git('ayarlar');
+      $('#ayarHata').insertAdjacentHTML('beforebegin', '<p class="sub">Firma bilgileri kaydedildi.</p>');
+      return;
+    }
+    if (f.id === 'kullaniciFormu') { await api('/kullanici', { ad: v.ad.trim(), rol: v.rol, parola: v.parola, ...(v.eposta ? { eposta: v.eposta } : {}) }); await git('ayarlar'); return; }
+    if (f.id === 'entegratorFormu') { await api('/ebelge/baglanti', v); await git('ayarlar'); return; }
+    if (f.id === 'mcpFormu') { const r = await api('/mcp/ac', { kvkkOnayi: v.kvkk === 'on' }); AYAR.mcpAnahtar = r.anahtar; await git('ayarlar'); }
+  } catch (er) { ayarHata(er.message); if (d) d.disabled = false; }
 });
 
 // ── Mükellefler (ofis kipi) ──

@@ -92,7 +92,7 @@ export class RestIstemci {
     const m = await RestIstemci.hataMetni(r);
     if (r.status === 409) return { basarili: false, mukerrer: true, mesaj: `${this.entegrator} bu belgeyi zaten almış: ${m}` };
     if (r.status === 429 || r.status >= 500) return { basarili: false, gecici: true, mesaj: `${this.entegrator} geçici hata (${r.status}): ${m}` };
-    if (r.status === 401 || r.status === 403) return { basarili: false, mesaj: `${this.entegrator} anahtarı geçersiz ya da yetkisiz (${r.status}); Ayarlar > Bağlantılar'dan kontrol edin` };
+    if (r.status === 401 || r.status === 403) return { basarili: false, mesaj: `${this.entegrator} anahtarı geçersiz ya da yetkisiz (${r.status}); Ayarlar > e-Belge'dan kontrol edin` };
     return { basarili: false, mesaj: `${this.entegrator} belgeyi kabul etmedi (${r.status}): ${m}` };
   }
 }
