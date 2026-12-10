@@ -124,7 +124,9 @@ export function ebelgeHazirla(depo: TamDepo, faturaNo: string, kim: Kullanici, z
 }
 
 function durumYaz(depo: TamDepo, k: EBelgeKaydi, durum: EBelgeDurumu, zaman: Date, aciklama?: string) {
-  const yeni = { ...k, durum, gecmis: [...k.gecmis, { zaman: zaman.toISOString(), durum, ...(aciklama ? { aciklama } : {}) }] };
+  const yeni: EBelgeKaydi = { ...k, durum, gecmis: [...k.gecmis, { zaman: zaman.toISOString(), durum, ...(aciklama ? { aciklama } : {}) }] };
+  // Eski geçici hata işaretleri yalnız 'hata' durumunda anlamlı; kalırlarsa sonradan gelen kalıcı hata her gece yeniden gönderilir.
+  if (durum !== 'hata') { delete yeni.geciciHata; delete yeni.sonrakiDeneme; }
   depo.kartYaz(KART, k.faturaNo, yeni);
   return yeni;
 }
@@ -158,6 +160,11 @@ export async function ebelgeGonder(depo: TamDepo, ent: Entegrator, faturaNo: str
     if (oncekiBelirsiz) {
       const d = await ent.durum(k.ettn);
       if (d) return durumYaz(depo, k, d, zaman, 'Önceki gönderim entegratöre ulaşmış; yeniden gönderilmedi');
+    }
+    // Belge hazırlandıktan sonra fatura iptal edildiyse yeni gönderim yapılmaz (belirsizse önce yukarıda entegratöre soruldu).
+    if (faturaIptali(depo, faturaNo)) {
+      durumYaz(depo, k, 'iptal', zaman, 'Fatura iptal edildi; e-belge gönderilmedi');
+      throw new DefterHatasi('IPTAL', `${faturaNo} iptal edilmiş; gönderilemez`);
     }
     const f = faturaOku(depo, faturaNo)!;
     if (f.belgeTuru === 'e-fatura' && f.cariVergiNo) {

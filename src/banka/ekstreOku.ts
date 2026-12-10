@@ -365,11 +365,24 @@ export function mt940Oku(metin: string): Omit<OkunanEkstre, 'bicim' | 'uyarilar'
   return { ...(banka ? { banka } : {}), ...(iban ? { iban } : {}), ...(para ? { paraBirimi: para } : {}), hareketler, ...(acilis !== undefined ? { acilisBakiyesi: acilis } : {}), ...(kapanis !== undefined ? { kapanisBakiyesi: kapanis } : {}), uyarilar };
 }
 
+/**
+ * camt.053 tutarı: XML şeması gereği her zaman nokta ondalıklı ve binlik ayırıcısız ("1500.000" bin beş yüzdür).
+ * bankaTutari biçimi tahmin ettiğinden burada kullanılmaz. Kuruştan sonraki haneler yarım yukarı yuvarlanır.
+ */
+export function camtTutari(ham: string): Kurus | undefined {
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(ham.trim());
+  if (!m) return undefined;
+  const kesir = m[2] ?? '';
+  let k = BigInt(m[1]!) * 100n + BigInt((kesir + '00').slice(0, 2));
+  if (kesir.length > 2 && Number(kesir[2]) >= 5) k += 1n;
+  return k;
+}
+
 /** ISO 20022 camt.053: Ntry (Amt, CdtDbtInd, BookgDt, açıklama alanları) ve Bal (OPBD/CLBD). */
 export function camt053Oku(xml: string): Omit<OkunanEkstre, 'bicim' | 'uyarilar'> & { uyarilar: string[] } {
   const x = xml.replace(/<(\/?)[A-Za-z0-9]+:/g, '<$1'); // ad alanı önekleri atılır
   const ic = (s: string, et: string) => new RegExp(`<${et}(?:\\s[^>]*)?>([\\s\\S]*?)</${et}>`).exec(s)?.[1]?.trim();
-  const tutar = (s: string) => { const a = ic(s, 'Amt'); if (!a) return undefined; const k = bankaTutari(a); const yon = ic(s, 'CdtDbtInd'); return k === undefined ? undefined : yon === 'DBIT' ? -k : k; };
+  const tutar = (s: string) => { const a = ic(s, 'Amt'); if (!a) return undefined; const k = camtTutari(a); const yon = ic(s, 'CdtDbtInd'); return k === undefined ? undefined : yon === 'DBIT' ? -k : k; };
   const uyarilar: string[] = [];
   let acilis: Kurus | undefined, kapanis: Kurus | undefined;
   for (const b of x.matchAll(/<Bal>([\s\S]*?)<\/Bal>/g)) {

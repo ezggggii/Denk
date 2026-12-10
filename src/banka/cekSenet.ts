@@ -2,7 +2,7 @@ import { DefterHatasi, type Defter, type Fis, type FisSatiri, type Kullanici } f
 import type { Kurus } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { cariOku } from '../kartlar/cari.ts';
-import { nakitHesapOku } from '../kartlar/nakit.ts';
+import { nakitHesapOku, tlNakitDenetle } from '../kartlar/nakit.ts';
 
 /**
  * Çek ve senet (hizmet: banka.cek-senet; 5941 Çek Kanunu, TTK kıymetli evrak).
@@ -82,19 +82,27 @@ export function evrakDurumu(depo: TamDepo, defter: Defter, no: string, g: DurumG
   const masraf = g.masraf ?? 0n;
   if (masraf < 0n || masraf >= e.tutar) throw new DefterHatasi('TUTAR', 'Masraf hatalı');
   const cari = cariOku(depo, e.cariKodu)!;
-  const nakit = () => { const n = g.karsi && nakitHesapOku(depo, g.karsi); if (!n) throw new DefterHatasi('KARSI', 'Kasa/banka hesabı belirtilmeli'); return n.hesap; };
+  // cikis: ödemede kasadan çıkan tutar; kasa eksiye düşmemeli. Satırlar yalnız TL olduğundan dövizli hesap kabul edilmez.
+  const nakit = (cikis?: Kurus) => {
+    const n = g.karsi && nakitHesapOku(depo, g.karsi);
+    if (!n) throw new DefterHatasi('KARSI', 'Kasa/banka hesabı belirtilmeli');
+    tlNakitDenetle(depo, n, cikis === undefined ? undefined : { tarih: g.tarih, tutar: cikis });
+    return n.hesap;
+  };
+  // Senet tahsile verilince 121 altında kalır (121.02), çek 101.02'ye geçer; portföye dönüşte giriş hesabına döner.
+  const senet = e.tur === 'alacak-senedi';
   let satirlar: FisSatiri[];
   let yeniHesap = e.hesap;
   switch (g.durum) {
-    case 'tahsilde': yeniHesap = '101.02'; satirlar = [{ hesap: '101.02', borc: e.tutar, alacak: 0n }, { hesap: e.hesap, borc: 0n, alacak: e.tutar }]; break;
-    case 'portfoy': yeniHesap = '101.01'; satirlar = [{ hesap: '101.01', borc: e.tutar, alacak: 0n }, { hesap: e.hesap, borc: 0n, alacak: e.tutar }]; break;
+    case 'tahsilde': yeniHesap = senet ? '121.02' : '101.02'; satirlar = [{ hesap: yeniHesap, borc: e.tutar, alacak: 0n }, { hesap: e.hesap, borc: 0n, alacak: e.tutar }]; break;
+    case 'portfoy': yeniHesap = senet ? HESAP['alacak-senedi'] : '101.01'; satirlar = [{ hesap: yeniHesap, borc: e.tutar, alacak: 0n }, { hesap: e.hesap, borc: 0n, alacak: e.tutar }]; break;
     case 'tahsil-edildi': {
       const n = nakit();
       satirlar = [{ hesap: n, borc: e.tutar - masraf, alacak: 0n }, ...(masraf ? [{ hesap: '653', borc: masraf, alacak: 0n, aciklama: 'Tahsil masrafı' }] : []), { hesap: e.hesap, borc: 0n, alacak: e.tutar }];
       break;
     }
     case 'odendi': {
-      const n = nakit();
+      const n = nakit(e.tutar + masraf);
       satirlar = [{ hesap: e.hesap, borc: e.tutar, alacak: 0n }, ...(masraf ? [{ hesap: '653', borc: masraf, alacak: 0n }] : []), { hesap: n, borc: 0n, alacak: e.tutar + masraf }];
       break;
     }

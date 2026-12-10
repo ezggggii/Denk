@@ -92,7 +92,7 @@ function satirDagilimi(f: Fis, sira: number, etiketler: Map<string, MerkezPayi[]
   return paylar.map((p, i) => {
     const t = i === paylar!.length - 1 ? kalan : oranla(tutar, BigInt(p.pay), 10000n);
     kalan -= t;
-    return { merkez: p.merkez, hesap: s.hesap.slice(0, 3), gelir, tutar: t, tarih: f.tarih };
+    return { merkez: p.merkez, hesap: s.hesap, gelir, tutar: t, tarih: f.tarih };
   });
 }
 
@@ -117,7 +117,9 @@ export function merkezRaporu(depo: TamDepo, bas: string, bit: string): MerkezSon
     const r = m.get(d.merkez) ?? { merkez: d.merkez, ad: d.merkez === DAGITILMAMIS ? 'Dağıtılmamış' : merkezOku(depo, d.merkez)?.ad ?? d.merkez, gelir: 0n, gider: 0n, sonuc: 0n, hesaplar: [] };
     if (d.gelir) r.gelir += d.tutar; else r.gider += d.tutar;
     r.sonuc = r.gelir - r.gider;
-    const h = r.hesaplar.find(x => x.hesap === d.hesap) ?? (r.hesaplar.push({ hesap: d.hesap, ad: anaHesap(d.hesap)?.ad ?? d.hesap, tutar: 0n }), r.hesaplar.at(-1)!);
+    // Merkez raporu ana hesap düzeyinde toplar; Dagilim tam hesap kodunu taşır (bütçe alt hesapla karşılaştırır).
+    const ana = d.hesap.slice(0, 3);
+    const h = r.hesaplar.find(x => x.hesap === ana) ?? (r.hesaplar.push({ hesap: ana, ad: anaHesap(ana)?.ad ?? ana, tutar: 0n }), r.hesaplar.at(-1)!);
     h.tutar += d.tutar;
     m.set(d.merkez, r);
   }
@@ -163,7 +165,7 @@ export function butceKarsilastir(depo: TamDepo, yil: number, kod: string, ay = 1
     // 61x (iade, iskonto) gelir hesabı olarak eksi çıkar; bütçede gider gibi pozitif izlenir: plandan fazlası aşımdır.
     const indirim = /^61/.test(s.hesap);
     const gelir = gelirMi(s.hesap) && !indirim;
-    const toplam = d.filter(x => x.hesap.startsWith(s.hesap.slice(0, 3)) && (!s.merkez || x.merkez === s.merkez)).reduce((a, x) => a + x.tutar, 0n);
+    const toplam = d.filter(x => x.hesap.startsWith(s.hesap) && (!s.merkez || x.merkez === s.merkez)).reduce((a, x) => a + x.tutar, 0n);
     const gerceklesen = indirim ? -toplam : toplam;
     const fark = gerceklesen - plan;
     return {

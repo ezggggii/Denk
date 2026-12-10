@@ -52,7 +52,7 @@ import { mesajGonder, mesajlar, mesajlariOku, talepAc, talepKapat, talepler, tal
 import { ebelgeVekaleti, vekaletAcik, vekaletVer } from '../ebelge/vekalet.ts';
 import { kartiDene, kartlariListele, type MuhurKoprusu } from '../edefter/kart.ts';
 import { isletmeKipi, isletmeKipiYaz, calisanAta, calisanEkle, donemKontrol, gorulebilirMukellefler, mukellefDefteri, mukellefEkle, mukellefleriIceAl, mukellefPasifle, ofisCalisanlari, type Mukellef, type OfisBaglantisi } from '../musavir/panel.ts';
-import { AKTARIM_SABLONLARI, aktarildiIsaretle, aktarimHazirla, aktarilanlar, type HedefProgram } from '../musavir/aktarim.ts';
+import { AKTARIM_SABLONLARI, secilenleriIsaretle, aktarimHazirla, aktarilanlar, type HedefProgram } from '../musavir/aktarim.ts';
 
 /**
  * Masaüstü arayüzün motoru. Tauri penceresi (ya da geliştirmede tarayıcı) iş kurallarına yalnız bu yerel sunucu
@@ -373,7 +373,7 @@ const hedefOku = (v: unknown): HedefProgram => { if (typeof v !== 'string' || !O
 export function aktarimOnizle(depo: TamDepo, hedef: unknown, bas: string, bit: string, gunluk: boolean) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(bas) || !/^\d{4}-\d{2}-\d{2}$/.test(bit) || bas > bit) throw new DefterHatasi('TARIH', 'Başlangıç ve bitiş tarihi YYYY-AA-GG olmalı');
   const p = aktarimHazirla(depo, hedefOku(hedef), bas, bit, { gunlukBirlestir: gunluk });
-  return { hedef: p.hedef, bas, bit, dosya: p.dosya, dosyaAdi: `denk-${p.hedef}-${bas}-${bit}.csv`, fisler: p.fisler.length, atlanan: p.atlanan.length, uyarilar: p.uyarilar };
+  return { hedef: p.hedef, bas, bit, dosya: p.dosya, dosyaAdi: `denk-${p.hedef}-${bas}-${bit}.csv`, fisler: p.fisler.length, nolar: p.fisler, atlanan: p.atlanan.length, uyarilar: p.uyarilar };
 }
 
 const OTURUM_SURESI = 8 * 3_600_000;
@@ -383,21 +383,28 @@ const sayi = (v: unknown, alan: string): bigint => {
   if (typeof v !== 'string' && typeof v !== 'number') throw new DefterHatasi('GIRDI', `${alan} eksik`);
   const s = String(v);
   if (!/^-?\d+$/.test(s)) throw new DefterHatasi('GIRDI', `${alan} kuruş cinsinden tam sayı olmalı`);
+  // Aşırı uzun sayılar hesaplarda taşma/beklenmeyen hata üretir; 18 hane (kuruş) her gerçek tutara yeter.
+  if (s.replace('-', '').length > 18) throw new DefterHatasi('GIRDI', `${alan} çok büyük`);
   return BigInt(s);
+};
+/** JSON gövdesi ya da içindeki kalem düz nesne olmalı (null, dizi, sayı gelirse 500 yerine anlaşılır hata). */
+const nesne = (v: unknown, alan: string): Record<string, unknown> => {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) throw new DefterHatasi('GIRDI', `${alan} geçersiz`);
+  return v as Record<string, unknown>;
 };
 const metin = (v: unknown, alan: string): string => { if (typeof v !== 'string' || !v.trim()) throw new DefterHatasi('GIRDI', `${alan} eksik`); return v; };
 /** Arayüzden gelen kalemler: tutarlar kuruş (metin), oranlar tam sayı. */
 function kalemler(v: unknown): FaturaKalemi[] {
   if (!Array.isArray(v) || !v.length) throw new DefterHatasi('KALEM', 'Faturada en az bir kalem olmalı');
-  return v.map((k: Record<string, unknown>, i) => ({
+  return v.map((x: unknown, i) => { const k = nesne(x, `${i + 1}. kalem`); return {
     aciklama: metin(k.aciklama, `${i + 1}. kalem açıklaması`), miktar: metin(k.miktar, `${i + 1}. kalem miktarı`), birim: typeof k.birim === 'string' ? k.birim : 'C62',
     birimFiyat: sayi(k.birimFiyat, `${i + 1}. kalem birim fiyatı`), kdvOrani: sayi(k.kdvOrani, `${i + 1}. kalem KDV oranı`),
     ...(typeof k.iskonto === 'string' ? { iskonto: k.iskonto } : {}), ...(typeof k.istisnaKodu === 'string' ? { istisnaKodu: k.istisnaKodu } : {}),
     ...(typeof k.tevkifatIsTuru === 'string' ? { tevkifatIsTuru: k.tevkifatIsTuru } : {}), ...(typeof k.hesap === 'string' ? { hesap: k.hesap } : {}),
     ...(typeof k.stokKodu === 'string' ? { stokKodu: k.stokKodu } : {}), ...(k.oranKontroluDisi === true ? { oranKontroluDisi: true } : {}),
     ...(typeof k.depoKodu === 'string' ? { depoKodu: k.depoKodu } : {}),
-    ...(Array.isArray(k.lotlar) ? { lotlar: (k.lotlar as Record<string, unknown>[]).map(l => ({ no: metin(l.no, 'Lot/seri no'), miktar: metin(l.miktar, 'Lot miktarı'), ...(typeof l.skt === 'string' ? { skt: l.skt } : {}) })) } : {}),
-  }));
+    ...(Array.isArray(k.lotlar) ? { lotlar: (k.lotlar as unknown[]).map(y => nesne(y, 'Lot/seri')).map(l => ({ no: metin(l.no, 'Lot/seri no'), miktar: metin(l.miktar, 'Lot miktarı'), ...(typeof l.skt === 'string' ? { skt: l.skt } : {}) })) } : {}),
+  }; });
 }
 
 /**
@@ -423,7 +430,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (host !== '127.0.0.1' && host !== 'localhost') return gonder(403, { hata: 'Yalnız yerel bağlantı' });
       if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
       const url = new URL(req.url ?? '/', 'http://127.0.0.1');
-      if (!url.pathname.startsWith('/api/')) return statik(url.pathname);
+      if (!url.pathname.startsWith('/api/')) return await statik(url.pathname);
       // Yapay zekâ bağlantısı (MCP köprüsü) arayüz belirteci yerine kendi salt okunur anahtarıyla gelir.
       const mcpAnahtari = String(req.headers['x-denk-mcp'] ?? '');
       if (!mcpAnahtari && !esit(String(req.headers['x-denk-belirtec'] ?? ''), belirtec)) return gonder(401, { hata: 'Geçersiz oturum' });
@@ -436,7 +443,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         if (mcpAnahtari) return gonder(401, { hata: 'Yapay zekâ bağlantısı kapalı', kod: 'MCP' });
         if (req.method === 'GET' && yol === '/oturum') return gonder(200, { kilitli: true, kurulumGerekli: false, kullanici: null, urun: URUN.ad });
         if (req.method === 'POST' && yol === '/kilit-ac') {
-          const b = JSON.parse((await govde(req)) || '{}') as { kurtarma?: string };
+          const b = nesne(JSON.parse((await govde(req)) || '{}'), 'İstek gövdesi');
           await vt!.kilitAc(metin(b.kurtarma, 'Kurtarma anahtarı'));
           void a.bulut?.baslat().catch(() => {}); // kilit açılınca bulut eşitlemesi de başlar
           void a.ofis?.baslat?.().catch(() => {}); // ofiste mükellef defterleri de
@@ -453,7 +460,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         depo.denetimEkle({ zaman: simdi.toISOString(), kim: `${MCP_KULLANICISI.ad} (${MCP_KULLANICISI.rol})`, islem: 'MCP okuma', ayrinti: url.pathname });
       }
       // Belge ve ekstre yüklemede gövde base64 dosya taşır (belge en çok 25, ekstre 50 MB; base64 ≈ 4/3 katı).
-      const girdi = async () => JSON.parse((await govde(req, yol === '/belge/yukle' || yol === '/banka/ekstre-dosyasi' ? 70_000_000 : 100_000)) || '{}') as Record<string, unknown>;
+      const girdi = async () => nesne(JSON.parse((await govde(req, yol === '/belge/yukle' || yol === '/banka/ekstre-dosyasi' ? 70_000_000 : 100_000)) || '{}'), 'İstek gövdesi');
 
       // ── Oturum ──
       if (req.method === 'GET' && yol === '/oturum') {
@@ -616,13 +623,15 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
           const x = await girdi();
           const yuva = Number(x.yuva);
           if (!Number.isInteger(yuva) || yuva < 0) throw new DefterHatasi('GIRDI', 'Kart seçilmedi');
+          // Eksik sertifika/PIN karta hiç gitmez; yanlış PIN sayacına da yazılmaz (aşağıda yalnız kartiDene hataları sayılır).
+          const sertifika = metin(x.sertifika, 'Sertifika'), pin = metin(x.pin, 'PIN');
           // Kartlar birkaç yanlış PIN'de kilitlenir: aynı anda tek deneme, iki yanlış PIN'den sonra 15 dakika bekleme.
           if (muhurPin.suruyor) throw new DefterHatasi('MUHUR', 'Kartla süren bir işlem var; bitmesini bekleyin');
           if (muhurPin.yanlis >= 2 && simdi.getTime() - muhurPin.son < 15 * 60_000) throw new DefterHatasi('MUHUR', 'İki kez yanlış PIN girildi. Kartın kilitlenmemesi için 15 dakika sonra yeniden deneyin; PIN\'i kart belgelerinden kontrol edin');
           muhurPin.suruyor = true;
           let r: Awaited<ReturnType<typeof kartiDene>>;
           try {
-            r = await kartiDene(a.muhur, { ...(typeof x.kitaplik === 'string' && x.kitaplik ? { kitaplik: x.kitaplik } : {}), yuva, sertifika: metin(x.sertifika, 'Sertifika'), pin: metin(x.pin, 'PIN') }, simdi);
+            r = await kartiDene(a.muhur, { ...(typeof x.kitaplik === 'string' && x.kitaplik ? { kitaplik: x.kitaplik } : {}), yuva, sertifika, pin }, simdi);
             muhurPin.yanlis = 0;
           } catch (e) {
             if (e instanceof DefterHatasi && /PIN/.test(e.message)) { muhurPin.yanlis++; muhurPin.son = simdi.getTime(); }
@@ -685,8 +694,8 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         return gonder(200, await postaKutulari(depo, ent, metin(url.searchParams.get('kod'), 'Cari')));
       }
       if (req.method === 'POST' && yol === '/asistan') {
-        const { soru } = await girdi() as { soru?: string };
-        if (!soru?.trim()) throw new DefterHatasi('SORU', 'Soru boş');
+        const { soru } = await girdi();
+        if (typeof soru !== 'string' || !soru.trim()) throw new DefterHatasi('SORU', 'Soru boş');
         return gonder(200, await asistanaSor(depo, soru, { kim, bugun: g, ...(a.yapayZeka ? { istemci: a.yapayZeka } : {}) }));
       }
 
@@ -706,7 +715,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
           if (yol === '/cari/posta-kutusu') return postaKutusuSec(depo, metin(b.kod, 'Cari'), metin(b.etiket, 'Posta kutusu'), kim, b.tur === 'e-irsaliye' ? 'e-irsaliye' : 'e-fatura');
           if (yol === '/fatura/satis') return satisFaturasiKes(depo, defter, { cariKodu: metin(b.cariKodu, 'Müşteri'), tarih: metin(b.tarih, 'Tarih'), kalemler: kalemler(b.kalemler), ...(typeof b.teslimTarihi === 'string' ? { teslimTarihi: b.teslimTarihi } : {}), ...(typeof b.vadeTarihi === 'string' ? { vadeTarihi: b.vadeTarihi } : {}), ...(typeof b.not === 'string' ? { not: b.not } : {}) }, kim, simdi);
           if (yol === '/fatura/alis') { const r = alisFaturasiKaydet(depo, defter, { cariKodu: metin(b.cariKodu, 'Tedarikçi'), no: metin(b.no, 'Fatura numarası'), tarih: metin(b.tarih, 'Tarih'), kalemler: kalemler(b.kalemler), ...(typeof b.vadeTarihi === 'string' ? { vadeTarihi: b.vadeTarihi } : {}) }, kim, simdi); return { ...r, anahtar: alisAnahtari(r.fatura) }; }
-          if (yol === '/fatura/iptal') return faturaIptalEt(depo, defter, metin(b.no, 'Fatura'), metin(b.tarih, 'Tarih'), metin(b.gerekce, 'Gerekçe'), kim);
+          if (yol === '/fatura/iptal') return faturaIptalEt(depo, defter, metin(b.no, 'Fatura'), metin(b.tarih, 'Tarih'), metin(b.gerekce, 'Gerekçe'), kim, simdi);
           if (yol === '/mcp/ac') return mcpAc(depo, kim, b.kvkkOnayi === true, simdi);
           if (yol === '/mcp/kapat') { mcpKapat(depo, kim, simdi); return { tamam: true }; }
           if (yol === '/stok') return stokKartiAc(depo, { ad: metin(b.ad, 'Stok adı'), birim: metin(b.birim, 'Birim'), kdvOrani: sayi(b.kdvOrani, 'KDV oranı'),
@@ -760,8 +769,11 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
           if (yol === '/mesaj') return mesajGonder(depo, metin(b.metin, 'Mesaj'), kim, simdi);
           if (yol === '/mesaj/okundu') { mesajlariOku(depo, kim); return { tamam: true }; }
           if (yol === '/aktarim/isaretle') {
-            const p = aktarimHazirla(depo, hedefOku(b.hedef), metin(b.bas, 'Başlangıç'), metin(b.bit, 'Bitiş'), { gunlukBirlestir: b.gunluk === true });
-            aktarildiIsaretle(depo, p, kim, simdi); return { hedef: p.hedef, fisler: p.fisler.length };
+            // Yalnız önizlenen (dosyaya giren) fişler işaretlenir; sonradan eklenenler bir sonraki aktarımda gelir.
+            const bas = metin(b.bas, 'Başlangıç'), bit = metin(b.bit, 'Bitiş');
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(bas) || !/^\d{4}-\d{2}-\d{2}$/.test(bit) || bas > bit) throw new DefterHatasi('TARIH', 'Başlangıç ve bitiş tarihi YYYY-AA-GG olmalı');
+            if (!Array.isArray(b.nolar) || !b.nolar.every(n => Number.isSafeInteger(n) && (n as number) > 0)) throw new DefterHatasi('GIRDI', 'Aktarılan fişlerin listesi eksik; önizlemeyi yeniden hazırlayın');
+            const p = secilenleriIsaretle(depo, hedefOku(b.hedef), b.nolar as number[], bas, bit, kim, simdi); return { hedef: p.hedef, fisler: p.fisler.length };
           }
           if (yol === '/kullanici') return hesapOzeti(kullaniciEkle(depo, { ad: metin(b.ad, 'Ad'), rol: metin(b.rol, 'Rol') as never, parola: metin(b.parola, 'Parola'), ...(typeof b.eposta === 'string' ? { eposta: b.eposta } : {}) }, kim, simdi));
           if (yol === '/kullanici/guncelle') return hesapOzeti(hesapGuncelle(depo, metin(b.id, 'Kullanıcı'), { ...(typeof b.rol === 'string' ? { rol: b.rol as never } : {}), ...(typeof b.aktif === 'boolean' ? { aktif: b.aktif } : {}) }, kim, simdi));
@@ -819,7 +831,10 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
     async function statik(yol: string) {
       if (!a.arayuzKlasoru) return gonder(404, { hata: 'Uç nokta yok' });
       const kok = normalize(a.arayuzKlasoru + sep);
-      const dosya = normalize(join(kok, yol === '/' ? 'index.html' : decodeURIComponent(yol)));
+      // Bozuk yüzde kodlaması (ör. /%E0) URIError atar; sunucuyu düşürmesin, 400 dönsün.
+      let cozulmus: string;
+      try { cozulmus = decodeURIComponent(yol); } catch { return gonder(400, { hata: 'Geçersiz adres' }); }
+      const dosya = normalize(join(kok, yol === '/' ? 'index.html' : cozulmus));
       if (!dosya.startsWith(kok)) return gonder(403, { hata: 'İzin yok' });
       try {
         let icerik: Buffer | string = await readFile(dosya);

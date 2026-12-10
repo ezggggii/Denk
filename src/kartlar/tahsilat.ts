@@ -1,6 +1,7 @@
 import { DefterHatasi, type Defter, type Fis, type Kullanici } from '../cekirdek/defter.ts';
 import { VUK_TUTARLARI } from '../cekirdek/kurallar.ts';
 import { tlYaz, type Kurus } from '../cekirdek/para.ts';
+import { hesabaDahil } from '../cekirdek/ekstre.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { faturalar, faturaIptali } from '../belge/fatura.ts';
 import { cariBakiyesi, cariler, cariOku } from './cari.ts';
@@ -23,7 +24,9 @@ export function acikFaturalar(depo: TamDepo, cariKodu: string, bugun: string): A
   if (!c?.alacakHesabi) return [];
   let kalan = cariBakiyesi(depo.fisler(), c, bugun).alacak;
   if (kalan <= 0n) return [];
-  const fs = faturalar(depo, 'satis').filter(f => f.cariKodu === cariKodu && f.tarih <= bugun && !faturaIptali(depo, f.no)).sort((a, b) => b.tarih.localeCompare(a.tarih) || b.no.localeCompare(a.no));
+  const tum = faturalar(depo, 'satis').filter(f => f.cariKodu === cariKodu);
+  // İptal yalnız iptal tarihinden itibaren düşer; geçmiş tarihli raporda fatura açık görünmeye devam eder.
+  const fs = tum.filter(f => { const i = faturaIptali(depo, f.no); return f.tarih <= bugun && !(i && i.tarih <= bugun); }).sort((a, b) => b.tarih.localeCompare(a.tarih) || b.no.localeCompare(a.no));
   const acik: AcikFatura[] = [];
   for (const f of fs) { // en yeniden geriye: ödemeler en eskiyi kapatmış sayılır
     if (kalan <= 0n) break;
@@ -32,7 +35,16 @@ export function acikFaturalar(depo: TamDepo, cariKodu: string, bugun: string): A
     acik.push({ no: f.no, tarih: f.tarih, vade, tutar: f.toplam.odenecekTL, acik: a, gecikmeGun: Math.max(0, gun(vade, bugun)) });
     kalan -= a;
   }
-  if (kalan > 0n) acik.push({ no: 'Devir', tarih: '', vade: '', tutar: kalan, acik: kalan, gecikmeGun: 0 });
+  if (kalan > 0n) {
+    // Faturayla eşleşmeyen bakiye (açılış/devir vb.): FIFO'ya göre açık kalan en eski fatura dışı borç kaydının tarihi vade sayılır.
+    const faturaFisleri = new Set(tum.map(f => f.yevmiyeNo));
+    const borclar = depo.fisler().filter(f => f.tarih <= bugun && !faturaFisleri.has(f.yevmiyeNo))
+      .flatMap(f => f.satirlar.filter(s => s.borc > 0n && hesabaDahil(s.hesap, c.alacakHesabi!)).map(s => ({ tarih: f.tarih, borc: s.borc })))
+      .sort((a, b) => b.tarih.localeCompare(a.tarih));
+    let k = kalan, tarih = '';
+    for (const b of borclar) { if (k <= 0n) break; tarih = b.tarih; k -= b.borc; }
+    acik.push({ no: 'Devir', tarih, vade: tarih, tutar: kalan, acik: kalan, gecikmeGun: tarih ? Math.max(0, gun(tarih, bugun)) : 0 });
+  }
   return acik.reverse();
 }
 
@@ -70,7 +82,8 @@ export function supheliAlacakAyir(depo: TamDepo, defter: Defter, g: { cariKodu: 
   if (g.tutar <= 0n || g.tutar > bakiye) throw new DefterHatasi('TUTAR', `Karşılık açık alacağı (${tlYaz(bakiye)} TL) aşamaz`);
   if (g.safha === 'protesto-kucuk-alacak') {
     const sinir = VUK_TUTARLARI.gecerli(g.tarih).deger.supheliAlacakSiniri;
-    if (g.tutar > sinir) throw new DefterHatasi('SINIR', `Dava/icra olmadan karşılık yalnız ${tlYaz(sinir)} TL'yi aşmayan alacak için ayrılır`);
+    // Sınır alacağın kendisi içindir; büyük alacak parça parça ayrılarak sınırın altına sokulamaz.
+    if (g.tutar > sinir || bakiye > sinir) throw new DefterHatasi('SINIR', `Dava/icra olmadan karşılık yalnız ${tlYaz(sinir)} TL'yi aşmayan alacak için ayrılır`);
   }
   if (!g.belge.trim()) throw new DefterHatasi('BELGE', 'Dava/icra/protesto belgesi bilgisi zorunlu');
   return depo.islemde(() => [
