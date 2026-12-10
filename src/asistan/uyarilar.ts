@@ -14,6 +14,7 @@ import { ebelgeler } from '../ebelge/entegrator.ts';
 import { arsivBelgeleri } from '../belge/arsiv.ts';
 import { dijitalDenetim } from '../rapor/denetim.ts';
 import { kvkkUyarilari } from '../guvenlik/kvkk.ts';
+import { gunAyYil } from '../genel/tarih.ts';
 
 /**
  * Süre ve mevzuat uyarıları (hizmet: asistan.mevzuat-uyari). Program her açılışta ve günde bir kez uyarilariUret'i çalıştırır;
@@ -44,7 +45,7 @@ export function uyarilariUret(depo: TamDepo, bugun: string): UyariOzeti {
     const takvim = [...vergiTakvimi(firma, yil - 1, isveren), ...vergiTakvimi(firma, yil, isveren)];
     for (const t of yaklasanlar(takvim, bugun, 7)) {
       const g = gunFarki(t.sonGun);
-      ekle(`takvim:${t.ad}:${t.donem}`, 'vergi-gunu', `${t.ad} (${t.donem})`, `Son gün ${t.sonGun}${g === 0 ? ', bugün' : `, ${g} gün kaldı`}`, g <= 2 ? 'kritik' : 'uyari', 'vergi.takvim', t.sonGun);
+      ekle(`takvim:${t.ad}:${t.donem}`, 'vergi-gunu', `${t.ad} (${t.donem})`, `Son gün ${gunAyYil(t.sonGun)}${g === 0 ? ', bugün' : `, ${g} gün kaldı`}`, g <= 2 ? 'kritik' : 'uyari', 'vergi.takvim', t.sonGun);
     }
   }
   const v = vadeListesi(depo, bugun, 7);

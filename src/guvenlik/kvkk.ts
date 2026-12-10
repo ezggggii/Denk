@@ -4,6 +4,7 @@ import type { TamDepo } from '../depo/sqlite.ts';
 import { cariler } from '../kartlar/cari.ts';
 import { personeller, type Personel } from '../bordro/bordro.ts';
 import { bildir } from '../genel/bildirim.ts';
+import { gunAyYil } from '../genel/tarih.ts';
 
 /**
  * KVKK altyapısı (hizmet: ayar.guvenlik; mevzuat: KVKK).
@@ -121,7 +122,7 @@ export function kvkkUyarilari(depo: TamDepo, bugun: string, simdi = new Date(`${
   let n = 0;
   for (const b of kvkkBasvurulari(depo, 'acik')) {
     const kalan = Math.round((Date.parse(b.sonGun) - Date.parse(bugun)) / 86_400_000);
-    if (kalan <= 7 && bildir(depo, { anahtar: `kvkk:${b.no}:${kalan < 0 ? 'gecti' : 'yaklasti'}`, tur: 'kvkk', baslik: `KVKK başvurusu ${b.no} cevaplanmalı`, metin: kalan < 0 ? `30 günlük süre ${b.sonGun} tarihinde doldu` : `Son gün ${b.sonGun} (${kalan} gün)`, onem: kalan <= 2 ? 'kritik' : 'uyari', tarih: bugun, hizmet: 'ayar.guvenlik', sonTarih: b.sonGun })) n++;
+    if (kalan <= 7 && bildir(depo, { anahtar: `kvkk:${b.no}:${kalan < 0 ? 'gecti' : 'yaklasti'}`, tur: 'kvkk', baslik: `KVKK başvurusu ${b.no} cevaplanmalı`, metin: kalan < 0 ? `30 günlük süre ${gunAyYil(b.sonGun)} tarihinde doldu` : `Son gün ${gunAyYil(b.sonGun)} (${kalan} gün)`, onem: kalan <= 2 ? 'kritik' : 'uyari', tarih: bugun, hizmet: 'ayar.guvenlik', sonTarih: b.sonGun })) n++;
   }
   for (const v of veriIhlalleri(depo).filter(x => !x.kurulaBildirim)) {
     if (bildir(depo, { anahtar: `ihlal:${v.no}`, tur: 'kvkk', baslik: `Veri ihlali ${v.no}: Kurul'a bildirim`, metin: `Son an ${v.sonBildirim}${Date.parse(v.sonBildirim) < simdi.getTime() ? ' (geçti)' : ''}`, onem: 'kritik', tarih: bugun, hizmet: 'ayar.guvenlik', sonTarih: v.sonBildirim.slice(0, 10) })) n++;

@@ -286,6 +286,14 @@ function firmaGirdisi(b: Record<string, unknown>, eski: Firma | undefined): Omit
     defterTuru: secim('defterTuru', 'Defter türü', ['bilanco', 'isletme', 'serbest-meslek', 'ciftci-isletme'] as const), subeler: [], ...ortak,
   };
 }
+/** Alt hesap adları: cari (120.xxxx, 320.xxxx...) ve kasa/banka (100.xx, 102.xx) kartlarından. */
+function altHesapAdlari(depo: TamDepo): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const c of cariler(depo)) { if (c.alacakHesabi) m.set(c.alacakHesabi, c.unvan); if (c.borcHesabi) m.set(c.borcHesabi, c.unvan); }
+  for (const h of nakitHesaplar(depo, true)) m.set(h.hesap, h.ad);
+  return m;
+}
+
 /** Kasa/banka hesabı ayrıntısı: dönem ekstresi (defterden), bekleyen banka hareketleri ve önerileri, karşı hesap seçenekleri. */
 export function kasaBankaHesabi(depo: TamDepo, kod: string, bas: string, bit: string) {
   const h = nakitHesapOku(depo, kod);
@@ -477,7 +485,15 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       }
       if (req.method === 'GET' && yol === '/hesap-bakiyeleri') {
         const bas = url.searchParams.get('bas') ?? `${g.slice(0, 4)}-01-01`, bit = url.searchParams.get('bit') ?? g;
-        return gonder(200, { bas, bit, ...bakiyeleriCikar(depo.fisler(), bas, bit) });
+        const detay = url.searchParams.get('detay') === '1';
+        const b = bakiyeleriCikar(depo.fisler(), bas, bit, detay ? 20 : 3);
+        const adlar = detay ? altHesapAdlari(depo) : new Map<string, string>();
+        return gonder(200, { bas, bit, detay, ...b, satirlar: b.satirlar.map(x => ({ ...x, ad: adlar.get(x.hesap) ?? x.ad })) });
+      }
+      if (req.method === 'GET' && yol === '/hesap-ekstresi') {
+        const q = url.searchParams, hesap = metin(q.get('hesap'), 'Hesap'), bas = q.get('bas') ?? `${g.slice(0, 4)}-01-01`, bit = q.get('bit') ?? g;
+        if (!/^\d{3}(\.[0-9A-Za-z]+)*$/.test(hesap)) throw new DefterHatasi('GIRDI', 'Hesap kodu geçersiz');
+        return gonder(200, { ad: altHesapAdlari(depo).get(hesap) ?? anaHesap(hesap.slice(0, 3))?.ad ?? hesap, bas, bit, ...hesapEkstresi(depo.fisler(), hesap, bas, bit) });
       }
       if (req.method === 'GET' && yol === '/kasa-banka') {
         const fisler = depo.fisler();

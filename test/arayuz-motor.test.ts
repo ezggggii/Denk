@@ -219,3 +219,13 @@ test('motor: firma bilgisi okunur ve güncellenir; vergi no ve defter türü bur
   // Kural ihlali (e-Defter e-Fatura olmadan) kaydedilmez.
   assert.equal((await P('/api/firma', { unvan: 'X', vergiDairesi: 'Moda', eFatura: false, eDefter: true }, 'firma-guncelle-0002')).kod, 400);
 });
+
+test('motor: hesap bakiyeleri alt hesap adlarıyla ve hesap hareketleri (muavin)', async () => {
+  const d = (await iste('/api/hesap-bakiyeleri?bas=2026-01-01&bit=2026-11-30&detay=1', { baslik: B })).v;
+  assert.ok(d.dengede);
+  assert.ok(d.satirlar.some((s: any) => s.hesap.startsWith('120.') && s.ad === 'Yıldız Yazılım A.Ş.'));
+  const e = (await iste('/api/hesap-ekstresi?hesap=120&bas=2026-01-01&bit=2026-11-30', { baslik: B })).v;
+  assert.equal(e.ad, 'Alıcılar');
+  assert.equal(BigInt(e.bakiye), BigInt(e.devir) + BigInt(e.toplamBorc) - BigInt(e.toplamAlacak));
+  assert.equal((await iste('/api/hesap-ekstresi?hesap=../x', { baslik: B })).kod, 400);
+});

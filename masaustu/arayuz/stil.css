@@ -116,3 +116,6 @@ form[data-bulut] button,button[data-bulut-islem]{border:1px solid var(--line);ba
 form[data-bulut] > button{background:var(--ink);border-color:var(--ink);color:var(--panel)}
 .sekmeler{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
 input:disabled,select:disabled{background:var(--side);color:var(--muted)}
+tr.tot td{font-weight:600;background:var(--side)}
+.card.kpi.tikla{cursor:pointer}.card.kpi.tikla:hover{border-color:var(--ink)}
+.yan{display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-left:8px}
