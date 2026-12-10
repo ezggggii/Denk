@@ -75,6 +75,11 @@ test('MT940: iptal kayıtları (RC/RD), yapılandırılmış :86: alanı, borç 
   assert.deepEqual(r.hareketler.map(h => [h.tarih, h.tutar, h.aciklama]), [['2026-11-01', 5000n, 'GELEN ALI VELI'], ['2026-11-02', -1050n, '']]);
 });
 
+test('MT940: kayıt tarihi valörden önce gelir; yıl dönümünde yıl doğru çıkar', () => {
+  const r = mt940Oku([':20:X', ':25:12345', ':60F:C261230TRY0,', ':61:2701021231C1500,00NTRF', ':61:2612310102D10,NTRF', ':61:261230C5,NTRF', ':62F:C270102TRY1495,', '-'].join('\n'));
+  assert.deepEqual(r.hareketler.map(h => h.tarih), ['2026-12-31', '2027-01-02', '2026-12-30']);
+});
+
 test('xlsx okuyucu: tarih hücresi, toplam satırı, zip', () => {
   const t = xlsxOku(dosya('isbank.xlsx'));
   assert.equal(t[0]![0], 'TÜRKİYE İŞ BANKASI A.Ş.');

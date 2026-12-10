@@ -123,6 +123,8 @@ const OFIS_SAHIP_YOLLARI = /^\/(kullanici|kullanicilar|kullanici\/guncelle|kurta
  * (src/ebelge/vekalet.ts); ofisin kendi anahtarı mükellef adına hiç kullanılmaz. Gelen e-Fatura gece çekimi mükellefin
  * kendi bilgisayarında kalır.
  */
+/** Yanıtında bir kez gösterilen sır olan yazma yolları. */
+const GIZLI_YANIT_YOLLARI = new Set(['/mcp/ac']);
 const MUKELLEFTE_KAPALI = /^\/ebelge\/gece(\/.*)?$/;
 /** Mükellef defterinde yalnız mükellefin e-Belge izni (vekalet) açıksa çalışan uç noktalar. */
 const MUKELLEFTE_IZINLI = /^\/(ebelge\/baglanti(\/.*)?|cari\/posta-kutulari|cari\/posta-kutusu)$/;
@@ -411,6 +413,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
   const oturumlar = new Map<string, { kim: Kullanici; son: number }>();
   /** Ofis kipinde oturum → defterine geçilen mükellefin vergi numarası (girişsiz geliştirme kipinde anahtar ''). */
   const aktifMukellef = new Map<string, string>();
+  const muhurPin = { suruyor: false, yanlis: 0, son: 0 };
   const s = createServer(async (req, res) => {
     const koken = req.headers.origin;
     const cors: Record<string, string> = koken && IZINLI_KOKENLER.has(koken) ? { 'access-control-allow-origin': koken, 'access-control-allow-headers': 'x-denk-belirtec, x-denk-oturum, x-denk-istek, content-type', 'access-control-allow-methods': 'GET, POST', vary: 'Origin' } : {};
@@ -613,7 +616,18 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
           const x = await girdi();
           const yuva = Number(x.yuva);
           if (!Number.isInteger(yuva) || yuva < 0) throw new DefterHatasi('GIRDI', 'Kart seçilmedi');
-          const r = await kartiDene(a.muhur, { ...(typeof x.kitaplik === 'string' && x.kitaplik ? { kitaplik: x.kitaplik } : {}), yuva, sertifika: metin(x.sertifika, 'Sertifika'), pin: metin(x.pin, 'PIN') }, simdi);
+          // Kartlar birkaç yanlış PIN'de kilitlenir: aynı anda tek deneme, iki yanlış PIN'den sonra 15 dakika bekleme.
+          if (muhurPin.suruyor) throw new DefterHatasi('MUHUR', 'Kartla süren bir işlem var; bitmesini bekleyin');
+          if (muhurPin.yanlis >= 2 && simdi.getTime() - muhurPin.son < 15 * 60_000) throw new DefterHatasi('MUHUR', 'İki kez yanlış PIN girildi. Kartın kilitlenmemesi için 15 dakika sonra yeniden deneyin; PIN\'i kart belgelerinden kontrol edin');
+          muhurPin.suruyor = true;
+          let r: Awaited<ReturnType<typeof kartiDene>>;
+          try {
+            r = await kartiDene(a.muhur, { ...(typeof x.kitaplik === 'string' && x.kitaplik ? { kitaplik: x.kitaplik } : {}), yuva, sertifika: metin(x.sertifika, 'Sertifika'), pin: metin(x.pin, 'PIN') }, simdi);
+            muhurPin.yanlis = 0;
+          } catch (e) {
+            if (e instanceof DefterHatasi && /PIN/.test(e.message)) { muhurPin.yanlis++; muhurPin.son = simdi.getTime(); }
+            throw e;
+          } finally { muhurPin.suruyor = false; }
           depo.denetimEkle({ zaman: simdi.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'mali mühür denendi', ayrinti: r.sahibi });
           return gonder(200, r);
         }
@@ -767,7 +781,9 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
           kod = e.kod === 'YETKI' ? 403 : 400; sonuc = { hata: e.message, kod: e.kod };
         }
         const metni = json(sonuc);
-        depo.kartYaz('motor-istek', istek, { yol, kim: kim.id, kod, sonuc: metni, zaman: simdi.toISOString() });
+        // Bir kez gösterilen sırlar (MCP anahtarı vb.) tekrar koruması kaydına yazılmaz; tekrarda yalnız "gösterildi" döner.
+        const kayit = kod === 200 && GIZLI_YANIT_YOLLARI.has(yol) ? json({ hata: 'Bu yanıt bir kez gösterildi', kod: 'TEKRAR' }) : metni;
+        depo.kartYaz('motor-istek', istek, { yol, kim: kim.id, kod, sonuc: kayit, zaman: simdi.toISOString() });
         if (kod === 200) { if (mukellef) ofisB?.degisti?.(mukellef.vkn); else a.bulut?.degisti(); }
         res.writeHead(kod, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...cors });
         return res.end(metni);
@@ -792,10 +808,10 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       const o = oturumlar.get(t);
       if (!o) return undefined;
       const n = saat().getTime();
-      if (n - o.son > OTURUM_SURESI) { oturumlar.delete(t); return undefined; }
+      if (n - o.son > OTURUM_SURESI) { oturumlar.delete(t); aktifMukellef.delete(t); return undefined; }
       // Pasif yapılan ya da rolü değişen kullanıcı hemen etkilenir.
       const h = hesaplar(depo).find(x => x.id === o.kim.id);
-      if (!h || !h.aktif) { oturumlar.delete(t); return undefined; }
+      if (!h || !h.aktif) { oturumlar.delete(t); aktifMukellef.delete(t); return undefined; }
       o.son = n; o.kim = { id: h.id, ad: h.ad, rol: h.rol };
       return o.kim;
     }

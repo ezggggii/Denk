@@ -344,7 +344,16 @@ export function mt940Oku(metin: string): Omit<OkunanEkstre, 'bicim' | 'uyarilar'
       // C alacak (giriş), D borç (çıkış); RC/RD iptal: C'nin iptali çıkış, D'nin iptali giriş.
       const giris = m[5] === 'C' || m[5] === 'RD';
       const ek = a.deger.split('\n').slice(1).join(' ').trim();
-      hareketler.push({ tarih: `20${m[1]}-${m[2]}-${m[3]}`, aciklama: ek, tutar: giris ? k : -k });
+      // İlk tarih valör, isteğe bağlı AAGG kayıt (işlem) tarihi. Defter ve diğer biçimler (camt BookgDt, PDF, Excel) kayıt
+      // tarihini kullanır. Kayıt tarihinin yılı valörden çıkarılır: Aralık sonu kaydın Ocak valörü olabilir (ve tersi).
+      let tarih = `20${m[1]}-${m[2]}-${m[3]}`;
+      if (m[4]) {
+        let yil = 2000 + Number(m[1]);
+        const kayitAy = Number(m[4].slice(0, 2)), valorAy = Number(m[2]);
+        if (kayitAy - valorAy > 6) yil--; else if (valorAy - kayitAy > 6) yil++;
+        tarih = `${yil}-${m[4].slice(0, 2)}-${m[4].slice(2)}`;
+      }
+      hareketler.push({ tarih, aciklama: ek, tutar: giris ? k : -k });
     } else if (a.etiket === '86' && hareketler.length) {
       const h = hareketler.at(-1)!;
       // Yapılandırılmış alt alanlar (?20, ?32...) düz metne çevrilir.

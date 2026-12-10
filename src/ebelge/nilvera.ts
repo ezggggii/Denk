@@ -132,7 +132,8 @@ export class NilveraEntegratoru implements Entegrator, EkBelgeEntegratoru {
         const geldi = g.CreatedDate ?? g.EnvelopeDate ?? g.IssueDate ?? simdi.toISOString();
         if (sonra && geldi <= sonra) continue;
         const r = await this.http.istek(`/einvoice/Purchase/${encodeURIComponent(g.UUID)}/xml`, { headers: { Accept: 'application/xml, text/plain' } });
-        if (!r.ok) throw await this.http.hata(r, 'gelen XML');
+        // Tek belgenin XML'i alınamazsa bütün liste durmaz; o belge hatalı döner ve sonraki çekimde yeniden istenir.
+        if (!r.ok) { sonuc.push({ ettn: g.UUID, xml: '', geldi, hata: (await this.http.hata(r, 'gelen XML')).message }); continue; }
         sonuc.push({ ettn: g.UUID, xml: await r.text(), geldi });
       }
       if (!s.TotalPages || sayfa >= s.TotalPages) break;

@@ -41,6 +41,8 @@ export interface GeceDurumu {
   sonDeneme?: string;
   /** Son başarılı çalışmanın başladığı an: sonraki gelen çekimi buradan (2 saat geriden) başlar */
   sonBasari?: string;
+  /** Gelen çekim penceresinin başı, sonBasari'dan eskiyse: XML'i indirilemeyen belge varken pencere ilerlemez. */
+  cekimBasi?: string;
   ardisikHata: number;
   son?: GeceSonucu;
 }
@@ -60,25 +62,37 @@ const ekVarMi = (e: Entegrator): e is Entegrator & EkBelgeEntegratoru => typeof 
 /** Gece işlerini bir kez çalıştırır. Hata fırlatmaz: sonucu ve hatayı kartta saklar ve döndürür. */
 export async function geceIsiCalistir(depo: TamDepo, ent: Entegrator, zaman = new Date(), bitis: () => Date = () => new Date()): Promise<GeceSonucu> {
   const d = geceDurumu(depo);
-  const sonra = d.sonBasari ? new Date(Date.parse(d.sonBasari) - ORTUSME_MS).toISOString() : undefined;
+  const bas = d.cekimBasi ?? d.sonBasari;
+  const sonra = bas ? new Date(Date.parse(bas) - ORTUSME_MS).toISOString() : undefined;
   const sonuc: GeceSonucu = { basladi: zaman.toISOString(), bitti: '', gelen: 0, hataliGelen: [], durumGuncellenen: 0, ekBelgeGuncellenen: 0 };
-  try {
-    const g = await gelenleriCek(depo, ent, sonra);
-    sonuc.gelen = g.yeni.length; sonuc.hataliGelen = g.hatali;
-    g.yeni.forEach((o, i) => belgeEkle(depo, { kanal: 'e-fatura', dosyaAdi: `${o.no || g.xmller[i]!.ettn}.xml`, icerik: g.xmller[i]!.xml, gonderen: o.satici.unvan }, zaman));
-    sonuc.durumGuncellenen = await durumlariGuncelle(depo, ent, zaman);
-    if (ekVarMi(ent)) sonuc.ekBelgeGuncellenen = (await ekBelgeleriIsle(depo, ent, SISTEM, zaman)).guncellenen;
-  } catch (e) {
-    sonuc.hata = e instanceof Error ? e.message : String(e);
-  }
+  // Adımlar birbirinden bağımsız: biri hata verse de ötekiler çalışır; hatalar birlikte raporlanır.
+  const hatalar: string[] = [];
+  const adim = async (ad: string, f: () => Promise<void>) => { try { await f(); } catch (e) { hatalar.push(`${ad}: ${e instanceof Error ? e.message : String(e)}`); } };
+  // XML'i indirilemeyen gelen belge varsa çekim penceresi ilerlemez; belge sonraki çalışmada yeniden istenir.
+  let tutulacak: string | undefined;
+  await adim('Gelen faturalar', async () => {
+    const g = await gelenleriCek(depo, ent, sonra, x => belgeEkle(depo, {
+      kanal: 'e-fatura', dosyaAdi: `${x.okunan?.no || x.ettn}.xml`, icerik: x.xml, ...(x.okunan ? { gonderen: x.okunan.satici.unvan } : {}),
+    }, zaman));
+    sonuc.gelen = g.yeni.length;
+    sonuc.hataliGelen = [...g.hatali, ...g.indirilemeyen.map(x => ({ ettn: x.ettn, hata: `İndirilemedi, yeniden denenecek: ${x.hata}` }))];
+    if (g.indirilemeyen.length) {
+      // Pencere en eski indirilemeyen belgenin geliş anına (ya da önceki başa) çekilir; tarih okunamazsa 7 gün geriye.
+      const anlar = [...(bas ? [bas] : []), ...g.indirilemeyen.map(x => x.geldi)].map(Date.parse).filter(n => !Number.isNaN(n));
+      tutulacak = new Date(anlar.length ? Math.min(...anlar) : zaman.getTime() - 7 * GUN_MS).toISOString();
+    }
+  });
+  await adim('Gönderilen belge durumları', async () => { sonuc.durumGuncellenen = await durumlariGuncelle(depo, ent, zaman); });
+  if (ekVarMi(ent)) await adim('e-İrsaliye ve diğer belgeler', async () => { sonuc.ekBelgeGuncellenen = (await ekBelgeleriIsle(depo, ent, SISTEM, zaman)).guncellenen; });
+  if (hatalar.length) sonuc.hata = hatalar.join(' · ');
   sonuc.bitti = bitis().toISOString();
   const yeni: GeceDurumu = sonuc.hata
     ? { ...d, sonDeneme: sonuc.basladi, ardisikHata: d.ardisikHata + 1, son: sonuc }
-    : { sonDeneme: sonuc.basladi, sonBasari: sonuc.basladi, ardisikHata: 0, son: sonuc };
+    : { sonDeneme: sonuc.basladi, sonBasari: sonuc.basladi, ...(tutulacak ? { cekimBasi: tutulacak } : {}), ardisikHata: 0, son: sonuc };
   depo.kartYaz(KART, ANAHTAR, yeni);
   depo.denetimEkle({
     zaman: sonuc.bitti, kim: `${SISTEM.ad} (sistem)`, islem: sonuc.hata ? 'gece e-belge hatası' : 'gece e-belge',
-    ayrinti: sonuc.hata ?? `${sonuc.gelen} gelen fatura, ${sonuc.hataliGelen.length} okunamayan, ${sonuc.durumGuncellenen} durum, ${sonuc.ekBelgeGuncellenen} ek belge`,
+    ayrinti: (sonuc.hata ? `${sonuc.hata}; ` : '') + `${sonuc.gelen} gelen fatura, ${sonuc.hataliGelen.length} okunamayan${sonuc.hataliGelen.length ? ` (${sonuc.hataliGelen.map(h => h.ettn).join(', ')})` : ''}, ${sonuc.durumGuncellenen} durum, ${sonuc.ekBelgeGuncellenen} ek belge`,
   });
   return sonuc;
 }

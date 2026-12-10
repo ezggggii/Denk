@@ -173,6 +173,26 @@ export function lotDurumu(depo: TamDepo, stokKodu: string, depoKodu?: string, ta
   return [...m.values()].filter(l => l.miktar > 0n).sort((a, b) => (a.skt ?? '9999').localeCompare(b.skt ?? '9999') || a.no.localeCompare(b.no));
 }
 
+/**
+ * Tarihli bir çıkışta her lottan en çok ne kadar çıkılabilir: o günkü miktar ile sonraki her hareketten sonraki miktarın
+ * en küçüğü. Geriye tarihli çıkış, sonradan o lottan yapılmış bir çıkışı eksiye düşürmesin. SKT sırasıyla (FEFO).
+ */
+function lotKullanilabilir(depo: TamDepo, stokKodu: string, depoKodu: string, tarih: string): LotPayi[] {
+  const m = new Map<string, LotPayi>(), enAz = new Map<string, bigint>();
+  for (const h of stokHareketleri(depo, stokKodu, depoKodu)) {
+    const sonra = h.tarih > tarih;
+    for (const l of h.lotlar ?? []) {
+      const x = m.get(l.no) ?? { no: l.no, miktar: 0n, ...(l.skt ? { skt: l.skt } : {}) };
+      x.miktar += h.tur === 'giris' ? l.miktar : -l.miktar;
+      m.set(l.no, x);
+      if (sonra) { const e = enAz.get(l.no); if (e !== undefined && x.miktar < e) enAz.set(l.no, x.miktar); }
+    }
+    if (!sonra) for (const [no, x] of m) enAz.set(no, x.miktar);
+  }
+  return [...m.values()].map(l => ({ ...l, miktar: enAz.get(l.no) ?? 0n })).filter(l => l.miktar > 0n)
+    .sort((a, b) => (a.skt ?? '9999').localeCompare(b.skt ?? '9999') || a.no.localeCompare(b.no));
+}
+
 /** Seri/lot paylarını denetler ve gerekirse (lot çıkışı) FEFO ile dağıtır. */
 function lotlariBelirle(depo: TamDepo, kart: StokKarti, g: StokHareketGirdisi, depoKodu: string): LotPayi[] | undefined {
   if (!kart.takip) {
@@ -200,7 +220,7 @@ function lotlariBelirle(depo: TamDepo, kart: StokKarti, g: StokHareketGirdisi, d
     // Lot verilmemişse son kullanma tarihi en yakın lottan başlanır (FEFO): bozulacak mal önce çıkar.
     let kalan = g.miktar;
     const pay: LotPayi[] = [];
-    for (const l of lotDurumu(depo, kart.kod, depoKodu, g.tarih)) {
+    for (const l of lotKullanilabilir(depo, kart.kod, depoKodu, g.tarih)) {
       if (kalan <= 0n) break;
       const al = l.miktar < kalan ? l.miktar : kalan;
       pay.push({ no: l.no, miktar: al, ...(l.skt ? { skt: l.skt } : {}) }); kalan -= al;
@@ -208,10 +228,10 @@ function lotlariBelirle(depo: TamDepo, kart: StokKarti, g: StokHareketGirdisi, d
     if (kalan > 0n) throw new DefterHatasi('STOK_EKSI', `${kart.ad}: ${depoKodu} deposundaki lotlarda yeterli mal yok`);
     return pay;
   } else {
-    const eldeki = new Map(lotDurumu(depo, kart.kod, depoKodu, g.tarih).map(l => [l.no, l]));
+    const eldeki = new Map(lotKullanilabilir(depo, kart.kod, depoKodu, g.tarih).map(l => [l.no, l]));
     for (const l of g.lotlar) {
       const e = eldeki.get(l.no);
-      if (!e || e.miktar < l.miktar) throw new DefterHatasi('STOK_EKSI', `${ad} ${l.no} ${depoKodu} deposunda ${e ? `yalnız ${miktarYaz(e.miktar)}` : 'yok'}`);
+      if (!e || e.miktar < l.miktar) throw new DefterHatasi('STOK_EKSI', `${ad} ${l.no} ${depoKodu} deposunda ${g.tarih} tarihinde ve sonrasında ${e ? `en çok ${miktarYaz(e.miktar)} çıkabilir` : 'yok'}`);
     }
   }
   const toplam = g.lotlar!.reduce((a, l) => a + l.miktar, 0n);

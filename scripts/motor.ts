@@ -116,7 +116,8 @@ const kabukMuhuru: MuhurKoprusu = istek => new Promise(ok => {
   const no = ++muhurNo;
   const t = setTimeout(() => { muhurBekleyen.delete(no); ok({ hata: 'Mali mühür kartı yanıt vermedi' }); }, 60_000);
   muhurBekleyen.set(no, v => { clearTimeout(t); ok(v); });
-  yaz({ muhurIstek: { no, ...istek } });
+  // son: kabuk isteği bu andan sonra sıradan alırsa kartla konuşmadan reddeder (motor artık beklemiyor; PIN boşa harcanmaz).
+  yaz({ muhurIstek: { no, son: Date.now() + 55_000, ...istek } });
 });
 
 /** Geliştirme kasası: sırlar düz dosyada. GÜVENSİZ; yalnız geliştirme ve deneme. */

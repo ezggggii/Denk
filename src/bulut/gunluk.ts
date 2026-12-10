@@ -14,7 +14,7 @@ import { DefterHatasi } from '../cekirdek/defter.ts';
  * Buluta gitmeyen yerel bilgiler: bu bilgisayarın kullanıcı hesapları (parola özeti, iki adımlı giriş sırrı), güvenlik
  * kartı, API anahtarları ve bağlantı ayarları. Bunlar cihaza özeldir.
  */
-export const YEREL_KART_TURLERI = ['guvenlik', 'kullanici', 'api-anahtar', 'baglanti', 'mcp-erisim'] as const;
+export const YEREL_KART_TURLERI = ['guvenlik', 'kullanici', 'api-anahtar', 'baglanti', 'mcp-erisim', 'motor-istek'] as const;
 
 interface TabloTanimi { sutunlar: string[]; buyuk: string[] }
 /** Eşitlenen tablolar. `buyuk`: kuruş tutarları; JSON'da metin olarak taşınır, 64 bit hassasiyet kaybolmaz. */

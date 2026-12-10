@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
@@ -44,6 +44,7 @@ export class MukellefDosyalari implements OfisBaglantisi {
   private readonly a: OfisAyari;
   private readonly acik = new Map<string, Acik>();
   private readonly hatalar = new Map<string, string>();
+  private readonly baglaniyor = new Set<string>();
 
   constructor(a: OfisAyari) {
     this.a = a; // klasör ilk mükellef bağlanınca oluşturulur (işletme kipinde hiç oluşmaz)
@@ -114,26 +115,40 @@ export class MukellefDosyalari implements OfisBaglantisi {
     const ofis = this.depo;
     const vkn = g.vkn.replace(/\s/g, '');
     if (this.acik.has(vkn)) throw new DefterHatasi('BULUT', 'Bu mükellefin defteri zaten bağlı');
-    const var_ = mukellefler(ofis).find(x => x.vkn === vkn);
-    // Denetimler listeye eklemeden önce: yarım kayıt kalmasın.
-    const yol = this.yol(var_ ?? { vkn, unvan: '', dosya: `${vkn}.denk`, atananlar: [], eklenme: '', pasif: false });
-    if (existsSync(yol)) throw new DefterHatasi('BULUT', `Bu bilgisayarda ${basename(yol)} dosyası zaten var; önce eski dosyayı yedekleyip kaldırın`);
-    const yeniKayit = !var_;
-    const m = var_ ?? mukellefEkle(ofis, { vkn, unvan: g.unvan ?? '', dosya: `${vkn}.denk` }, kim, zaman);
-    let depo: SqliteDepo | undefined;
+    // Aynı mükellef için iki bağlama aynı anda yürürse biri ötekinin anahtarını ezer ve dosyasını siler.
+    if (this.baglaniyor.has(vkn)) throw new DefterHatasi('BULUT', 'Bu mükellef için bağlantı zaten kuruluyor; bitmesini bekleyin');
+    this.baglaniyor.add(vkn);
     try {
-      depo = await this.dosyaAc(m, true);
-      const bulut = this.yonetici(vkn, depo);
-      const d = await bulut.katil(g.adres, g.kod, g.cihazAdi, kim);
-      this.acik.set(vkn, { depo, bulut });
-      this.hatalar.delete(vkn);
-      return d;
-    } catch (e) {
-      depo?.kapat();
-      for (const ek of ['', '-wal', '-shm']) rmSync(`${yol}${ek}`, { force: true });
-      if (yeniKayit) ofis.kartSil('ofis-mukellef', vkn);
-      throw e;
-    }
+      const var_ = mukellefler(ofis).find(x => x.vkn === vkn);
+      // Denetimler listeye eklemeden önce: yarım kayıt kalmasın.
+      const yol = this.yol(var_ ?? { vkn, unvan: '', dosya: `${vkn}.denk`, atananlar: [], eklenme: '', pasif: false });
+      // Bu bilgisayarda açılamayan eski dosya (ör. kasadaki anahtarı kaybolmuş) silinmez, kenara alınır: kayıtlar saklanmalı
+      // (VUK 253), bağlantı da yeniden kurulabilmeli. Defterin tamamı buluttan yeniden gelir.
+      const yeniKayit = !var_;
+      const m = var_ ?? mukellefEkle(ofis, { vkn, unvan: g.unvan ?? '', dosya: `${vkn}.denk` }, kim, zaman);
+      try {
+        if (existsSync(yol)) {
+          const eski = `${yol}.eski-${zaman.toISOString().replace(/[:.]/g, '-')}`;
+          for (const ek of ['', '-wal', '-shm']) if (existsSync(`${yol}${ek}`)) renameSync(`${yol}${ek}`, `${eski}${ek}`);
+        }
+      } catch (e) { if (yeniKayit) ofis.kartSil('ofis-mukellef', vkn); throw e; }
+      let depo: SqliteDepo | undefined;
+      try {
+        depo = await this.dosyaAc(m, true);
+        const bulut = this.yonetici(vkn, depo);
+        const d = await bulut.katil(g.adres, g.kod, g.cihazAdi, kim);
+        // Bağlantı sürerken mükellef bırakıldıysa dosya açık kalıp eşitlemeye devam etmesin.
+        if (!mukellefler(ofis).some(x => x.vkn === vkn)) { bulut.durdur(); throw new DefterHatasi('BULUT', 'Mükellef bağlantı sırasında bırakıldı'); }
+        this.acik.set(vkn, { depo, bulut });
+        this.hatalar.delete(vkn);
+        return d;
+      } catch (e) {
+        depo?.kapat();
+        for (const ek of ['', '-wal', '-shm']) rmSync(`${yol}${ek}`, { force: true });
+        if (yeniKayit) ofis.kartSil('ofis-mukellef', vkn);
+        throw e;
+      }
+    } finally { this.baglaniyor.delete(vkn); }
   }
 
   /** Görülebilir mükelleflerin eşitleme durumu (tablodaki "Defter" sütunu). */

@@ -39,7 +39,8 @@ export interface EBelgeKaydi {
   geciciHata?: boolean;
 }
 
-export interface GelenBelge { ettn: string; xml: string; geldi: string }
+/** `hata`: belgenin XML'i indirilemedi (xml boş); liste sürer, belge sonraki çekimde yeniden istenir. */
+export interface GelenBelge { ettn: string; xml: string; geldi: string; hata?: string }
 
 /** Özel entegratör bağlantı arayüzü. */
 export interface Entegrator {
@@ -209,23 +210,33 @@ export async function durumlariGuncelle(depo: TamDepo, ent: Entegrator, zaman = 
  * Gelen e-Faturaları çeker ve okur; tekrar gelen ETTN atlanır. Kayıt belge kuyruğu modülünce yapılır.
  * `sonra` verilirse yalnız o andan sonra gelenler istenir (gece işleri son başarılı çekimi verir).
  */
-export async function gelenleriCek(depo: TamDepo, ent: Entegrator, sonra?: string): Promise<{ yeni: OkunanFatura[]; hatali: { ettn: string; hata: string }[]; xmller: { ettn: string; xml: string }[] }> {
+/**
+ * Gelen faturaları çeker. Okunamayan XML kaybolmaz: kartı ve XML'i saklanır, belge kuyruğuna "okunamadı" olarak düşer.
+ * XML'i indirilemeyen belge `indirilemeyen`de döner (kart yazılmaz; sonraki çekimde yeniden istenir).
+ * `kuyruga`: verilirse her yeni belge, gelen kartıyla aynı işlemde kuyruğa eklenir (yarıda kesilirse ikisi de yazılmaz).
+ */
+export async function gelenleriCek(depo: TamDepo, ent: Entegrator, sonra?: string, kuyruga?: (g: { ettn: string; xml: string; okunan?: OkunanFatura }) => void): Promise<{ yeni: OkunanFatura[]; hatali: { ettn: string; hata: string }[]; xmller: { ettn: string; xml: string }[]; indirilemeyen: { ettn: string; geldi: string; hata: string }[] }> {
   const yeni: OkunanFatura[] = [], hatali: { ettn: string; hata: string }[] = [], xmller: { ettn: string; xml: string }[] = [];
+  const indirilemeyen: { ettn: string; geldi: string; hata: string }[] = [];
   for (const g of await ent.gelenler(sonra)) {
     if (depo.kart(GELEN, g.ettn)) continue;
-    try {
-      const o = ublCoz(g.xml);
-      depo.kartYaz(GELEN, g.ettn, { ettn: g.ettn, geldi: g.geldi, okunan: o, xml: g.xml });
-      yeni.push(o); xmller.push({ ettn: g.ettn, xml: g.xml });
-    } catch (e) { hatali.push({ ettn: g.ettn, hata: (e as Error).message }); }
+    if (g.hata !== undefined) { indirilemeyen.push({ ettn: g.ettn, geldi: g.geldi, hata: g.hata }); continue; }
+    let o: OkunanFatura | undefined, hata: string | undefined;
+    try { o = ublCoz(g.xml); } catch (e) { hata = (e as Error).message; }
+    depo.islemde(() => {
+      depo.kartYaz(GELEN, g.ettn, { ettn: g.ettn, geldi: g.geldi, xml: g.xml, ...(o ? { okunan: o } : { hata }) });
+      kuyruga?.({ ettn: g.ettn, xml: g.xml, ...(o ? { okunan: o } : {}) });
+    });
+    if (o) { yeni.push(o); xmller.push({ ettn: g.ettn, xml: g.xml }); } else hatali.push({ ettn: g.ettn, hata: hata! });
   }
-  return { yeni, hatali, xmller };
+  return { yeni, hatali, xmller, indirilemeyen };
 }
 
 /** Ticari faturaya kabul/red yanıtı (süre: kural tablosu; varsayılan 8 gün, doğrulanacak). */
 export async function ticariYanit(depo: TamDepo, ent: Entegrator, ettn: string, kabul: boolean, gerekce: string | undefined, kim: Kullanici, zaman = new Date(), sureGun = 8) {
-  const g = depo.kart<{ ettn: string; geldi: string; okunan: OkunanFatura }>(GELEN, ettn);
+  const g = depo.kart<{ ettn: string; geldi: string; okunan?: OkunanFatura }>(GELEN, ettn);
   if (!g) throw new DefterHatasi('BULUNAMADI', `Gelen belge yok: ${ettn}`);
+  if (!g.okunan) throw new DefterHatasi('OKUNAMADI', 'Belgenin XML\'i okunamadı; yanıtı entegratörün ekranından verin');
   if (g.okunan.senaryo !== 'TICARIFATURA') throw new DefterHatasi('SENARYO', 'Yalnız ticari faturaya kabul/red yanıtı verilir');
   if (!kabul && !gerekce?.trim()) throw new DefterHatasi('GEREKCE', 'Red için gerekçe zorunlu');
   const gecen = (zaman.getTime() - Date.parse(g.geldi)) / 86_400_000;

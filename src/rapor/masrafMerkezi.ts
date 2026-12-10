@@ -101,7 +101,8 @@ function dagilimlar(depo: TamDepo, bas: string, bit: string): Dagilim[] {
   const kurallar = merkezKurallari(depo);
   const l: Dagilim[] = [];
   for (const f of depo.fisler()) {
-    if (f.tarih < bas || f.tarih > bit) continue;
+    // Dönem sonu kapanış fişleri gelir tablosunda olduğu gibi burada da sayılmaz (yoksa yılı sıfırlar).
+    if (f.tarih < bas || f.tarih > bit || f.kaynakBelge?.startsWith('KAPANIS-')) continue;
     f.satirlar.forEach((s, i) => { if (sonucHesabi(s.hesap)) l.push(...satirDagilimi(f, i + 1, etiketler, kurallar)); });
   }
   return l;
@@ -159,8 +160,11 @@ export function butceKarsilastir(depo: TamDepo, yil: number, kod: string, ay = 1
   const d = dagilimlar(depo, `${yil}-01-01`, bit);
   return b.satirlar.map(s => {
     const plan = s.aylar.slice(0, ay).reduce((a, x) => a + x, 0n);
-    const gelir = gelirMi(s.hesap);
-    const gerceklesen = d.filter(x => x.hesap.startsWith(s.hesap.slice(0, 3)) && (!s.merkez || x.merkez === s.merkez)).reduce((a, x) => a + x.tutar, 0n);
+    // 61x (iade, iskonto) gelir hesabı olarak eksi çıkar; bütçede gider gibi pozitif izlenir: plandan fazlası aşımdır.
+    const indirim = /^61/.test(s.hesap);
+    const gelir = gelirMi(s.hesap) && !indirim;
+    const toplam = d.filter(x => x.hesap.startsWith(s.hesap.slice(0, 3)) && (!s.merkez || x.merkez === s.merkez)).reduce((a, x) => a + x.tutar, 0n);
+    const gerceklesen = indirim ? -toplam : toplam;
     const fark = gerceklesen - plan;
     return {
       hesap: s.hesap, ad: anaHesap(s.hesap.slice(0, 3))?.ad ?? s.hesap, ...(s.merkez ? { merkez: s.merkez } : {}), gelir, plan, gerceklesen, fark,

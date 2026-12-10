@@ -107,13 +107,37 @@ fn onaltiliktan(s: &str) -> Option<Vec<u8>> {
     (0..s.len()).step_by(2).map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok()).collect()
 }
 
+/// Kullanıcının seçtiği PKCS#11 kitaplığı kabuk sürecine yüklenir (kodu burada çalışır). Bu yüzden yalnız bu
+/// bilgisayardaki, tam yolu verilmiş, işletim sisteminin kitaplık uzantısını taşıyan bir dosya kabul edilir; ağ paylaşımı
+/// (\\sunucu\...) ve göreli yol reddedilir.
+fn kitaplik_uygun(k: &str) -> Result<PathBuf, String> {
+    let p = PathBuf::from(k);
+    if denk_muhur::bilinen_kitapliklar().iter().any(|b| b == &p) {
+        return Ok(p);
+    }
+    let uzanti = if cfg!(windows) { "dll" } else if cfg!(target_os = "macos") { "dylib" } else { "so" };
+    let ag = k.starts_with("\\\\") || k.starts_with("//");
+    let uygun = !ag
+        && p.is_absolute()
+        && p.is_file()
+        && p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case(uzanti));
+    if uygun {
+        Ok(p)
+    } else {
+        Err(format!("Kart kitaplığı bu bilgisayarda tam yolu verilmiş bir .{uzanti} dosyası olmalı"))
+    }
+}
+
 /// Mali mühür isteği: kitaplık verilmezse bilinen yollardaki ilk kitaplık kullanılır. Kartla konuşma yavaş olabilir;
 /// çağıran ayrı iş parçacığında çalıştırır.
 fn muhur_istegi(v: &Value) -> Value {
     let no = v.get("no").cloned().unwrap_or(Value::Null);
     let hata = |m: String| json!({ "muhurYanit": { "no": no, "hata": m } });
     let kitaplik = match v.get("kitaplik").and_then(Value::as_str) {
-        Some(k) if !k.is_empty() => PathBuf::from(k),
+        Some(k) if !k.is_empty() => match kitaplik_uygun(k) {
+            Ok(p) => p,
+            Err(m) => return hata(m),
+        },
         _ => match denk_muhur::bilinen_kitapliklar().into_iter().next() {
             Some(k) => k,
             None => return hata("Bu bilgisayarda mali mühür kartı kitaplığı bulunamadı; kartın sürücüsünü kurun ya da kitaplık dosyasını seçin".into()),
@@ -123,6 +147,16 @@ fn muhur_istegi(v: &Value) -> Value {
     // işlemini bozar. Kart işlemleri de sırayla yapılır (kilit işlem boyunca tutulur).
     static KARTLAR: OnceLock<Mutex<HashMap<PathBuf, denk_muhur::Pkcs11>>> = OnceLock::new();
     let mut kartlar = KARTLAR.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    // Motor isteği beklemeyi bıraktıysa (zaman aşımı) kartla hiç konuşulmaz: kimse yanıtı beklemiyor, PIN boşa harcanmasın.
+    if let Some(son) = v.get("son").and_then(Value::as_u64) {
+        let simdi = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        if simdi > son {
+            return hata("İstek zaman aşımına uğradı; yeniden deneyin".into());
+        }
+    }
     let p = match kartlar.get(&kitaplik) {
         Some(p) => p.clone(),
         None => match denk_muhur::ac(&kitaplik) {

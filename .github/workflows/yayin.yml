@@ -88,7 +88,11 @@ jobs:
         run: |
           EK='{}'
           # Güncelleme paketleri ve imzaları yalnız anahtar varsa üretilir.
-          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then EK='{"bundle":{"createUpdaterArtifacts":true}}'; fi
+          # tauri build imzaladıktan sonra imzayı tauri.conf.json'daki açık anahtarla doğrular; boş anahtarla derleme durur.
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            [ -n "$DENK_GUNCELLEME_ANAHTARI" ] || { echo "::error::TAURI_SIGNING_PRIVATE_KEY var ama DENK_GUNCELLEME_ANAHTARI (açık anahtar) boş"; exit 1; }
+            EK=$(node -e 'console.log(JSON.stringify({bundle:{createUpdaterArtifacts:true},plugins:{updater:{pubkey:process.argv[1]}}}))' "$DENK_GUNCELLEME_ANAHTARI")
+          fi
           if [ -n "$WINDOWS_PARMAK_IZI" ]; then
             EK=$(node -e 'const e=JSON.parse(process.argv[1]);e.bundle={...e.bundle,windows:{certificateThumbprint:process.argv[2],digestAlgorithm:"sha256",timestampUrl:"http://timestamp.digicert.com"}};console.log(JSON.stringify(e))' "$EK" "$WINDOWS_PARMAK_IZI")
           fi

@@ -160,7 +160,8 @@ export class NesEntegratoru implements Entegrator, EkBelgeEntegratoru {
         const geldi = g.createdAt ?? g.issueDate ?? simdi.toISOString();
         if (sonra && geldi <= sonra) continue;
         const r = await this.http.istek(`/einvoice/v1/incoming/invoices/${encodeURIComponent(g.id)}/xml`, { headers: { Accept: 'application/xml, text/plain' } });
-        if (!r.ok) throw await this.http.hata(r, 'gelen XML');
+        // Tek belgenin XML'i alınamazsa bütün liste durmaz; o belge hatalı döner ve sonraki çekimde yeniden istenir.
+        if (!r.ok) { sonuc.push({ ettn: g.id, xml: '', geldi, hata: (await this.http.hata(r, 'gelen XML')).message }); continue; }
         sonuc.push({ ettn: g.id, xml: await r.text(), geldi });
       }
       if (!s.data?.length || sayfa * boyut >= (s.totalCount ?? 0)) break;
