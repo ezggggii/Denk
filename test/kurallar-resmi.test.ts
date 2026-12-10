@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GECIKME_ZAMMI, GELIR_VERGISI_TARIFESI, BINEK_OTO, VUK_TUTARLARI, BILANCO_SINIRLARI, CEZALAR, KDV_ORANLARI, EBELGE_ESIKLERI, BORDRO, KURAL_TABLOLARI } from '../src/cekirdek/kurallar.ts';
+import { GECIKME_ZAMMI, GELIR_VERGISI_TARIFESI, BINEK_OTO, VUK_TUTARLARI, BILANCO_SINIRLARI, CEZALAR, KDV_ORANLARI, EBELGE_ESIKLERI, BORDRO, TEVKIFAT_ORANLARI, BA_BS_SINIRI, KURAL_TABLOLARI } from '../src/cekirdek/kurallar.ts';
 
 // Resmî Gazete metniyle karşılaştırılan değerler (2026-12-10). Bu test, sonradan yanlışlıkla değiştirilmelerini yakalar.
 test('resmî metinle karşılaştırılan kural değerleri korunuyor', () => {
@@ -26,4 +26,13 @@ test('resmî metin kaydı olan kural, SMMM onayı olmadan doğrulandı sayılmaz
   for (const t of Object.values(KURAL_TABLOLARI)) for (const k of t.tumu() as readonly { resmiMetin?: { okundu: string; kaynak: string }; dogrulandi: boolean }[]) {
     if (k.resmiMetin) { assert.match(k.resmiMetin.okundu, /^\d{4}-\d{2}-\d{2}$/); assert.match(k.resmiMetin.kaynak, /RG \d|mevzuat\.gov\.tr/); }
   }
+});
+
+test('tevkifat (KDV GUT I/C-2.1.3.2), bordro indirimleri ve Ba-Bs kaldırılması resmî metinle', () => {
+  const t = TEVKIFAT_ORANLARI.gecerli('2026-06-01').deger;
+  assert.deepEqual([t.get('yapim'), t.get('isgucu'), t.get('temizlik'), t.get('yemek'), t.get('yuk-tasimaciligi'), t.get('ticari-reklam')], [4, 9, 9, 5, 2, 3]);
+  const b = BORDRO.gecerli('2026-06-01').deger;
+  assert.deepEqual([b.hazineIndirimi, b.imalatIndirimi, b.damgaBinde], [2, 5, '7.59']);
+  assert.equal(BA_BS_SINIRI.gecerli('2024-09-01').deger.kaldirildi, true);
+  assert.equal(BA_BS_SINIRI.gecerli('2024-08-31').deger.kaldirildi, false);
 });
