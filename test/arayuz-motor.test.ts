@@ -84,3 +84,18 @@ test('motor: fatura listesi ve ayrıntısı; satış faturası kesilip iptal edi
   assert.ok(Array.isArray((await iste('/api/faturalar?tur=alis', { baslik: B })).v));
   assert.equal((await iste('/api/fatura?anahtar=YOK', { baslik: B })).kod >= 400, true);
 });
+
+test('motor: stok listesi, kart açma ve hareketler', async () => {
+  const J = { ...B, 'content-type': 'application/json' };
+  const l = (await iste('/api/stoklar', { baslik: B })).v;
+  assert.ok(['aralikli', 'surekli'].includes(l.envanterYontemi));
+  const kahve = l.stoklar.find((s: any) => /kahve/i.test(s.ad));
+  assert.ok(kahve && kahve.kritikSeviye === '2' && typeof kahve.kritik === 'boolean');
+  const y = await iste('/api/stok', { yontem: 'POST', baslik: { ...J, 'x-denk-istek': 'stok-ekran-istek-1' }, govde: JSON.stringify({ ad: 'Çay (kg)', birim: 'KGM', kdvOrani: 1, kritikSeviye: '5', satisFiyati: '25000' }) });
+  assert.equal(y.kod, 200, JSON.stringify(y.v));
+  const yeni = (await iste('/api/stoklar', { baslik: B })).v.stoklar.find((s: any) => s.kod === y.v.kod);
+  assert.deepEqual([yeni.miktar, yeni.kritik, yeni.satisFiyati], ['0', true, '25000']);
+  assert.ok(Array.isArray((await iste(`/api/stok/hareketler?kod=${kahve.kod}`, { baslik: B })).v));
+  const h = await iste('/api/stok', { yontem: 'POST', baslik: { ...J, 'x-denk-istek': 'stok-ekran-istek-2' }, govde: JSON.stringify({ ad: 'X', birim: 'KGM', kdvOrani: 7 }) });
+  assert.equal(h.kod, 400);
+});

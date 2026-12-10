@@ -105,7 +105,7 @@ async function girisEkrani() {
 // ── Menü: alışılmış ön muhasebe programlarının sırası. Hazır olmayan ekranlar açıkça "sırada" yazar. ──
 const MENU = [
   ['Genel', [['ana', 'Ana Sayfa'], ['faturalar', 'Faturalar'], ['belgeler', 'Belgeler']]],
-  ['Hesaplar', [['cariler', 'Cari Hesaplar'], ['kasa', 'Kasa & Banka'], ['stok', 'Stok', true]]],
+  ['Hesaplar', [['cariler', 'Cari Hesaplar'], ['kasa', 'Kasa & Banka'], ['stok', 'Stok']]],
   ['Raporlar', [['bakiyeler', 'Hesap Bakiyeleri'], ['vergi', 'Vergi & Beyanname', true], ['bordro', 'Personel & Bordro', true]]],
   ['Sistem', [['ayarlar', 'Ayarlar']]],
 ];
@@ -162,6 +162,21 @@ const SAYFALAR = {
     <div id="faturaPanel"></div>
     <div class="card tbl-wrap"><table><thead><tr><th>Tarih</th><th>No</th><th>${tur === 'satis' ? 'Müşteri' : 'Tedarikçi'}</th><th>Belge</th><th class="r">Matrah</th><th class="r">KDV</th><th class="r">Toplam</th><th>Durum</th></tr></thead><tbody>
     ${l.length ? l.map(f => `<tr class="tikla" data-fatura="${esc(f.anahtar)}" tabindex="0"><td class="num">${tarih(f.tarih)}</td><td class="num">${esc(f.no)}</td><td>${esc(f.cariUnvan)}</td><td>${BELGE[f.belgeTuru] ?? '–'}</td><td class="r num">${tl(f.matrah)}</td><td class="r num">${tl(f.kdv)}</td><td class="r num">${tl(f.odenecek)}</td><td>${f.iptal ? '<span class="pill p-bad">İptal</span>' : f.vadeTarihi && f.vadeTarihi < BUGUN ? '<span class="pill p-warn">Vadesi geçti</span>' : '<span class="pill p-ok">Kayıtlı</span>'}</td></tr>`).join('') : `<tr><td colspan="8" class="empty">${tur === 'satis' ? 'Satış faturası yok.' : 'Alış faturası yok.'}</td></tr>`}
+    </tbody></table></div>`;
+  },
+
+  // Stok: kartlar, eldeki miktar ve maliyet, kritik seviye; hareketler ve yeni kart.
+  async stok() {
+    const l = await api('/stoklar');
+    SECENEK ??= await api('/fatura-secenekleri');
+    const birimAdi = k => SECENEK.birimler.find(b => b.kod === k)?.ad ?? k;
+    const kritik = l.stoklar.filter(s => s.kritik).length;
+    const toplam = l.stoklar.reduce((a, s) => a + BigInt(s.tutar), 0n);
+    return `<div class="head"><div><h1>Stok</h1><div class="sub">${l.stoklar.length} kart · eldeki mal ${tl(toplam)} · ${l.envanterYontemi === 'surekli' ? 'sürekli envanter' : 'aralıklı envanter'}${kritik ? ` · <span class="down">${kritik} ürün kritik seviyede</span>` : ''}</div></div>
+      <div class="sp"></div><button class="btn ai" data-stok-yeni>Yeni stok kartı</button></div>
+    <div id="stokPanel"></div>
+    <div class="card tbl-wrap"><table><thead><tr><th>Kod</th><th>Ad</th><th>Birim</th><th class="r">Eldeki</th><th class="r">Ort. maliyet</th><th class="r">Tutar</th><th class="r">Satış fiyatı</th><th>Durum</th></tr></thead><tbody>
+    ${l.stoklar.length ? l.stoklar.map(s => `<tr class="tikla" data-stok="${esc(s.kod)}" tabindex="0"><td class="num">${esc(s.kod)}</td><td>${esc(s.ad)}${s.takip ? ` <small>${s.takip === 'seri' ? 'seri no' : 'lot'}</small>` : ''}</td><td>${esc(birimAdi(s.birim))}</td><td class="r num">${esc(s.miktar)}</td><td class="r num">${tl(s.ortalamaMaliyet)}</td><td class="r num">${tl(s.tutar)}</td><td class="r num">${s.satisFiyati ? tl(s.satisFiyati) : '–'}</td><td>${s.kritik ? `<span class="pill p-warn" title="Kritik seviye ${esc(s.kritikSeviye)}">Kritik</span>` : '<span class="pill p-ok">Yeterli</span>'}</td></tr>`).join('') : '<tr><td colspan="8" class="empty">Stok kartı yok.</td></tr>'}
     </tbody></table></div>`;
   },
 
@@ -360,6 +375,52 @@ $('#sayfa').addEventListener('submit', async e => {
     try { await api('/fatura/iptal', { no: f.dataset.anahtar, tarih: v.tarih, gerekce: v.gerekce }); await git('faturalar'); await faturaGoster(f.dataset.anahtar); }
     catch (er) { faturaHata(er.message); d.disabled = false; }
   }
+});
+
+// ── Stok ekranı ──
+async function stokFormu() {
+  SECENEK ??= await api('/fatura-secenekleri');
+  $('#stokPanel').innerHTML = `<form class="card" id="stokFormu" style="margin-bottom:14px"><h2>Yeni stok kartı</h2>
+    <div class="grid two">
+      <label>Ad<input name="ad" required></label>
+      <label>Kod (boş bırakılırsa verilir)<input name="kod"></label>
+      <label>Birim<select name="birim">${SECENEK.birimler.map(b => `<option value="${b.kod}">${esc(b.ad)}</option>`).join('')}</select></label>
+      <label>KDV oranı<select name="kdvOrani">${SECENEK.kdvOranlari.filter(o => o).map(o => `<option value="${o}">%${o}</option>`).join('')}</select></label>
+      <label>Stok hesabı<select name="stokHesabi"><option value="153">153 Ticari Mallar</option><option value="150">150 İlk Madde ve Malzeme</option><option value="152">152 Mamuller</option><option value="151">151 Yarı Mamuller</option><option value="157">157 Diğer Stoklar</option></select></label>
+      <label>Barkod<input name="barkod" inputmode="numeric"></label>
+      <label>Kritik seviye<input name="kritikSeviye" inputmode="decimal" placeholder="Bu miktara inince uyarı"></label>
+      <label>Satış fiyatı (KDV hariç)<input name="satisFiyati" inputmode="decimal" placeholder="0,00"></label>
+      <label>Takip<select name="takip"><option value="">Yok</option><option value="lot">Lot / son kullanma tarihi</option><option value="seri">Seri numarası (adet)</option></select></label>
+    </div>
+    <button class="btn pri" type="submit">Kartı aç</button> <button type="button" class="btn" data-stok-kapat>Vazgeç</button>
+    <div class="err" id="stokHata" hidden></div></form>`;
+}
+async function stokGoster(kod) {
+  const [l, h] = await Promise.all([api('/stoklar'), api(`/stok/hareketler?kod=${encodeURIComponent(kod)}`)]);
+  const s = l.stoklar.find(x => x.kod === kod);
+  $('#stokPanel').innerHTML = `<div class="card" style="margin-bottom:14px"><h2>${esc(s.kod)} · ${esc(s.ad)}</h2>
+    <div class="sub">Eldeki ${esc(s.miktar)} · ${tl(s.tutar)}${s.depolar.length > 1 ? ` · ${s.depolar.map(d => `${esc(d.depoKodu)}: ${esc(d.miktar)}`).join(', ')}` : ''}${s.barkod ? ` · barkod ${esc(s.barkod)}` : ''} · hesap ${esc(s.stokHesabi)} · KDV %${esc(s.kdvOrani)}</div>
+    <div class="tbl-wrap"><table><thead><tr><th>Tarih</th><th>Hareket</th><th class="r">Miktar</th><th class="r">Tutar</th><th>Belge</th><th>Depo</th><th>Açıklama</th></tr></thead><tbody>
+    ${h.length ? h.map(x => `<tr><td class="num">${tarih(x.tarih)}</td><td>${x.tur === 'giris' ? '<span class="pill p-ok">Giriş</span>' : '<span class="pill p-ink">Çıkış</span>'}</td><td class="r num">${esc(x.miktar)}</td><td class="r num">${tl(x.tutar)}</td><td class="num">${esc(x.belge)}</td><td>${esc(x.depoKodu ?? 'MERKEZ')}</td><td>${esc(x.aciklama)}${x.lotlar ? ` <small>${x.lotlar.map(lt => esc(lt.no)).join(', ')}</small>` : ''}</td></tr>`).join('') : '<tr><td colspan="7" class="empty">Hareket yok.</td></tr>'}
+    </tbody></table></div><button type="button" class="btn sm" data-stok-kapat>Kapat</button></div>`;
+}
+$('#sayfa').addEventListener('click', async e => {
+  if (e.target.closest('[data-stok-yeni]')) { try { await stokFormu(); } catch (er) { $('#stokPanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; } return; }
+  if (e.target.closest('[data-stok-kapat]')) { $('#stokPanel').innerHTML = ''; return; }
+  const r = e.target.closest('[data-stok]'); if (r) { try { await stokGoster(r.dataset.stok); } catch (er) { $('#stokPanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; } }
+});
+$('#sayfa').addEventListener('keydown', e => { const r = e.target.closest?.('[data-stok]'); if (r && e.key === 'Enter') r.click(); });
+$('#sayfa').addEventListener('submit', async e => {
+  if (e.target.id !== 'stokFormu') return;
+  e.preventDefault();
+  const f = e.target, v = Object.fromEntries([...new FormData(f)].map(([k, x]) => [k, String(x).trim()]).filter(([, x]) => x !== ''));
+  const hata = m => { const h = $('#stokHata'); h.hidden = false; h.textContent = m; };
+  if (v.satisFiyati) { const k = kurusOku(v.satisFiyati); if (!k) return hata('Satış fiyatı okunamadı (örnek: 125,50)'); v.satisFiyati = k; }
+  if (v.kritikSeviye) v.kritikSeviye = v.kritikSeviye.replace(',', '.');
+  v.kdvOrani = Number(v.kdvOrani);
+  const d = f.querySelector('[type=submit]'); d.disabled = true;
+  try { const k = await api('/stok', v); await git('stok'); await stokGoster(k.kod); }
+  catch (er) { hata(er.message); d.disabled = false; }
 });
 
 let aktif = 'ana';

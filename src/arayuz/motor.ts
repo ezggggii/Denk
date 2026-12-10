@@ -32,7 +32,7 @@ import { depoAc, depolar, depoStoklari, depoTransferi } from '../stok/depolar.ts
 import { fiyatBul } from '../stok/fiyat.ts';
 import { mcpAc, mcpAnahtariGecerli, mcpErisimi, mcpKapat, MCP_KULLANICISI } from '../mcp/sunucu.ts';
 import { vknSorgula } from '../kartlar/vknSorgu.ts';
-import { miktarOku } from '../stok/stok.ts';
+import { miktarOku, miktarYaz, stoklar, stokDurumu, stokHareketleri, stokKartiAc, envanterYontemi } from '../stok/stok.ts';
 import { butceKarsilastir, merkezAc, merkezler, merkezRaporu, satirEtiketle } from '../rapor/masrafMerkezi.ts';
 import { girisYap, kullaniciEkle, kurulumGerekli, hesaplar, hesapOzeti, hesapGuncelle } from '../guvenlik/kullanicilar.ts';
 import { GuvenliVeritabani } from '../guvenlik/veritabani.ts';
@@ -168,6 +168,28 @@ export function faturaSecenekleri(tarih: string) {
   };
 }
 
+/** Stok listesi: miktar (ondalık metin), ortalama maliyet, tutar, kritik seviye ve depo dağılımı. */
+export function stokListesi(depo: TamDepo, bugun: string) {
+  const dagilim = depoStoklari(depo, bugun);
+  return { envanterYontemi: envanterYontemi(depo), stoklar: stoklar(depo).map(k => {
+    const d = stokDurumu(depo, k.kod, bugun);
+    return {
+      kod: k.kod, ad: k.ad, birim: k.birim, kdvOrani: k.kdvOrani, stokHesabi: k.stokHesabi, barkod: k.barkod, takip: k.takip, satisFiyati: k.satisFiyati,
+      miktar: miktarYaz(d.miktar), ortalamaMaliyet: d.ortalamaMaliyet, tutar: d.tutar,
+      ...(k.kritikSeviye !== undefined ? { kritikSeviye: miktarYaz(k.kritikSeviye), kritik: d.miktar <= k.kritikSeviye } : {}),
+      depolar: dagilim.filter(x => x.stokKodu === k.kod && x.miktar !== 0n).map(x => ({ depoKodu: x.depoKodu, miktar: miktarYaz(x.miktar) })),
+    };
+  }) };
+}
+
+/** Bir stoğun hareketleri (yeniden eskiye). */
+export function stokHareketListesi(depo: TamDepo, kod: string) {
+  return stokHareketleri(depo, kod).sort((a, b) => b.tarih.localeCompare(a.tarih) || b.no - a.no).map(h => ({
+    no: h.no, tarih: h.tarih, tur: h.tur, miktar: miktarYaz(h.miktar), tutar: h.tutar, belge: h.belge, aciklama: h.aciklama, depoKodu: h.depoKodu, yevmiyeNo: h.yevmiyeNo,
+    ...(h.lotlar?.length ? { lotlar: h.lotlar.map(l => ({ no: l.no, miktar: miktarYaz(l.miktar), ...(l.skt ? { skt: l.skt } : {}) })) } : {}),
+  }));
+}
+
 const OTURUM_SURESI = 8 * 3_600_000;
 /** MCP köprüsünün okuyabileceği uçlar (src/mcp/sunucu.ts ARACLAR ile aynı) */
 const MCP_YOLLARI = new Set(['/ana-sayfa', '/cariler', '/hesap-bakiyeleri', '/kasa-banka', '/belgeler', '/depolar', '/masraf-merkezleri', '/vkn-sorgu']);
@@ -265,6 +287,8 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (req.method === 'GET' && yol === '/cariler') return gonder(200, cariListesi(depo, g));
       if (req.method === 'GET' && yol === '/belgeler') return gonder(200, belgeListesi(depo));
       if (req.method === 'GET' && yol === '/fatura-secenekleri') return gonder(200, faturaSecenekleri(g));
+      if (req.method === 'GET' && yol === '/stoklar') return gonder(200, stokListesi(depo, g));
+      if (req.method === 'GET' && yol === '/stok/hareketler') return gonder(200, stokHareketListesi(depo, metin(url.searchParams.get('kod'), 'Stok')));
       if (req.method === 'GET' && yol === '/faturalar') return gonder(200, faturaListesi(depo, url.searchParams.get('tur') === 'alis' ? 'alis' : 'satis'));
       if (req.method === 'GET' && yol === '/fatura') return gonder(200, faturaAyrintisi(depo, metin(url.searchParams.get('anahtar'), 'Fatura')));
       if (req.method === 'GET' && yol === '/vkn-sorgu') return gonder(200, await vknSorgula(depo, metin(url.searchParams.get('no'), 'Vergi numarası'), await a.entegrator?.(depo)));
@@ -364,6 +388,10 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
           if (yol === '/fatura/iptal') return faturaIptalEt(depo, defter, metin(b.no, 'Fatura'), metin(b.tarih, 'Tarih'), metin(b.gerekce, 'Gerekçe'), kim);
           if (yol === '/mcp/ac') return mcpAc(depo, kim, b.kvkkOnayi === true, simdi);
           if (yol === '/mcp/kapat') { mcpKapat(depo, kim, simdi); return { tamam: true }; }
+          if (yol === '/stok') return stokKartiAc(depo, { ad: metin(b.ad, 'Stok adı'), birim: metin(b.birim, 'Birim'), kdvOrani: sayi(b.kdvOrani, 'KDV oranı'),
+            ...(typeof b.kod === 'string' && b.kod.trim() ? { kod: b.kod.trim() } : {}), ...(typeof b.stokHesabi === 'string' ? { stokHesabi: b.stokHesabi } : {}),
+            ...(typeof b.barkod === 'string' && b.barkod.trim() ? { barkod: b.barkod.trim() } : {}), ...(typeof b.kritikSeviye === 'string' && b.kritikSeviye.trim() ? { kritikSeviye: miktarOku(b.kritikSeviye) } : {}),
+            ...(b.satisFiyati !== undefined && b.satisFiyati !== '' ? { satisFiyati: sayi(b.satisFiyati, 'Satış fiyatı') } : {}), ...(b.takip === 'seri' || b.takip === 'lot' ? { takip: b.takip } : {}) }, kim);
           if (yol === '/depo') return depoAc(depo, { kod: metin(b.kod, 'Depo kodu'), ad: metin(b.ad, 'Depo adı'), ...(typeof b.adres === 'string' ? { adres: b.adres } : {}) }, kim);
           if (yol === '/depo/transfer') return depoTransferi(depo, { stokKodu: metin(b.stokKodu, 'Stok'), tarih: metin(b.tarih, 'Tarih'), kaynak: metin(b.kaynak, 'Kaynak depo'), hedef: metin(b.hedef, 'Hedef depo'), miktar: miktarOku(metin(b.miktar, 'Miktar')), belge: metin(b.belge, 'Belge') }, kim);
           if (yol === '/masraf-merkezi') return merkezAc(depo, { kod: metin(b.kod, 'Merkez kodu'), ad: metin(b.ad, 'Merkez adı'), ...(typeof b.ust === 'string' ? { ust: b.ust } : {}) }, kim);
