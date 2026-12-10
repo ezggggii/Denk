@@ -125,6 +125,8 @@ export interface OfisBaglantisi {
   esitle?: (vkn: string, kim: Kullanici) => Promise<unknown>;
   degisti?: (vkn: string) => void;
   birakildi?: (vkn: string) => void;
+  /** Mükellefe özel anahtar zinciri (mükellefin entegratör anahtarı ofisin bilgisayarında bu adlarla durur) */
+  kasa?: (vkn: string) => { oku(ad: string): Promise<string | undefined>; yaz(ad: string, deger: string): Promise<boolean> };
   /** Dosyaları açıp eşitlemeyi başlatır (açılışta ve ofis veritabanının kilidi açılınca) */
   baslat?: () => Promise<void>;
 }

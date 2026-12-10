@@ -11,12 +11,15 @@ import { BellekBulut } from '../src/bulut/depo.ts';
 import { bulutServisi } from '../src/bulut/servis.ts';
 import { BulutYoneticisi, type SirKasasi } from '../src/bulut/yonetici.ts';
 import { MukellefDosyalari } from '../src/musavir/ofis.ts';
+import { vekaletVer } from '../src/ebelge/vekalet.ts';
 
 // Gerçek ofis kipi: mükellef defteri müşavirin bilgisayarına bulut daveti ile gelir; müşavir tablodan deftere geçer,
 // yazdığı kayıt mükellefe döner; dosya şifreli ve anahtarı kasada; e-Belge mükellef defterinde kapalıdır.
+// Masaüstü kabuğunun kasa kuralıyla aynı: ad yalnız harf, rakam, tire ve en çok 64 karakter (masaustu/src-tauri/src/main.rs).
+const KABUK_ADI = /^[A-Za-z0-9-]{1,64}$/;
 const kasa = (): SirKasasi & { m: Map<string, string> } => {
   const m = new Map<string, string>();
-  return { m, async oku(ad) { return m.get(ad); }, async yaz(ad, d) { m.set(ad, d); return true; } };
+  return { m, async oku(ad) { return KABUK_ADI.test(ad) ? m.get(ad) : undefined; }, async yaz(ad, d) { if (!KABUK_ADI.test(ad)) return false; m.set(ad, d); return true; } };
 };
 const sahip = { id: 's', ad: 'Sahip', rol: 'sahip' as const };
 const bekle = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -36,7 +39,9 @@ test('ofis + bulut: davetle bağlama, onay, deftere geçiş, müşavirin kaydı 
   const ofisDepo = new SqliteDepo(':memory:');
   const ko = kasa();
   const ofis = new MukellefDosyalari({ klasor, ofisDepo: () => ofisDepo, kasa: ko, bulut: { gecikmeMs: 10, aralikMs: 60_000 } });
-  const m = await motorBaslat(ofisDepo, { bugun: () => '2026-11-30', belirtec: 'ofis-belirtec', ofis, bulutAdresi });
+  const gorulenAnahtarlar: (string | undefined)[] = [];
+  const m = await motorBaslat(ofisDepo, { bugun: () => '2026-11-30', belirtec: 'ofis-belirtec', ofis, bulutAdresi, sirKasasi: ko,
+    entegrator: async (_d, k) => { gorulenAnahtarlar.push(await (k ?? ko).oku('entegrator-nes-test')); return undefined; } });
   let oturum = '';
   const api = async (yol: string, govde?: unknown) => {
     const h: Record<string, string> = { 'x-denk-belirtec': 'ofis-belirtec', ...(oturum ? { 'x-denk-oturum': oturum } : {}) };
@@ -61,8 +66,8 @@ test('ofis + bulut: davetle bağlama, onay, deftere geçiş, müşavirin kaydı 
     let o = await api('/ofis?yil=2026');
     assert.equal(o.davet, true);
     assert.equal(o.defterler['1234567890'].durum, 'anahtar-bekleniyor');
-    assert.ok(ko.m.has('mukellef-anahtar:1234567890'), 'dosya anahtarı kasada');
-    assert.ok(ko.m.has('mukellef:1234567890:bulut-cihaz'), 'cihaz sırları mükellefe özel adla kasada');
+    assert.ok(ko.m.has('mukellef-1234567890-dosya'), 'dosya anahtarı kasada');
+    assert.ok(ko.m.has('mukellef-1234567890-bulut-cihaz'), 'cihaz sırları mükellefe özel adla kasada');
     // Defter henüz gelmedi: geçiş reddedilir.
     await assert.rejects(api('/ofis/gec', { vkn: '1234567890' }), /henüz gelmedi/);
 
@@ -80,8 +85,35 @@ test('ofis + bulut: davetle bağlama, onay, deftere geçiş, müşavirin kaydı 
     assert.match(ana.firma.unvan, /Lezzet/);
     assert.equal((await api('/kullanicilar')).length, 1);
     assert.equal((await api('/ofis?yil=2026')).aktif, '1234567890');
-    // e-Belge mükellefin kendi programından: ofiste kapalı.
-    await assert.rejects(api('/ebelge/baglanti'), (e: any) => e.kod === 403);
+    // e-Belge: mükellef izin vermeden müşavir bağlantı kuramaz; ofisin kendi anahtarı mükellef defterinde görünmez.
+    ko.m.set('entegrator-nes-test', 'OFIS-ANAHTARI');
+    let b = await api('/ebelge/baglanti');
+    assert.equal(b.musavirAdina, true); assert.equal(b.vekalet, null);
+    await assert.rejects(api('/ebelge/baglanti', { saglayici: 'nes', ortam: 'test', anahtar: 'MUKELLEF-ANAHTARI' }), (e: any) => e.kod === 403);
+    await assert.rejects(api('/ebelge/vekalet', { acik: true }), (e: any) => e.kod === 403, 'izni müşavir kendine veremez');
+    await assert.rejects(api('/ebelge/gece'), (e: any) => e.kod === 403, 'gece çekimi mükellefin bilgisayarında');
+    await assert.rejects(api('/cari/posta-kutulari?kod=C00001'), /entegratör bağlantısı yok/);
+    assert.deepEqual(gorulenAnahtarlar, [], 'izin yokken entegratör hiç kurulmaz');
+
+    // Mükellef kendi programında izin verir; izin bulutla gelir.
+    vekaletVer(mukellef, true, sahip);
+    await ym.esitle(); await api('/ofis/esitle', { vkn: '1234567890' });
+    b = await api('/ebelge/baglanti');
+    assert.equal(b.vekalet.acik, true); assert.equal(b.baglanti, null);
+    await api('/ebelge/baglanti', { saglayici: 'nes', ortam: 'test', anahtar: 'MUKELLEF-ANAHTARI' });
+    assert.equal(ko.m.get('mukellef-1234567890-entegrator-nes-test'), 'MUKELLEF-ANAHTARI', 'mükellefin anahtarı mükellefe özel adla');
+    assert.equal(ko.m.get('entegrator-nes-test'), 'OFIS-ANAHTARI', 'ofisin anahtarı değişmez');
+    assert.equal((await api('/ebelge/baglanti')).baglanti.anahtarVar, true);
+    await api('/cari/posta-kutulari?kod=C00001').catch(() => {});
+    assert.deepEqual(gorulenAnahtarlar, ['MUKELLEF-ANAHTARI'], 'entegratör mükellefin anahtarıyla kurulur, ofisinkiyle değil');
+    assert.equal(mukellef.kart('baglanti', 'entegrator'), undefined, 'müşavirin bağlantı ayarı mükellefe gitmez (cihaza özel)');
+
+    // Mükellef izni geri alır: müşavir artık gönderemez.
+    vekaletVer(mukellef, false, sahip);
+    await ym.esitle(); await api('/ofis/esitle', { vkn: '1234567890' });
+    await assert.rejects(api('/ebelge/baglanti', { saglayici: 'nes', ortam: 'test' }), (e: any) => e.kod === 403);
+    await api('/cari/posta-kutulari?kod=C00001').catch(() => {});
+    assert.equal(gorulenAnahtarlar.length, 1);
 
     // Müşavirin yazdığı kayıt mükellefe döner.
     await api('/cari', { unvan: 'Müşavirden Gelen Ltd.', tur: 'tedarikci' });

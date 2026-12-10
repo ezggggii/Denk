@@ -143,7 +143,7 @@ async function calistir() {
   const bulut = new BulutYoneticisi(() => (k instanceof GuvenliVeritabani ? k.depo ?? undefined : k), kasa, {}, k instanceof GuvenliVeritabani ? k : undefined);
   await bulut.baslat().catch(e => console.error(`Bulut başlatılamadı: ${(e as Error).message}`));
   const depoAl = () => (k instanceof GuvenliVeritabani ? k.depo ?? undefined : k);
-  const entegrator = (d: TamDepo) => acikEntegrator(d, { oku: async ad => (await kasa.oku(ad)) ?? undefined });
+  const entegrator = (d: TamDepo, k: { oku(ad: string): Promise<string | undefined> } = kasa) => acikEntegrator(d, { oku: async ad => (await k.oku(ad)) ?? undefined });
   // Bilgisayar kapalıyken işleri yapan bulut çalışanı: açıksa ve ulaşılabilirse aşağıdaki işler bu bilgisayarda atlanır.
   const calisan = deneme ? undefined : new BulutCalisaniBaglantisi({ depo: depoAl, bulut, kasa, ...(process.env.DENK_CALISAN_ADRES ? { adres: process.env.DENK_CALISAN_ADRES } : {}) });
   // Deneme verisinde gece işleri çalışmaz (gerçek entegratöre bağlanılmaz).

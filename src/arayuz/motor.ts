@@ -51,6 +51,7 @@ import type { Entegrator } from '../ebelge/entegrator.ts';
 import { ENTEGRATORLER, entegratorKur, postaKutulari, postaKutusuSec } from '../ebelge/entegratorler.ts';
 import { baglantilar, baglantiKaydet } from '../genel/baglanti.ts';
 import { mesajGonder, mesajlar, mesajlariOku, talepAc, talepKapat, talepler, talepYanitla, type TalepTuru } from '../musavir/talep.ts';
+import { ebelgeVekaleti, vekaletAcik, vekaletVer } from '../ebelge/vekalet.ts';
 import { kartiDene, kartlariListele, type MuhurKoprusu } from '../edefter/kart.ts';
 import { isletmeKipi, isletmeKipiYaz, calisanAta, calisanEkle, donemKontrol, gorulebilirMukellefler, mukellefDefteri, mukellefEkle, mukellefleriIceAl, mukellefPasifle, ofisCalisanlari, type Mukellef, type OfisBaglantisi } from '../musavir/panel.ts';
 import { AKTARIM_SABLONLARI, aktarildiIsaretle, aktarimHazirla, aktarilanlar, type HedefProgram } from '../musavir/aktarim.ts';
@@ -96,7 +97,7 @@ export interface MotorAyari {
   /** Verilirse motorun portu bu dosyaya yazılır (MCP köprüsü bulur; gizli bilgi içermez) */
   mcpDosyasi?: string;
   /** Açık entegratör bağlantısı (posta kutusu sorgusu için); yoksa undefined */
-  entegrator?: (depo: TamDepo) => Promise<Entegrator | undefined>;
+  entegrator?: (depo: TamDepo, kasa?: { oku(ad: string): Promise<string | undefined> }) => Promise<Entegrator | undefined>;
   /**
    * Mali müşavir ofis kipi: ofis deposu (mükellef listesi, çalışanlar) ve mükellef defterlerini açan bağlantı. Kullanıcı
    * Mükellefler tablosundan bir mükellefin defterine geçebilir; o oturumda defter uç noktaları o mükellefin dosyasında
@@ -122,10 +123,13 @@ export interface Motor { sunucu: Server; port: number; belirtec: string }
 const OFIS_YOLLARI = /^\/(oturum|kurulum|giris|cikis|kilit-ac|kullanici|kullanicilar|kullanici\/guncelle|kurtarma-anahtari(\/.*)?|bulut(\/.*)?|mcp(\/.*)?|ofis(\/.*)?)$/;
 const OFIS_SAHIP_YOLLARI = /^\/(kullanici|kullanicilar|kullanici\/guncelle|kurtarma-anahtari(\/.*)?|bulut(\/.*)?|mcp(\/.*)?)$/;
 /**
- * Mükellef defterindeyken kapalı uç noktalar: e-Belge entegratör bağlantısı ve gönderimleri mükellefin kendi
- * hesabıyla, kendi bilgisayarından yapılır; ofisin kasasındaki anahtarla mükellef adına belge gönderilmez.
+ * Mükellef defterindeyken e-Belge: gönderim yalnız mükellefin kendi entegratör hesabıyla ve mükellefin izniyle
+ * (src/ebelge/vekalet.ts); ofisin kendi anahtarı mükellef adına hiç kullanılmaz. Gelen e-Fatura gece çekimi mükellefin
+ * kendi bilgisayarında kalır.
  */
-const MUKELLEFTE_KAPALI = /^\/(ebelge(\/.*)?|cari\/posta-kutulari|cari\/posta-kutusu)$/;
+const MUKELLEFTE_KAPALI = /^\/ebelge\/gece(\/.*)?$/;
+/** Mükellef defterinde yalnız mükellefin e-Belge izni (vekalet) açıksa çalışan uç noktalar. */
+const MUKELLEFTE_IZINLI = /^\/(ebelge\/baglanti(\/.*)?|cari\/posta-kutulari|cari\/posta-kutusu)$/;
 
 const IZINLI_KOKENLER = new Set(['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost']);
 const TURLER: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -482,13 +486,17 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         if (vkn) {
           mukellef = gorulebilirMukellefler(ofisB.depo, kim).find(m => m.vkn === vkn);
           if (!mukellef) { aktifMukellef.delete(oturumAnahtari); throw new DefterHatasi('YETKI', 'Bu mükellef artık size atanmamış; ofise dönüldü'); }
-          if (MUKELLEFTE_KAPALI.test(yol)) throw new DefterHatasi('YETKI', 'e-Belge işlemleri mükellefin kendi programından, kendi entegratör hesabıyla yapılır');
+          if (MUKELLEFTE_KAPALI.test(yol)) throw new DefterHatasi('YETKI', 'Gelen e-Fatura çekimi mükellefin kendi programında yapılır');
           depo = mukellefDefteri(ofisB, mukellef);
           defter = defterAl(depo);
+          if (MUKELLEFTE_IZINLI.test(yol) && req.method === 'POST' && !vekaletAcik(depo)) throw new DefterHatasi('YETKI', 'Mükellef, kendi programında Ayarlar > e-Belge\'den mali müşavirine e-Belge gönderme izni vermeli');
         }
       }
-      // Mükellef defterindeyken entegratör bağlantısı kullanılmaz (ofisin anahtarıyla mükellef adına sorgu ya da gönderim yok).
-      const entegratorAl = mukellef ? undefined : a.entegrator;
+      // Mükellef defterindeyken: anahtar zinciri mükellefe özel adlarla (ofisin kendi anahtarı görünmez); entegratör yalnız
+      // mükellefin izni açıkken ve mükellefin kendi bağlantısıyla kurulur.
+      const sirKasasi = mukellef ? ofisB?.kasa?.(mukellef.vkn) : a.sirKasasi;
+      const entegratorAl = !mukellef ? a.entegrator
+        : vekaletAcik(depo) && sirKasasi && a.entegrator ? (d: TamDepo) => a.entegrator!(d, sirKasasi) : undefined;
 
       if (req.method === 'GET' && yol === '/ana-sayfa') return gonder(200, { ...anaSayfa(depo, g), ofis: !!ofisB, mukellef: mukellef ? { vkn: mukellef.vkn, unvan: mukellef.unvan } : null, ...(guvenlik ? { guvenlik } : {}) });
       if (req.method === 'GET' && yol === '/cariler') return gonder(200, cariListesi(depo, g));
@@ -629,8 +637,9 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (req.method === 'GET' && yol === '/ebelge/baglanti') {
         const b = baglantilar(depo).find(x => x.tur === 'entegrator');
         return gonder(200, {
-          baglanti: b ? { acik: b.acik, saglayici: b.ayarlar.saglayici, ortam: b.ayarlar.ortam ?? 'test', gondericiEtiketi: b.ayarlar.gondericiEtiketi, anahtarVar: !!(b.gizliAnahtar && (await a.sirKasasi?.oku(b.gizliAnahtar))), sonDeneme: b.sonDeneme } : null,
-          entegratorler: ENTEGRATORLER.map(e => ({ kod: e.kod, ad: e.ad })), kasaVar: !!a.sirKasasi, testFirmasi: firmaOku(depo)?.testFirmasi === true,
+          baglanti: b ? { acik: b.acik, saglayici: b.ayarlar.saglayici, ortam: b.ayarlar.ortam ?? 'test', gondericiEtiketi: b.ayarlar.gondericiEtiketi, anahtarVar: !!(b.gizliAnahtar && (await sirKasasi?.oku(b.gizliAnahtar))), sonDeneme: b.sonDeneme } : null,
+          entegratorler: ENTEGRATORLER.map(e => ({ kod: e.kod, ad: e.ad })), kasaVar: !!sirKasasi, testFirmasi: firmaOku(depo)?.testFirmasi === true,
+          vekalet: ebelgeVekaleti(depo) ?? null, musavirAdina: !!mukellef, ofis: !!ofisB && !mukellef,
         });
       }
       if (req.method === 'POST' && (yol === '/ebelge/baglanti' || yol === '/ebelge/baglanti/kapat')) {
@@ -648,14 +657,14 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         const ortam = x.ortam === 'canli' ? 'canli' : 'test';
         const gizliAnahtar = `entegrator-${saglayici}-${ortam}`;
         if (typeof x.anahtar === 'string' && x.anahtar.trim()) {
-          if (!a.sirKasasi) throw new DefterHatasi('KASA', 'Bu kurulumda anahtar zinciri yok; API anahtarı saklanamaz');
-          if (!(await a.sirKasasi.yaz(gizliAnahtar, x.anahtar.trim()))) throw new DefterHatasi('KASA', 'API anahtarı bilgisayarın anahtar zincirine yazılamadı');
+          if (!sirKasasi) throw new DefterHatasi('KASA', 'Bu kurulumda anahtar zinciri yok; API anahtarı saklanamaz');
+          if (!(await sirKasasi.yaz(gizliAnahtar, x.anahtar.trim()))) throw new DefterHatasi('KASA', 'API anahtarı bilgisayarın anahtar zincirine yazılamadı');
         }
         const ayarlar: Record<string, string> = { saglayici, ortam, ...(typeof x.gondericiEtiketi === 'string' && x.gondericiEtiketi.trim() ? { gondericiEtiketi: x.gondericiEtiketi.trim() } : {}) };
         // Bağlantı denemesi: kendi vergi numaramızın e-Fatura kaydını sorar. Başarısız olsa da ayar kaydedilir, sonuç gösterilir.
         let sonDeneme: { zaman: string; basarili: boolean; mesaj?: string };
         try {
-          const anahtar = saglayici === 'test' ? undefined : await a.sirKasasi?.oku(gizliAnahtar);
+          const anahtar = saglayici === 'test' ? undefined : await sirKasasi?.oku(gizliAnahtar);
           const ent = entegratorKur({ tur: 'entegrator', acik: true, ayarlar }, () => anahtar, { testFirmasi: firmaOku(depo)?.testFirmasi === true });
           const vkn = firmaOku(depo)?.vergiNo;
           const r = vkn ? await ent.kayitliKullanici(vkn) : undefined;
@@ -664,6 +673,10 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         baglantiKaydet(depo, { kod: eski?.kod ?? 'entegrator', tur: 'entegrator', ad: tanim.ad, acik: true, ayarlar, ...(saglayici === 'test' ? {} : { gizliAnahtar }), sonDeneme }, kim, simdi);
         void a.bulutCalisani?.sirGonder().catch(() => {}); // bulut çalışanı açıksa yeni anahtar ona mühürlenip gider
         return gonder(200, sonDeneme);
+      }
+      if (req.method === 'POST' && yol === '/ebelge/vekalet') {
+        const x = await girdi();
+        return gonder(200, vekaletVer(depo, x.acik === true, kim, simdi));
       }
       if (req.method === 'GET' && yol === '/ebelge/gece') return gonder(200, a.gece?.durum() ?? { kullanilabilir: false });
       if (req.method === 'POST' && yol === '/ebelge/gece/calistir') {

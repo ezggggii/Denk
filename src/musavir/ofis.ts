@@ -15,7 +15,7 @@ import { gorulebilirMukellefler, mukellefEkle, mukellefler, type Mukellef, type 
  * onaylayınca defter gelir. Müşavirin yazdığı kayıt da aynı yoldan mükellefe döner. Bulut sunucusu veriyi okuyamaz.
  *
  * Dosya anahtarı: her mükellef dosyası için rastgele 32 baytlık anahtar bilgisayarın güvenli kasasında
- * (`mukellef-anahtar:<vkn>`) durur. Kurtarma anahtarı yoktur, gerekmez: müşavirdeki dosya buluttaki defterin kopyasıdır;
+ * (`mukellef-<vkn>-dosya`) durur. Kurtarma anahtarı yoktur, gerekmez: müşavirdeki dosya buluttaki defterin kopyasıdır;
  * kasa kaybolursa mükelleften yeni davet alınır ve defter yeniden gelir. Kasaya yazılamıyorsa dosya oluşturulmaz.
  *
  * Bir mükellefin dosyası açılamazsa (anahtar yok, dosya bozuk) yalnız o mükellefin satırı hata gösterir; ofis çalışır.
@@ -64,7 +64,7 @@ export class MukellefDosyalari implements OfisBaglantisi {
   private yonetici(vkn: string, depo: SqliteDepo) {
     // Dosya kapanınca (bırakma, program kapanışı) yarıda kalan eşitleme turu kapalı veritabanına dokunmaz.
     const depoAl = () => (depo.db.open ? depo : undefined);
-    return new BulutYoneticisi(depoAl, onEkliKasa(this.a.kasa, `mukellef:${vkn}:`), { ...this.a.bulut, yetkiliRoller: ['mali-musavir'] });
+    return new BulutYoneticisi(depoAl, onEkliKasa(this.a.kasa, `mukellef-${vkn}-`), { ...this.a.bulut, yetkiliRoller: ['mali-musavir'] });
   }
 
   /** Program açılışında: dosyası olan her etkin mükellefi açar ve eşitlemesini başlatır. Hata işi durdurmaz. */
@@ -87,7 +87,7 @@ export class MukellefDosyalari implements OfisBaglantisi {
     const yol = this.yol(m);
     if (yeni) mkdirSync(this.a.klasor, { recursive: true });
     if (this.a.sifresiz) return new SqliteDepo(yol);
-    const ad = `mukellef-anahtar:${m.vkn}`;
+    const ad = `mukellef-${m.vkn}-dosya`;
     if (yeni) {
       const anahtar = randomBytes(32);
       if (!(await this.a.kasa.yaz(ad, anahtar.toString('hex')))) throw new DefterHatasi('KASA', 'Dosya anahtarı bilgisayarın kasasına yazılamadı; mükellef dosyası oluşturulmadı');
@@ -150,6 +150,9 @@ export class MukellefDosyalari implements OfisBaglantisi {
     if (!x) throw new DefterHatasi('BULUT', 'Bu mükellefin defteri bağlı değil');
     return x.bulut.esitle();
   }
+
+  /** Mükellefe özel kasa: o mükellefin entegratör anahtarı gibi sırlar (ofisin kendi sırlarından ayrı). */
+  kasa(vkn: string): SirKasasi { return onEkliKasa(this.a.kasa, `mukellef-${vkn}-`); }
 
   /** Müşavir mükellef defterine yazınca: kısa bekleyip eşitler. */
   degisti(vkn: string) { this.acik.get(vkn)?.bulut.degisti(); }
