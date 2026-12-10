@@ -1,0 +1,127 @@
+# Denk kurulum paketlerini üretir ve taslak (yayımlanmamış) bir GitHub sürümüne koyar.
+#
+# Ne zaman: "v0.2.0" gibi bir etiket gönderilince ya da Actions sekmesinden elle. Hiçbir şeyi kendiliğinden yayımlamaz:
+# sürüm TASLAK olarak açılır, kontrol edip "Publish" ile yayımlamak insana kalır.
+#
+# İmza ve güncelleme ayarları depo sırlarından (Settings > Secrets and variables > Actions) okunur. Sır yoksa ilgili
+# adım atlanır ve paket yine üretilir (imzasız, güncelleme denetimi kapalı):
+#   TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD   güncelleme paketlerinin imzası (tauri signer generate)
+#   değişken DENK_GUNCELLEME_ANAHTARI                               aynı anahtarın açık yarısı (programa gömülür)
+#   değişken DENK_GUNCELLEME_ADRESI                                 latest.json'un herkese açık adresi
+#   APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID
+#                                                                   macOS imza ve noter onayı (Apple Developer Program)
+#   WINDOWS_CERTIFICATE, WINDOWS_CERTIFICATE_PASSWORD               Windows kod imzası (.pfx, base64)
+name: yayin
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  paket:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          - os: macos-latest   # Apple Silicon
+          - os: macos-15-intel # Intel (macos-13 Aralık 2025'te kapandı)
+          - os: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
+    env:
+      DENK_GUNCELLEME_ANAHTARI: ${{ vars.DENK_GUNCELLEME_ANAHTARI }}
+      DENK_GUNCELLEME_ADRESI: ${{ vars.DENK_GUNCELLEME_ADRESI }}
+      WINDOWS_IMZA: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libdbus-1-dev libayatana-appindicator3-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: masaustu/src-tauri }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      # Motor (Node gerektirmeyen tek dosya), şifreli SQLite eklentisi ve belge okuma modülleri
+      - run: node scripts/paketle.ts
+      - shell: bash
+        run: |
+          UCLU=$(rustc -vV | sed -n 's/^host: //p')
+          EK=""; [ "$RUNNER_OS" = Windows ] && EK=".exe"
+          node scripts/paket-dene.ts "masaustu/src-tauri/binaries/denk-motor-$UCLU$EK"
+      - run: npm install -g @tauri-apps/cli@2
+      # Windows imzası: sertifika varsa sisteme yüklenir, Tauri parmak iziyle imzalar.
+      - if: runner.os == 'Windows' && env.WINDOWS_IMZA == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'denk.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $sifre = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+          $c = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $sifre
+          Remove-Item $pfx
+          "WINDOWS_PARMAK_IZI=$($c.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Kurulum paketleri
+        shell: bash
+        working-directory: masaustu/src-tauri
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          EK='{}'
+          # Güncelleme paketleri ve imzaları yalnız anahtar varsa üretilir.
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then EK='{"bundle":{"createUpdaterArtifacts":true}}'; fi
+          if [ -n "$WINDOWS_PARMAK_IZI" ]; then
+            EK=$(node -e 'const e=JSON.parse(process.argv[1]);e.bundle={...e.bundle,windows:{certificateThumbprint:process.argv[2],digestAlgorithm:"sha256",timestampUrl:"http://timestamp.digicert.com"}};console.log(JSON.stringify(e))' "$EK" "$WINDOWS_PARMAK_IZI")
+          fi
+          # Apple sırları yoksa imzasız paket üretilir (Tauri bu değişkenler boşken imzalamaya çalışmasın).
+          [ -z "$APPLE_CERTIFICATE" ] && unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
+          tauri build --config "$EK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: denk-${{ matrix.os }}
+          path: |
+            masaustu/src-tauri/target/release/bundle/**/*.msi
+            masaustu/src-tauri/target/release/bundle/**/*.exe
+            masaustu/src-tauri/target/release/bundle/**/*.dmg
+            masaustu/src-tauri/target/release/bundle/**/*.app.tar.gz
+            masaustu/src-tauri/target/release/bundle/**/*.AppImage
+            masaustu/src-tauri/target/release/bundle/**/*.deb
+            masaustu/src-tauri/target/release/bundle/**/*.sig
+          if-no-files-found: error
+
+  surum:
+    # Paketleri toplar, güncelleme bildirimi (latest.json) üretir ve TASLAK sürüm açar.
+    needs: paket
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { path: paketler }
+      # Paket adresleri: DENK_GUNCELLEME_ADRESI ile aynı herkese açık yere (latest.json'un yanına) yüklenecekleri varsayılır;
+      # değişken yoksa bu deponun sürüm adresi yazılır (depo gizliyken program indiremez, yalnız elle kurulum için).
+      - shell: bash
+        env:
+          ADRES: ${{ vars.DENK_GUNCELLEME_ADRESI }}
+        run: |
+          KOK="https://github.com/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}"
+          [ -n "$ADRES" ] && KOK="${ADRES%/*}"
+          node scripts/guncelleme-bildirimi.ts paketler "${GITHUB_REF_NAME#v}" "$KOK" dagitim
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --title "Denk $GITHUB_REF_NAME" --notes "Taslak: kontrol edip yayımlayın." dagitim/*

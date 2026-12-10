@@ -21,6 +21,7 @@ const liste: Kaynak[] = [
   { kimlik: 'gib-mevzuat', ad: 'GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)', adres: 'https://www.gib.gov.tr/mevzuat', tur: 'resmi' },
   { kimlik: 'gib-ebelge', ad: 'GİB e-Belge portalı (UBL-TR paketi, kod listeleri, kılavuzlar)', adres: 'https://ebelge.gib.gov.tr', tur: 'resmi' },
   { kimlik: 'gib-edefter', ad: 'e-Defter portalı (XBRL GL şeması, berat ve envanter kılavuzu)', adres: 'https://edefter.gov.tr', tur: 'resmi' },
+  { kimlik: 'tcmb-fast-katilimcilar', ad: 'TCMB FAST/EFT katılımcıları ve banka kodları', adres: 'https://www.tcmb.gov.tr/wps/wcm/connect/fast/katilimcilar', tur: 'resmi', okundu: '2026-12-09' },
   { kimlik: 'tcmb-kur', ad: 'TCMB gösterge niteliğindeki kurlar (XML)', adres: 'https://www.tcmb.gov.tr/kurlar/today.xml', tur: 'resmi' },
   { kimlik: 'tuik', ad: 'TÜİK (Yİ-ÜFE endeksleri, NACE)', adres: 'https://www.tuik.gov.tr', tur: 'resmi' },
   { kimlik: 'mevzuat-gov', ad: 'Mevzuat Bilgi Sistemi (kanunların güncel metni)', adres: 'https://www.mevzuat.gov.tr', tur: 'resmi' },
@@ -64,8 +65,11 @@ const liste: Kaynak[] = [
   { kimlik: 'qnb-entegrasyon', ad: 'QNB eSolutions e-Fatura entegrasyon rehberi (SOAP)', adres: 'https://www.qnbesolutions.com.tr/blog/efatura-entegrasyonu', tur: 'ikincil', okundu: '2026-12-06' },
   { kimlik: 'pwc-2026-39-earsiv-rapor', ad: 'PwC e-Dönüşüm Bülteni 2026/39: yeni e-Arşiv raporlama testi (son gün 07.12.2026)', adres: 'https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/e-donusum-bultenleri/2026/ozel-entegratorler-ve-bilgi-islem-sistemleri-entegrasyonu-yapan-mukellefler-icin-raporlama-test-duyurusu-yayimlanmistir.html', tur: 'ikincil', okundu: '2026-12-06' },
 
+  { kimlik: 'mcp-spesifikasyon', ad: 'Model Context Protocol spesifikasyonu (2025-06-18)', adres: 'https://modelcontextprotocol.io/specification/2025-06-18', tur: 'ikincil', okundu: '2026-12-10' },
+
   // Rakip kaynakları
   { kimlik: 'logo-go3', ad: 'Logo GO 3 tanıtım broşürü', adres: 'https://cdn.logo.com.tr/files/logocomtr/Uploads/Documents/logo-go-3-tan%C4%B1t%C4%B1m-bro%C5%9F%C3%BCr%C3%BC-tr.pdf', tur: 'rakip', okundu: OKUNDU },
+  { kimlik: 'logo-tiger3', ad: 'Logo Tiger 3 tanıtım broşürü', adres: 'https://cdn.logo.com.tr/files/logocomtr/Uploads/Documents/logo-tiger-3-tanitim-brosuru-tr.pdf', tur: 'rakip', okundu: '2026-12-10' },
   { kimlik: 'parasut-ozellik', ad: 'Paraşüt özellikleri', adres: 'https://www.parasut.com/kullanim-kilavuzu/parasut-on-muhasebe-programi-ozellikleri', tur: 'rakip', okundu: OKUNDU },
   { kimlik: 'parasut-ai', ad: 'Paraşüt yapay zekâ özellikleri', adres: 'https://www.parasut.com/yapay-zeka-ozellikleri', tur: 'rakip', okundu: OKUNDU },
   { kimlik: 'luca-brosur', ad: 'Luca genel broşür', adres: 'https://www.turmobeimza.com.tr/upload/docs/genel_brosur_luca.pdf', tur: 'rakip', okundu: OKUNDU },

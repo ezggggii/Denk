@@ -18,7 +18,7 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 
 ## Erişim ve hesap gerekenler
 
-- **Özel entegratör seçildi (kullanıcı, 2026-12-06): birincil Nilvera, yedek NES Bilişim. İkisinden yazılım ortaklığı teklifi (bayi fiyatı, SLA, arşiv dışa aktarma, e-Defter dosya kabulü) ve test ortamı API anahtarı alınacak.** Şimdiki varsayım: İki bağlayıcı yazıldı (src/ebelge/nilvera.ts, nes.ts). NES 2026-12-09 gerçek test ortamında uçtan uca sınandı ve düzeltildi (e-Arşiv SEND_TYPE, mükerrer 422-15, alıcı posta kutusu seçimi). Nilvera gerçek test hesabı yok. Arayüzde yapılacak: alıcının birden çok posta kutusu varsa kullanıcıya seçtirip cari kartta saklamak; entegratör test hesaplarının VKN'leri (1234567801 gibi) kontrol hanesini tutmadığı için test modunda bu denetimi esnetmek. Karşılaştırma: https://claude.ai/artifact/1CMtuHQsG34k1Tcu64ATNr
+- **Özel entegratör seçildi (kullanıcı, 2026-12-06): birincil Nilvera, yedek NES Bilişim. İkisinden yazılım ortaklığı teklifi (bayi fiyatı, SLA, arşiv dışa aktarma, e-Defter dosya kabulü) ve test ortamı API anahtarı alınacak.** Şimdiki varsayım: İki bağlayıcı yazıldı (src/ebelge/nilvera.ts, nes.ts). NES 2026-12-09 gerçek test ortamında uçtan uca sınandı ve düzeltildi (e-Arşiv SEND_TYPE, mükerrer 422-15, alıcı posta kutusu seçimi). Nilvera gerçek test hesabı yok. Alıcının birden çok posta kutusu varsa cari kartta seçtiriliyor ve saklanıyor; GİB test VKN'leri (1234567801-10) yalnız deneme firmasında kabul ediliyor. Bağlantı Ayarlar > e-Belge'dan kuruluyor, anahtar cihaz kasasında. Karşılaştırma: https://claude.ai/artifact/1CMtuHQsG34k1Tcu64ATNr
 - **e-Defter için GİB yazılım uyumluluk onayı ZORUNLU. Başvuru kullanıcının kendi adıyla (şahıs) yapılacak (kullanıcı kararı 2026-12-09). Dilekçe ve tanıtım raporu taslakları hazırlanıyor; taahhütname GİB kılavuzu (V.1.7) ekindeki resmî metinle doldurulacak. Gönderim kullanıcı onayıyla.** Şimdiki varsayım: Kod onay olmadan e-Defter göndermiyor (EDEFTER_UYUMLULUK.onayli = false). Başvuru belgeleri hazırlanabilir; onaydan sonra uygtest.edefter.gov.tr test senaryoları (yevmiye, kebir, envanter) tamamlanacak. Her yeni sürümde test tekrarlanır. e-Defter satışa çıkana kadar müşteriler e-Defteri entegratör ya da mevcut programla yükleyebilir.
 - **e-Defter için mali mühür (ya da e-imza) ve GİB e-Defter test ortamı erişimi nasıl sağlanacak? Mali mühür şirket (VKN) adına Kamu SM'den alınır; test için GİB test sertifikası gerekir.** Şimdiki varsayım: İmza ve berat kodlandı (2026-12-09, src/edefter/imza.ts): XAdES-BES zarflı imza, c14n, YB/KB/EB beratı, GİB kurallarının yerel denetimi; GİB'in gerçek imzalı örnek beratı doğrulayıcımızdan geçiyor. Eksik: mali mühür kartına bağlantı (PKCS#11, masaüstü kabuğunda) ve GİB test ortamında yükleme; ikisi de mühür ve uyumluluk onayı bekliyor.
 - **e-İrsaliye, e-SMM ve e-Müstahsil gönderimi NES test ortamında denenecek. Önceki denemede kullanılan NES test API anahtarı bu çalışma ortamında artık yok; yeniden tanımlanması gerekiyor (yalnız ortam değişkeni, repoya yazılmaz). NES test hesabında e-İrsaliye, e-SMM, e-MM modülleri açık mı, NES'e sorulmalı.** Şimdiki varsayım: Belgeler GİB kurallarına göre üretiliyor ve yerelde denetleniyor (e-İrsaliye: GİB şematronunun irsaliye kuralları birebir; e-MM: GİB kılavuzu V1.1). e-SMM'nin kesin yapısı için GİB ayrı kılavuz yayımlamadı; entegratörlerin kabul ettiği yapı yazıldı, test ortamında doğrulanacak. SGK prim kesintisinin GİB kod listesinde kodu yok, "SGK_PRIM" yazılıyor.
@@ -30,7 +30,7 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 - **Serbest meslek kazanç defterinde giderler ödeme esasıyla mı yazılmalı?** Şimdiki varsayım: Tahsil esası uygulanıyor, ödenmemiş giderler için uyarı veriliyor (araştırma 22).
 - **KDV'si %0 alış faturası onaylanırken istisna kodu 350 (diğer) varsayılabilir mi?** Şimdiki varsayım: Kod 350 yazılıyor ve uyarı veriliyor (araştırma 17).
 - **UBL tevkifat kodları (601-627) eşleşmesi doğru mu?** Şimdiki varsayım: İkincil kaynaktan; doğrulanmadı (araştırma 17).
-- **Ba-Bs'ye e-Fatura ve e-Arşiv belgeleri dahil mi, sınır KDV hariç mi?** Şimdiki varsayım: Hepsi dahil, KDV hariç toplam üzerinden (araştırma 19).
+- **Ağustos 2024 ve önceki dönemlerin Ba-Bs düzeltmesinde e-Fatura ve e-Arşiv belgeleri dahil mi, sınır KDV hariç mi? (Eylül 2024 sonrası VUK GT 565 ile kaldırıldı)** Şimdiki varsayım: Hepsi dahil, KDV hariç toplam üzerinden; Eylül 2024 ve sonrası için liste üretilmez (araştırma 19).
 - **Gecikme zammı: oran geçmişi (%3,5, 21.05.2024'ten %4,5, 13.11.2025'ten %3,7, 27.11.2026'dan %3,2) ve ay içinde oran değişince o ayın tamamına eski oran, gün kesirlerine günün oranı uygulaması doğru mu?** Şimdiki varsayım: Tablo 2026-12-06'da ikincil kaynaklardan düzeltildi (önceki kayıt %4,5'i 15.05.2024'ten süresiz sayıyordu); resmî metinle doğrulanmadı (araştırma 20).
 - **2026-2027 resmî tatil ve bayram günleri, arife yarım günleri vergi süresini kaydırır mı?** Şimdiki varsayım: Tam gün tatiller kaydırıyor, arifeler kaydırmıyor (araştırma 21).
 - **İrsaliyeli satışta stok çıkışı irsaliye (fiili sevk) gününde mi yapılmalı? Önerimiz teslim günü; onaylanırsa varsayılan "irsaliye" yapılacak.** Şimdiki varsayım: İki yöntem de kodda (Ayarlar > Stok çıkış günü, stok.ts irsaliyeStokGunu). Varsayılan şimdilik "fatura" (eski davranış); "irsaliye" seçilince stok ve sürekli envanterde satılan mal maliyeti sevk gününde düşer, fatura tekrar düşürmez, faturalanmamış irsaliye iptal edilebilir (araştırma 28).
@@ -48,50 +48,52 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 
 ## Doğrulanmamış kural değerleri
 
-| Tablo | Geçerlilik | Kaynak |
-|---|---|---|
-| KDV indirim hakkı süresi | 2026-01-01 | KDVK 29/3 (7104 sayılı Kanunla değişik metin, doğrulanacak) |
-| KDV oranları | 2023-07-10 | Cumhurbaşkanı Kararı (doğrulanacak) |
-| VUK tutarları | 2026-01-01 | VUK GT 588 (PwC ve muhasebetr üzerinden) |
-| Fatura düzenleme süresi | 2026-01-01 | VUK 231/5 (alomaliye 08.01.2026) |
-| Bilanço esası sınırları | 2025-01-01 | VUK 177, VUK GT 577 (PwC had ve tutarlar tablosu, okundu 2026-12-09) |
-| Bilanço esası sınırları | 2026-01-01 | VUK 177, VUK GT 588 (RG 31.12.2025/33124 5. mük.; alomaliye tebliğ metni, PwC ve muhasebetr ile tutarlı, okundu 2026-12-09) |
-| Saklama süreleri | 2026-01-01 | VUK 253, TTK 82, 5510 (TÜRMOB) |
-| e-Belge eşikleri | 2026-01-01 | VUK GT 509 değişiklikleri (Sovos 2026 takvimi) |
-| e-Belge eşikleri | 2027-01-01 | Beklenen düzenleme (Sovos), kesin metin bekleniyor |
-| KDV tevkifat oranları | 2026-01-01 | KDV GUT I/C-2.1.3 (vergimerkezi.com.tr 25.11.2026 tablosu: 2025 ve 2026'da değişmedi), okundu 2026-12-06 |
-| Cezalar | 2026-01-01 | VUK 353/6 (muhasebetr) |
-| Stopaj oranları | 2025-01-01 | GVK 94 ve 2009/14592 sayılı BKK (güncel hali doğrulanacak) |
-| Müstahsil stopaj oranları | 2025-01-01 | GVK 94/11, 2009/14592 sayılı BKK; GİB Zirai Kazançlar Rehberi 2026 |
-| Gelir vergisi tarifesi | 2025-01-01 | GVK GT 324 (2025 tarifesi) |
-| Gelir vergisi tarifesi | 2026-01-01 | GVK GT 332, RG 31.12.2025/32124 5. mük. (PwC Vergi Bülteni 2026/02, okundu 2026-12-01) |
-| Kurumlar vergisi oranı | 2023-01-01 | KVK 32 (7456 sayılı Kanunla %25) |
-| Binek otomobil kısıtlaması | 2025-01-01 | GVK GT 324 (PwC binek oto tablosu) |
-| Binek otomobil kısıtlaması | 2026-01-01 | GVK GT 332 (PwC Vergi Bülteni 2026/02, okundu 2026-12-01) |
-| Ba-Bs sınırı | 2019-01-01 | VUK GT 396 ve değişiklikleri |
-| Vergi takvimi kuralları | 2025-01-01 | GİB vergi takvimi (ikincil); geçici vergi 4. dönem kaldırıldı (7338), doğrulanacak |
-| Amortisman | 2025-01-01 | VUK 313-321, VUK GT 333/339/365/389 amortisman listesi (seçilmiş kalemler) |
-| Gecikme zammı | 2023-11-14 | CBK 7782 (13.11.2023); PwC Vergi Bülteni 2025/33 üzerinden |
-| Gecikme zammı | 2024-05-21 | CBK 8484 (20.05.2024); PwC Vergi Bülteni 2025/33 üzerinden |
-| Gecikme zammı | 2025-11-13 | CBK 10556 (RG 13.11.2025, 33076); PwC Vergi Bülteni 2025/33 üzerinden |
-| Gecikme zammı | 2026-11-27 | CBK 12028 (RG 27.11.2026, 33443; ayrı yürürlük maddesi yok, yayım günü); hukukcularevi ve Cottgroup üzerinden, okundu 2026-12-06 |
-| Bordro parametreleri | 2026-01-01 | Asgari Ücret Tespit Komisyonu 2026 kararı (brüt 33.030 TL); 5510 s.K. 81-82; 7566 (tavan 9 kat); 7577 (yemek 300 TL) — Kolay İK 2026 bordro parametreleri, okundu 2026-12-01 |
-| Enflasyon düzeltmesi uygulaması | 2024-01-01 | VUK mük. 298/A; 2024 geçici vergi dönemleri hariç (7491) |
-| Enflasyon düzeltmesi uygulaması | 2025-01-01 | 7571 sayılı Kanun, VUK geçici 37 (RG 25.12.2025); Cumhurbaşkanı 3 döneme kadar uzatabilir |
-| Asgari kurumlar vergisi | 2025-01-01 | 7524 sayılı Kanun ile KVK 32/C; KV Genel Tebliği (Seri No: 23); GİB Yurt İçi Asgari Kurumlar Vergisi Rehberi (Nisan 2026) bölüm 1.2, 2.6, 3.1-3.3 (alomaliye kopyası, okundu 2026-12-09) |
-| Geçici vergi oranları | 2023-01-01 | GVK 120, KVK 32 |
-| NACE KDV oranı kontrolü | 2026-01-01 | GİB e-Belge duyuruları 16.03.2026 ve 27.03.2026 (erteleme; Narcon 2026/24 üzerinden) |
+Resmî metin sütunu doluysa değer Resmî Gazete metniyle karşılaştırılıp tutmuştur; yalnız SMMM onayı bekler.
+
+| Tablo | Geçerlilik | Kaynak | Resmî metin |
+|---|---|---|---|
+| KDV indirim hakkı süresi | 2026-01-01 | KDVK 29/3 (7104 sayılı Kanunla değişik metin, doğrulanacak) | 2026-12-10: mevzuat.gov.tr güncel metin KDVK 29/3: vergiyi doğuran olayın vuku bulduğu takvim yılını takip eden takvim yılı aşılmamak şartıyla |
+| KDV oranları | 2023-07-10 | CBK 7346 (RG 07.07.2023/32241), 2007/13033 sayılı BKK 1. madde | 2026-12-10: RG 07.07.2023/32241, CBK 7346: %18→%20, %8→%10; yayımını izleyen üçüncü gün (10.07.2023) yürürlük. %1 oranı 2007/13033 sayılı BKK'da değişmedi (BKK tam metni ayrıca okunacak) |
+| VUK tutarları | 2026-01-01 | VUK GT 588 (RG 31.12.2025/33124 5. mük.) | 2026-12-10: RG 31.12.2025/33124 5. mük., VUK GT 588 eki liste: md. 232 fatura 12.000 TL, md. 313 doğrudan gider 12.000 TL, md. 323 şüpheli alacak 25.000 TL |
+| Fatura düzenleme süresi | 2026-01-01 | VUK 231/5 (alomaliye 08.01.2026) | 2026-12-10: mevzuat.gov.tr güncel metin VUK 231/5: fatura teslim veya hizmetten itibaren azami yedi gün içinde; süresinde düzenlenmeyen fatura hiç düzenlenmemiş sayılır |
+| Bilanço esası sınırları | 2025-01-01 | VUK 177, VUK GT 577 (PwC had ve tutarlar tablosu, okundu 2026-12-09) |  |
+| Bilanço esası sınırları | 2026-01-01 | VUK 177, VUK GT 588 (RG 31.12.2025/33124 5. mük.) | 2026-12-10: RG 31.12.2025/33124 5. mük., VUK GT 588 eki liste md. 177: alış 2.500.000, satış 3.500.000, iş hasılatı 1.200.000, hasılatın beş katı + satış 2.500.000 TL |
+| Saklama süreleri | 2026-01-01 | VUK 253, TTK 82, 5510 (TÜRMOB) | 2026-12-10: mevzuat.gov.tr güncel metin VUK 253 (izleyen yıldan başlayarak beş yıl) ve TTK 82/5 (on yıl). SGK 10 yıl ve amortisman sonrası süre henüz karşılaştırılmadı |
+| e-Belge eşikleri | 2026-01-01 | VUK GT 509 IV.2.4.3 (GT 573 ve 589 değişiklikleriyle); e-İrsaliye IV.3.5-6 | 2026-12-10: Kâğıt fatura sınırı: RG 12.11.2024/32720 VUK GT 573 md. 2 (2025'te vergiler dahil 3 Bin TL, 2026'dan itibaren tutarına bakılmaksızın e-Arşiv) ve RG 31.12.2025/33124 5. mük. VUK GT 589 (basit usul ve işletme esası için 2025 kuralı 31.12.2026'ya kadar, 1.1.2027'den tutarsız). e-İrsaliye: mevzuat.gov.tr birleştirilmiş VUK GT 509 IV.3.5-7 (2021 ve sonrası hesap dönemlerinde brüt satış hasılatı 10 Milyon TL ve üzeri olanlar müteakip hesap döneminin 7. ayı başından; ÖTV, maden, demir-çelik, şeker, gübre, hal ve inşaat demiri izleme kapsamındakiler için ayrı başlangıç; GİB yazılı bildirimle de zorunlu tutabilir) tuttu |
+| e-Belge eşikleri | 2027-01-01 | VUK GT 509 IV.2.4.3 (GT 589 ile basit usul ve işletme esası 1.1.2027'den tutarsız); VUK GT 598 | 2026-12-10: RG 31.12.2025/33124 5. mük. VUK GT 589 md. 1; RG 24.11.2026/33440 VUK GT 598 md. 2, 7, 15 (1.1.2027 yürürlük) |
+| KDV tevkifat oranları | 2026-01-01 | KDV GUT I/C-2.1.3.2.1-15 (mevzuat.gov.tr birleştirilmiş metin, Tebliğ no 19631) | 2026-12-10: mevzuat.gov.tr KDV Genel Uygulama Tebliği güncel birleştirilmiş metni (RG 26.04.2014/28983 ve değişiklikleri) I/C-2.1.3.2.1-15: yapım 4/10, etüt-proje-danışmanlık 9/10, makine bakım-onarım 7/10, yemek ve organizasyon 5/10, işgücü temini ve özel güvenlik 9/10, yapı denetim 9/10, fason tekstil-ayakkabı 7/10, turistik mağaza 9/10, spor kulübü 9/10, temizlik-çevre-bahçe 9/10, yük taşıma 2/10, servis taşıma 5/10, baskı-basım 7/10, diğer hizmetler 5/10, ticari reklam 3/10. Seri 35 (RG 16.02.2021/31397) değişiklikleri işlenmiş |
+| Cezalar | 2026-01-01 | VUK 353/6, VUK GT 588 (RG 31.12.2025/33124 5. mük.) | 2026-12-10: RG 31.12.2025/33124 5. mük., VUK GT 588 eki liste md. 353 bent 6: muhasebe standartları, tek düzen hesap planı ve mali tablolara uymayanlara 110.000 TL (353, 352 değil) |
+| Stopaj oranları | 2025-01-01 | GVK 94 ve 2009/14592 sayılı BKK (güncel hali doğrulanacak); kâr payı CBK 9286 (RG 22.12.2024/32760) |  |
+| Müstahsil stopaj oranları | 2025-01-01 | GVK 94/11, 2009/14592 sayılı BKK; GİB Zirai Kazançlar Rehberi 2026 |  |
+| Gelir vergisi tarifesi | 2025-01-01 | GVK GT 324 (2025 tarifesi) |  |
+| Gelir vergisi tarifesi | 2026-01-01 | GVK GT 332 md. 3/3, RG 31.12.2025/33124 5. mük. | 2026-12-10: RG 31.12.2025/33124 5. mük., GVK GT 332 md. 3/3: 190.000 / 400.000 / 1.000.000 (ücrette 1.500.000) / 5.300.000 TL; %15, 20, 27, 35, 40 |
+| Kurumlar vergisi oranı | 2023-01-01 | KVK 32 (7456 sayılı Kanunla %25) | 2026-12-10: mevzuat.gov.tr güncel metin KVK 32/1: kurum kazancı üzerinden %25 (banka, finans ve sigorta kurumları için ayrı oran) |
+| Binek otomobil kısıtlaması | 2025-01-01 | GVK GT 324 (PwC binek oto tablosu) |  |
+| Binek otomobil kısıtlaması | 2026-01-01 | GVK GT 332 md. 3/2-e ve ğ (RG 31.12.2025/33124 5. mük.); %70 oranı GVK 40/5 | 2026-12-10: RG 31.12.2025/33124 5. mük., GVK GT 332 md. 3/2-e: aylık kira 46.000 TL, ÖTV+KDV gideri 1.200.000 TL, amortisman 1.380.000 TL (vergiler hariç) / 2.600.000 TL (vergiler maliyette ya da ikinci el). %70 gider oranı mevzuat.gov.tr GVK 40/5 güncel metniyle tuttu |
+| Ba-Bs sınırı | 2019-01-01 | VUK GT 396 ve değişiklikleri |  |
+| Ba-Bs sınırı | 2024-09-01 | VUK GT 565 (RG 25.09.2024/32673): Eylül 2024 ve sonrası dönemler için Form Ba ve Bs verilmez; GT 362, 381 ve 396 bu dönemler için yürürlükten kalktı | 2026-12-10: RG 25.09.2024/32673, VUK GT 565 tam metni (Resmî Gazete sayfası, okundu) |
+| Vergi takvimi kuralları | 2025-01-01 | GİB vergi takvimi (ikincil); geçici vergi 4. dönem kaldırıldı (7338); Ba-Bs Eylül 2024'ten itibaren kaldırıldı (VUK GT 565), doğrulanacak |  |
+| Amortisman | 2025-01-01 | VUK 313-321, VUK GT 333/339/365/389 amortisman listesi (seçilmiş kalemler) |  |
+| Gecikme zammı | 2023-11-14 | CBK 7782 (RG 14.11.2023) | 2026-12-10: RG 14.11.2023 içindekiler: 6183 s.K. 51/1 gecikme zammı her ay için %3,5 (CBK 7782) |
+| Gecikme zammı | 2024-05-21 | CBK 8484 (RG 21.05.2024) | 2026-12-10: RG 21.05.2024 içindekiler: 6183 s.K. 51/1 gecikme zammı her ay için %4,5 (CBK 8484) |
+| Gecikme zammı | 2025-11-13 | CBK 10556 (RG 13.11.2025/33076) | 2026-12-10: RG 13.11.2025/33076 içindekiler: 6183 s.K. 51/1 gecikme zammı her ay için %3,7 (CBK 10556) |
+| Gecikme zammı | 2026-11-27 | CBK 12028 (RG 27.11.2026/33443) | 2026-12-10: RG 27.11.2026/33443 içindekiler: 6183 s.K. 51/1 gecikme zammı her ay için %3,2 (CBK 12028); kararın tam metni okundu, ayrı yürürlük maddesi yok (yayım günü) |
+| Bordro parametreleri | 2026-01-01 | Asgari Ücret Tespit Komisyonu 2026 kararı (brüt 33.030 TL); 5510 s.K. 81-82; 7566 (tavan 9 kat); 7577 (yemek 300 TL) — Kolay İK 2026 bordro parametreleri, okundu 2026-12-01 | 2026-12-10: Asgari ücret: RG 26.12.2025/33119 Asgari Ücret Tespit Komisyonu Kararı 2025/1 (günlük 1.101 TL × 30 = 33.030 TL, 1.1.2026 yürürlük). Yemek 300 TL ve yol 158 TL: RG 31.12.2025/33124 5. mük. GVK GT 332 md. 3/2-c, ç. mevzuat.gov.tr güncel metin 5510 md. 81 (MYÖ işçi %9 + işveren %12, kısa vade işveren %2,25, GSS işçi %5 + işveren %7,5; Hazine 2 puan), md. 82 (tavan 9 kat) ve 4447 md. 49 (işsizlik işçi %1, işveren %2) tuttu. Hazine indirimi 7566 sayılı Kanunla 1.1.2026'dan 4 puandan 2 puana indi; imalat sektöründe 5 puan (5510 geçici md. 108, 31.12.2026'ya kadar, Cumhurbaşkanı 2027 sonuna uzatabilir). Damga vergisi ücret binde 7,59: 488 sayılı DVK (1) sayılı tablo IV-1-b. Hepsi tuttu |
+| Enflasyon düzeltmesi uygulaması | 2024-01-01 | VUK mük. 298/A; 2024 geçici vergi dönemleri hariç (7491) |  |
+| Enflasyon düzeltmesi uygulaması | 2025-01-01 | 7571 sayılı Kanun, VUK geçici 37 (RG 25.12.2025); Cumhurbaşkanı 3 döneme kadar uzatabilir |  |
+| Asgari kurumlar vergisi | 2025-01-01 | 7524 sayılı Kanun ile KVK 32/C; KV Genel Tebliği (Seri No: 23); GİB Yurt İçi Asgari Kurumlar Vergisi Rehberi (Nisan 2026) bölüm 1.2, 2.6, 3.1-3.3 (alomaliye kopyası, okundu 2026-12-09) |  |
+| Geçici vergi oranları | 2023-01-01 | GVK 120, KVK 32 | 2026-12-10: mevzuat.gov.tr güncel metin GVK 120/1: tarifenin ilk gelir dilimi oranında (%15); KVK 32/8: cari dönemin kurumlar vergisi oranında |
+| NACE KDV oranı kontrolü | 2026-01-01 | GİB e-Belge duyuruları 16.03.2026 ve 27.03.2026 (erteleme; Narcon 2026/24 üzerinden) |  |
 
 ## Açık araştırma maddeleri
 
-1. KDV oranları (%1, %10, %20) ve mal/hizmet listelerini Resmî Gazete'deki güncel karar metninden indirmek
-2. Güncel KDV tevkifat tablosu: elimizdeki 2020 tarihli, KDV GUT'un güncel metniyle karşılaştırmak
+1. KDV oranları (%1, %10, %20) ve mal/hizmet listelerini Resmî Gazete'deki güncel karar metninden indirmek. 2026-12-10: oranlar CBK 7346 (RG 07.07.2023) metniyle karşılaştırıldı ve tuttu; mal/hizmet listeleri (2007/13033 BKK ekleri) açık. 7346 sonrası tek değişiklik CBK 9126 (RG 14.11.2024): özel tıbbi amaçlı gıdaların oranı (liste düzeyi; genel oranlar değişmedi). Kararların hepsi Mevzuat Bilgi Sistemi'nde yalnız PDF
+2. Güncel KDV tevkifat tablosu: elimizdeki 2020 tarihli, KDV GUT'un güncel metniyle karşılaştırmak. 2026-12-10: hizmetler (I/C-2.1.3.2, 15 tür) mevzuat.gov.tr birleştirilmiş GUT metniyle tabloya işlendi; kalan teslimler (I/C-2.1.3.3) ve yeni türlerin GİB e-Fatura tevkifat kodları (kod listesi)
 3. Fatura iptal ve itiraz kuralları (e-Fatura, e-Arşiv), e-Arşiv raporlama süreleri, 7 gün sayma yöntemi için GİB görüşü
-4. 01.01.2027 e-belge zorunluluğunun kesin metni ve 2027 e-Defter kapsamı
-5. VUK 353 ceza basamaklarının doğru eşleşmesi ve 110.000 TL'lik maddenin 352 mi 353 mü olduğu
-6. Tekdüzen Hesap Planı ve MSUGT tam metni; enflasyon düzeltmesi (VUK mük. 298) 2026 uygulaması
+4. 01.01.2027 e-belge zorunluluğunun kesin metni ve 2027 e-Defter kapsamı. 2026-12-10: VUK GT 573 ve 589 metni okundu (basit usul ve işletme esasında 3 Bin TL sınırı 31.12.2026'ya kadar, 1.1.2027'den tutarsız e-Arşiv); VUK GT 598 (RG 24.11.2026) 1.1.2027'den e-Arşiv'e dahil olmayanlara GMÖ, taksi mali cihaz ve YN ÖKC üzerinden e-Arşiv yolu açıyor, ÖKC fatura bilgi fişini kaldırıyor. 2027 e-Defter kapsamı açık
+6. Tekdüzen Hesap Planı ve MSUGT tam metni; enflasyon düzeltmesi (VUK mük. 298) 2026 uygulaması. 2026-12-10: MSUGT Sıra No 1 hesap planı Resmî Gazete 26.12.1992/21447 mükerrer arşivinden okundu, plan 258 ana hesaba tamamlandı ve kod kod karşılaştırıldı (test/veri/resmi). Düzeltme: 336 ana metinde boş, diğer çeşitli borçlar 339. Sıra No 12 (RG 5.5.2004) eklemeleri (178, 358, 502, 503, 648, 658, 697, 698) metinle tuttu. Açık: 170, 190, 195, 646, 656 hesaplarını ekleyen 1993-2003 değişiklik tebliğlerinin metni; uzun vadeli diğer alacaklar 1992 metninde 230-232 (yaygın planlarda 231-233) farkı
 7. Özel entegratör seçimi: API'si açık, yazılım firması işbirliği yapan 3 entegratörün fiyat ve teknik kılavuzu. 2026-12-06: 7 entegratör karşılaştırıldı, Nilvera + NES seçildi ve bağlayıcıları yazıldı. 2026-12-09: NES gerçek test ortamında uçtan uca sınandı (sorgu, e-Fatura, e-Arşiv, durum, gelen, kabul). NES ortaklığı vergi levhası istiyor (şirket yok); Nilvera ortaklık formu bekliyor; fiyat paylaşılmadı
-8. Stopaj oranları ve muhtasar ve prim hizmet beyannamesine aktarılacak alanlar
+8. Stopaj oranları ve muhtasar ve prim hizmet beyannamesine aktarılacak alanlar. 2026-12-10: CBK 9286 (RG 22.12.2024) kâr payı stopajını %10'dan %15'e çıkardı, tabloya eklendi (ikincil kaynak); 2009/14592 ana metni hâlâ okunmadı
 9. e-Defter XBRL GL teknik kılavuzu ve berat akışı. 2026-12-09: GİB e-Defter Paketi okundu; yevmiye, kebir, envanter belgeleri resmî örnek ve schematron kurallarına göre üretiliyor; berat dosyaları açık
 10. KVKK: muhasebe verisinin yurt dışı yapay zekâ servisine gönderilmesi şartları (açık rıza, maskeleme, yurt dışı aktarım)
 11. Zirve, Mikro ve ETA'nın demo sürümlerini açıp menü ağacını çıkarmak
@@ -102,11 +104,9 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 16. VUK 274 stok maliyet yöntemleri (ağırlıklı ortalama, FIFO), yöntem seçimi ve değiştirme şartı; aralıklı ve sürekli envanterin hangi işletmede kullanılacağı
 17. Tevkifat kodları (601-627 vb.) ve KDV istisna kodları (301, 350, 351...) listesini GİB e-Fatura kod listesinden indirmek; 0 KDV'li alışta 350 kodunun doğruluğu
 18. DBS (Defter Beyan Sistemi) toplu yükleme dosya biçimi ve işletme hesabı özeti alanları
-19. Ba-Bs: e-Fatura ve e-Arşiv belgelerinin 2026'da bildirime dahil olup olmadığı ve sınırın KDV hariç mi olduğu
-20. Gecikme zammı aylık oranı (Cumhurbaşkanı kararı) ve gecikme faizi ile farkı; güncel oranı Resmî Gazete'den
-21. 2026 ve 2027 resmî tatil ve dini bayram günleri (arife yarım günü vergi süresini etkiler mi); Diyanet ve 2429 sayılı Kanun
+21. 2026 ve 2027 resmî tatil ve dini bayram günleri (arife yarım günü vergi süresini etkiler mi); Diyanet ve 2429 sayılı Kanun. 2026-12-10: 2429 s.K. güncel metni okundu, sabit tatiller tuttu; arife 13.00'ten tatil. 2026 dini bayramları Diyanet dini günler listesiyle tuttu; Diyanet 2027 listesini henüz yayımlamadı (2027 ikincil kaynaktan, yayımlanınca karşılaştırılacak); arife yarım gününün VUK 18 süresine etkisi açık
 22. Serbest meslek kazancında giderlerin ödeme esası (GVK 68) ve işletme defterinde tahakkuk/tahsil ayrımı
-23. Binek otomobil amortismanında kıst amortisman ve sınırın ÖTV-KDV dahil/haric seçimi; finansman gider kısıtlaması oranı (%10) güncelliği
+23. Binek otomobil amortismanında kıst amortisman ve sınırın ÖTV-KDV dahil/haric seçimi; finansman gider kısıtlaması oranı (%10) güncelliği. 2026-12-10: 2026 binek oto tutarları GVK GT 332 metniyle tuttu; kıst amortisman ve %10 oranı açık
 25. Nakit yemek bedeli istisnasının SGK tarafı, bordroda SGK teşvikleri (5510 dışı) ve eksik gün kodları
 26. e-Defter berat süreleri: kurumlar için geçici vergi dönemli yükleme seçeneği ve Aralık beratı istisnası; e-Defter paket şeması (XBRL GL) doğrulayıcısı. 2026-12-09: berat süreleri Tebliğ 5 kuralıyla kodlandı; berat yapısı ve imza GİB paketine göre kodlandı (YB/KB/EB, vergi detayı, XAdES); GİB Uyumluluk Test Aracı ile tam şema denetimi açık
 27. Enflasyon düzeltmesinde 7571 ertelemesinin geçici vergi dönemlerini de kapsadığı ve uzatma yetkisi; düzeltmeye tabi kalem listesi (VUK GT 555)

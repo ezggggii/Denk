@@ -1,6 +1,6 @@
 # Denk: Yol haritası ve ana iş listesi
 
-Son güncelleme: 9 Aralık 2026. Bu dosya projenin ana takip listesidir. İşler buradaki numara sırasıyla ilerler; biten iş işaretlenir, yeni iş doğru yere eklenir.
+Son güncelleme: 10 Aralık 2026. Bu dosya projenin ana takip listesidir. İşler buradaki numara sırasıyla ilerler; biten iş işaretlenir, yeni iş doğru yere eklenir.
 
 İşaretler: ✅ bitti · 🟡 kısmen var · ⛔ yok · 👤 sizin yapmanız ya da karar vermeniz gereken iş · 🤖 benim (Claude) yapacağım iş
 
@@ -31,6 +31,16 @@ Son güncelleme: 9 Aralık 2026. Bu dosya projenin ana takip listesidir. İşler
 | 9 Ara | e-Defter imzası ve beratı: yevmiye, büyük defter ve envanter mali mühürle imzalanıyor (XAdES), YB/KB/EB beratları GİB paketine göre üretilip denetleniyor; doğrulayıcımız GİB'in gerçek imzalı örnek beratını doğruluyor (iş 2) |
 | 9 Ara | NES gerçek testinde bulunan hataların düzeltmesi: e-Arşiv gönderim şekli, mükerrer kodu, alıcı posta kutusu seçimi, Türkiye saati ([PR 10](https://github.com/ezggggii/denk/pull/10), birleşti) |
 | 9 Ara | e-İrsaliye, e-Serbest Meslek Makbuzu ve e-Müstahsil Makbuzu üretimi (GİB kurallarıyla denetleniyor), müstahsil makbuzu kesintileri ve yevmiye kaydı, NES ve Nilvera'ya gönderim (iş 3). NES test ortamında canlı denendi: e-İrsaliye ve e-SMM kabul edildi ve teslim oldu; e-MM'de yalnız SMS sağlayıcı kodu bekleniyor |
+| 10 Ara | **Önemli düzeltme:** Ba-Bs formları Eylül 2024'ten beri verilmiyor (VUK GT 565, Resmî Gazete 25.09.2024). Program artık bu dönemler için Ba-Bs listesi çıkarmıyor ve vergi takviminden Ba-Bs gününü kaldırdı; eski dönemler için liste duruyor. Bordro prim oranları, imalat indirimi ve damga vergisi kanun metniyle tuttu; KDV tevkifat tablosu 3 türden 17 hizmet türüne çıktı; e-İrsaliye zorunluluğu tebliğe göre düzeltildi (eşiği aşan firma izleyen yılın 1 Temmuz'undan zorunlu, önceden uyarılıyor) (iş 11) |
+| 10 Ara | Otomatik güncelleme ve dört işletim sistemi için kurulum paketi üreten sürüm iş akışı; imza ve sertifikalar eklenince imzalı dağıtım (iş 12) |
+| 10 Ara | Kural tablolarının çoğu Resmî Gazete ve Mevzuat Bilgi Sistemi metniyle karşılaştırıldı, hepsi tuttu; 2027'de yürürlüğe girecek yeni e-belge tebliği (VUK GT 598) bulundu (iş 11, devam) |
+| 10 Ara | Claude gibi yapay zekâ uygulamaları Denk verisini yalnız okuyarak sorgulayabiliyor (MCP; varsayılan kapalı, sahip KVKK onayıyla açar); vergi numarasından e-Fatura kaydı ve unvan bulunuyor (iş 10) |
+| 10 Ara | Çoklu depo ve aktarım, seri numarası ve lot takibi, fiyat listeleri, masraf merkezi ve bütçe (iş 8) |
+| 10 Ara | Banka ekstresi PDF, Excel, CSV, MT940 ve camt.053 olarak yüklenebiliyor: sütunlar ve banka kendiliğinden bulunuyor, her satırın bakiyesi kontrol ediliyor, yanlış hesaba yükleme engelleniyor (iş 6) |
+| 10 Ara | Fiş ve fatura fotoğrafı, PDF ve taranmış PDF bilgisayarda okunup onay kuyruğuna düşüyor: önce GİB karekodu, sonra PDF metni, en son Türkçe OCR; belge internete gönderilmiyor, her okumaya güven puanı veriliyor (iş 5) |
+| 10 Ara | Gelen e-Faturalar her gece kendiliğinden çekilip onay kuyruğuna düşüyor (kaçırılan gece açılışta, hatada artan aralıkla tekrar); alıcının birden çok posta kutusu varsa seçim cari kartta saklanıyor; deneme firmasında GİB test VKN'leri kabul ediliyor (iş 4) |
+| 10 Ara | Eksik ekranlar açıldı (iş 19): Faturalar, Stok, Vergi & Beyanname, Belge onayı, Personel & Bordro, Mali Tablolar, Mali Müşavirim (talepler, mesajlar, Luca/Zirve/Logo/Mikro/ETA aktarımı), cari ayrıntısı ve e-Fatura posta kutusu seçimi; müşavir ofisi için Mükellefler paneli (dönem kontrol tablosu, çalışan atama) |
+| 10 Ara | Ekranlar gözden geçirildi (iş 20): menü alışılmış gruplamaya göre düzenlendi; Kasa & Banka'dan tahsilat, ödeme, virman, banka ekstresi yükleme ve hareket onayı; Hesap Bakiyeleri'nde alt hesaplar ve hesap hareketleri; Ayarlar'da firma bilgileri, kullanıcılar ve e-Belge entegratör bağlantısı |
 
 Rakamlarla bugün: 62 hizmet (61'i çalışan kodda, 1'i yalnız demoda), yaklaşık 170 otomatik test, yaklaşık 60 mevzuat kaydı, 31 araştırma maddesi (2'si kapandı, 4'ü sürüyor, 25'i açık).
 
@@ -58,25 +68,25 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 
 | # | Özellik | Kimde var | Denk'te durum | Ne eksik |
 |---|---|---|---|---|
-| R1 | Fiş/fatura **fotoğrafını** okuyup alanları doldurma (OCR) | Mihsap, Paraşüt, Robom, DefterAsist | 🟡 | XML ve karekodlu belge okunuyor; fotoğraf ve PDF okuma yok. Yapay zekâ ile okuma KVKK yüzünden kapalı. Türkiye'de ya da bilgisayarda çalışan bir okuma yöntemi gerekiyor. |
+| R1 | Fiş/fatura **fotoğrafını** okuyup alanları doldurma (OCR) | Mihsap, Paraşüt, Robom, DefterAsist | ✅ | Fotoğraf (JPG, PNG), PDF (metinli ya da taranmış) ve XML okunuyor. Önce GİB karekodu, sonra PDF metni, en son bilgisayarda çalışan Türkçe OCR; belge dışarı gönderilmiyor. Okuma doğruluğu gerçek fişlerle ölçülmeli (el yazısı, buruşuk termal fiş zayıf kalabilir). |
 | R2 | Telefondan QR ile, e-postayla, WhatsApp'tan belge gönderme | Mihsap | ⛔ | Kuyrukta kanal etiketi var; gerçek bağlantı yok (hesap ve alan adı kararı sizde). |
 | R3 | Mükellef için mobil ve web uygulama | Mihsap, Paraşüt, BizimHesap, Logo İşbaşı | ⛔ | Yalnız masaüstü program var. |
-| R4 | Banka ekstresini **PDF**'ten okuma, bankalardan otomatik hareket çekme | Mihsap, Paraşüt, Luca | 🟡 | CSV ekstre okunuyor; PDF ve açık bankacılık yok (açık bankacılık lisanslı aracı ister). |
-| R5 | Gelen e-Faturaları gece kendiliğinden çekme | Mihsap | 🟡 | Çekme işlevi var; zamanlayıcı yok. |
+| R4 | Banka ekstresini **PDF**'ten okuma, bankalardan otomatik hareket çekme | Mihsap, Paraşüt, Luca | 🟡 | PDF, Excel, CSV, MT940 ve camt.053 ekstre okunuyor; banka IBAN'dan tanınıyor, bakiye satır satır kontrol ediliyor. Kalan: gerçek banka ekstreleriyle deneme ve açık bankacılık (lisanslı aracı ister). |
+| R5 | Gelen e-Faturaları gece kendiliğinden çekme | Mihsap | ✅ | Her gece 02:30'da çekilip onay kuyruğuna düşüyor; bilgisayar kapalıysa açılışta yapılıyor. |
 | R6 | GİB'e **e-Beyanname gönderme** (tek tıkla) | Luca, Zirve, Logo | ⛔ | Beyanname taslakları hesaplanıyor; GİB'e yüklenecek beyanname dosyası ve gönderim yok. |
 | R7 | Defter Beyan Sistemi (DBS) bağlantısı | Mihsap, Luca | 🟡 | Okunur döküm var; resmî toplu yükleme biçimi araştırılmadı (araştırma 18). |
 | R8 | e-Defter **berat alma ve mali mühürle imzalama** | Tüm e-Defter yazılımları | 🟡 | İmza ve berat yazıldı, GİB'in gerçek imzalı örneğiyle sınandı. Mühür kartına bağlantı ve GİB'e gerçek yükleme, mali mühür ve uyumluluk onayı gelince. |
 | R9 | e-İrsaliye ve e-Müstahsil makbuzu düzenleme | Logo, Paraşüt, Luca, entegratörler | ✅ | Üç belge de üretiliyor ve denetleniyor; e-İrsaliye ve e-SMM NES test ortamında teslim oldu, e-MM SMS sağlayıcı kodunu bekliyor. |
 | R10 | SGK e-Bildirge (APHB) dosyası, teşvikler, izin ve avans takibi | Luca, Logo, Mikro | ⛔ | Bordro hesabı var; SGK dosyası ve teşvikler yok (bordronun kapsamı kararı sizde). |
-| R11 | Çoklu depo, seri/lot takibi, fiyat listeleri | Logo GO 3, Mikro, Paraşüt | 🟡 | Tek depolu stok, birim ve ortalama maliyet var; depo, seri/lot ve fiyat listesi yok. |
-| R12 | Masraf merkezi / proje bazlı raporlama, bütçe | Logo, Mikro | ⛔ | Yok. |
+| R11 | Çoklu depo, seri/lot takibi, fiyat listeleri | Logo GO 3, Mikro, Paraşüt | ✅ | Depolar ve aktarım, seri numarası ve lot (son kullanma tarihli, FEFO), cariye ve miktara göre fiyat listeleri. Ekranları arayüz işinde. |
+| R12 | Masraf merkezi / proje bazlı raporlama, bütçe | Logo, Mikro | ✅ | Fiş satırı yüzdeyle merkezlere dağıtılır (yasal defter değişmez), kuralla otomatik atama, merkez kâr/zarar raporu, aylık bütçe ve sapma. |
 | R13 | Paket programa aktarımın gerçek dosyalarla denenmesi | Mihsap | 🟡 | Luca/Zirve/Logo/Mikro/ETA şablonları genel bilgilerle yazıldı; gerçek programda denenmedi. |
-| R14 | MCP bağlantısı (Claude gibi yapay zekâ araçlarının programa bağlanması) | Mihsap | ⛔ | Yerel geliştirici API'si var; MCP sunucusu yok. |
+| R14 | MCP bağlantısı (Claude gibi yapay zekâ araçlarının programa bağlanması) | Mihsap | ✅ | Salt okunur MCP sunucusu: varsayılan kapalı, sahip KVKK onayıyla açar, her okuma denetim kaydında (iş 10). |
 | R15 | Z raporu ve yazar kasa (ÖKC) bağlantısı | Mihsap, Luca | 🟡 | Z raporu elle ya da kuyruktan giriliyor; cihaz bağlantısı yok (marka kararı sizde). |
-| R16 | TÜRMOB KPS / GİB'den vergi numarası sorgulama | Mihsap, Luca | 🟡 | Numara biçimi kontrol ediliyor; gerçek sorgu yok. |
+| R16 | TÜRMOB KPS / GİB'den vergi numarası sorgulama | Mihsap, Luca | 🟡 | Kontrol hanesi + entegratörden e-Fatura kaydı ve unvan (iş 10). e-Fatura'ya kayıtlı olmayanın unvanı için resmî açık servis yok (GİB ekranı robot doğrulaması istiyor; TÜRMOB KPS yalnız meslek mensubuna). |
 | R17 | Pazaryeri (Trendyol, Hepsiburada) ve e-ticaret bağlantısı | Paraşüt, BizimHesap | ⛔ | Yok; bağlantılar listesinde yer tutucu. |
 | R18 | Müşteriye ödeme linki / sanal POS ile tahsilat | Paraşüt, KolayBi' | ⛔ | Yok. |
-| R19 | Uygulama mağazalarından kurulum, otomatik güncelleme, imzalı kurulum dosyası | Mihsap, Paraşüt | 🟡 | Kurulum paketi üretiliyor; kod imzası ve otomatik güncelleme yok. |
+| R19 | Uygulama mağazalarından kurulum, otomatik güncelleme, imzalı kurulum dosyası | Mihsap, Paraşüt | 🟡 | Otomatik güncelleme (imzalı, kullanıcı onaylı) ve sürüm iş akışı yazıldı (iş 12); imza anahtarı, herkese açık güncelleme yeri, Apple ve Windows sertifikaları sizin kararınız (docs/DAGITIM.md). |
 | R20 | Fatura, Stok, Vergi ve Bordro **ekranları** | Hepsi | 🟡 | Altyapı hazır; masaüstünde ekranları yok (arayüz aşaması). |
 
 **Rakiplerde olmayıp bizde olanlar:** kendi defterimiz (paket programa ihtiyaç yok), işletme sahibinin günlük programı ile müşavir aracının tek yerde olması, internetsiz çalışan masaüstü, 7 gün fatura süresi ve defter sınıfı gibi yasal uyarılar, tahsilat takibi, fişlerde de toplu onay, sunucunun bile okuyamadığı şifreli bulut.
@@ -93,15 +103,15 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 
 2. ✅ e-Defter berat ve mali mühür imzası (9 Aralık). Kalan iki parça mühür ve GİB onayı bekliyor: mali mühür kartına bağlantı (masaüstünde PKCS#11) ve GİB test ortamında yükleme denemesi.
 3. ✅ e-İrsaliye, e-Müstahsil, e-SMM belgelerinin üretimi ve gönderimi (9 Aralık, R9). NES canlı denemesinde e-İrsaliye ve e-SMM geçti. Kalan: e-Müstahsilde SMS sağlayıcısının geçerli kod listesi (NES'e soruldu) ve SMS hizmeti seçimi.
-4. 🤖 Gelen e-Fatura için gece otomatik çekim zamanlayıcısı (R5); NES'te posta kutusu seçimi ve test VKN ayarı.
-5. 🤖 Belge fotoğrafı ve PDF okuma (R1): yurt dışına veri göndermeden çalışan yöntem araştırması ve kurulumu.
-6. 🤖 PDF banka ekstresi okuma ve banka formatları (R4).
-7. 🤖 e-Beyanname dosyası (KDV, muhtasar, geçici vergi) üretimi (R6); gönderim GİB şartları araştırılarak.
-8. 🤖 Stok genişletme: çoklu depo, seri/lot, fiyat listeleri (R11); masraf merkezi ve bütçe (R12).
-9. 🤖 DBS toplu yükleme biçimi (R7) ve paket program aktarımının gerçek dosyalarla denenmesi (R13; bir muhasebeci tanıdığınızdan örnek dosya gerekebilir).
-10. 🤖 MCP sunucusu (R14), vergi numarası sorgulama (R16).
-11. 🤖 Araştırma kuyruğundaki 25 açık maddeyi resmî metinle kapatmak (KDV oranları, tevkifat tablosu, kod listeleri, stopaj, tatil günleri vb.) ve kural tablolarını "doğrulandı" yapmak.
-12. 🤖 Dağıtım: kod imzası, otomatik güncelleme, Windows/Mac kurulumu (R19).
+4. ✅ Gelen e-Fatura için gece otomatik çekim zamanlayıcısı (R5); posta kutusu seçimi ve deneme firması (test VKN) ayarı (10 Aralık).
+5. ✅ Belge fotoğrafı ve PDF okuma (R1): bilgisayarda çalışan Türkçe OCR, karekod ve PDF okuma; kurulum paketinde Node'suz denendi (10 Aralık).
+6. ✅ Banka ekstresi okuma (R4): PDF, Excel, CSV, MT940, camt.053; banka tanıma, bakiye kontrolü, aynı hareketin iki kez girmemesi (10 Aralık). Kalan: gerçek ekstrelerle deneme.
+7. 🟡 e-Beyanname dosyası (KDV, muhtasar, geçici vergi) üretimi (R6). Araştırma bitti (10 Aralık): KDV beyannameleri artık yeni e-Beyan sisteminde; doğrudan gönderim (REST API) yalnız şirketlere açık, sabit IP ve GİB onayı istiyor, kılavuzu giriş yapınca görülüyor. Eski sistemin yazılım kılavuzu (V134, 01.11.2026) GİB sitesinde; indirmek için onayınız gerekiyor. Onay gelince beyanname dosyaları bu kılavuza göre yazılacak.
+8. ✅ Stok genişletme: çoklu depo, seri/lot, fiyat listeleri (R11); masraf merkezi ve bütçe (R12) (10 Aralık).
+9. ⏸️ DBS toplu yükleme biçimi (R7) ve paket program aktarımının gerçek dosyalarla denenmesi (R13). Bekliyor (10 Aralık): GİB'in DBS örnek Excel dosyası yalnız DBS'ye giriş yapınca indiriliyor (Mükellef > Muhasebe Bilgileri > Toplu Gider Belgesi Ekle); paket program aktarımı için de bir muhasebeciden gerçek dışa aktarım dosyası gerekiyor. Dosyalar gelince yapılır.
+10. ✅ MCP sunucusu (R14), vergi numarası sorgulama (R16) (10 Aralık). Kalan: yurt dışı veri aktarımı için avukat görüşü; GİB'in e-Fatura listesinde olmayanların unvanı elle yazılıyor.
+11. 🟡 Araştırma kuyruğundaki açık maddeleri resmî metinle kapatmak. 10 Aralık: Resmî Gazete ve Mevzuat Bilgi Sistemi metinleri bilgisayarınızdaki tarayıcıyla okunmaya başlandı. Gecikme zammı, KDV oranları, 2026 gelir vergisi tarifesi, binek oto sınırları, VUK tutarları ve cezaları, kâğıt fatura sınırı, asgari ücret, tevkifat (temizlik, yapım), kurumlar ve geçici vergi oranları, fatura süresi, saklama süreleri ve sabit tatiller resmî metinle tuttu (her satırda hangi metinle karşılaştırıldığı yazılı; "doğrulandı" işareti yine mali müşavir onayıyla açılır). Yeni bulgu: 1 Ocak 2027'den geçerli VUK GT 598. Ba-Bs'nin Eylül 2024'ten beri kaldırıldığı bulundu ve düzeltildi; bordro prim oranları (5510 ve 4447 sayılı kanunlar), imalat indirimi (2026 sonuna kadar 5 puan) ve damga vergisi tuttu; tevkifat tablosu KDV Genel Uygulama Tebliği'nin güncel metninden 17 hizmet türüyle tamamlandı. e-İrsaliye eşiği ve geçiş günü tebliğle tuttu, hesap düzeltildi. 2026 dini bayramları Diyanet takvimiyle tuttu; kâr payı stopajının 22.12.2024'ten beri %15 olduğu (CBK 9286) bulunup eklendi; KDV oran kararlarında 7346'dan sonra yalnız özel tıbbi gıdalara ilişkin bir değişiklik (CBK 9126) var. Tekdüzen hesap planı 1992 tarihli Resmî Gazete metninden okunup 258 ana hesaba tamamlandı; "diğer çeşitli borçlar" hesabının kodu 336 değil 339 olduğu bulunup düzeltildi. Kalan: tevkifatlı teslimler (hurda, metal vb.) ve 7 yeni hizmet türünün GİB tevkifat kodları (GİB e-Fatura paketindeki kod listesini okumak sizin onayınızı bekliyor), KDV mal listeleri, stopaj ana kararı (2009/14592; metinler yalnız PDF), 2027 bayramları (Diyanet yayımlayınca), hesap planına sonradan eklenen 5 hesabın (170, 190, 195, 646, 656) değişiklik tebliği, KVKK.
+12. ✅ Dağıtım (R19) (10 Aralık): programa imzalı otomatik güncelleme eklendi (yeni sürüm başlık çubuğunda görünür, iki basışla kurulur, motor önce veritabanını kapatır); etiketle Windows, iki Mac ve Linux paketlerini üretip taslak sürüm açan iş akışı; Windows ve Apple imzası sırlar eklenince kendiliğinden devreye girer. Kalan sizde: imza anahtarı, herkese açık güncelleme yeri, Apple (yıllık 99 USD) ve Windows sertifikası (docs/DAGITIM.md).
 
 ### C. Sizin kararınızı bekleyen altyapı işleri (karar gelince yaparım)
 
@@ -114,8 +124,8 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 
 ### D. Arayüz (altyapı bitince derinlemesine)
 
-19. 🤖 Eksik ekranlar: Faturalar, Stok, Vergi & Beyanname, Personel & Bordro, Müşavir paneli, Belge onay, Raporlar, e-Belge posta kutusu seçimi.
-20. 🤖 Var olan 6 ekranın gözden geçirilmesi; Logo/Paraşüt/Luca alışkanlıklarına göre menü düzeni; açık tema varsayılan, koyu mod düğmeyle.
+19. ✅ Eksik ekranlar: Faturalar, Stok, Vergi & Beyanname, Personel & Bordro, Müşavir paneli, Belge onay, Raporlar, e-Belge posta kutusu seçimi. 10 Aralık: Faturalar (satış ve alış listesi, ayrıntı, iptal, yeni fatura) , Stok (kartlar, eldeki miktar ve maliyet, kritik seviye, hareketler, yeni kart) , Vergi & Beyanname (aylık KDV ve muhtasar taslağı, geçici vergi, yılın vergi takvimi) , Belge onayı (yükleme, okunan alanlar, gider hesabı seçimi, onaylayıp deftere yazma) , Personel & Bordro (personel ekleme, maskeli kimlik no, aylık bordro önizleme ve kesinleştirme, netten brüt) ekranları açıldı; Mali Tablolar ekranı (gelir tablosu, bilanço, alacak yaşlandırma, 30 günlük nakit, dijital denetim uyarıları) eklendi; Mali Müşavirim ekranı (müşavir talepleri ve yanıtlar, belge ekleme, mesajlar, Luca/Zirve/Logo/Mikro/ETA aktarım dosyası ve aktarıldı işareti) eklendi; Cari Hesaplar ekranına cari ayrıntısı, yeni cari, vergi numarası sorgusu ve e-Fatura posta kutusu seçimi eklendi; tutar ve vergi hesabı motorda. Ekranlar 21. maddede birlikte incelenecek; tasarım değişebilir. Müşavir ofisi için Mükellefler ekranı (ofis kipi) eklendi: mükellef × ay dönem kontrol tablosu (kapanan ay, fiş sayısı, KDV), bekleyen belge, açık talep ve kritik bulgu toplamları, mükellef ekleme, Excel'den alma, çalışan ekleme ve atama; çalışan yalnız atananları görür. Şimdilik yalnız deneme verisiyle açılır (`--deneme --ofis`). Kalan: mükellef dosyalarının müşavir bilgisayarına bulut eşitlemesiyle gelmesi ve tablodan bir mükellefin defterine geçiş (ofis kipinde giriş ofis veritabanından).
+20. ✅ Var olan ekranların gözden geçirilmesi (10 Aralık): menü Paraşüt/Logo/Luca gruplamasına göre (Genel, Satış ve alış, Finans, Muhasebe, Personel, Sistem); Kasa & Banka'ya hesap hareketleri, tahsilat/ödeme, virman, yeni hesap, banka ekstresi yükleme ve hareket onayı; Hesap Bakiyeleri'ne tarih aralığı, alt hesaplar ve muavin; Ana Sayfa kutuları ilgili ekrana gider; Ayarlar sekmeli: firma bilgileri (ilk kurulum dahil), kullanıcılar, entegratör bağlantısı (API anahtarı anahtar zincirinde), bulut, yapay zekâ bağlantısı, kurtarma anahtarı. Açık tema varsayılan, koyu mod düğmeyle (denendi).
 21. 👤 Ekranları birlikte tek tek inceleyip değişiklikleri vermeniz.
 
 ### E. Resmî başvurular ve şirket

@@ -42,6 +42,8 @@ button{cursor:pointer}
 .main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .toolbar{display:flex;align-items:center;gap:10px;padding:10px 18px;border-bottom:1px solid var(--line)}
 .btn{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:7px 12px;display:inline-flex;align-items:center;gap:6px;font-weight:500}
+a.btn{text-decoration:none;color:inherit}
+#talepFormu textarea,#talepYanitFormu textarea{width:100%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink)}
 .btn:hover{border-color:var(--ink)}
 .btn.pri{background:var(--ink);border-color:var(--ink);color:var(--panel)}
 .btn.ai{background:var(--ai-bg);border-color:transparent;color:var(--ai)}
@@ -94,3 +96,26 @@ tfoot td{font-weight:600;background:var(--side)}
 .msg .not{display:block;margin-top:6px;font-size:11.5px;color:var(--muted)}
 .composer{display:flex;gap:6px;padding:10px;border-top:1px solid var(--line)}
 .composer input{flex:1;min-width:0;border:1px solid var(--line);border-radius:7px;padding:7px 10px;background:var(--panel)}
+/* Fatura ekranı */
+tr.tikla{cursor:pointer}
+tr.tikla:hover td,tr.tikla:focus td{background:var(--side)}
+#kalemler input,#kalemler select{width:100%;min-width:72px}
+#kalemler input[name=aciklama]{min-width:180px}
+#kalemler .x{border:0;background:none;font-size:18px;color:var(--muted);cursor:pointer}
+#faturaFormu label,#stokFormu label,#belgeOnayFormu label,#cariFormu label,#personelFormu label,#firmaFormu label,#entegratorFormu label,#kullaniciFormu label,form[data-bulut] label,#talepFormu label,#talepYanitFormu label,#aktarimFormu label,#ofisFormu label,#kasaHesapFormu label,#virmanFormu label,#kasaHareketFormu label{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+#iptalFormu{display:flex;gap:8px;align-items:center;margin-top:10px}
+select{font:inherit;color:inherit}
+.card input:not([type=checkbox]),.card select{border:1px solid var(--line);border-radius:7px;padding:6px 9px;background:var(--panel)}
+/* Mükellefler: dönem kontrol tablosu */
+table.donem td.c,table.donem th.c{text-align:center;padding-left:2px;padding-right:2px}
+.ay{display:inline-block;min-width:22px;padding:2px 4px;border-radius:5px;font-size:12px;font-variant-numeric:tabular-nums}
+.ay-kapandi{background:var(--ok-bg);color:var(--ok)}.ay-devam{background:var(--warn-bg);color:var(--warn)}.ay-bos{color:var(--muted,#999)}
+tr.iptal td{color:var(--muted,#999);text-decoration:line-through}
+form[data-bulut] label{margin-bottom:8px}
+form[data-bulut] button,button[data-bulut-islem]{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:7px 12px;font-weight:500;color:inherit}
+form[data-bulut] > button{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+.sekmeler{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+input:disabled,select:disabled{background:var(--side);color:var(--muted)}
+tr.tot td{font-weight:600;background:var(--side)}
+.card.kpi.tikla{cursor:pointer}.card.kpi.tikla:hover{border-color:var(--ink)}
+.yan{display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-left:8px}

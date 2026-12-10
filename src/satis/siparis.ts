@@ -4,7 +4,7 @@ import type { TamDepo } from '../depo/sqlite.ts';
 import { cariOku } from '../kartlar/cari.ts';
 import { firmaOku } from '../kartlar/firma.ts';
 import { satisFaturasiKes, kalemleriHesapla, type FaturaKalemi, type FaturaSonucu } from '../belge/fatura.ts';
-import { envanterYontemi, irsaliyeStokGunu, miktarOku, stokHareketiKontrol, stokHareketiOku, stokHareketiYaz, stokOku } from '../stok/stok.ts';
+import { envanterYontemi, irsaliyeStokGunu, miktarOku, stokHareketiKontrol, stokHareketiOku, stokHareketiYaz, stokOku, type LotPayi } from '../stok/stok.ts';
 
 /**
  * Teklif, sipariş ve irsaliye (hizmet: satis.siparis-irsaliye).
@@ -55,7 +55,7 @@ export function satisBelgesiOlustur(depo: TamDepo, g: { tur: SatisBelgesiTuru; c
     const yil = g.tarih.slice(0, 4);
     const seri = g.seri ?? ON[g.tur];
     const no = `${seri}${yil}${String(depo.seriSonraki(g.seri ? `${g.tur}-${seri}-${yil}` : `${g.tur}-${yil}`)).padStart(9, '0')}`;
-    const sh = plan.map(p => stokHareketiYaz(depo, { stokKodu: p.stokKodu, tarih: g.sevkTarihi!, tur: 'cikis', miktar: p.miktar, belge: no, aciklama: `Sevk ${no}` }, kim, defter).hareket.no);
+    const sh = plan.map(p => stokHareketiYaz(depo, { stokKodu: p.stokKodu, tarih: g.sevkTarihi!, tur: 'cikis', miktar: p.miktar, belge: no, aciklama: `Sevk ${no}`, ...(p.depoKodu ? { depoKodu: p.depoKodu } : {}), ...(p.lotlar ? { lotlar: p.lotlar } : {}) }, kim, defter).hareket.no);
     const b: SatisBelgesi = { no, tur: g.tur, cariKodu: g.cariKodu, tarih: g.tarih, kalemler: g.kalemler, durum: 'acik', aktarilan: g.kalemler.map(() => 0n), faturalar: [],
       ...(g.gecerlilik ? { gecerlilik: g.gecerlilik } : {}), ...(g.sevkTarihi ? { sevkTarihi: g.sevkTarihi } : {}), ...(g.kaynak ? { kaynak: g.kaynak } : {}), ...(g.not ? { not: g.not } : {}), ...(stokDus ? { stokHareketleri: sh } : {}) };
     depo.kartYaz(KART, no, b);
@@ -65,15 +65,19 @@ export function satisBelgesiOlustur(depo: TamDepo, g: { tur: SatisBelgesiTuru; c
 
 /** Stoklu kalemleri stok bazında toplar ve çıkış yapılabilir mi diye kontrol eder (hiçbir şey yazmaz). */
 function stokPlani(depo: TamDepo, kalemler: readonly FaturaKalemi[], tarih: string) {
-  const m = new Map<string, bigint>();
+  const m = new Map<string, { stokKodu: string; miktar: bigint; depoKodu?: string; lotlar?: LotPayi[] }>();
   for (const k of kalemler) {
     if (!k.stokKodu) continue;
     const kart = stokOku(depo, k.stokKodu);
     if (!kart) throw new DefterHatasi('BULUNAMADI', `Stok yok: ${k.stokKodu}`);
     if (kart.birim !== k.birim) throw new DefterHatasi('BIRIM', `${kart.ad} stokta ${kart.birim} biriminde; irsaliyede ${k.birim} kullanılamaz`);
-    m.set(kart.kod, (m.get(kart.kod) ?? 0n) + miktarOku(k.miktar));
+    const anahtar = `${kart.kod}|${k.depoKodu ?? ''}`;
+    const p = m.get(anahtar) ?? { stokKodu: kart.kod, miktar: 0n, ...(k.depoKodu ? { depoKodu: k.depoKodu } : {}) };
+    p.miktar += miktarOku(k.miktar);
+    if (k.lotlar?.length) p.lotlar = [...(p.lotlar ?? []), ...k.lotlar.map(l => ({ no: l.no, miktar: miktarOku(l.miktar) }))];
+    m.set(anahtar, p);
   }
-  const plan = [...m].map(([stokKodu, miktar]) => ({ stokKodu, miktar }));
+  const plan = [...m.values()];
   for (const p of plan) stokHareketiKontrol(depo, { ...p, tarih, tur: 'cikis', belge: 'kontrol' });
   return plan;
 }
@@ -88,7 +92,7 @@ export function irsaliyeIptal(depo: TamDepo, no: string, tarih: string, gerekce:
   if (hareketler.some(h => h.yevmiyeNo) && !defter) throw new DefterHatasi('DEFTER', 'Maliyet fişi olan irsaliye defterle iptal edilir');
   return depo.islemde(() => {
     for (const h of hareketler) {
-      stokHareketiYaz(depo, { stokKodu: h.stokKodu, tarih, tur: 'giris', miktar: h.miktar, tutar: h.tutar, belge: `İptal ${no}`, aciklama: gerekce }, kim);
+      stokHareketiYaz(depo, { stokKodu: h.stokKodu, tarih, tur: 'giris', miktar: h.miktar, tutar: h.tutar, belge: `İptal ${no}`, aciklama: gerekce, ...(h.depoKodu ? { depoKodu: h.depoKodu } : {}), ...(h.lotlar ? { lotlar: h.lotlar } : {}) }, kim);
       if (h.yevmiyeNo) defter!.tersKayit(h.yevmiyeNo, tarih, `İrsaliye iptali ${no}: satılan mal maliyeti`, kim);
     }
     // Kaynak siparişin aktarılan miktarı geri açılır.
@@ -167,11 +171,24 @@ export function faturalanmamisIrsaliyeler(depo: TamDepo, bugun: string) {
   }).filter(x => x.durum !== 'normal');
 }
 
-/** e-İrsaliye zorunlu mu? Önceki yıl brüt satış hasılatı firma tarafından beyan edilir. */
-export function eIrsaliyeZorunluMu(depo: TamDepo, tarih: string, oncekiYilHasilat: bigint): { zorunlu: boolean; neden: string } {
+/**
+ * e-İrsaliye zorunlu mu? (VUK GT 509 IV.3.5-6) Bir yılın brüt satış hasılatı eşik ve üstüyse izleyen yılın 7. ayı başından
+ * zorunlu. Hasılatları firma beyan eder: oncekiYilHasilat tarihten bir önceki yıl, ikiYilOncekiHasilat ondan önceki yıl.
+ * Sektörel zorunluluklar (ÖTV, maden, demir-çelik, şeker, gübre, hal, inşaat demiri) ve GİB yazılı bildirimi firma kartındaki
+ * e-İrsaliye işaretiyle girilir.
+ */
+export function eIrsaliyeZorunluMu(depo: TamDepo, tarih: string, oncekiYilHasilat: bigint, ikiYilOncekiHasilat = 0n): { zorunlu: boolean; neden: string; baslangic?: string } {
   const f = firmaOku(depo);
   const e = EBELGE_ESIKLERI.gecerli(tarih).deger;
   if (f?.eIrsaliye) return { zorunlu: true, neden: 'Firma e-İrsaliye kullanıcısı' };
-  if (tarih >= e.eIrsaliyeBaslangic && oncekiYilHasilat >= e.eIrsaliyeHasilat && f?.eFatura) return { zorunlu: true, neden: 'Hasılat eşiği aşıldı; e-İrsaliyeye geçiş zorunlu' };
+  const yil = Number(tarih.slice(0, 4));
+  const ay = String(e.eIrsaliyeGecisAyi).padStart(2, '0');
+  if (ikiYilOncekiHasilat >= e.eIrsaliyeHasilat) return { zorunlu: true, neden: `${yil - 2} hasılatı eşiği aştı; ${yil - 1}-${ay}-01'den beri e-İrsaliye zorunlu`, baslangic: `${yil - 1}-${ay}-01` };
+  if (oncekiYilHasilat >= e.eIrsaliyeHasilat) {
+    const baslangic = `${yil}-${ay}-01`;
+    return tarih >= baslangic
+      ? { zorunlu: true, neden: `${yil - 1} hasılatı eşiği aştı; ${baslangic}'den itibaren e-İrsaliye zorunlu`, baslangic }
+      : { zorunlu: false, neden: `${yil - 1} hasılatı eşiği aştı; ${baslangic}'den itibaren e-İrsaliye zorunlu olacak, hazırlık yapılmalı`, baslangic };
+  }
   return { zorunlu: false, neden: 'Eşik altında' };
 }

@@ -37,6 +37,11 @@ test('teklif → sipariş → kısmi irsaliye → fatura; stok faturayla düşer
   assert.equal(stokDurumu(depo, s.kod).miktar, miktarOku('96'));
   assert.deepEqual(faturalanmamisIrsaliyeler(depo, '2026-11-12'), []);
   assert.equal(eIrsaliyeZorunluMu(depo, '2026-08-01', 2_000_000_000n).zorunlu, true);
+  // GT 509 IV.3.6: 2025 hasılatı eşiği aşan, 1.7.2026'dan önce zorunlu değil; iki yıl önce aşan zaten zorunlu
+  const once = eIrsaliyeZorunluMu(depo, '2026-03-01', 2_000_000_000n);
+  assert.deepEqual([once.zorunlu, once.baslangic], [false, '2026-07-01']);
+  assert.equal(eIrsaliyeZorunluMu(depo, '2026-03-01', 0n, 2_000_000_000n).zorunlu, true);
+  assert.equal(eIrsaliyeZorunluMu(depo, '2026-08-01', 999_999_999n).zorunlu, false);
 });
 
 test('stok çıkış günü irsaliye seçilirse stok sevk gününde düşer, fatura tekrar düşürmez; irsaliye iptali geri alır', () => {

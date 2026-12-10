@@ -68,7 +68,7 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     kuralTablosu: 'EBELGE_ESIKLERI', arastirma: [4], uygulama: 'kodda',
   },
   {
-    kimlik: 'e-irsaliye', kural: 'e-İrsaliye: 2025 hasılatı 10 milyon TL ve üstü e-Fatura mükellefleri için 01.07.2026\'dan zorunlu.',
+    kimlik: 'e-irsaliye', kural: 'e-İrsaliye: bir yılın brüt satış hasılatı 10 milyon TL ve üstüyse izleyen yılın 1 Temmuz\'undan zorunlu (2025 hasılatı için 01.07.2026); bazı sektörlerde hasılattan bağımsız (VUK GT 509 IV.3.5-6).',
     programdaKarsiligi: 'İrsaliye modülü baştan e-İrsaliye uyumlu.',
     hizmetler: ['satis.siparis-irsaliye', 'ebelge.gonder-al'], mevzuat: ['VUK-GT-509', 'UBL-TR'], kaynaklar: ['sovos-2026-takvim'],
     kuralTablosu: 'EBELGE_ESIKLERI', uygulama: 'kodda',

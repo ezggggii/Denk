@@ -30,8 +30,6 @@ export interface NesAyarlari extends RestAyarlari {
   /** NES'e bildirilen kaynak uygulama adı */
   kaynakUygulama?: string;
   gelenGeriGun?: number;
-  /** Alıcının birden çok posta kutusu varsa seçim (ör. kullanıcıya sorup cari kartta saklanan). Yoksa etiketSec tahmini. */
-  etiketSec?: (vkn: string, adaylar: EtiketAdayi[]) => string | undefined;
 }
 
 export const NES_ADRES = { test: 'https://apitest.nes.com.tr', canli: 'https://api.nes.com.tr' } as const;
@@ -100,14 +98,14 @@ export class NesEntegratoru implements Entegrator, EkBelgeEntegratoru {
     this.secici = ayar.etiketSec;
   }
 
-  async kayitliKullanici(vkn: string) {
+  async kayitliKullanici(vkn: string): ReturnType<Entegrator['kayitliKullanici']> {
     const k = await this.http.jsonYoksaBos<KullaniciBilgisi>(`/einvoice/v1/users/${encodeURIComponent(vkn)}/Pk`, 'mükellef sorgusu');
     const adaylar: EtiketAdayi[] = (k?.aliases ?? []).filter(a => a.alias)
       .map(a => (a.creationTime ? { etiket: a.alias, olusturma: a.creationTime } : { etiket: a.alias }));
     if (!k || !adaylar.length) return { kayitli: false };
     const etiket = this.secici?.(vkn, adaylar) ?? etiketSec(adaylar)!;
     this.etiketler.set(vkn, etiket);
-    return { kayitli: true, etiket };
+    return { kayitli: true, etiket, adaylar: adaylar.map(a => a.etiket), ...(k.title ? { unvan: k.title } : {}) };
   }
 
   private async gondericiEtiketi(): Promise<string> {
@@ -187,7 +185,7 @@ export class NesEntegratoru implements Entegrator, EkBelgeEntegratoru {
     if (!k || !adaylar.length) return { kayitli: false };
     const etiket = this.secici?.(vkn, adaylar) ?? etiketSec(adaylar)!;
     this.irsaliyeEtiketleri.set(vkn, etiket);
-    return { kayitli: true, etiket };
+    return { kayitli: true, etiket, adaylar: adaylar.map(a => a.etiket), ...(k.title ? { unvan: k.title } : {}) };
   }
 
   private async irsaliyeGondericiEtiketi(): Promise<string> {

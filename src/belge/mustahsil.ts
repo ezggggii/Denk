@@ -102,7 +102,7 @@ export function mustahsilDuzenle(depo: TamDepo, defter: Defter, g: MustahsilGird
       { hesap: g.hesap ?? '153', borc: h.brut, alacak: 0n, aciklama: `${no} müstahsil alımı` },
       ...(h.stopaj ? [{ hesap: '360', borc: 0n, alacak: h.stopaj, aciklama: `${no} gelir vergisi kesintisi %${h.stopajOrani}` }] : []),
       ...(h.meraFonu ? [{ hesap: '360', borc: 0n, alacak: h.meraFonu, aciklama: `${no} mera fonu` }] : []),
-      ...(h.borsaTescilUcreti ? [{ hesap: '336', borc: 0n, alacak: h.borsaTescilUcreti, aciklama: `${no} borsa tescil ücreti` }] : []),
+      ...(h.borsaTescilUcreti ? [{ hesap: '339', borc: 0n, alacak: h.borsaTescilUcreti, aciklama: `${no} borsa tescil ücreti` }] : []),
       ...(h.sgkPrim ? [{ hesap: '361', borc: 0n, alacak: h.sgkPrim, aciklama: `${no} SGK prim kesintisi` }] : []),
       { hesap: alacakHesabi, borc: 0n, alacak: h.net, aciklama: `${no} ${cari.unvan}` },
     ];

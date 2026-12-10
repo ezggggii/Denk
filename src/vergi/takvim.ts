@@ -10,11 +10,13 @@ export const RESMI_TATILLER = new KuralTablosu<readonly string[]>('Resmî tatill
   { baslangic: '2026-01-01', bitis: '2026-12-31', deger: [
     '2026-01-01', '2026-03-20', '2026-03-21', '2026-03-22', '2026-04-23', '2026-05-01', '2026-05-19',
     '2026-05-27', '2026-05-28', '2026-05-29', '2026-05-30', '2026-07-15', '2026-08-30', '2026-10-29',
-  ], kaynak: '2429 sayılı Kanun; dini bayramlar Diyanet 2026 takvimi (arife yarım günler hariç, doğrulanacak)', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false },
+  ], kaynak: '2429 sayılı Kanun; dini bayramlar Diyanet 2026 takvimi (arife yarım günler hariç, doğrulanacak)', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin 2429 s.K. md. 2: 1 Ocak, 23 Nisan, 1 Mayıs, 19 Mayıs, 15 Temmuz, 30 Ağustos, 29 Ekim (28 Ekim 13.00\'ten) ve dini bayramlar (Ramazan arife 13.00\'ten 3,5 gün, Kurban 4,5 gün) tuttu. 2026 dini bayramları Diyanet vakithesaplama.diyanet.gov.tr/dinigunler.php?yil=2026 ile tuttu: Ramazan arife 19 Mart, bayram 20-22 Mart; Kurban arife 26 Mayıs, bayram 27-30 Mayıs', okundu: '2026-12-10' } },
   { baslangic: '2027-01-01', bitis: '2027-12-31', deger: [
     '2027-01-01', '2027-03-09', '2027-03-10', '2027-03-11', '2027-04-23', '2027-05-01', '2027-05-16', '2027-05-17', '2027-05-18', '2027-05-19',
     '2027-07-15', '2027-08-30', '2027-10-29',
-  ], kaynak: '2429 sayılı Kanun; Diyanet 2027 takvimi (Evrensel 24.08.2026: Ramazan 9-11 Mart; Milli Gazete 22.08.2026: Kurban 16-19 Mayıs, 19 Mayıs ile çakışıyor). 2026-12-09 düzeltme: 20 Mayıs 2027 yanlışlıkla tatil sayılmıştı', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false },
+  ], kaynak: '2429 sayılı Kanun; Diyanet 2027 takvimi (Evrensel 24.08.2026: Ramazan 9-11 Mart; Milli Gazete 22.08.2026: Kurban 16-19 Mayıs, 19 Mayıs ile çakışıyor). 2026-12-09 düzeltme: 20 Mayıs 2027 yanlışlıkla tatil sayılmıştı', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin 2429 s.K. md. 2: 1 Ocak, 23 Nisan, 1 Mayıs, 19 Mayıs, 15 Temmuz, 30 Ağustos, 29 Ekim (28 Ekim 13.00\'ten) ve dini bayramlar (Ramazan arife 13.00\'ten 3,5 gün, Kurban 4,5 gün) tuttu. Diyanet 2027 dini günler listesini henüz yayımlamadı (dinigunler.php 2026\'ya kadar); 2027 bayramları ikincil kaynaktan', okundu: '2026-12-10' } },
 ]);
 
 /** Süre uzatmaları: ad + dönem → yeni son gün (GİB sirküleri). */

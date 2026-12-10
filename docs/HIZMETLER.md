@@ -19,7 +19,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 - Kasa, banka, çek ve senet hareketlerini izlemek
 - Stok giriş-çıkışını ve maliyeti izlemek
 - Her işlemi çift taraflı yevmiye kaydına çevirmek; kebir, hesap bakiyeleri, gelir tablosu ve bilanço çıkarmak
-- KDV ve diğer beyannameler için hesap ve listeleri hazırlamak (KDV, muhtasar, Ba-Bs)
+- KDV ve diğer beyannameler için hesap ve listeleri hazırlamak (KDV, muhtasar; eski dönemler için Ba-Bs)
 - e-Defter ve Defter Beyan Sistemi ile uyumlu kayıt tutmak
 - Kullanıcı yetkileri, yedekleme ve geçmişe dönük denetim izi sağlamak
 
@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
+Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 
 ### Defter
 
@@ -180,7 +180,7 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Amaç:** Alınan faturayı gider veya stok olarak kaydedip KDV'sini indirime almak.
 - **Kim kullanır:** işletme sahibi, çalışan, mali müşavir
 - **Ne için:** Tedarikçi faturasını işlemek; İndirilecek KDV'yi doğru hesaba almak
-- **Otomasyon:** Gider veya stok / 191 / 320 fişini üretir; Aynı tedarikçinin aynı faturasının ikinci kez girilmesini engeller; KDV indirim süresi geçmiş faturayı yakalar; Gelen e-Faturayı kendisi çeker (planlı)
+- **Otomasyon:** Gider veya stok / 191 / 320 fişini üretir; Aynı tedarikçinin aynı faturasının ikinci kez girilmesini engeller; KDV indirim süresi geçmiş faturayı yakalar; Gelen e-Faturayı her gece kendisi çeker ve onay kuyruğuna düşürür
 - **Yapay zekâ:** Faturanın içeriğine göre gider hesabını önerir; benzer faturalardan öğrenir.
 - **Kurallar:** KDV indirimi için belge şartı; İndirim hakkı süresi; Binek oto ve finansman gideri kısıtlamaları
 - **Mevzuat:** KDVK 29, 34, GVK 40, 68, GVK 41, KVK
@@ -250,11 +250,11 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Amaç:** Fiş, fatura, Z raporu, dekont ve ekstreyi elle yazmadan kayda çevirmek.
 - **Kim kullanır:** işletme sahibi, çalışan, müşavir ofis çalışanı
 - **Ne için:** Akaryakıt veya market fişini telefonla çekip atmak; Mali müşavire belge göndermek
-- **Otomasyon:** Belge türünü kendisi tanır; Tarih, VKN, tutar, KDV oranlarını okur; JPG, PNG, PDF, XML, HTML ve Excel kabul eder
-- **Yapay zekâ:** Görüntüden alanları okur, her alana güven skoru verir; düşük güvende kullanıcıya sorar.
+- **Otomasyon:** Belge türünü kendisi tanır; Tarih, VKN, tutar, KDV oranlarını okur; JPG, PNG, PDF ve XML kabul eder; Fotoğraftaki ya da PDF'teki GİB karekodunu bulup alanları kesin okur; Karekod yoksa Türkçe OCR ile bilgisayarda okur; belge internete ya da yurt dışına gönderilmez; Taranmış PDF'i görüntüden okur
+- **Yapay zekâ:** Okuma bilgisayarda yapılır (Tesseract OCR, pdf.js); her belgeye güven puanı verir, tutarlar tutmazsa puan düşer ve kullanıcıya sorulur.
 - **Kurallar:** Okunan KDV oranı geçerli oranlardan biri olmalı; Doğrudan gider sınırı üstündeki demirbaş gider yazılmaz
 - **Mevzuat:** VUK 229-232, KDVK 29, 34, VUK GT 588, VUK 313
-- **Nasıl çalışır:** Önce yapılandırılmış veri (XML, QR), yoksa görüntü okuma; sonuç her zaman onaya düşer.
+- **Nasıl çalışır:** Önce yapılandırılmış veri (XML, karekod), sonra PDF metni, en son yerel OCR; sonuç her zaman onaya düşer. KVKK md. 9 nedeniyle yurt dışı yapay zekâ servisi kullanılmaz.
 - **Yeri:** Giderler ve Fişler > Belge yükle · Faz 2 · çalışıyor
 
 #### Belge gönderme kanalları (fark)
@@ -330,11 +330,22 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Amaç:** Müşteri ve tedarikçi bazında alacak ve borcu izlemek.
 - **Kim kullanır:** işletme sahibi, çalışan, mali müşavir
 - **Ne için:** Kime ne borçlu olduğunu görmek; Ekstre göndermek; Excel'den cari aktarmak
-- **Otomasyon:** Cari açılınca 120 ve/veya 320 altında sıradaki alt hesabı kendisi açar; Bakiyeyi ve yürüyen bakiyeli ekstreyi defterden hesaplar; Aynı vergi numarasıyla ikinci cari açılmasını engeller; VKN'den unvan ve adresi doldurur (GİB sorgusu planlı)
+- **Otomasyon:** Cari açılınca 120 ve/veya 320 altında sıradaki alt hesabı kendisi açar; Bakiyeyi ve yürüyen bakiyeli ekstreyi defterden hesaplar; Aynı vergi numarasıyla ikinci cari açılmasını engeller; VKN'den unvanı doldurur (e-Fatura kayıtlıysa entegratörden)
 - **Kurallar:** Her cari bir alt hesaba bağlıdır (120 / 320); VKN ve TCKN kontrol hanesiyle denetlenir; Cari silinmez, pasife alınır; bakiyesi olan cari pasife alınamaz; Gerçek kişi cari kişisel veridir (KVKK)
 - **Mevzuat:** MSUGT, KVKK
 - **Nasıl çalışır:** Cari kart = alt hesap; bakiye her zaman defterden hesaplanır, ayrı tutulmaz.
 - **Yeri:** Cari Hesaplar · Faz 1 · çalışıyor
+
+#### Vergi numarasıyla sorgulama
+
+- **Amaç:** Vergi ya da TC kimlik numarasından numaranın doğruluğunu, e-Fatura kaydını ve unvanı bulup cari kartı doldurmak.
+- **Kim kullanır:** işletme sahibi, çalışan, mali müşavir
+- **Ne için:** Yeni müşteri açarken unvanı elle yazmamak; Faturanın e-Fatura mı e-Arşiv mi kesileceğini bilmek
+- **Otomasyon:** Kontrol hanesini denetler; Entegratörden GİB e-Fatura kayıtlı kullanıcı listesini sorgular; unvan ve posta kutularını getirir; Aynı numarayla açılmış cari varsa gösterir
+- **Kurallar:** GİB internet vergi dairesindeki sorgu ekranı robot doğrulaması istediği için program kullanmaz; e-Fatura'ya kayıtlı olmayanın unvanı elle yazılır
+- **Mevzuat:** VUK GT 509, KVKK
+- **Nasıl çalışır:** Önce yerel kontrol, sonra entegratör; sonuç öneri olarak forma dolar, kullanıcı kaydeder.
+- **Yeri:** Cari Hesaplar > Yeni cari · Faz 2 · çalışıyor
 
 #### Tahsilat takibi ve hatırlatma (fark)
 
@@ -355,7 +366,7 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Amaç:** Banka hareketlerini fatura ve cariyle eşleştirip toplu muhasebeleştirmek.
 - **Kim kullanır:** işletme sahibi, mali müşavir, müşavir ofis çalışanı
 - **Ne için:** Ekstreyi yükleyip ayın bankasını kapatmak; Kayıt gerektirmeyen hareketi yok saymak
-- **Otomasyon:** Ekstre dosyasını (CSV) okur; okunamayan satırı listeler, aynı ekstre ikinci kez yüklenirse tekrar eklemez; Açıklamadaki vergi numarası ya da unvandan cariyi bulur, tutar açık bakiyeye eşitse güveni yükseltir; Güvenilir önerileri toplu onaylar; Banka masrafını ana tutardan ayrı satıra yazar; Ekstre bakiyesiyle defter bakiyesini karşılaştırır (mutabakat); Açık bankacılıktan hareket çeker (planlı)
+- **Otomasyon:** Ekstre dosyasını okur: PDF, Excel (.xlsx), CSV, MT940 ve camt.053; sütunları başlıktan kendisi bulur, çok satırlı açıklamayı birleştirir; Bankayı IBAN'daki EFT kodundan tanır; ekstredeki IBAN seçilen hesabınkiyle çelişirse yüklemez; Her satırda bakiyeyi kontrol eder (önceki bakiye + tutar = bakiye); tutmazsa ya da borç/alacak karışmışsa uyarır; Okunamayan satırı listeler, aynı ekstre ikinci kez (başka biçimde de olsa) yüklenirse tekrar eklemez; Açıklamadaki vergi numarası ya da unvandan cariyi bulur, tutar açık bakiyeye eşitse güveni yükseltir; Güvenilir önerileri toplu onaylar; Banka masrafını ana tutardan ayrı satıra yazar; Ekstre bakiyesiyle defter bakiyesini karşılaştırır (mutabakat); Açık bankacılıktan hareket çeker (planlı)
 - **Yapay zekâ:** Eşleşmeyen hareketin açıklamasından hesap önerir.
 - **Kurallar:** Masraf ve komisyon ayrı satır; Eşleşme insan onayıyla kesinleşir; Onaylanmış hareketi olan ekstre silinemez; önce ters kayıt
 - **Mevzuat:** MSUGT, KDVK 29, 34
@@ -442,6 +453,37 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Nasıl çalışır:** Stok hareketi her zaman bir belgeye bağlı.
 - **Yeri:** Stok · Faz 2 · çalışıyor
 
+#### Çoklu depo ve depolar arası aktarım
+
+- **Amaç:** Malın hangi depoda, şubede ya da araçta olduğunu bilmek ve yerini değiştirmek.
+- **Kim kullanır:** işletme sahibi, çalışan
+- **Ne için:** Şubedeki stoğu görmek; Merkezden şubeye mal göndermek; Depo sayımı
+- **Otomasyon:** Tek depolu işletmede depo seçtirmez (merkez depo kendiliğinden); Depoda olmayan malın satışını engeller; Aktarım maliyeti korur, muhasebe fişi yazmaz; Faturanın iptali malı aynı depoya geri koyar; İçinde mal olan depo kapatılamaz
+- **Kurallar:** Maliyet depo başına değil işletme geneline tek ortalamadır (VUK 274); Aktarım satış ya da alış sayılmaz
+- **Mevzuat:** VUK 274
+- **Nasıl çalışır:** Depo stok hareketinin bir alanıdır; maliyet ve defter değişmez, yalnız yer bilgisi eklenir.
+- **Yeri:** Stok > Depolar · Faz 2 · çalışıyor
+
+#### Seri numarası ve lot (parti) takibi
+
+- **Amaç:** Satılan cihazın seri numarasını, gıda ve ilacın parti ve son kullanma tarihini izlemek.
+- **Kim kullanır:** işletme sahibi, çalışan
+- **Ne için:** Garantide hangi cihazın kime satıldığını bulmak; Son kullanma tarihi yaklaşan partiyi önce satmak; Geri çağırmada partiyi bulmak
+- **Otomasyon:** Lotta son kullanma tarihi en yakın parti önce çıkar (FEFO); Aynı seri numarası iki kez stoğa giremez; Fatura iptali aynı seri numarasını geri koyar
+- **Kurallar:** Seri numarası yalnız adetli üründe, her numara bir birim
+- **Nasıl çalışır:** Lot/seri stok hareketine bağlı; eldeki lotlar hareketlerden hesaplanır, ayrı tablo tutulmaz.
+- **Yeri:** Stok > Seri ve lot · Faz 2 · çalışıyor
+
+#### Fiyat listeleri
+
+- **Amaç:** Müşteriye, miktara ve tarihe göre doğru satış fiyatını önermek.
+- **Kim kullanır:** işletme sahibi, çalışan
+- **Ne için:** Bayiye ayrı fiyat; Toptan alımda indirimli basamak; Zam listesini belli bir günden geçerli yapmak
+- **Otomasyon:** Cari listesi > genel liste > stok kartı sırasıyla fiyat bulur; KDV dahil listeden KDV hariç birim fiyatı ayırır; Yeni başlayan liste eskisini kendiliğinden geçer
+- **Kurallar:** Fiyat öneridir, faturada değiştirilebilir
+- **Nasıl çalışır:** Liste geçerlilik aralığıyla saklanır, geçmiş fiyatlar kaybolmaz.
+- **Yeri:** Stok > Fiyat listeleri · Faz 2 · çalışıyor
+
 ### Raporlar
 
 #### Hesap bakiyeleri, gelir tablosu, bilanço
@@ -454,6 +496,26 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Mevzuat:** MSUGT, VUK 177
 - **Nasıl çalışır:** Raporlar ayrı veri tutmaz, her zaman defterden üretilir.
 - **Yeri:** Raporlar > Muhasebe · Faz 1 · çalışıyor
+
+#### Masraf merkezi ve proje bazında kâr/zarar
+
+- **Amaç:** Şube, proje, araç ya da bölüm başına ne kazanıldığını ve harcandığını görmek.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Hangi şube kâr ediyor; Proje maliyeti; Ortak gideri (kira) şubelere paylaştırmak
+- **Otomasyon:** Fiş satırını yüzdeyle birkaç merkeze dağıtır; Hesap ve açıklama kuralıyla yeni kayıtları kendiliğinden merkeze atar; Dağıtılmamış tutarı ayrı gösterir; toplam dönem sonucuna eşittir
+- **Kurallar:** Yönetim bilgisidir: yasal deftere ve e-Defter'e girmez, fiş değişmez
+- **Nasıl çalışır:** Etiket fiş satırına ayrı kayıtla bağlanır; sonradan düzeltilebilir.
+- **Yeri:** Raporlar > Masraf merkezleri · Faz 3 · çalışıyor
+
+#### Bütçe ve gerçekleşen karşılaştırması
+
+- **Amaç:** Yıl için gelir-gider planı yapıp ay ay sapmayı görmek.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Gider bütçesi aşıldı mı; Satış hedefine ne kadar kaldı
+- **Otomasyon:** Hesap ve masraf merkezi bazında aylık plan; Giderde aşımı, gelirde hedefin altını işaretler
+- **Kurallar:** Bütçe gelir ya da gider hesabına (6, 7. sınıf) yapılır
+- **Nasıl çalışır:** Gerçekleşen defterden ve masraf merkezi dağılımından hesaplanır.
+- **Yeri:** Raporlar > Bütçe · Faz 3 · çalışıyor
 
 #### Gelir-gider ve nakit akış
 
@@ -492,13 +554,13 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 
 #### Ba-Bs ve fatura bilgileri
 
-- **Amaç:** Ba-Bs bildirimlerini ve fatura bilgileri listesini hazırlamak.
+- **Amaç:** Geçmiş dönemler (Ağustos 2024 ve öncesi) için Ba-Bs listesini hazırlamak; Eylül 2024 sonrası formun kalktığını göstermek.
 - **Kim kullanır:** mali müşavir
-- **Ne için:** Ay sonu Ba-Bs hazırlığı; Karşı tarafla mutabakat
-- **Otomasyon:** Cari ve fatura bazında sınırı aşanları toplar
-- **Kurallar:** Bildirim sınırı ve kapsamı tebliğe göre
-- **Mevzuat:** Ba-Bs
-- **Nasıl çalışır:** Sınır kural tablosunda; e-belgeyle bildirimi kalkan işlemler ayrıca işaretlenir.
+- **Ne için:** Eski dönem Ba-Bs düzeltmesi ve incelemesi; Karşı tarafla mutabakat
+- **Otomasyon:** Cari ve fatura bazında sınırı aşanları toplar; Eylül 2024 ve sonrası dönem seçilirse liste üretmez, kaldırıldığını söyler
+- **Kurallar:** Bildirim sınırı ve kapsamı tebliğe göre; Eylül 2024 ve sonrası dönemler için Ba-Bs verilmez (VUK GT 565)
+- **Mevzuat:** Ba-Bs, Ba-Bs kaldırıldı
+- **Nasıl çalışır:** Sınır ve kaldırılma tarihi kural tablosunda; takvimde artık Ba-Bs günü yok.
 - **Yeri:** Raporlar > Vergi > Ba-Bs özeti · Faz 3 · çalışıyor
 
 #### Vergi hesaplayıcıları (fark)
@@ -563,7 +625,7 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Amaç:** Elektronik belgeleri entegratör üzerinden göndermek ve almak.
 - **Kim kullanır:** işletme sahibi, çalışan, mali müşavir
 - **Ne için:** e-Fatura göndermek; Gelen faturaları toplu kabul etmek; Kontör takibi
-- **Otomasyon:** Her gece son 10 günün faturalarını çeker (GİB portalı e-Arşiv dahil); Gönderimi tekrar dener, çift göndermez; e-İrsaliye, e-SMM ve e-Müstahsil belgelerini üretir ve GİB kurallarıyla göndermeden önce denetler; Alıcı e-İrsaliye kayıtlı değilse kâğıt irsaliye gerektiğini söyler
+- **Otomasyon:** Her gece (varsayılan 02:30) gelen e-Faturaları çeker, gönderilmiş belgelerin durumunu günceller; bilgisayar kapalıysa açılışta kaçırılan çekimi yapar, hata olursa artan aralıkla yeniden dener; Alıcının birden çok posta kutusu varsa seçtirir ve cari kartta saklar; Gönderimi tekrar dener, çift göndermez; e-İrsaliye, e-SMM ve e-Müstahsil belgelerini üretir ve GİB kurallarıyla göndermeden önce denetler; Alıcı e-İrsaliye kayıtlı değilse kâğıt irsaliye gerektiğini söyler
 - **Kurallar:** UBL-TR formatı ve GİB doğrulama kuralları; e-Belge zorunluluk kapsamı; Kâğıt fatura modülü yok; her fatura e-Fatura veya e-Arşiv; UBL-TR şeması ve kod listeleri dışarıdan güncellenen tablo; Entegratör ISO 27001 ve TÜRKAK şartını taşımalı
 - **Mevzuat:** VUK GT 509, VUK mük. 242, UBL-TR, Özel entegratör
 - **Nasıl çalışır:** Entegratörden bağımsız tek arayüz; birincil Nilvera, yedek NES (müşterinin mevcut entegratörü de seçilebilir); birden fazla entegratörden çekim; her belge GİB şemasıyla doğrulanır.
@@ -629,6 +691,18 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Nasıl çalışır:** Bilgi katmanı + kullanıcının verisi + kural tabloları; cevap her zaman bir hizmete ve kaynağa bağlanır.
 - **Yeri:** Sağ panel (her ekranda) · Faz 3 · çalışıyor
 
+#### Kendi yapay zekâ uygulamanızla bağlantı (MCP) (fark)
+
+- **Amaç:** Kullanıcının seçtiği yapay zekâ uygulamasının (Claude masaüstü gibi) Denk verisini yalnız okuyarak soruları cevaplaması.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** "Bu ay en çok kime borçluyum?" diye kendi yapay zekâ uygulamasına sormak; Hesap bakiyelerini başka bir araçta yorumlatmak
+- **Otomasyon:** Bilgisayardaki köprü (denk-motor --mcp) yalnız bu bilgisayardaki Denk'e bağlanır; Yalnız okuma: kayıt yazamaz, belge gönderemez; Her okuma denetim kaydına yazılır; Anahtar bir kez gösterilir, veritabanında yalnız özeti durur
+- **Yapay zekâ:** Araç listesi ve açıklamaları yapay zekâ uygulamasına verilir; tutarlar kuruş olarak döner.
+- **Kurallar:** Varsayılan kapalı; yalnız işletme sahibi, verinin yapay zekâ sağlayıcısına (yurt dışına olabilir) aktarılmasını onaylayarak açar; Yurt dışı aktarım için hukuki dayanak avukatla netleşmeden satışta açık tutulmaz
+- **Mevzuat:** KVKK
+- **Nasıl çalışır:** Model Context Protocol (JSON-RPC) üzerinden motorun salt okunur uçlarına vekil; erişim tek anahtarla ve denetim kaydıyla.
+- **Yeri:** Ayarlar > e-Belge > Yapay zekâ bağlantısı · Faz 3 · çalışıyor
+
 #### Süre ve mevzuat uyarıları (fark)
 
 - **Amaç:** Yasal süreleri ve kural değişikliklerini kullanıcı cezaya düşmeden haber vermek.
@@ -692,11 +766,11 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Amaç:** Programı entegratör, banka, muhasebe programı ve diğer araçlarla bağlamak; her cihazdan erişmek.
 - **Kim kullanır:** işletme sahibi, mali müşavir
 - **Ne için:** Entegratör bağlamak; Banka bağlamak; API anahtarı almak; Telefona uygulamayı kurmak
-- **Otomasyon:** Bağlantı koptuğunda veya entegratör / program şifresi hatalı olduğunda uyarır, şifre güncelleme ekranı açar; Masaüstü çevrimdışı çalışır, bağlanınca eşitler; Masaüstü Windows ve Mac için, mobil iOS, Android ve Huawei AppGallery için dağıtılır; Web uygulaması güncel tarayıcılarda çalışır
+- **Otomasyon:** Bağlantı koptuğunda veya entegratör / program şifresi hatalı olduğunda uyarır, şifre güncelleme ekranı açar; Masaüstü çevrimdışı çalışır, bağlanınca eşitler; Masaüstü Windows, Mac ve Linux için imzalı kurulum paketiyle dağıtılır; yeni sürüm imzası doğrulanarak kullanıcı onayıyla kurulur; Mobil iOS, Android ve Huawei AppGallery için dağıtılır (planlı); Web uygulaması güncel tarayıcılarda çalışır
 - **Kurallar:** Belge numarası ve yevmiye sırası bulutta kesinleşir
 - **Mevzuat:** Özel entegratör, KVKK
 - **Nasıl çalışır:** Masaüstü ana ürün (yerel veritabanı), bulut eşitleme; mobil ve web ek kanal.
-- **Yeri:** Ayarlar > Bağlantılar, Uygulamalar · Faz 2 · çalışıyor
+- **Yeri:** Ayarlar > e-Belge, Uygulamalar · Faz 2 · çalışıyor
 
 #### Abonelik ve kontör
 
@@ -729,7 +803,7 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Kurallar:** İçe alınan her kayıt normal doğrulamalardan geçer
 - **Mevzuat:** KVKK
 - **Nasıl çalışır:** İçe aktarım taslak üretir, onaydan sonra kayda döner.
-- **Yeri:** Her listede Excel düğmesi; Ayarlar > Bağlantılar · Faz 2 · çalışıyor
+- **Yeri:** Her listede Excel düğmesi; Ayarlar > e-Belge · Faz 2 · çalışıyor
 
 #### Klavye kısayolları ve hızlı giriş
 
@@ -758,7 +832,7 @@ Toplam 63 hizmet: 40 temel muhasebe işlevi, 23 Denk farkı.
 - **Kurallar:** API anahtarı kullanıcı başına, yetkisi sınırlı; API'den gelen kayıt da onay kuyruğuna düşer; Kişisel veri KVKK kurallarına göre
 - **Mevzuat:** KVKK
 - **Nasıl çalışır:** Programın kendi kullandığı servislerin aynısı dışarı açılır; örnek koleksiyon ve belge sayfası yayımlanır.
-- **Yeri:** Ayarlar > Bağlantılar > API · Faz 5 · çalışıyor
+- **Yeri:** Ayarlar > e-Belge > API · Faz 5 · çalışıyor
 
 #### Ücretsiz deneme ve canlı demo (fark)
 
@@ -795,7 +869,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 | Bilanço esası sınırları 2026: yıllık alış 2.500.000 TL veya satış 3.500.000 TL; hizmette iş hasılatı 1.200.000 TL; karma faaliyette iş hasılatının 5 katı + satış 2.500.000 TL. Sınır %20'den fazla ya da iki yıl üst üste aşılırsa ertesi yıl bilanço esasına geçilir; %20'den fazla ya da üç yıl üst üste altında kalınırsa işletme esasına dönüş hakkı doğar (VUK 179-180). | Firma kartındaki defter türü ve son yılların iş hacmi karşılaştırılır; %90'da "yaklaşıyor", tek yıl %20'ye kadar aşımda "gelecek yıl da aşılırsa geçiş", kural oluşunca "ertesi yıl geçiş gerekli", bilançoda "dönüş hakkı" uyarısı. Sınır tablosu olmayan yılda tahmin yürütülmez. | Firma ve şube bilgileri, e-Defter ve Defter Beyan Sistemi, İşletme defteri ve serbest meslek kazanç defteri | BILANCO_SINIRLARI | [muhasebetr: 2026 had ve miktarlar](https://www.muhasebetr.com/appp/had-ve-miktarlar/), [alomaliye: VUK Genel Tebliği Sıra No: 588 metni](https://www.alomaliye.com/2025/12/31/vergi-usul-kanunu-genel-tebligi-sira-no-588/), [PwC: Bilanço usulüne göre defter tutma hadleri (2025-2026)](https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/vergi-portali/pratik-bilgiler/hadler-ve-tutarlar/bilanco-usulune-gore-defter-tutma-hadleri.html), [alomaliye (A. Kartal): VUK 177-180 işletme-bilanço ayrımı](https://www.alomaliye.com/2025/12/03/vuk-177-179-180-kapsaminda-isletme-bilanco-ayrimi-ve-2026-icin-tahmini-gecis-hadleri/) | kodda (araştırma 14) |
 | Defter ve belgeler VUK ile 5 yıl, TTK ile 10 yıl, SGK kayıtları 10 yıl saklanır; amortismana tabi varlık belgesi itfadan sonra 5 yıl daha. | Kesin kayıt silinmez; 10 yıl saklama ve arşiv; süresi dolmadan silme engellenir. | Yevmiye defteri, Ters kayıtla düzeltme, Diğer belgeler arşivi, Güvenlik, yedek ve KVKK, Demirbaş ve amortisman | SAKLAMA_SURELERI | [TÜRMOB: Defter ve belge saklama süreleri](https://www.turmob.org.tr/BasinOdasi/BasinArsiv/Detay/9682a497-ca2e-487e-abb6-fe3440cdfa69/vuk-a-gore-defter-ve-belgelerin-saklanma-sureleri-ve-ozellikli-durumlar) | kodda |
 | e-Fatura parasal sınırı 2026'da genel olarak kalktı; basit usul ve işletme esasında 3.000 TL'ye kadar kâğıt fatura 31.12.2026'ya kadar. 01.01.2027'den itibaren tutardan bağımsız e-belge bekleniyor. | Her fatura e-Fatura veya e-Arşiv olarak kesilir; kâğıt fatura modülü hiç yapılmaz. | Satış faturası, e-Fatura, e-Arşiv ve diğer e-belgeler | EBELGE_ESIKLERI | [Sovos: 2026 e-dönüşüm takvimi](https://sovos.com/tr/blog/kdv/sirketler-icin-2026-e-donusum-takvimi-ve-zorunluluklar/) | kodda (araştırma 4) |
-| e-İrsaliye: 2025 hasılatı 10 milyon TL ve üstü e-Fatura mükellefleri için 01.07.2026'dan zorunlu. | İrsaliye modülü baştan e-İrsaliye uyumlu. | Teklif, sipariş ve irsaliye, e-Fatura, e-Arşiv ve diğer e-belgeler | EBELGE_ESIKLERI | [Sovos: 2026 e-dönüşüm takvimi](https://sovos.com/tr/blog/kdv/sirketler-icin-2026-e-donusum-takvimi-ve-zorunluluklar/) | kodda |
+| e-İrsaliye: bir yılın brüt satış hasılatı 10 milyon TL ve üstüyse izleyen yılın 1 Temmuz'undan zorunlu (2025 hasılatı için 01.07.2026); bazı sektörlerde hasılattan bağımsız (VUK GT 509 IV.3.5-6). | İrsaliye modülü baştan e-İrsaliye uyumlu. | Teklif, sipariş ve irsaliye, e-Fatura, e-Arşiv ve diğer e-belgeler | EBELGE_ESIKLERI | [Sovos: 2026 e-dönüşüm takvimi](https://sovos.com/tr/blog/kdv/sirketler-icin-2026-e-donusum-takvimi-ve-zorunluluklar/) | kodda |
 | e-Faturada alıcı sicil ve faaliyet kodu kontrolü 01.04.2026'dan; NACE koduna göre KDV oranı kontrolü planlanıyor, istisna için 555 kodu. | Kontrol GİB'in 27.03.2026 duyurusuyla ikinci bir duyuruya kadar ertelendi; resmî NACE → oran tablosu yok. Kodda: firmanın ana ve ek faaliyet kodları, yürürlük ve eşleşmeleri NACE_KDV_KONTROLU tablosunda (eşleşme listesi boş, uydurma değer yok), satış faturasında oran uyuşmazsa kesmeden önce uyarı (engellemez), kalemde "oran kontrolü dışı" (555) işareti; iade, tevkifat ve %0 kalemler kontrol dışı. Bekleyen: 555 kodunun e-Fatura XML'indeki yeri (araştırma 30). Gerçek kişiye TCKN ve ad, şirkete yalnız VKN. | Satış faturası, Firma ve şube bilgileri, Dijital denetim | NACE_KDV_KONTROLU | [PwC 2026/08: NACE koduna uygun KDV oranı](https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/e-donusum-bultenleri/2026/nace-koduna-uygun-kdv-oranlarina-iliskin-e-fatura-duzenlemeleri-hakkinda-duyuru-yayimlanmistir.html), [Narcon 2026/24: NACE KDV oran kontrolü ertelendi (GİB 27.03.2026)](https://narcon.com.tr/sirkuler/narcon-2026-24/) | kodda (araştırma 30) |
 | UBL-TR 1.2.1 paketi 12.01.2026'da güncellendi (yatırım teşviki, vazgeçilen KDV alanı). | UBL-TR şeması ve kod listeleri dışarıdan güncellenebilir tablo; kodun içine gömülmez. Her belge GİB şemasıyla doğrulanır. | e-Fatura, e-Arşiv ve diğer e-belgeler, Satış faturası |  | [PwC 2026/03: UBL-TR 1.2.1 paketi](https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/e-donusum-bultenleri/2026/ubl-tr-1-2-1-paketi-guncellenmistir.html), [GİB e-Belge portalı (UBL-TR paketi, kod listeleri, kılavuzlar)](https://ebelge.gib.gov.tr) | kodda |
 | e-Defter beratı aylık veya geçici vergi dönemi bazında yüklenir (tercih hesap döneminin ilk ayında). Aylıkta ilgili ayı izleyen dördüncü ayın 10'u (gelir vergisi) ya da 14'ü (diğerleri); geçici vergi tercihinde dönem sonunu izleyen üçüncü ay; hesap dönemi son ayında yıllık beyan ayını izleyen ay. Büyük defter dosyası 2025'ten beri GİB'e yüklenmez. Süreler sirkülerle uzayabiliyor (VUK-198, 202). | Berat takvimi tablosu ve süre uzatma kaydı; süre yaklaşınca hatırlatma; berat sonrası dönem kilidi. | e-Defter ve Defter Beyan Sistemi, Vergi takvimi, Dönem kilidi, Süre ve mevzuat uyarıları |  | [alomaliye: e-Defter süre uzatması (VUK-198)](https://www.alomaliye.com/2026/05/11/e-defter-olusturma-imzalama-ve-berat-yukleme-sureleri-uzatildi/amp/), [alomaliye: Berat yükleme dönemi tercihi](https://www.alomaliye.com/2026/01/20/e-defter-ve-berat-dosyalarinin-aylik-veya-gecici-vergi-donemleri-bazinda-yuklenebilmesi/), [PwC 2025/28: e-Defter envanter kılavuzu](https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/e-donusum-bultenleri/2025/e-defter-paketi-ve-e-defter-uygulamasi-envanter-defteri-kilavuzu-yayimlanmistir.html), [GİB e-Defter duyuruları (kebir yüklenmez 03.01.2025, yükleme tercihi 20.01.2026, envanter 2025-2026, VUK Sirküleri 198 ve 202)](https://www.edefter.gov.tr/duyurular.html), [alomaliye: e-Defter Genel Tebliği Sıra No: 5 (berat süreleri)](https://www.alomaliye.com/2024/11/08/elektronik-defter-genel-tebligi-sira-no-5/) | kodda (araştırma 9, 26) |
@@ -844,14 +918,14 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 
 ## Araştırma kuyruğu
 
-1. KDV oranları (%1, %10, %20) ve mal/hizmet listelerini Resmî Gazete'deki güncel karar metninden indirmek (açık)
-2. Güncel KDV tevkifat tablosu: elimizdeki 2020 tarihli, KDV GUT'un güncel metniyle karşılaştırmak (açık)
+1. KDV oranları (%1, %10, %20) ve mal/hizmet listelerini Resmî Gazete'deki güncel karar metninden indirmek. 2026-12-10: oranlar CBK 7346 (RG 07.07.2023) metniyle karşılaştırıldı ve tuttu; mal/hizmet listeleri (2007/13033 BKK ekleri) açık. 7346 sonrası tek değişiklik CBK 9126 (RG 14.11.2024): özel tıbbi amaçlı gıdaların oranı (liste düzeyi; genel oranlar değişmedi). Kararların hepsi Mevzuat Bilgi Sistemi'nde yalnız PDF (devam)
+2. Güncel KDV tevkifat tablosu: elimizdeki 2020 tarihli, KDV GUT'un güncel metniyle karşılaştırmak. 2026-12-10: hizmetler (I/C-2.1.3.2, 15 tür) mevzuat.gov.tr birleştirilmiş GUT metniyle tabloya işlendi; kalan teslimler (I/C-2.1.3.3) ve yeni türlerin GİB e-Fatura tevkifat kodları (kod listesi) (devam)
 3. Fatura iptal ve itiraz kuralları (e-Fatura, e-Arşiv), e-Arşiv raporlama süreleri, 7 gün sayma yöntemi için GİB görüşü (açık)
-4. 01.01.2027 e-belge zorunluluğunun kesin metni ve 2027 e-Defter kapsamı (açık)
-5. VUK 353 ceza basamaklarının doğru eşleşmesi ve 110.000 TL'lik maddenin 352 mi 353 mü olduğu (açık)
-6. Tekdüzen Hesap Planı ve MSUGT tam metni; enflasyon düzeltmesi (VUK mük. 298) 2026 uygulaması (açık)
+4. 01.01.2027 e-belge zorunluluğunun kesin metni ve 2027 e-Defter kapsamı. 2026-12-10: VUK GT 573 ve 589 metni okundu (basit usul ve işletme esasında 3 Bin TL sınırı 31.12.2026'ya kadar, 1.1.2027'den tutarsız e-Arşiv); VUK GT 598 (RG 24.11.2026) 1.1.2027'den e-Arşiv'e dahil olmayanlara GMÖ, taksi mali cihaz ve YN ÖKC üzerinden e-Arşiv yolu açıyor, ÖKC fatura bilgi fişini kaldırıyor. 2027 e-Defter kapsamı açık (devam)
+5. VUK 353 ceza basamaklarının doğru eşleşmesi ve 110.000 TL'lik maddenin 352 mi 353 mü olduğu. 2026-12-10: VUK GT 588 eki listeden (RG 31.12.2025) okundu: 110.000 TL VUK 353 bent 6; 352 ve 353 basamakları tabloda (kapandi)
+6. Tekdüzen Hesap Planı ve MSUGT tam metni; enflasyon düzeltmesi (VUK mük. 298) 2026 uygulaması. 2026-12-10: MSUGT Sıra No 1 hesap planı Resmî Gazete 26.12.1992/21447 mükerrer arşivinden okundu, plan 258 ana hesaba tamamlandı ve kod kod karşılaştırıldı (test/veri/resmi). Düzeltme: 336 ana metinde boş, diğer çeşitli borçlar 339. Sıra No 12 (RG 5.5.2004) eklemeleri (178, 358, 502, 503, 648, 658, 697, 698) metinle tuttu. Açık: 170, 190, 195, 646, 656 hesaplarını ekleyen 1993-2003 değişiklik tebliğlerinin metni; uzun vadeli diğer alacaklar 1992 metninde 230-232 (yaygın planlarda 231-233) farkı (devam)
 7. Özel entegratör seçimi: API'si açık, yazılım firması işbirliği yapan 3 entegratörün fiyat ve teknik kılavuzu. 2026-12-06: 7 entegratör karşılaştırıldı, Nilvera + NES seçildi ve bağlayıcıları yazıldı. 2026-12-09: NES gerçek test ortamında uçtan uca sınandı (sorgu, e-Fatura, e-Arşiv, durum, gelen, kabul). NES ortaklığı vergi levhası istiyor (şirket yok); Nilvera ortaklık formu bekliyor; fiyat paylaşılmadı (devam)
-8. Stopaj oranları ve muhtasar ve prim hizmet beyannamesine aktarılacak alanlar (açık)
+8. Stopaj oranları ve muhtasar ve prim hizmet beyannamesine aktarılacak alanlar. 2026-12-10: CBK 9286 (RG 22.12.2024) kâr payı stopajını %10'dan %15'e çıkardı, tabloya eklendi (ikincil kaynak); 2009/14592 ana metni hâlâ okunmadı (devam)
 9. e-Defter XBRL GL teknik kılavuzu ve berat akışı. 2026-12-09: GİB e-Defter Paketi okundu; yevmiye, kebir, envanter belgeleri resmî örnek ve schematron kurallarına göre üretiliyor; berat dosyaları açık (devam)
 10. KVKK: muhasebe verisinin yurt dışı yapay zekâ servisine gönderilmesi şartları (açık rıza, maskeleme, yurt dışı aktarım) (açık)
 11. Zirve, Mikro ve ETA'nın demo sürümlerini açıp menü ağacını çıkarmak (açık)
@@ -862,11 +936,11 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 16. VUK 274 stok maliyet yöntemleri (ağırlıklı ortalama, FIFO), yöntem seçimi ve değiştirme şartı; aralıklı ve sürekli envanterin hangi işletmede kullanılacağı (açık)
 17. Tevkifat kodları (601-627 vb.) ve KDV istisna kodları (301, 350, 351...) listesini GİB e-Fatura kod listesinden indirmek; 0 KDV'li alışta 350 kodunun doğruluğu (açık)
 18. DBS (Defter Beyan Sistemi) toplu yükleme dosya biçimi ve işletme hesabı özeti alanları (açık)
-19. Ba-Bs: e-Fatura ve e-Arşiv belgelerinin 2026'da bildirime dahil olup olmadığı ve sınırın KDV hariç mi olduğu (açık)
-20. Gecikme zammı aylık oranı (Cumhurbaşkanı kararı) ve gecikme faizi ile farkı; güncel oranı Resmî Gazete'den (açık)
-21. 2026 ve 2027 resmî tatil ve dini bayram günleri (arife yarım günü vergi süresini etkiler mi); Diyanet ve 2429 sayılı Kanun (açık)
+19. Ba-Bs: e-Fatura ve e-Arşiv belgelerinin 2026'da bildirime dahil olup olmadığı ve sınırın KDV hariç mi olduğu. 2026-12-10: VUK GT 565 (RG 25.09.2024/32673) okundu: Ba-Bs Eylül 2024 ve sonraki dönemler için kaldırıldı; program bu dönemler için liste üretmiyor (kapandi)
+20. Gecikme zammı aylık oranı (Cumhurbaşkanı kararı) ve gecikme faizi ile farkı; güncel oranı Resmî Gazete'den. 2026-12-10: dört karar (7782, 8484, 10556, 12028) Resmî Gazete'den okundu, tarih ve oranlar tuttu; gecikme faizi farkı SMMM sorusunda (kapandi)
+21. 2026 ve 2027 resmî tatil ve dini bayram günleri (arife yarım günü vergi süresini etkiler mi); Diyanet ve 2429 sayılı Kanun. 2026-12-10: 2429 s.K. güncel metni okundu, sabit tatiller tuttu; arife 13.00'ten tatil. 2026 dini bayramları Diyanet dini günler listesiyle tuttu; Diyanet 2027 listesini henüz yayımlamadı (2027 ikincil kaynaktan, yayımlanınca karşılaştırılacak); arife yarım gününün VUK 18 süresine etkisi açık (devam)
 22. Serbest meslek kazancında giderlerin ödeme esası (GVK 68) ve işletme defterinde tahakkuk/tahsil ayrımı (açık)
-23. Binek otomobil amortismanında kıst amortisman ve sınırın ÖTV-KDV dahil/haric seçimi; finansman gider kısıtlaması oranı (%10) güncelliği (açık)
+23. Binek otomobil amortismanında kıst amortisman ve sınırın ÖTV-KDV dahil/haric seçimi; finansman gider kısıtlaması oranı (%10) güncelliği. 2026-12-10: 2026 binek oto tutarları GVK GT 332 metniyle tuttu; kıst amortisman ve %10 oranı açık (devam)
 24. Asgari kurumlar vergisi (KVK 32/C): matraha eklenecek ve düşülebilecek kalemler, istisnalar. 2026-12-09: GİB Yurt İçi Asgari KV Rehberi (Nisan 2026) ile kodlandı; SMMM son incelemesinde (kapandi)
 25. Nakit yemek bedeli istisnasının SGK tarafı, bordroda SGK teşvikleri (5510 dışı) ve eksik gün kodları (açık)
 26. e-Defter berat süreleri: kurumlar için geçici vergi dönemli yükleme seçeneği ve Aralık beratı istisnası; e-Defter paket şeması (XBRL GL) doğrulayıcısı. 2026-12-09: berat süreleri Tebliğ 5 kuralıyla kodlandı; berat yapısı ve imza GİB paketine göre kodlandı (YB/KB/EB, vergi detayı, XAdES); GİB Uyumluluk Test Aracı ile tam şema denetimi açık (devam)
@@ -877,7 +951,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 
 ## Rakiplerin yaptıklarının karşılığı
 
-Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfalarından (fiyat tablosu, ana sayfa, entegrasyonlar, DBS, API, SSS) 104 madde ile Logo GO 3, Paraşüt, Luca, Logo İşbaşı ve Evobulut'un 30 çekirdek özelliğinin her biri bizde en az bir hizmete bağlı.
+Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfalarından (fiyat tablosu, ana sayfa, entegrasyonlar, DBS, API, SSS) 104 madde ile Logo GO 3, Paraşüt, Luca, Logo İşbaşı ve Evobulut'un 33 çekirdek özelliğinin her biri bizde en az bir hizmete bağlı.
 
 | Rakip | Özellik | Bizdeki hizmet |
 | --- | --- | --- |
@@ -913,7 +987,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Mihsap | İşletme için veriyle sohbet | Asistan |
 | Mihsap | Anlık finansal görünüm | Gelir-gider ve nakit akış |
 | Mihsap | AI ürün desteği | Asistan |
-| Mihsap | MCP bağlantısı | Bağlantılar ve uygulamalar |
+| Mihsap | MCP bağlantısı | Kendi yapay zekâ uygulamanızla bağlantı (MCP) |
 | Mihsap | Mükellef bazlı AI onay ayarları | Yapay zekâ onay ayarları |
 | Mihsap | AI fatura onay raporu | Yapay zekâ onay ayarları, Denetim izi |
 | Mihsap | Dönem kontrol raporu | Dönem kilidi, Müşavir paneli ve mükellefler |
@@ -969,7 +1043,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Mihsap (Fiyat karşılaştırma tablosu) | Yapay zekâ ile diğer mükellef belgeleri | Diğer belgeler arşivi |
 | Mihsap (Fiyat karşılaştırma tablosu) | Akıllı müşavir asistanı (aylık soru kotası) | Asistan |
 | Mihsap (Fiyat karşılaştırma tablosu) | AI Onay (mükellef ve fatura limitli) | Yapay zekâ onay ayarları |
-| Mihsap (Fiyat karşılaştırma tablosu) | MCP bağlantısı | Bağlantılar ve uygulamalar |
+| Mihsap (Fiyat karşılaştırma tablosu) | MCP bağlantısı | Kendi yapay zekâ uygulamanızla bağlantı (MCP) |
 | Mihsap (Fiyat karşılaştırma tablosu) | Evrak sınırı (plan başına kota) | Abonelik ve kontör |
 | Mihsap (Fiyat karşılaştırma tablosu) | Dijital evrak arşivleme (2-5 yıl) | Diğer belgeler arşivi, Güvenlik, yedek ve KVKK |
 | Mihsap (Fiyat karşılaştırma tablosu) | Paket aşım ücreti (evrak başına) | Abonelik ve kontör |
@@ -1059,7 +1133,10 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Mihsap (Sık sorulan sorular) | Muhasebe programı bağlantısını kurma | Muhasebe programına aktarım |
 | Mihsap (Sık sorulan sorular) | İşlenmiş belgeleri Excel ile alma | Excel içe ve dışa aktarım |
 | Logo GO 3 | Cari hesaplar | Cari hesaplar |
-| Logo GO 3 | Stok (seri/lot, çoklu birim) | Stok takibi |
+| Logo GO 3 | Stok (seri/lot, çoklu birim) | Stok takibi, Seri numarası ve lot (parti) takibi |
+| Logo GO 3 | Fiyat listeleri ve geçerlilik süreli fiyat koşulları | Fiyat listeleri |
+| Logo GO 3 | Bütçe yönetimi | Bütçe ve gerçekleşen karşılaştırması |
+| Logo Tiger 3 | Yönetimsel raporlama için masraf merkezi ve proje kartları | Masraf merkezi ve proje bazında kâr/zarar |
 | Logo GO 3 | Sipariş, irsaliye, fatura döngüsü tek tıkla | Teklif, sipariş ve irsaliye |
 | Logo GO 3 | Kasa | Kasa, banka hesapları ve fiş serileri |
 | Logo GO 3 | Banka | Banka hareketleri ve eşleştirme, Kasa, banka hesapları ve fiş serileri |
@@ -1071,14 +1148,14 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Logo GO 3 | Klavye kısayolları (F2 ile yeni fatura) | Klavye kısayolları ve hızlı giriş |
 | Paraşüt | Satışlar ve giderler | Satış faturası, Alış ve gider faturası |
 | Paraşüt | Nakit (kasa, banka, çek) | Banka hareketleri ve eşleştirme, Çek ve senet |
-| Paraşüt | Stok ve depo | Stok takibi |
+| Paraşüt | Stok ve depo | Stok takibi, Çoklu depo ve depolar arası aktarım |
 | Paraşüt | Teklif | Teklif, sipariş ve irsaliye |
 | Paraşüt | Raporlar | Gelir-gider ve nakit akış, Hesap bakiyeleri, gelir tablosu, bilanço |
 | Paraşüt | Fiş okuma | Belge yükleme ve okuma |
 | Paraşüt | Soru-cevap raporlama ve yardım asistanı | Asistan |
 | Paraşüt | Kullanıcı ekleme ve kişi başı yetki | Kullanıcılar ve roller |
 | Paraşüt | Excel'den içe ve dışa aktarım | Excel içe ve dışa aktarım |
-| Luca | VKN/TCKN ile otomatik cari kart | Cari hesaplar, Klavye kısayolları ve hızlı giriş |
+| Luca | VKN/TCKN ile otomatik cari kart | Vergi numarasıyla sorgulama, Cari hesaplar |
 | Luca | Banka ekstresi aktarımı | Banka hareketleri ve eşleştirme |
 | Luca | Bordro | Bordro |
 | Luca | Sabit kıymet | Demirbaş ve amortisman |
@@ -1113,6 +1190,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 - [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat)
 - [GİB e-Belge portalı (UBL-TR paketi, kod listeleri, kılavuzlar)](https://ebelge.gib.gov.tr)
 - [e-Defter portalı (XBRL GL şeması, berat ve envanter kılavuzu)](https://edefter.gov.tr)
+- [TCMB FAST/EFT katılımcıları ve banka kodları](https://www.tcmb.gov.tr/wps/wcm/connect/fast/katilimcilar) (okundu 2026-12-09)
 - [TCMB gösterge niteliğindeki kurlar (XML)](https://www.tcmb.gov.tr/kurlar/today.xml)
 - [TÜİK (Yİ-ÜFE endeksleri, NACE)](https://www.tuik.gov.tr)
 - [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr)
@@ -1154,10 +1232,12 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 - [NES Bilişim geliştirici portalı (REST, OpenAPI)](https://developertest.nes.com.tr/docs) (okundu 2026-12-06)
 - [QNB eSolutions e-Fatura entegrasyon rehberi (SOAP)](https://www.qnbesolutions.com.tr/blog/efatura-entegrasyonu) (okundu 2026-12-06)
 - [PwC e-Dönüşüm Bülteni 2026/39: yeni e-Arşiv raporlama testi (son gün 07.12.2026)](https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/e-donusum-bultenleri/2026/ozel-entegratorler-ve-bilgi-islem-sistemleri-entegrasyonu-yapan-mukellefler-icin-raporlama-test-duyurusu-yayimlanmistir.html) (okundu 2026-12-06)
+- [Model Context Protocol spesifikasyonu (2025-06-18)](https://modelcontextprotocol.io/specification/2025-06-18) (okundu 2026-12-10)
 
 ### Rakip kaynakları
 
 - [Logo GO 3 tanıtım broşürü](https://cdn.logo.com.tr/files/logocomtr/Uploads/Documents/logo-go-3-tan%C4%B1t%C4%B1m-bro%C5%9F%C3%BCr%C3%BC-tr.pdf) (okundu 2026-11-28)
+- [Logo Tiger 3 tanıtım broşürü](https://cdn.logo.com.tr/files/logocomtr/Uploads/Documents/logo-tiger-3-tanitim-brosuru-tr.pdf) (okundu 2026-12-10)
 - [Paraşüt özellikleri](https://www.parasut.com/kullanim-kilavuzu/parasut-on-muhasebe-programi-ozellikleri) (okundu 2026-11-28)
 - [Paraşüt yapay zekâ özellikleri](https://www.parasut.com/yapay-zeka-ozellikleri) (okundu 2026-11-28)
 - [Luca genel broşür](https://www.turmobeimza.com.tr/upload/docs/genel_brosur_luca.pdf) (okundu 2026-11-28)
@@ -1205,7 +1285,8 @@ Hiçbiri henüz resmî metinle doğrulanmadı.
 | VUK 280 | VUK madde 280 | Dövizli işlemlerin değerlemesi ve kur farkı |
 | VUK GT 509 | VUK Genel Tebliği Sıra No 509 | e-Fatura, e-Arşiv, e-İrsaliye, e-SMM, e-Müstahsil zorunlulukları ve uygulama esasları |
 | VUK GT 588 | VUK Genel Tebliği Sıra No 588 | 2026 yılı had ve tutarları (fatura sınırı, doğrudan gider, şüpheli alacak vb.) |
-| Ba-Bs | VUK Genel Tebliği Sıra No 396 ve değişiklikleri | Mal ve hizmet alış-satış bildirim formları (Ba-Bs) |
+| Ba-Bs kaldırıldı | VUK Genel Tebliği Sıra No 565 | Eylül 2024 ve sonraki dönemler için Form Ba ve Bs verilmemesi (RG 25.09.2024/32673) |
+| Ba-Bs | VUK Genel Tebliği Sıra No 396 ve değişiklikleri | Mal ve hizmet alış-satış bildirim formları (Ba-Bs); Ağustos 2024 ve önceki dönemler için |
 | e-Defter GT | Elektronik Defter Genel Tebliği (Sıra No 1) ve e-Defter uygulama kılavuzları | e-Defter oluşturma, berat yükleme süreleri ve saklama |
 | DBS | Defter Beyan Sistemi düzenlemeleri | İşletme defteri ve serbest meslek kazanç defteri tutanların kayıt ve beyan sistemi |
 | UBL-TR | GİB UBL-TR 1.2.1 paket ve kılavuzları | e-Fatura ve e-Arşiv XML formatı, doğrulama kuralları, yuvarlama |

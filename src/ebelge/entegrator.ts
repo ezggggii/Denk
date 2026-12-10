@@ -44,8 +44,9 @@ export interface GelenBelge { ettn: string; xml: string; geldi: string }
 /** Özel entegratör bağlantı arayüzü. */
 export interface Entegrator {
   readonly ad: string;
-  /** VKN/TCKN GİB e-Fatura kayıtlı kullanıcısı mı? (posta kutusu etiketiyle) */
-  kayitliKullanici(vkn: string): Promise<{ kayitli: boolean; etiket?: string }>;
+  /** VKN/TCKN GİB e-Fatura kayıtlı kullanıcısı mı? Seçilen posta kutusu etiketi ve birden çoksa bütün adaylar (kullanıcıya seçtirmek için). */
+  /** unvan: GİB kayıtlı kullanıcı listesindeki ad (entegratör veriyorsa) */
+  kayitliKullanici(vkn: string): Promise<{ kayitli: boolean; etiket?: string; adaylar?: string[]; unvan?: string }>;
   /** Bağlantı hatasında istisna fırlatır. `gecici`: entegratör meşgul gibi tekrar denenebilecek ret. `mukerrer`: bu ETTN zaten alınmış. */
   gonder(xml: string, ettn: string, tur: 'e-fatura' | 'e-arsiv'): Promise<{ basarili: boolean; mesaj?: string; gecici?: boolean; mukerrer?: boolean }>;
   /** ETTN entegratörde yoksa undefined */
@@ -60,7 +61,9 @@ export class TestEntegratoru implements Entegrator {
   readonly giden = new Map<string, { xml: string; durum: EBelgeDurumu }>();
   readonly gelen: GelenBelge[] = [];
   readonly kayitli = new Set<string>();
-  async kayitliKullanici(vkn: string) { return this.kayitli.has(vkn) ? { kayitli: true, etiket: `urn:mail:defaultpk@${vkn}` } : { kayitli: false }; }
+  /** Testte kayıtlı kullanıcının unvanı */
+  unvanlar = new Map<string, string>();
+  async kayitliKullanici(vkn: string) { return this.kayitli.has(vkn) ? { kayitli: true, etiket: `urn:mail:defaultpk@${vkn}`, ...(this.unvanlar.has(vkn) ? { unvan: this.unvanlar.get(vkn)! } : {}) } : { kayitli: false }; }
   /** Testte bağlantı sorunu taklidi: 'kopuk' gitmeden düşer, 'cevapsiz' gider ama cevap gelmez, 'mesgul' geçici ret */
   ariza: 'kopuk' | 'cevapsiz' | 'mesgul' | undefined;
   gonderimSayisi = 0;
@@ -202,18 +205,21 @@ export async function durumlariGuncelle(depo: TamDepo, ent: Entegrator, zaman = 
   return n;
 }
 
-/** Gelen e-Faturaları çeker ve okur; tekrar gelen ETTN atlanır. Kayıt belge kuyruğu modülünce yapılır. */
-export async function gelenleriCek(depo: TamDepo, ent: Entegrator): Promise<{ yeni: OkunanFatura[]; hatali: { ettn: string; hata: string }[] }> {
-  const yeni: OkunanFatura[] = [], hatali: { ettn: string; hata: string }[] = [];
-  for (const g of await ent.gelenler()) {
+/**
+ * Gelen e-Faturaları çeker ve okur; tekrar gelen ETTN atlanır. Kayıt belge kuyruğu modülünce yapılır.
+ * `sonra` verilirse yalnız o andan sonra gelenler istenir (gece işleri son başarılı çekimi verir).
+ */
+export async function gelenleriCek(depo: TamDepo, ent: Entegrator, sonra?: string): Promise<{ yeni: OkunanFatura[]; hatali: { ettn: string; hata: string }[]; xmller: { ettn: string; xml: string }[] }> {
+  const yeni: OkunanFatura[] = [], hatali: { ettn: string; hata: string }[] = [], xmller: { ettn: string; xml: string }[] = [];
+  for (const g of await ent.gelenler(sonra)) {
     if (depo.kart(GELEN, g.ettn)) continue;
     try {
       const o = ublCoz(g.xml);
       depo.kartYaz(GELEN, g.ettn, { ettn: g.ettn, geldi: g.geldi, okunan: o, xml: g.xml });
-      yeni.push(o);
+      yeni.push(o); xmller.push({ ettn: g.ettn, xml: g.xml });
     } catch (e) { hatali.push({ ettn: g.ettn, hata: (e as Error).message }); }
   }
-  return { yeni, hatali };
+  return { yeni, hatali, xmller };
 }
 
 /** Ticari faturaya kabul/red yanıtı (süre: kural tablosu; varsayılan 8 gün, doğrulanacak). */

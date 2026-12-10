@@ -4,6 +4,7 @@ import { anaHesap } from '../cekirdek/hesapPlani.ts';
 import { tlOku, type Kurus } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { cariBakiyesi, cariler, type Cari } from '../kartlar/cari.ts';
+import { alisAnahtari, faturaIptali, faturalar } from '../belge/fatura.ts';
 import { nakitBakiyesi, nakitHareketiKaydet, nakitHesapOku } from '../kartlar/nakit.ts';
 
 /**
@@ -180,10 +181,13 @@ export function oneriler(depo: TamDepo, h: BankaHareketi): Oneri[] {
     const b = cariBakiyesi(fisler, c);
     const acik = yon === 'giris' ? b.alacak : b.borc;
     const tutarTutuyor = acik === tutar;
+    // Tutar açık bakiyeye eşit değilse tek bir faturanın ödenecek tutarına eşit mi (kısmi tahsilat/ödemede en sık durum)?
+    const fatura = tutarTutuyor ? undefined : faturalar(depo, yon === 'giris' ? 'satis' : 'alis')
+      .find(f => f.cariKodu === c.kod && f.toplam.odenecekTL === tutar && !faturaIptali(depo, f.tur === 'alis' ? alisAnahtari(f) : f.no));
     sonuc.push({
       hesap, kaynak: 'cari', cariKodu: c.kod,
-      guven: (vknVar ? 70 : 55) + (tutarTutuyor ? 20 : 0),
-      gerekce: `${vknVar ? 'Vergi numarası' : 'Unvan'} açıklamada geçiyor${tutarTutuyor ? ', tutar açık bakiyeye eşit' : ''}: ${c.unvan}`,
+      guven: (vknVar ? 70 : 55) + (tutarTutuyor ? 20 : fatura ? 15 : 0),
+      gerekce: `${vknVar ? 'Vergi numarası' : 'Unvan'} açıklamada geçiyor${tutarTutuyor ? ', tutar açık bakiyeye eşit' : fatura ? `, tutar ${fatura.no} faturasına eşit` : ''}: ${c.unvan}`,
     });
   }
   return sonuc.sort((a, b) => b.guven - a.guven);

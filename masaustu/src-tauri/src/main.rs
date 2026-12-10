@@ -16,6 +16,10 @@
 //
 // Dağıtım: motor `node scripts/paketle.ts` ile Node gerektirmeyen tek dosyaya çevrilir; Tauri onu "externalBin" olarak
 // uygulamanın yanına, şifreli SQLite eklentisini (denk-sqlite.node) kaynak dosyası olarak koyar.
+// Güncelleme: derlemede DENK_GUNCELLEME_ANAHTARI (minisign açık anahtarı) ve DENK_GUNCELLEME_ADRESI (latest.json adresi)
+// verildiyse program yeni sürümü denetler; kullanıcı onaylayınca imzası doğrulanmış paketi indirir, motoru düzgünce kapatır,
+// kurar ve yeniden açılır. Veritabanı uygulama veri klasöründe olduğu için güncellemeden etkilenmez. Anahtar ya da adres
+// verilmeden derlenen sürüm güncelleme denetlemez (geliştirme ve deneme derlemeleri).
 // Geliştirme: yanında paket yoksa motor `node scripts/motor.ts` ile çalışır (DENK_NODE ile başka bir node, DENK_KOK
 // ile başka bir proje klasörü verilebilir).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -129,6 +133,7 @@ fn satir_isle(
 fn motoru_baslat(
     veri: &Path,
     eklenti: Option<PathBuf>,
+    okuyucu: Option<PathBuf>,
 ) -> Result<(Child, Arc<Mutex<Option<ChildStdin>>>, MotorBilgisi), String> {
     let mut komut = match paket_motoru() {
         Some(motor) if std::env::var("DENK_NODE").is_err() => Command::new(motor),
@@ -143,6 +148,10 @@ fn motoru_baslat(
     };
     if let Some(e) = eklenti {
         komut.env("DENK_SQLITE_EKLENTI", e);
+    }
+    if let Some(o) = okuyucu {
+        // Belge okuma (OCR, PDF) modülleri kaynak klasöründe durur; motor oradan yükler.
+        komut.env("DENK_OKUYUCU", o);
     }
     #[cfg(windows)]
     {
@@ -185,19 +194,94 @@ fn motoru_baslat(
     Ok((surec, girdi, bilgi))
 }
 
+/// Derlemede verilmişse güncelleme ayarları (anahtar, adres). İkisi de yoksa güncelleme kapalıdır.
+fn guncelleme_ayari() -> Option<(&'static str, &'static str)> {
+    match (option_env!("DENK_GUNCELLEME_ANAHTARI"), option_env!("DENK_GUNCELLEME_ADRESI")) {
+        (Some(a), Some(u)) if !a.is_empty() && !u.is_empty() => Some((a, u)),
+        _ => None,
+    }
+}
+
+#[derive(Serialize)]
+struct YeniSurum {
+    surum: String,
+    simdiki: String,
+    notlar: Option<String>,
+    tarih: Option<String>,
+}
+
+fn guncelleyici(app: &tauri::AppHandle) -> Result<tauri_plugin_updater::Updater, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let (anahtar, adres) = guncelleme_ayari().ok_or("Bu sürümde otomatik güncelleme kapalı")?;
+    let url = adres.parse().map_err(|e| format!("Güncelleme adresi geçersiz: {e}"))?;
+    app.updater_builder()
+        .pubkey(anahtar)
+        .endpoints(vec![url])
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+/// Yeni sürüm var mı? Yoksa null. Ağ yoksa ya da sunucu cevap vermezse hata metni döner (program çalışmaya devam eder).
+#[tauri::command]
+async fn guncelleme_denetle(app: tauri::AppHandle) -> Result<Option<YeniSurum>, String> {
+    let g = guncelleyici(&app)?;
+    let u = g.check().await.map_err(|e| format!("Güncelleme denetlenemedi: {e}"))?;
+    Ok(u.map(|u| YeniSurum {
+        surum: u.version.clone(),
+        simdiki: u.current_version.clone(),
+        notlar: u.body.clone(),
+        tarih: u.date.map(|d| d.to_string()),
+    }))
+}
+
+/// Motoru düzgünce kapatır: girdisi kapanınca veritabanını kapatıp çıkar.
+fn motoru_durdur(app: &tauri::AppHandle) {
+    if let Some(motor) = app.try_state::<Motor>() {
+        drop(motor.girdi.lock().expect("girdi kilidi").take());
+        if let Some(mut surec) = motor.surec.lock().expect("motor kilidi").take() {
+            let _ = surec.wait();
+        }
+    }
+}
+
+/// Kullanıcı onayıyla: indirir, imzayı doğrular, motoru kapatır, kurar ve programı yeniden başlatır.
+#[tauri::command]
+async fn guncelleme_kur(app: tauri::AppHandle) -> Result<(), String> {
+    let g = guncelleyici(&app)?;
+    let u = g
+        .check()
+        .await
+        .map_err(|e| format!("Güncelleme denetlenemedi: {e}"))?
+        .ok_or("Yeni sürüm yok")?;
+    // İndirme ve imza doğrulaması motor çalışırken yapılır; kurulumdan hemen önce motor kapatılır (Windows'ta
+    // kurulum programı çalışan dosyaların üzerine yazamaz).
+    let paket = u
+        .download(|_, _| {}, || {})
+        .await
+        .map_err(|e| format!("Güncelleme indirilemedi ya da imzası doğrulanamadı: {e}"))?;
+    motoru_durdur(&app);
+    u.install(paket).map_err(|e| format!("Güncelleme kurulamadı: {e}"))?;
+    app.restart();
+}
+
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             // Veritabanı kullanıcının uygulama veri klasöründe durur; program güncellense de silinmez.
             let klasor = app.path().app_data_dir()?;
             std::fs::create_dir_all(&klasor)?;
-            let eklenti = app
-                .path()
-                .resource_dir()
-                .ok()
+            let kaynak = app.path().resource_dir().ok();
+            let eklenti = kaynak
+                .as_ref()
                 .map(|d| d.join("denk-sqlite.node"))
                 .filter(|p| p.is_file());
-            let (surec, girdi, bilgi) = motoru_baslat(&klasor.join("denk.db"), eklenti)?;
+            let okuyucu = kaynak
+                .as_ref()
+                .map(|d| d.join("denk-okuyucu"))
+                .filter(|p| p.is_dir());
+            let (surec, girdi, bilgi) = motoru_baslat(&klasor.join("denk.db"), eklenti, okuyucu)?;
             app.manage(Motor {
                 bilgi,
                 surec: Mutex::new(Some(surec)),
@@ -205,17 +289,16 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![motor_bilgisi])
+        .invoke_handler(tauri::generate_handler![
+            motor_bilgisi,
+            guncelleme_denetle,
+            guncelleme_kur
+        ])
         .build(tauri::generate_context!())
         .expect("Denk açılamadı")
         .run(|app, olay| {
             if let tauri::RunEvent::Exit = olay {
-                if let Some(motor) = app.try_state::<Motor>() {
-                    drop(motor.girdi.lock().expect("girdi kilidi").take()); // motor girdisi kapanınca veritabanını kapatıp çıkar
-                    if let Some(mut surec) = motor.surec.lock().expect("motor kilidi").take() {
-                        let _ = surec.wait();
-                    }
-                }
+                motoru_durdur(app);
             }
         });
 }

@@ -4,8 +4,8 @@
 // kopyasına postject ile gömülür. Tauri bu dosyayı "externalBin" olarak uygulamanın yanına koyar. Her işletim sistemi
 // için o sistemde derlenir (çapraz derleme yok); CI üç sistemde de yapar.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { build } from 'esbuild';
 
 const kok = join(import.meta.dirname, '..');
@@ -39,4 +39,27 @@ if (process.platform === 'darwin') execFileSync('codesign', ['--sign', '-', cikt
 // Şifreli SQLite'ın yerel eklentisi pakete gömülemez; programın yanına (Tauri'de kaynak dosyası olarak) konur.
 const eklenti = join(kok, 'node_modules', 'better-sqlite3-multiple-ciphers', 'prebuilds', `${process.platform}-${process.arch}.node`);
 copyFileSync(eklenti, join(hedefKlasor, 'denk-sqlite.node'));
-console.log(`Motor paketlendi: ${cikti} (+ denk-sqlite.node)`);
+
+// Belge okuma (OCR ve PDF) modülleri işçi dosyalarını ve Türkçe eğitim verisini diskten açar; pakete gömülmez,
+// "denk-okuyucu/node_modules" klasörüne bağımlılıklarıyla birlikte kopyalanır (src/belge/okuyucu.ts buradan yükler).
+const okuyucu = join(hedefKlasor, 'denk-okuyucu');
+rmSync(okuyucu, { recursive: true, force: true });
+const nm = join(kok, 'node_modules');
+// Gereksiz büyük parçalar atılır: pdf.js'nin yalnız legacy derlemesi, Türkçe verinin yalnız 2 MB'lık LSTM modeli.
+const sec: Record<string, (yol: string) => boolean> = {
+  'pdfjs-dist': y => y === '' || y === 'package.json' || y === 'LICENSE' || y === 'legacy' || y === join('legacy', 'build') || /^legacy[\\/]build[\\/]pdf(\.worker)?\.mjs$/.test(y),
+  '@tesseract.js-data/tur': y => !(y === '4.0.0' || y.startsWith(`4.0.0${sep}`)),
+  // Okuyucu yalnız LSTM motorunu (OEM 1) kullanır; tesseract.js Node'da işlemciye göre bu üç çekirdekten birini seçer.
+  'tesseract.js-core': y => !/^tesseract-core/.test(y) || /^tesseract-core(-simd|-relaxedsimd)?-lstm\.(js|wasm)$/.test(y),
+};
+const kuyruk = ['tesseract.js', 'pdfjs-dist', '@tesseract.js-data/tur'], kopyalanan = new Set<string>();
+while (kuyruk.length) {
+  const ad = kuyruk.shift()!;
+  if (kopyalanan.has(ad)) continue;
+  kopyalanan.add(ad);
+  const kaynak = join(nm, ...ad.split('/'));
+  cpSync(kaynak, join(okuyucu, 'node_modules', ...ad.split('/')), { recursive: true, filter: k => (sec[ad] ?? (() => true))(relative(kaynak, k)) });
+  const pj = JSON.parse(readFileSync(join(kaynak, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> };
+  kuyruk.push(...Object.keys(pj.dependencies ?? {})); // isteğe bağlı bağımlılıklar (pdf.js çizim modülü) alınmaz
+}
+console.log(`Motor paketlendi: ${cikti} (+ denk-sqlite.node, denk-okuyucu: ${kopyalanan.size} modül)`);
