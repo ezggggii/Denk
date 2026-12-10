@@ -102,11 +102,13 @@ async function girisEkrani() {
   }));
 }
 
-// ── Menü: alışılmış ön muhasebe programlarının sırası. Hazır olmayan ekranlar açıkça "sırada" yazar. ──
+// ── Menü: Paraşüt, Logo İşbaşı ve Luca'daki alışılmış gruplama (satış-alış, finans, muhasebe, personel). Hazır olmayan ekranlar açıkça "sırada" yazar. ──
 const MENU = [
-  ['Genel', [['ana', 'Ana Sayfa'], ['faturalar', 'Faturalar'], ['belgeler', 'Belgeler'], ['musavir', 'Mali Müşavirim']]],
-  ['Hesaplar', [['cariler', 'Cari Hesaplar'], ['kasa', 'Kasa & Banka'], ['stok', 'Stok']]],
-  ['Raporlar', [['raporlar', 'Mali Tablolar'], ['bakiyeler', 'Hesap Bakiyeleri'], ['vergi', 'Vergi & Beyanname'], ['bordro', 'Personel & Bordro']]],
+  ['Genel', [['ana', 'Ana Sayfa'], ['belgeler', 'Belgeler'], ['musavir', 'Mali Müşavirim']]],
+  ['Satış ve alış', [['faturalar', 'Faturalar'], ['cariler', 'Cari Hesaplar'], ['stok', 'Stok']]],
+  ['Finans', [['kasa', 'Kasa & Banka']]],
+  ['Muhasebe', [['bakiyeler', 'Hesap Bakiyeleri'], ['raporlar', 'Mali Tablolar'], ['vergi', 'Vergi & Beyanname']]],
+  ['Personel', [['bordro', 'Personel & Bordro']]],
   ['Sistem', [['ayarlar', 'Ayarlar']]],
 ];
 let rozet = {}, OFIS = false;
