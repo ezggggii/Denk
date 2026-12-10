@@ -102,3 +102,14 @@ test('toplu onay yalnız güvenilir öneriyle; yok sayma gerekçeli ve geri alı
   const m = bankaMutabakati(depo, banka.kod, '2026-11-30', 1_097_450n);
   assert.deepEqual([m.defterBakiyesi, m.fark, m.bekleyen, m.tamam], [1_000_000n + 120_000n - 2_550n, 1_097_450n - 1_117_450n, 2, false]);
 });
+
+test('banka önerisi: tutar tek bir açık faturaya eşitse güven artar ve fatura adı gerekçede yazar', async () => {
+  const { SqliteDepo } = await import('../src/depo/sqlite.ts');
+  const { denemeVerisiKur } = await import('../src/genel/deneme.ts');
+  const d = new SqliteDepo(':memory:'); denemeVerisiKur(d);
+  const h = hareketler(d, 'B01', 'bekliyor').find(x => x.tutar > 0n)!;
+  const o = oneriler(d, h)[0]!;
+  assert.equal(o.guven, 85);
+  assert.match(o.gerekce, /NZF2026000000001 faturasına eşit/);
+  d.kapat();
+});
