@@ -369,10 +369,14 @@ const SAYFALAR = {
 
   async kasa() {
     const h = await api('/kasa-banka');
-    return `<div class="head"><div><h1>Kasa & Banka</h1></div></div>
-    <div class="card tbl-wrap"><table><thead><tr><th>Kod</th><th>Hesap</th><th>Tür</th><th>Muhasebe hesabı</th><th class="r">Bakiye</th></tr></thead><tbody>
-    ${h.map(x => `<tr><td class="num">${esc(x.kod)}</td><td>${esc(x.ad)}</td><td>${x.tur === 'kasa' ? 'Kasa' : 'Banka'}</td><td class="num">${esc(x.hesap)}</td><td class="r num">${tl(x.bakiye)}</td></tr>`).join('')}
-    </tbody></table></div>`;
+    const bekleyen = h.reduce((a, x) => a + x.bekleyen, 0);
+    return `<div class="head"><div><h1>Kasa & Banka</h1><div class="sub">${h.length} hesap${bekleyen ? ` · ${bekleyen} banka hareketi onay bekliyor` : ''}</div></div>
+      <div class="sp"></div><button class="btn" data-kasa="virman">Virman</button> <button class="btn ai" data-kasa="yeni">Yeni hesap</button></div>
+    <div id="kasaPanel"></div>
+    <div class="card tbl-wrap"><table><thead><tr><th>Kod</th><th>Hesap</th><th>Tür</th><th>Muhasebe hesabı</th><th>Bekleyen</th><th class="r">Bakiye</th></tr></thead><tbody>
+    ${h.map(x => `<tr class="tikla" data-kasa-hesap="${esc(x.kod)}" tabindex="0"><td class="num">${esc(x.kod)}</td><td>${esc(x.ad)}${x.banka ? `<small class="sub" style="display:block">${esc(x.banka)}</small>` : ''}</td><td>${x.tur === 'kasa' ? 'Kasa' : 'Banka'}${x.paraBirimi !== 'TRY' ? ` · ${esc(x.paraBirimi)}` : ''}</td><td class="num">${esc(x.hesap)}</td><td>${x.bekleyen ? `<span class="pill p-warn">${x.bekleyen} hareket</span>` : ''}</td><td class="r num">${tl(x.bakiye)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="sub" style="margin-top:8px">Hesaba tıklayınca hareketleri, tahsilat ve ödeme girişi, banka ekstresi yükleme açılır.</p>`;
   },
 
   async bakiyeler() {
@@ -764,6 +768,111 @@ $('#sayfa').addEventListener('submit', async e => {
     try { await api('/cari/posta-kutusu', { kod: f.dataset.kod, etiket }); await cariGoster(f.dataset.kod); }
     catch (er) { cariHata(er.message); }
   }
+});
+
+// ── Kasa & Banka: hesap ayrıntısı, tahsilat/ödeme, virman, ekstre yükleme ve hareket onayı ──
+const KASA = { kod: '', bas: '', bit: '' };
+const kasaHata = m => { const h = $('#kasaHata'); if (h) { h.hidden = !m; h.textContent = m ?? ''; } };
+async function kasaGoster(kod) {
+  KASA.kod = kod; KASA.bas ||= `${(BUGUN || new Date().toISOString()).slice(0, 7)}-01`; KASA.bit ||= (BUGUN || new Date().toISOString()).slice(0, 10);
+  const r = await api(`/kasa-banka/hesap?kod=${encodeURIComponent(kod)}&bas=${KASA.bas}&bit=${KASA.bit}`), h = r.hesap, e = r.ekstre;
+  const secenek = (sec) => r.karsiHesaplar.map(k => `<option value="${esc(k.kod)}" ${k.kod === sec ? 'selected' : ''}>${esc(k.kod)} ${esc(k.ad)}</option>`).join('');
+  $('#kasaPanel').innerHTML = `<div class="card" style="margin-bottom:14px"><h2>${esc(h.ad)} <small class="sub">${esc(h.kod)} · ${esc(h.hesap)}${h.iban ? ` · ${esc(h.iban)}` : ''}</small></h2>
+    ${h.paraBirimi === 'TRY' ? `<form id="kasaHareketFormu" class="grid two" style="margin-bottom:10px">
+      <label>İşlem<select name="yon"><option value="giris">${h.tur === 'kasa' ? 'Tahsilat (kasaya giriş)' : 'Hesaba giriş'}</option><option value="cikis">${h.tur === 'kasa' ? 'Ödeme (kasadan çıkış)' : 'Hesaptan çıkış'}</option></select></label>
+      <label>Tarih<input type="date" name="tarih" value="${esc(BUGUN)}" required></label>
+      <label>Karşı hesap<select name="karsiHesap">${secenek()}</select></label><label>Tutar<input name="tutar" inputmode="decimal" placeholder="0,00" required></label>
+      <label>Açıklama<input name="aciklama" required></label><div><button class="btn pri">Kaydet</button></div></form>` : '<p class="sub">Döviz hesabı: hareketler banka ekstresinden kurla onaylanır.</p>'}
+    ${h.tur === 'banka' ? `<label class="btn sm" style="cursor:pointer">Banka ekstresi yükle (PDF, Excel, CSV, MT940, camt.053)<input type="file" id="ekstreDosya" accept=".pdf,.xlsx,.csv,.txt,.sta,.940,.xml" hidden></label>` : ''}
+    <div class="err" id="kasaHata" hidden></div><div id="ekstreSonuc"></div>
+    ${r.bekleyen.length ? `<h2 style="margin-top:14px">Onay bekleyen banka hareketleri (${r.bekleyen.length})</h2>
+      <div class="tbl-wrap"><table><thead><tr><th>Tarih</th><th>Açıklama</th><th class="r">Tutar</th><th>Karşı hesap</th><th></th></tr></thead><tbody>
+      ${r.bekleyen.map(x => `<tr><td class="num">${tarih(x.tarih)}</td><td>${esc(x.aciklama)}${x.oneriler[0] ? `<small class="sub" style="display:block">Öneri: ${esc(x.oneriler[0].gerekce)} (%${x.oneriler[0].guven})</small>` : ''}</td>
+        <td class="r num ${BigInt(x.tutar) < 0n ? 'down' : ''}">${tl(x.tutar)}</td><td><select data-hareket-hesap="${esc(x.id)}">${x.oneriler[0] ? '' : '<option value="">Seçin</option>'}${secenek(x.oneriler[0]?.hesap)}</select></td>
+        <td><button class="btn sm pri" data-hareket-onayla="${esc(x.id)}">Onayla</button> <button class="btn sm" data-hareket-yoksay="${esc(x.id)}">Yok say</button></td></tr>`).join('')}
+      </tbody></table></div>
+      ${r.bekleyen.some(x => x.oneriler[0]?.guven >= 90) ? '<button class="btn sm" data-hareket-toplu>Güçlü önerisi olanları toplu onayla (%90 ve üzeri)</button>' : ''}` : ''}
+    <h2 style="margin-top:14px">Hareketler</h2>
+    <div class="row" style="gap:8px;margin-bottom:6px"><label class="row">Başlangıç <input type="date" id="kasaBas" value="${esc(r.bas)}"></label><label class="row">Bitiş <input type="date" id="kasaBit" value="${esc(r.bit)}"></label></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Tarih</th><th>Yevmiye</th><th>Belge</th><th>Açıklama</th><th class="r">Giriş</th><th class="r">Çıkış</th><th class="r">Bakiye</th></tr></thead><tbody>
+      <tr><td></td><td></td><td></td><td><i>Devreden</i></td><td></td><td></td><td class="r num">${tl(e.devir)}</td></tr>
+      ${e.satirlar.map(x => `<tr ${x.iptal ? 'class="iptal" title="İptal edilmiş"' : ''}><td class="num">${tarih(x.tarih)}</td><td class="num">${x.yevmiyeNo}</td><td class="num">${esc(x.kaynakBelge ?? '')}</td><td>${esc(x.aciklama)}</td><td class="r num">${BigInt(x.borc) ? tl(x.borc) : ''}</td><td class="r num">${BigInt(x.alacak) ? tl(x.alacak) : ''}</td><td class="r num">${tl(x.bakiye)}</td></tr>`).join('')}
+      <tr><td></td><td></td><td></td><td><b>Toplam</b></td><td class="r num"><b>${tl(e.toplamBorc)}</b></td><td class="r num"><b>${tl(e.toplamAlacak)}</b></td><td class="r num"><b>${tl(e.bakiye)}</b></td></tr>
+    </tbody></table></div>
+    <button type="button" class="btn sm" data-kasa="kapat" style="margin-top:8px">Kapat</button></div>`;
+}
+$('#sayfa').addEventListener('click', async e => {
+  const r = e.target.closest('[data-kasa-hesap]');
+  if (r) { try { KASA.bas = ''; KASA.bit = ''; await kasaGoster(r.dataset.kasaHesap); } catch (er) { $('#kasaPanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; } return; }
+  const d = e.target.closest('[data-kasa]');
+  if (d) {
+    const p = $('#kasaPanel');
+    if (d.dataset.kasa === 'kapat') { p.innerHTML = ''; return; }
+    if (d.dataset.kasa === 'yeni') p.innerHTML = `<form class="card" id="kasaHesapFormu" style="margin-bottom:14px"><h2>Yeni kasa ya da banka hesabı</h2><div class="grid two">
+      <label>Tür<select name="tur"><option value="banka">Banka</option><option value="kasa">Kasa</option></select></label><label>Hesap adı<input name="ad" required placeholder="Örn. Ziraat ticari"></label>
+      <label>IBAN (banka için)<input name="iban" placeholder="TR.."></label><label>Para birimi<select name="paraBirimi"><option>TRY</option><option>USD</option><option>EUR</option><option>GBP</option></select></label>
+      <label>Banka<input name="banka"></label><label>Şube<input name="sube"></label></div>
+      <button class="btn pri">Aç</button> <button type="button" class="btn" data-kasa="kapat">Vazgeç</button><div class="err" id="kasaHata" hidden></div></form>`;
+    if (d.dataset.kasa === 'virman') {
+      const h = await api('/kasa-banka');
+      const tlHesap = h.filter(x => x.paraBirimi === 'TRY').map(x => `<option value="${esc(x.kod)}">${esc(x.ad)} (${tl(x.bakiye)})</option>`).join('');
+      p.innerHTML = `<form class="card" id="virmanFormu" style="margin-bottom:14px"><h2>Virman (kendi hesaplarınız arasında)</h2><div class="grid two">
+        <label>Çıkan hesap<select name="cikisHesabi">${tlHesap}</select></label><label>Giren hesap<select name="girisHesabi">${tlHesap}</select></label>
+        <label>Tarih<input type="date" name="tarih" value="${esc(BUGUN)}" required></label><label>Tutar<input name="tutar" inputmode="decimal" placeholder="0,00" required></label>
+        <label>Açıklama<input name="aciklama" placeholder="Virman"></label></div>
+        <p class="sub">Virman gelir ya da gider değildir. Döviz bozdurma için banka ekstresinden kurla onaylayın.</p>
+        <button class="btn pri">Kaydet</button> <button type="button" class="btn" data-kasa="kapat">Vazgeç</button><div class="err" id="kasaHata" hidden></div></form>`;
+    }
+    return;
+  }
+  const o = e.target.closest('[data-hareket-onayla]');
+  if (o) {
+    const karsiHesap = $(`[data-hareket-hesap="${CSS.escape(o.dataset.hareketOnayla)}"]`).value;
+    if (!karsiHesap) return kasaHata('Karşı hesap seçin');
+    o.disabled = true;
+    try { await api('/banka/hareket/onayla', { id: o.dataset.hareketOnayla, karsiHesap }); await kasaYenile(); }
+    catch (er) { kasaHata(er.message); o.disabled = false; }
+    return;
+  }
+  const y = e.target.closest('[data-hareket-yoksay]');
+  if (y) {
+    const tr = y.closest('tr');
+    tr.insertAdjacentHTML('afterend', `<tr><td colspan="5"><form id="yokSayFormu" data-id="${esc(y.dataset.hareketYoksay)}" class="row" style="gap:8px"><input name="gerekce" required placeholder="Neden kayda gerek yok? (örn. zaten elle girildi)" style="flex:1"><button class="btn sm">Yok say</button></form></td></tr>`);
+    y.disabled = true; return;
+  }
+  if (e.target.closest('[data-hareket-toplu]')) {
+    const r = await api('/kasa-banka/hesap?kod=' + encodeURIComponent(KASA.kod) + `&bas=${KASA.bas}&bit=${KASA.bit}`);
+    const idler = r.bekleyen.filter(x => x.oneriler[0]?.guven >= 90).map(x => x.id);
+    try { const s = await api('/banka/hareket/toplu', { idler }); await kasaYenile(); if (s.hatalar.length) kasaHata(`${s.onaylanan} onaylandı; ${s.hatalar.length} hareket onaylanamadı: ${s.hatalar.map(h => h.hata).join('; ')}`); }
+    catch (er) { kasaHata(er.message); }
+  }
+});
+async function kasaYenile() { const kod = KASA.kod; await git('kasa'); await kasaGoster(kod); }
+$('#sayfa').addEventListener('keydown', e => { const r = e.target.closest?.('[data-kasa-hesap]'); if (r && e.key === 'Enter') r.click(); });
+$('#sayfa').addEventListener('change', async e => {
+  if ((e.target.id === 'kasaBas' || e.target.id === 'kasaBit') && e.target.value) { KASA[e.target.id === 'kasaBas' ? 'bas' : 'bit'] = e.target.value; await kasaGoster(KASA.kod); return; }
+  if (e.target.id !== 'ekstreDosya' || !e.target.files.length) return;
+  const f = e.target.files[0];
+  $('#ekstreSonuc').innerHTML = '<div class="empty">Ekstre okunuyor…</div>';
+  try {
+    const r = await api('/banka/ekstre-dosyasi', { hesapKodu: KASA.kod, dosyaAdi: f.name, veri: await dosyaBase64(f) });
+    await kasaYenile();
+    const uy = [...(r.ekstre.uyarilar ?? []), ...r.hatalar];
+    $('#ekstreSonuc').innerHTML = `<div class="list" style="margin-top:8px"><div class="row"><div>${r.eklenen.length} yeni hareket eklendi${r.tekrar ? `, ${r.tekrar} hareket daha önce yüklendiği için atlandı` : ''}<small>${esc(r.ekstre.banka ?? '')} ${esc(r.ekstre.bicim ?? '')}</small></div></div></div>${uy.length ? `<div class="err">${uy.map(esc).join('<br>')}</div>` : ''}`;
+  } catch (er) { $('#ekstreSonuc').innerHTML = ''; kasaHata(er.message); }
+});
+$('#sayfa').addEventListener('submit', async e => {
+  const f = e.target, v = Object.fromEntries(new FormData(f));
+  if (!['kasaHesapFormu', 'virmanFormu', 'kasaHareketFormu', 'yokSayFormu'].includes(f.id)) return;
+  e.preventDefault();
+  const d = f.querySelector('button'); d.disabled = true;
+  try {
+    if (f.id === 'kasaHesapFormu') { await api('/kasa-banka/hesap', v); await git('kasa'); return; }
+    if (f.id === 'yokSayFormu') { await api('/banka/hareket/yok-say', { id: f.dataset.id, gerekce: v.gerekce.trim() }); await kasaYenile(); return; }
+    const tutar = kurusOku(v.tutar); if (!tutar) throw new Error('Tutar okunamadı (örnek: 1.250,50)');
+    if (f.id === 'virmanFormu') { await api('/kasa-banka/virman', { ...v, tutar }); await git('kasa'); return; }
+    if (f.id === 'kasaHareketFormu') { await api('/kasa-banka/hareket', { ...v, hesapKodu: KASA.kod, tutar }); await kasaYenile(); }
+  } catch (er) { kasaHata(er.message); d.disabled = false; }
 });
 
 // ── Mükellefler (ofis kipi) ──

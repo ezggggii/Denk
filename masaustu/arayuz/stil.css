@@ -102,7 +102,7 @@ tr.tikla:hover td,tr.tikla:focus td{background:var(--side)}
 #kalemler input,#kalemler select{width:100%;min-width:72px}
 #kalemler input[name=aciklama]{min-width:180px}
 #kalemler .x{border:0;background:none;font-size:18px;color:var(--muted);cursor:pointer}
-#faturaFormu label,#stokFormu label,#belgeOnayFormu label,#cariFormu label,#personelFormu label,#talepFormu label,#talepYanitFormu label,#aktarimFormu label{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+#faturaFormu label,#stokFormu label,#belgeOnayFormu label,#cariFormu label,#personelFormu label,#talepFormu label,#talepYanitFormu label,#aktarimFormu label,#ofisFormu label,#kasaHesapFormu label,#virmanFormu label,#kasaHareketFormu label{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
 #iptalFormu{display:flex;gap:8px;align-items:center;margin-top:10px}
 select{font:inherit;color:inherit}
 .card input:not([type=checkbox]),.card select{border:1px solid var(--line);border-radius:7px;padding:6px 9px;background:var(--panel)}
@@ -110,3 +110,4 @@ select{font:inherit;color:inherit}
 table.donem td.c,table.donem th.c{text-align:center;padding-left:2px;padding-right:2px}
 .ay{display:inline-block;min-width:22px;padding:2px 4px;border-radius:5px;font-size:12px;font-variant-numeric:tabular-nums}
 .ay-kapandi{background:var(--ok-bg);color:var(--ok)}.ay-devam{background:var(--warn-bg);color:var(--warn)}.ay-bos{color:var(--muted,#999)}
+tr.iptal td{color:var(--muted,#999);text-decoration:line-through}

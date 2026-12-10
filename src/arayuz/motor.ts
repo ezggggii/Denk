@@ -11,7 +11,10 @@ import { KDV_ORANLARI, TEVKIFAT_ORANLARI } from '../cekirdek/kurallar.ts';
 import { hesapBakiyesi } from '../cekirdek/ekstre.ts';
 import { firmaOku } from '../kartlar/firma.ts';
 import { cariler, cariBakiyesi, cariOku } from '../kartlar/cari.ts';
-import { nakitHesaplar, nakitBakiyesi } from '../kartlar/nakit.ts';
+import { nakitHesaplar, nakitBakiyesi, nakitHesapAc, nakitHesapOku, nakitHareketiKaydet } from '../kartlar/nakit.ts';
+import { hareketler, hareketOnayla, hareketYokSay, oneriler, topluOnayla } from '../banka/hareket.ts';
+import { virmanYap } from '../banka/virman.ts';
+import { hesapEkstresi } from '../cekirdek/ekstre.ts';
 import { yaslandirma } from '../kartlar/tahsilat.ts';
 import { kuyruk, kuyrukOku } from '../belge/kuyruk.ts';
 import { kdvBeyani } from '../vergi/kdv.ts';
@@ -257,6 +260,25 @@ export function raporlar(depo: TamDepo, bas: string, bit: string, bugun: string)
   };
 }
 
+/** Kasa/banka hesabı ayrıntısı: dönem ekstresi (defterden), bekleyen banka hareketleri ve önerileri, karşı hesap seçenekleri. */
+export function kasaBankaHesabi(depo: TamDepo, kod: string, bas: string, bit: string) {
+  const h = nakitHesapOku(depo, kod);
+  if (!h) throw new DefterHatasi('BULUNAMADI', `Kasa/banka hesabı yok: ${kod}`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(bas) || !/^\d{4}-\d{2}-\d{2}$/.test(bit) || bas > bit) throw new DefterHatasi('TARIH', 'Başlangıç ve bitiş tarihi YYYY-AA-GG olmalı');
+  const e = hesapEkstresi(depo.fisler(), h.hesap, bas, bit);
+  const KARSI = ['600', '602', '642', '649', '740', '760', '770', '780', '689', '335', '360', '361', '131', '331', '500'];
+  return {
+    hesap: h, bas, bit, ekstre: e,
+    bekleyen: hareketler(depo, h.kod, 'bekliyor').map(x => ({ ...x, oneriler: oneriler(depo, x).slice(0, 3) })),
+    yokSayilan: hareketler(depo, h.kod, 'yok-sayildi').length,
+    karsiHesaplar: [
+      ...cariler(depo).filter(c => !c.pasif).flatMap(c => [c.alacakHesabi && { kod: c.alacakHesabi, ad: `${c.unvan} (müşteri)` }, c.borcHesabi && { kod: c.borcHesabi, ad: `${c.unvan} (tedarikçi)` }].filter(Boolean) as { kod: string; ad: string }[]),
+      ...KARSI.map(k => ({ kod: k, ad: anaHesap(k)?.ad ?? k })),
+    ],
+    nakitHesaplari: nakitHesaplar(depo).map(x => ({ kod: x.kod, ad: x.ad, paraBirimi: x.paraBirimi })),
+  };
+}
+
 /** Mükellefler ekranı (ofis kipi): dönem kontrol tablosu, toplamlar ve (mali müşavire) ofis çalışanları. */
 export function ofisOzeti(ofis: { depo: TamDepo; ac: (m: Mukellef) => TamDepo }, kim: Kullanici, yil: number, bugun: string) {
   if (!Number.isInteger(yil) || yil < 2000 || yil > 2100) throw new DefterHatasi('TARIH', 'Yıl geçersiz');
@@ -403,6 +425,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         const b = cariBakiyesi(depo.fisler(), c, g);
         return gonder(200, { ...c, ...(c.kisiselVeri && c.vergiNo ? { vergiNo: tcknMaske(c.vergiNo) } : {}), bakiye: { alacak: b.alacak, borc: b.borc, net: b.net }, entegrator: !!a.entegrator });
       }
+      if (req.method === 'GET' && yol === '/kasa-banka/hesap') { const q = url.searchParams; return gonder(200, kasaBankaHesabi(depo, metin(q.get('kod'), 'Hesap'), q.get('bas') ?? `${g.slice(0, 7)}-01`, q.get('bit') ?? g)); }
       if (req.method === 'GET' && yol === '/ofis') return gonder(200, a.ofis ? ofisOzeti(a.ofis, kim, Number(url.searchParams.get('yil') ?? g.slice(0, 4)), g) : { kullanilabilir: false });
       if (req.method === 'GET' && yol === '/musavir') return gonder(200, musavirOzeti(depo, kim));
       if (req.method === 'GET' && yol === '/musavir/aktarim') { const q = url.searchParams; return gonder(200, aktarimOnizle(depo, q.get('hedef'), q.get('bas') ?? `${g.slice(0, 4)}-01-01`, q.get('bit') ?? g, q.get('gunluk') === '1')); }
@@ -431,7 +454,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       }
       if (req.method === 'GET' && yol === '/kasa-banka') {
         const fisler = depo.fisler();
-        return gonder(200, nakitHesaplar(depo).map(h => ({ kod: h.kod, ad: h.ad, tur: h.tur, hesap: h.hesap, bakiye: hesapBakiyesi(fisler, h.hesap, g) })));
+        return gonder(200, nakitHesaplar(depo).map(h => ({ kod: h.kod, ad: h.ad, tur: h.tur, hesap: h.hesap, paraBirimi: h.paraBirimi, ...(h.iban ? { iban: h.iban } : {}), ...(h.banka ? { banka: h.banka } : {}), bakiye: hesapBakiyesi(fisler, h.hesap, g), bekleyen: hareketler(depo, h.kod, 'bekliyor').length })));
       }
       if (req.method === 'GET' && yol === '/kullanicilar') {
         if (kim.rol !== 'sahip') throw new DefterHatasi('YETKI', 'Kullanıcı listesini işletme sahibi görür');
@@ -517,6 +540,13 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
           if (yol === '/masraf-merkezi') return merkezAc(depo, { kod: metin(b.kod, 'Merkez kodu'), ad: metin(b.ad, 'Merkez adı'), ...(typeof b.ust === 'string' ? { ust: b.ust } : {}) }, kim);
           if (yol === '/masraf-merkezi/etiket') { satirEtiketle(depo, Number(b.yevmiyeNo), Number(b.sira), Array.isArray(b.paylar) ? (b.paylar as { merkez: string; pay: number }[]).map(p => ({ merkez: String(p.merkez), pay: Number(p.pay) })) : [], kim, simdi); return { tamam: true }; }
           if (yol === '/belge/onayla') return belgeOnayla(depo, defter, metin(b.id, 'Belge'), (b.girdi ?? {}) as Parameters<typeof belgeOnayla>[3], kim, simdi);
+          if (yol === '/kasa-banka/hesap') return nakitHesapAc(depo, { tur: b.tur === 'banka' ? 'banka' : 'kasa', ad: metin(b.ad, 'Hesap adı'), ...(typeof b.paraBirimi === 'string' && b.paraBirimi ? { paraBirimi: b.paraBirimi } : {}), ...(typeof b.iban === 'string' && b.iban.trim() ? { iban: b.iban } : {}), ...(typeof b.banka === 'string' && b.banka.trim() ? { banka: b.banka.trim() } : {}), ...(typeof b.sube === 'string' && b.sube.trim() ? { sube: b.sube.trim() } : {}) }, kim, simdi);
+          if (yol === '/kasa-banka/hareket') { const h = nakitHesapOku(depo, metin(b.hesapKodu, 'Hesap')); if (h && h.paraBirimi !== 'TRY') throw new DefterHatasi('DOVIZ', 'Döviz hesabı hareketi bu ekrandan girilmez; banka ekstresinden kurla onaylayın');
+            const f = nakitHareketiKaydet(depo, defter, { hesapKodu: metin(b.hesapKodu, 'Hesap'), tarih: metin(b.tarih, 'Tarih'), yon: b.yon === 'cikis' ? 'cikis' : 'giris', karsiHesap: metin(b.karsiHesap, 'Karşı hesap'), tutar: sayi(b.tutar, 'Tutar'), aciklama: metin(b.aciklama, 'Açıklama') }, kim); return { yevmiyeNo: f.yevmiyeNo, belge: f.kaynakBelge }; }
+          if (yol === '/kasa-banka/virman') { const f = virmanYap(depo, defter, { cikisHesabi: metin(b.cikisHesabi, 'Çıkan hesap'), girisHesabi: metin(b.girisHesabi, 'Giren hesap'), tarih: metin(b.tarih, 'Tarih'), aciklama: typeof b.aciklama === 'string' && b.aciklama.trim() ? b.aciklama.trim() : 'Virman', cikisTutari: sayi(b.tutar, 'Tutar') }, kim); return { yevmiyeNo: f.yevmiyeNo }; }
+          if (yol === '/banka/hareket/onayla') { const f = hareketOnayla(depo, defter, metin(b.id, 'Hareket'), { karsiHesap: metin(b.karsiHesap, 'Karşı hesap') }, kim); return { yevmiyeNo: f.yevmiyeNo }; }
+          if (yol === '/banka/hareket/yok-say') { hareketYokSay(depo, metin(b.id, 'Hareket'), metin(b.gerekce, 'Gerekçe'), kim, simdi); return { tamam: true }; }
+          if (yol === '/banka/hareket/toplu') return topluOnayla(depo, defter, Array.isArray(b.idler) ? b.idler.map(String) : [], kim);
           if (yol.startsWith('/ofis/')) {
             if (!a.ofis) throw new DefterHatasi('OFIS', 'Ofis kipi kapalı');
             const o = a.ofis.depo;

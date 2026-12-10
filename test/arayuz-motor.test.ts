@@ -184,3 +184,26 @@ test('motor: mali müşavirim ekranı talepleri, mesajları ve aktarımı yönet
   assert.equal(b.fisler, 0); assert.equal(b.atlanan, a.fisler);
   assert.equal((await iste('/api/musavir/aktarim?hedef=yok', { baslik: B })).kod, 400);
 });
+
+test('motor: kasa & banka hesap ayrıntısı, hareket girişi, virman ve banka hareketi onayı', async () => {
+  const P = (yol: string, govde: unknown, istek: string) => iste(yol, { yontem: 'POST', baslik: { ...B, 'content-type': 'application/json', 'x-denk-istek': istek }, govde: JSON.stringify(govde) });
+  const liste = (await iste('/api/kasa-banka', { baslik: B })).v;
+  const banka = liste.find((h: any) => h.tur === 'banka'), kasa = liste.find((h: any) => h.tur === 'kasa');
+  assert.equal(banka.bekleyen, 2);
+  const a = (await iste(`/api/kasa-banka/hesap?kod=${banka.kod}&bas=2026-01-01&bit=2026-11-30`, { baslik: B })).v;
+  assert.equal(a.ekstre.bakiye, banka.bakiye);
+  const odeme = a.bekleyen.find((x: any) => BigInt(x.tutar) > 0n);
+  assert.equal(odeme.oneriler[0].kaynak, 'cari'); assert.equal(odeme.oneriler[0].hesap, '120.0001');
+  assert.ok(a.karsiHesaplar.some((k: any) => k.kod === '770'));
+  // Önerilen karşı hesapla onay: fiş yazılır, hareket bekleyenden çıkar.
+  assert.ok((await P('/api/banka/hareket/onayla', { id: odeme.id, karsiHesap: odeme.oneriler[0].hesap }, 'kasa-onay-000001')).v.yevmiyeNo > 0);
+  const masraf = a.bekleyen.find((x: any) => BigInt(x.tutar) < 0n);
+  assert.equal((await P('/api/banka/hareket/yok-say', { id: masraf.id, gerekce: '' }, 'kasa-yoksay-00001')).kod, 400);
+  assert.ok((await P('/api/banka/hareket/onayla', { id: masraf.id, karsiHesap: '780' }, 'kasa-onay-000002')).v.yevmiyeNo > 0);
+  assert.equal((await iste(`/api/kasa-banka/hesap?kod=${banka.kod}`, { baslik: B })).v.bekleyen.length, 0);
+  // Kasa: eksiye düşüren çıkış reddedilir; tahsilat ve virman yazılır.
+  assert.equal((await P('/api/kasa-banka/hareket', { hesapKodu: kasa.kod, tarih: '2026-11-30', yon: 'cikis', karsiHesap: '770', tutar: '999999999', aciklama: 'x' }, 'kasa-hareket-0001')).kod, 400);
+  assert.ok((await P('/api/kasa-banka/hareket', { hesapKodu: kasa.kod, tarih: '2026-11-30', yon: 'giris', karsiHesap: '600', tutar: '50000', aciklama: 'Peşin satış' }, 'kasa-hareket-0002')).v.belge.includes('TAH'));
+  assert.ok((await P('/api/kasa-banka/virman', { cikisHesabi: kasa.kod, girisHesabi: banka.kod, tarih: '2026-11-30', tutar: '50000' }, 'kasa-virman-00001')).v.yevmiyeNo > 0);
+  assert.equal((await P('/api/kasa-banka/hesap', { tur: 'banka', ad: 'Yeni', iban: 'TR00' }, 'kasa-hesap-000001')).kod, 400);
+});
