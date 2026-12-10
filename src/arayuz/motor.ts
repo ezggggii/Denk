@@ -19,7 +19,9 @@ import { vergiTakvimi, yaklasanlar } from '../vergi/takvim.ts';
 import { stopajKayitlari, muhtasarListesi } from '../vergi/muhtasar.ts';
 import { geciciVergiTaslagi } from '../vergi/beyanname.ts';
 import { personeller, personelEkle, bordroOnizle, bordroOku, bordroKaydet, bordrolar, nettenBrute } from '../bordro/bordro.ts';
-import { gelirGiderOzeti } from '../rapor/ozet.ts';
+import { gelirGiderOzeti, nakitAkisi } from '../rapor/ozet.ts';
+import { gelirTablosu, bilanco } from '../rapor/maliTablolar.ts';
+import { dijitalDenetim } from '../rapor/denetim.ts';
 import { uyarilariUret } from '../asistan/uyarilar.ts';
 import { bildirimler } from '../genel/bildirim.ts';
 import { asistanaSor, type YapayZekaIstemcisi } from '../asistan/asistan.ts';
@@ -234,6 +236,21 @@ export function bordroOzeti(depo: TamDepo, donem: string) {
   };
 }
 
+/** Raporlar ekranı: gelir tablosu ve bilanço (dönem), alacak yaşlandırma, 30 günlük nakit tahmini, masraf merkezleri, dijital denetim. */
+export function raporlar(depo: TamDepo, bas: string, bit: string, bugun: string) {
+  const tarihMi = (t: string) => /^\d{4}-\d{2}-\d{2}$/.test(t);
+  if (!tarihMi(bas) || !tarihMi(bit) || bas > bit) throw new DefterHatasi('TARIH', 'Başlangıç ve bitiş tarihi YYYY-AA-GG olmalı, başlangıç bitişten sonra olamaz');
+  const fisler = depo.fisler();
+  const n = nakitAkisi(depo, bugun, 30);
+  return {
+    bas, bit, bugun, gelirTablosu: gelirTablosu(fisler, bas, bit), bilanco: bilanco(fisler, bit),
+    yaslandirma: yaslandirma(depo, bugun).map(({ faturalar: _f, ...y }) => y),
+    nakit: { bugunkuNakit: n.bugunkuNakit, beklenenGiris: n.beklenenGiris, beklenenCikis: n.beklenenCikis, enDusuk: n.gunluk.reduce((m, g) => (g.bakiye < m.bakiye ? g : m), n.gunluk[0] ?? { tarih: bugun, bakiye: n.bugunkuNakit }), son: n.gunluk.at(-1) },
+    merkezler: merkezRaporu(depo, bas, bit),
+    denetim: dijitalDenetim(depo, bugun),
+  };
+}
+
 const OTURUM_SURESI = 8 * 3_600_000;
 /** MCP köprüsünün okuyabileceği uçlar (src/mcp/sunucu.ts ARACLAR ile aynı) */
 const MCP_YOLLARI = new Set(['/ana-sayfa', '/cariler', '/hesap-bakiyeleri', '/kasa-banka', '/belgeler', '/depolar', '/masraf-merkezleri', '/vkn-sorgu']);
@@ -347,6 +364,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         const b = cariBakiyesi(depo.fisler(), c, g);
         return gonder(200, { ...c, ...(c.kisiselVeri && c.vergiNo ? { vergiNo: tcknMaske(c.vergiNo) } : {}), bakiye: { alacak: b.alacak, borc: b.borc, net: b.net }, entegrator: !!a.entegrator });
       }
+      if (req.method === 'GET' && yol === '/raporlar') return gonder(200, raporlar(depo, url.searchParams.get('bas') ?? `${g.slice(0, 4)}-01-01`, url.searchParams.get('bit') ?? g, g));
       if (req.method === 'GET' && yol === '/faturalar') return gonder(200, faturaListesi(depo, url.searchParams.get('tur') === 'alis' ? 'alis' : 'satis'));
       if (req.method === 'GET' && yol === '/fatura') return gonder(200, faturaAyrintisi(depo, metin(url.searchParams.get('anahtar'), 'Fatura')));
       if (req.method === 'GET' && yol === '/vkn-sorgu') return gonder(200, await vknSorgula(depo, metin(url.searchParams.get('no'), 'Vergi numarası'), await a.entegrator?.(depo)));

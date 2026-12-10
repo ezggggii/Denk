@@ -106,7 +106,7 @@ async function girisEkrani() {
 const MENU = [
   ['Genel', [['ana', 'Ana Sayfa'], ['faturalar', 'Faturalar'], ['belgeler', 'Belgeler']]],
   ['Hesaplar', [['cariler', 'Cari Hesaplar'], ['kasa', 'Kasa & Banka'], ['stok', 'Stok']]],
-  ['Raporlar', [['bakiyeler', 'Hesap Bakiyeleri'], ['vergi', 'Vergi & Beyanname'], ['bordro', 'Personel & Bordro']]],
+  ['Raporlar', [['raporlar', 'Mali Tablolar'], ['bakiyeler', 'Hesap Bakiyeleri'], ['vergi', 'Vergi & Beyanname'], ['bordro', 'Personel & Bordro']]],
   ['Sistem', [['ayarlar', 'Ayarlar']]],
 ];
 let rozet = {};
@@ -246,6 +246,46 @@ const SAYFALAR = {
     </div>`;
   },
 
+  // Mali tablolar ve raporlar: gelir tablosu, bilanço, alacak yaşlandırma, nakit tahmini, masraf merkezleri, dijital denetim.
+  async raporlar() {
+    RAPOR.bas ||= `${(BUGUN || new Date().toISOString()).slice(0, 4)}-01-01`; RAPOR.bit ||= (BUGUN || new Date().toISOString()).slice(0, 10);
+    const r = await api(`/raporlar?bas=${RAPOR.bas}&bit=${RAPOR.bit}`);
+    const g = r.gelirTablosu, b = r.bilanco;
+    const satir = (ad, v, kalin) => `<div class="row"><div>${kalin ? `<b>${ad}</b>` : ad}</div><span class="num ${BigInt(v) < 0n ? 'down' : ''}">${kalin ? `<b>${tl(v)}</b>` : tl(v)}</span></div>`;
+    const SEV = { kritik: ['Acil', 'p-bad'], uyari: ['Uyarı', 'p-warn'], bilgi: ['Bilgi', 'p-ink'] };
+    const yTop = f => r.yaslandirma.reduce((a, y) => a + BigInt(y[f]), 0n);
+    return `<div class="head"><div><h1>Mali Tablolar</h1><div class="sub">Defterden anında üretilir. Bilanço ${tarih(r.bit)} itibarıyla, gelir tablosu ${tarih(r.bas)} – ${tarih(r.bit)}.</div></div>
+      <div class="sp"></div><label class="row">Başlangıç <input type="date" id="raporBas" value="${esc(r.bas)}"></label> <label class="row">Bitiş <input type="date" id="raporBit" value="${esc(r.bit)}"></label></div>
+    <div class="grid two">
+      <div class="card"><h2>Gelir tablosu</h2><div class="list">
+        ${satir('Brüt satışlar', g.brutSatislar)}${satir('Satış indirimleri (−)', -BigInt(g.indirimler))}${satir('Net satışlar', g.netSatislar, true)}
+        ${satir('Satışların maliyeti (−)', -BigInt(g.satislarinMaliyeti))}${satir('Brüt satış kârı', g.brutKar, true)}
+        ${satir('Faaliyet giderleri (−)', -BigInt(g.faaliyetGiderleri))}${satir('Faaliyet kârı', g.faaliyetKari, true)}
+        ${satir('Diğer gelirler', g.digerGelirler)}${satir('Diğer giderler (−)', -BigInt(g.digerGiderler))}${satir('Finansman giderleri (−)', -BigInt(g.finansmanGiderleri))}
+        ${satir('Olağan kâr', g.olaganKar, true)}${satir('Olağan dışı gelir', g.olaganDisiGelir)}${satir('Olağan dışı gider (−)', -BigInt(g.olaganDisiGider))}
+        ${satir('Dönem kârı (vergi öncesi)', g.donemKari, true)}</div></div>
+      <div class="card"><h2>Bilanço ${b.dengede ? '<span class="pill p-ok">Aktif = Pasif</span>' : '<span class="pill p-bad">Denge bozuk</span>'}</h2>
+        <div class="sub">Aktif (varlıklar)</div><div class="list">${b.aktif.map(x => satir(`${esc(x.kod)} ${esc(x.ad)}`, x.tutar)).join('')}${satir('Aktif toplamı', b.aktifToplam, true)}</div>
+        <div class="sub" style="margin-top:12px">Pasif (kaynaklar)</div><div class="list">${b.pasif.map(x => satir(`${esc(x.kod)} ${esc(x.ad)}`, x.tutar)).join('')}${satir('Pasif toplamı', b.pasifToplam, true)}</div></div>
+    </div>
+    <div class="grid two" style="margin-top:14px">
+      <div class="card tbl-wrap"><h2>Alacak yaşlandırma</h2>${r.yaslandirma.length ? `<table><thead><tr><th>Müşteri</th><th class="r">Vadesi gelmemiş</th><th class="r">1-30</th><th class="r">31-60</th><th class="r">61-90</th><th class="r">90+</th><th class="r">Toplam</th></tr></thead><tbody>
+        ${r.yaslandirma.map(y => `<tr><td>${esc(y.unvan)}</td><td class="r num">${tl(y.vadesiGelmemis)}</td><td class="r num">${tl(y.g1_30)}</td><td class="r num">${tl(y.g31_60)}</td><td class="r num">${tl(y.g61_90)}</td><td class="r num ${BigInt(y.g90) ? 'down' : ''}">${tl(y.g90)}</td><td class="r num">${tl(y.toplam)}</td></tr>`).join('')}
+        </tbody><tfoot><tr><td>Toplam</td>${['vadesiGelmemis', 'g1_30', 'g31_60', 'g61_90', 'g90', 'toplam'].map(f => `<td class="r num">${tl(yTop(f))}</td>`).join('')}</tr></tfoot></table>` : '<div class="empty">Açık alacak yok.</div>'}</div>
+      <div class="card"><h2>Önümüzdeki 30 gün nakit</h2><div class="list">
+        ${satir('Bugünkü kasa ve banka', r.nakit.bugunkuNakit, true)}
+        ${satir(`Beklenen tahsilat (${r.nakit.beklenenGiris.length})`, r.nakit.beklenenGiris.reduce((a, x) => a + BigInt(x.tutar), 0n))}
+        ${satir(`Beklenen ödeme (${r.nakit.beklenenCikis.length})`, -r.nakit.beklenenCikis.reduce((a, x) => a + BigInt(x.tutar), 0n))}
+        ${r.nakit.enDusuk ? satir(`En düşük bakiye (${tarih(r.nakit.enDusuk.tarih)})`, r.nakit.enDusuk.bakiye) : ''}
+        ${r.nakit.son ? satir(`30 gün sonra (${tarih(r.nakit.son.tarih)})`, r.nakit.son.bakiye, true) : ''}</div>
+        <p class="sub">Açık fatura vadeleri ile çek ve senet vadelerinden hesaplanır; vadesi geçmiş alacakların ödeneceği varsayılmaz.</p></div>
+    </div>
+    ${r.merkezler.some(m => !m.merkez.startsWith('(')) ? `<div class="card tbl-wrap" style="margin-top:14px"><h2>Masraf merkezleri</h2><table><thead><tr><th>Merkez</th><th class="r">Gelir</th><th class="r">Gider</th><th class="r">Sonuç</th></tr></thead><tbody>${r.merkezler.map(m => `<tr><td>${esc(m.merkez)} ${esc(m.ad)}</td><td class="r num">${tl(m.gelir)}</td><td class="r num">${tl(m.gider)}</td><td class="r num ${BigInt(m.sonuc) < 0n ? 'down' : ''}">${tl(m.sonuc)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    <div class="card" style="margin-top:14px"><h2>Dijital denetim</h2><p class="sub">Vergi incelemesinde ilk bakılan noktaların kendi kayıtlarınızda kontrolü.</p><div class="list">
+      ${r.denetim.length ? r.denetim.map(x => `<div class="row"><div>${esc(x.baslik)}<small>${esc(x.ayrinti)}</small></div><span class="pill ${(SEV[x.seviye] ?? SEV.bilgi)[1]}">${(SEV[x.seviye] ?? SEV.bilgi)[0]}</span></div>`).join('') : '<div class="empty">Bulgu yok.</div>'}
+    </div></div>`;
+  },
+
   async cariler() {
     const c = await api('/cariler');
     const TUR = { musteri: 'Müşteri', tedarikci: 'Tedarikçi', 'musteri-tedarikci': 'Müşteri ve tedarikçi' };
@@ -356,6 +396,8 @@ $('#sayfa').addEventListener('click', async e => {
 const FATURA = { tur: 'satis' };
 const VERGI = { donem: '' };
 const BORDRO = { donem: '' };
+const RAPOR = { bas: '', bit: '' };
+$('#sayfa').addEventListener('change', e => { if ((e.target.id === 'raporBas' || e.target.id === 'raporBit') && e.target.value) { RAPOR[e.target.id === 'raporBas' ? 'bas' : 'bit'] = e.target.value; git('raporlar'); } });
 $('#sayfa').addEventListener('change', e => { if (e.target.id === 'vergiDonem' && e.target.value) { VERGI.donem = e.target.value; git('vergi'); } });
 let SECENEK;
 const TEVKIFAT_ADI = { yapim: 'Yapım işleri', 'etut-plan': 'Etüt, proje, danışmanlık', 'makine-bakim': 'Makine bakım ve onarım', yemek: 'Yemek servisi', organizasyon: 'Organizasyon', isgucu: 'İşgücü temini', 'ozel-guvenlik': 'Özel güvenlik', 'yapi-denetim': 'Yapı denetimi', 'fason-tekstil': 'Fason tekstil ve ayakkabı', 'turistik-magaza': 'Turistik mağaza müşteri bulma', 'spor-kulubu': 'Spor kulübü yayın ve reklam', temizlik: 'Temizlik, çevre ve bahçe bakım', 'yuk-tasimaciligi': 'Yük taşımacılığı', 'servis-tasimaciligi': 'Servis taşımacılığı', 'baski-basim': 'Baskı ve basım', 'diger-hizmet': 'Diğer hizmetler (kamu, banka alıcı)', 'ticari-reklam': 'Ticari reklam' };

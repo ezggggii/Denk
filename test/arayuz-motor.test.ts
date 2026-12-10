@@ -151,3 +151,12 @@ test('motor: cari ayrıntısı bakiye verir, kişinin kimlik no maskeli; yeni ca
   assert.equal((await iste(`/api/cari?kod=${y.v.kod}`, { baslik: B })).v.unvan, 'Örnek Kırtasiye Ltd.');
   assert.equal((await iste('/api/cari?kod=YOK', { baslik: B })).kod >= 400, true);
 });
+
+test('motor: raporlar gelir tablosu, dengede bilanço, yaşlandırma, nakit tahmini ve denetim verir', async () => {
+  const r = (await iste('/api/raporlar?bas=2026-01-01&bit=2026-11-30', { baslik: B })).v;
+  assert.equal(r.bilanco.dengede, true);
+  assert.equal(r.bilanco.donemKari, r.gelirTablosu.donemKari);
+  assert.ok(r.yaslandirma.length > 0 && r.yaslandirma.every((y: any) => !('faturalar' in y)));
+  assert.ok('bugunkuNakit' in r.nakit && Array.isArray(r.denetim) && Array.isArray(r.merkezler));
+  assert.equal((await iste('/api/raporlar?bas=2026-12-01&bit=2026-01-01', { baslik: B })).kod, 400);
+});
