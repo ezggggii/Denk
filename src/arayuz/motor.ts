@@ -16,7 +16,8 @@ import { yaslandirma } from '../kartlar/tahsilat.ts';
 import { kuyruk } from '../belge/kuyruk.ts';
 import { kdvBeyani } from '../vergi/kdv.ts';
 import { vergiTakvimi, yaklasanlar } from '../vergi/takvim.ts';
-import { stopajKayitlari } from '../vergi/muhtasar.ts';
+import { stopajKayitlari, muhtasarListesi } from '../vergi/muhtasar.ts';
+import { geciciVergiTaslagi } from '../vergi/beyanname.ts';
 import { gelirGiderOzeti } from '../rapor/ozet.ts';
 import { uyarilariUret } from '../asistan/uyarilar.ts';
 import { bildirimler } from '../genel/bildirim.ts';
@@ -190,6 +191,28 @@ export function stokHareketListesi(depo: TamDepo, kod: string) {
   }));
 }
 
+/**
+ * Vergi ekranı: seçilen ayın KDV beyanı ve muhtasar özeti, o yılın vergi takvimi, çeyrek sonu ayındaysa geçici vergi
+ * taslağı. Hepsi taslaktır; beyan mali müşavir onayıyla verilir.
+ */
+export function vergiOzeti(depo: TamDepo, donem: string, bugun: string) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(donem)) throw new DefterHatasi('DONEM', `Dönem YYYY-AA olmalı: ${donem}`);
+  const firma = firmaOku(depo);
+  if (!firma) throw new DefterHatasi('FIRMA', 'Firma kartı yok');
+  const yil = Number(donem.slice(0, 4)), ay = Number(donem.slice(5));
+  const m = muhtasarListesi(depo, donem);
+  let gecici: ReturnType<typeof geciciVergiTaslagi> | { hata: string } | undefined;
+  if (ay % 3 === 0 && ay < 12) {
+    try { gecici = geciciVergiTaslagi(depo, yil, (ay / 3) as 1 | 2 | 3); } catch (e) { gecici = { hata: (e as Error).message }; }
+  }
+  return {
+    donem, bugun, kdv: kdvBeyani(depo, donem),
+    muhtasar: { gruplar: m.gruplar, toplam: m.toplam, kayitSayisi: m.satirlar.length, eksikKimlik: m.eksikKimlik.length },
+    takvim: vergiTakvimi(firma, yil, stopajKayitlari(depo).length > 0).filter(t => t.donem.startsWith(String(yil)) || t.sonGun.startsWith(String(yil))),
+    ...(gecici ? { gecici } : {}),
+  };
+}
+
 const OTURUM_SURESI = 8 * 3_600_000;
 /** MCP köprüsünün okuyabileceği uçlar (src/mcp/sunucu.ts ARACLAR ile aynı) */
 const MCP_YOLLARI = new Set(['/ana-sayfa', '/cariler', '/hesap-bakiyeleri', '/kasa-banka', '/belgeler', '/depolar', '/masraf-merkezleri', '/vkn-sorgu']);
@@ -289,6 +312,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (req.method === 'GET' && yol === '/fatura-secenekleri') return gonder(200, faturaSecenekleri(g));
       if (req.method === 'GET' && yol === '/stoklar') return gonder(200, stokListesi(depo, g));
       if (req.method === 'GET' && yol === '/stok/hareketler') return gonder(200, stokHareketListesi(depo, metin(url.searchParams.get('kod'), 'Stok')));
+      if (req.method === 'GET' && yol === '/vergi') return gonder(200, vergiOzeti(depo, url.searchParams.get('donem') ?? g.slice(0, 7), g));
       if (req.method === 'GET' && yol === '/faturalar') return gonder(200, faturaListesi(depo, url.searchParams.get('tur') === 'alis' ? 'alis' : 'satis'));
       if (req.method === 'GET' && yol === '/fatura') return gonder(200, faturaAyrintisi(depo, metin(url.searchParams.get('anahtar'), 'Fatura')));
       if (req.method === 'GET' && yol === '/vkn-sorgu') return gonder(200, await vknSorgula(depo, metin(url.searchParams.get('no'), 'Vergi numarası'), await a.entegrator?.(depo)));

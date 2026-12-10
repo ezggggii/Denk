@@ -106,7 +106,7 @@ async function girisEkrani() {
 const MENU = [
   ['Genel', [['ana', 'Ana Sayfa'], ['faturalar', 'Faturalar'], ['belgeler', 'Belgeler']]],
   ['Hesaplar', [['cariler', 'Cari Hesaplar'], ['kasa', 'Kasa & Banka'], ['stok', 'Stok']]],
-  ['Raporlar', [['bakiyeler', 'Hesap Bakiyeleri'], ['vergi', 'Vergi & Beyanname', true], ['bordro', 'Personel & Bordro', true]]],
+  ['Raporlar', [['bakiyeler', 'Hesap Bakiyeleri'], ['vergi', 'Vergi & Beyanname'], ['bordro', 'Personel & Bordro', true]]],
   ['Sistem', [['ayarlar', 'Ayarlar']]],
 ];
 let rozet = {};
@@ -178,6 +178,44 @@ const SAYFALAR = {
     <div class="card tbl-wrap"><table><thead><tr><th>Kod</th><th>Ad</th><th>Birim</th><th class="r">Eldeki</th><th class="r">Ort. maliyet</th><th class="r">Tutar</th><th class="r">Satış fiyatı</th><th>Durum</th></tr></thead><tbody>
     ${l.stoklar.length ? l.stoklar.map(s => `<tr class="tikla" data-stok="${esc(s.kod)}" tabindex="0"><td class="num">${esc(s.kod)}</td><td>${esc(s.ad)}${s.takip ? ` <small>${s.takip === 'seri' ? 'seri no' : 'lot'}</small>` : ''}</td><td>${esc(birimAdi(s.birim))}</td><td class="r num">${esc(s.miktar)}</td><td class="r num">${tl(s.ortalamaMaliyet)}</td><td class="r num">${tl(s.tutar)}</td><td class="r num">${s.satisFiyati ? tl(s.satisFiyati) : '–'}</td><td>${s.kritik ? `<span class="pill p-warn" title="Kritik seviye ${esc(s.kritikSeviye)}">Kritik</span>` : '<span class="pill p-ok">Yeterli</span>'}</td></tr>`).join('') : '<tr><td colspan="8" class="empty">Stok kartı yok.</td></tr>'}
     </tbody></table></div>`;
+  },
+
+  // Vergi & Beyanname: seçilen ayın KDV ve muhtasar taslağı, geçici vergi, yılın vergi takvimi. Beyanı mali müşavir verir.
+  async vergi() {
+    VERGI.donem ||= (BUGUN || new Date().toISOString()).slice(0, 7);
+    const v = await api(`/vergi?donem=${VERGI.donem}`);
+    const k = v.kdv;
+    const ODEME = { 'kira-isyeri': 'İşyeri kirası', 'serbest-meslek': 'Serbest meslek', ucret: 'Ücret', 'yillara-yaygin-insaat': 'Yıllara yaygın inşaat', 'zirai-urun': 'Zirai ürün', 'esnaf-muafiyeti': 'Esnaf muafiyeti' };
+    const oranTablo = (l, bos) => l.length ? `<table><thead><tr><th>Oran</th><th class="r">Matrah</th><th class="r">KDV</th></tr></thead><tbody>${l.map(x => `<tr><td>%${esc(x.oran)}</td><td class="r num">${tl(x.matrah)}</td><td class="r num">${tl(x.kdv)}</td></tr>`).join('')}</tbody></table>` : `<div class="empty">${bos}</div>`;
+    const g = v.gecici;
+    return `<div class="head"><div><h1>Vergi & Beyanname</h1><div class="sub">Taslaklar defterden hesaplanır; beyannameyi mali müşaviriniz kontrol edip verir.</div></div>
+      <div class="sp"></div><label class="row">Dönem <input type="month" id="vergiDonem" value="${esc(v.donem)}"></label></div>
+    <div class="grid kpis">
+      <div class="card kpi"><div class="l">Hesaplanan KDV</div><div class="v">${tl(k.hesaplananToplam)}</div></div>
+      <div class="card kpi"><div class="l">İndirilecek KDV</div><div class="v">${tl(k.indirilecekToplam)}</div><div class="d">Önceki aydan devreden ${tl(k.oncekiDevreden)}</div></div>
+      <div class="card kpi"><div class="l">${BigInt(k.odenecek) ? 'Ödenecek KDV' : 'Sonraki aya devreden'}</div><div class="v">${tl(BigInt(k.odenecek) ? k.odenecek : k.sonrakiDevreden)}</div>${BigInt(k.ikiNoluKdv) ? `<div class="d">2 No.lu KDV ${tl(k.ikiNoluKdv)}</div>` : ''}</div>
+      <div class="card kpi"><div class="l">Muhtasar (stopaj + damga)</div><div class="v">${tl(v.muhtasar.toplam)}</div><div class="d">${v.muhtasar.kayitSayisi} ödeme${v.muhtasar.eksikKimlik ? ` · <span class="down">${v.muhtasar.eksikKimlik} kişinin kimlik no eksik</span>` : ''}</div></div>
+    </div>
+    ${k.uyarilar.length ? `<div class="err" style="margin:10px 0">${k.uyarilar.map(esc).join('<br>')}</div>` : ''}
+    <div class="grid two">
+      <div class="card tbl-wrap"><h2>Satışlarda hesaplanan KDV</h2>${oranTablo(k.hesaplanan, 'Bu ay satış yok.')}
+        ${k.tevkifatli.length ? `<h2 style="margin-top:12px">Kısmi tevkifatlı satışlar</h2><table><thead><tr><th>İş türü</th><th class="r">Matrah</th><th class="r">KDV</th><th class="r">Alıcının kestiği</th></tr></thead><tbody>${k.tevkifatli.map(t => `<tr><td>${esc(TEVKIFAT_ADI[t.isTuru] ?? t.isTuru)} (${t.pay}/10)</td><td class="r num">${tl(t.matrah)}</td><td class="r num">${tl(t.kdv)}</td><td class="r num">${tl(t.tevkifat)}</td></tr>`).join('')}</tbody></table>` : ''}</div>
+      <div class="card tbl-wrap"><h2>Alışlarda indirilecek KDV</h2>${oranTablo(k.indirilecek, 'Bu ay alış yok.')}</div>
+    </div>
+    <div class="grid two" style="margin-top:14px">
+      <div class="card tbl-wrap"><h2>Muhtasar</h2>${v.muhtasar.gruplar.length ? `<table><thead><tr><th>Ödeme</th><th class="r">Adet</th><th class="r">Brüt</th><th class="r">Stopaj</th><th class="r">Damga</th></tr></thead><tbody>${v.muhtasar.gruplar.map(x => `<tr><td>${esc(ODEME[x.tur] ?? x.tur)}</td><td class="r num">${x.adet}</td><td class="r num">${tl(x.brut)}</td><td class="r num">${tl(x.stopaj)}</td><td class="r num">${tl(x.damga)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Bu ay stopajlı ödeme yok.</div>'}</div>
+      <div class="card">${g ? (g.hata ? `<h2>Geçici vergi</h2><div class="empty">${esc(g.hata)}</div>` : `<h2>Geçici vergi (${esc(g.donem)})</h2><div class="list">
+        <div class="row"><div>Dönem kârı</div><span class="num">${tl(g.donemKari)}</span></div>
+        <div class="row"><div>Kanunen kabul edilmeyen gider</div><span class="num">${tl(g.kkeg)}</span></div>
+        <div class="row"><div>Matrah · oran %${esc(g.oran)}</div><span class="num">${tl(g.matrah)}</span></div>
+        <div class="row"><div>Hesaplanan</div><span class="num">${tl(g.hesaplanan)}</span></div>
+        <div class="row"><div>Önceki çeyreklerde ödenen ve peşin vergi</div><span class="num">${tl(BigInt(g.oncekiGeciciVergi) + BigInt(g.pesinOdenenVergi))}</span></div>
+        <div class="row"><div><b>Ödenecek</b></div><span class="num"><b>${tl(g.odenecek)}</b></span></div></div>
+        ${g.notlar.length ? `<p class="sub">${g.notlar.map(esc).join('<br>')}</p>` : ''}`) : '<h2>Geçici vergi</h2><div class="empty">Geçici vergi mart, haziran ve eylül sonu dönemleri için hesaplanır.</div>'}</div>
+    </div>
+    <div class="card" style="margin-top:14px"><h2>${v.donem.slice(0, 4)} vergi takvimi</h2><div class="list">
+      ${v.takvim.sort((a, b) => a.sonGun.localeCompare(b.sonGun)).map(t => `<div class="row" style="${t.sonGun < v.bugun ? 'opacity:.5' : ''}"><div>${esc(t.ad)}<small>${esc(t.donem)} · ${esc(t.mevzuat)}${t.uzatildi ? ` · süre uzatıldı (${esc(t.uzatildi)})` : t.sonGun !== t.asilSonGun ? ' · tatil nedeniyle kaydı' : ''}</small></div><span class="pill ${t.sonGun < v.bugun ? 'p-ink' : t.sonGun.slice(0, 7) === v.bugun.slice(0, 7) ? 'p-warn' : 'p-ink'}">${tarih(t.sonGun)}</span></div>`).join('')}
+    </div></div>`;
   },
 
   async cariler() {
@@ -285,6 +323,8 @@ $('#sayfa').addEventListener('click', async e => {
 
 // ── Fatura ekranı: sekme, ayrıntı, iptal ve yeni fatura formu ──
 const FATURA = { tur: 'satis' };
+const VERGI = { donem: '' };
+$('#sayfa').addEventListener('change', e => { if (e.target.id === 'vergiDonem' && e.target.value) { VERGI.donem = e.target.value; git('vergi'); } });
 let SECENEK;
 const TEVKIFAT_ADI = { yapim: 'Yapım işleri', 'etut-plan': 'Etüt, proje, danışmanlık', 'makine-bakim': 'Makine bakım ve onarım', yemek: 'Yemek servisi', organizasyon: 'Organizasyon', isgucu: 'İşgücü temini', 'ozel-guvenlik': 'Özel güvenlik', 'yapi-denetim': 'Yapı denetimi', 'fason-tekstil': 'Fason tekstil ve ayakkabı', 'turistik-magaza': 'Turistik mağaza müşteri bulma', 'spor-kulubu': 'Spor kulübü yayın ve reklam', temizlik: 'Temizlik, çevre ve bahçe bakım', 'yuk-tasimaciligi': 'Yük taşımacılığı', 'servis-tasimaciligi': 'Servis taşımacılığı', 'baski-basim': 'Baskı ve basım', 'diger-hizmet': 'Diğer hizmetler (kamu, banka alıcı)', 'ticari-reklam': 'Ticari reklam' };
 const faturaHata = (m) => { const h = $('#faturaHata'); if (h) { h.hidden = !m; h.textContent = m ?? ''; } };

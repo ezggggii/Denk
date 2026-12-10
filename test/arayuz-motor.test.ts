@@ -99,3 +99,14 @@ test('motor: stok listesi, kart açma ve hareketler', async () => {
   const h = await iste('/api/stok', { yontem: 'POST', baslik: { ...J, 'x-denk-istek': 'stok-ekran-istek-2' }, govde: JSON.stringify({ ad: 'X', birim: 'KGM', kdvOrani: 7 }) });
   assert.equal(h.kod, 400);
 });
+
+test('motor: vergi özeti KDV, muhtasar, takvim ve çeyrek sonunda geçici vergi taslağı verir', async () => {
+  const v = (await iste('/api/vergi?donem=2026-09', { baslik: B })).v;
+  assert.equal(v.kdv.donem, '2026-09');
+  assert.ok(v.kdv.hesaplanan.length > 0);
+  assert.ok(Array.isArray(v.muhtasar.gruplar));
+  assert.ok(v.takvim.some((t: any) => /KDV/.test(t.ad)) && !v.takvim.some((t: any) => /Ba-Bs/.test(t.ad)));
+  assert.ok(v.gecici);
+  assert.equal((await iste('/api/vergi?donem=2026-10', { baslik: B })).v.gecici, undefined);
+  assert.equal((await iste('/api/vergi?donem=2026-13', { baslik: B })).kod, 400);
+});
