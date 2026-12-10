@@ -65,3 +65,22 @@ test('motor: hesap bakiyeleri dengede, asistan yerel cevap verir', async () => {
 test('motor: arayüz klasörü verilmezse dosya sunulmaz', async () => {
   assert.equal((await iste('/index.html')).kod, 404);
 });
+
+test('motor: fatura listesi ve ayrıntısı; satış faturası kesilip iptal edilince listede iptal görünür', async () => {
+  const J = { ...B, 'content-type': 'application/json' };
+  const once = (await iste('/api/faturalar?tur=satis', { baslik: B })).v;
+  assert.ok(once.length > 0 && once.every((f: any) => f.anahtar && f.odenecek));
+  assert.ok(once.every((f: any, i: number) => i === 0 || once[i - 1].tarih >= f.tarih));
+  const cari = (await iste('/api/cariler', { baslik: B })).v.find((c: any) => c.tur !== 'tedarikci');
+  const k = await iste('/api/fatura/satis', { yontem: 'POST', baslik: { ...J, 'x-denk-istek': 'fatura-ekran-istek-1' }, govde: JSON.stringify({ cariKodu: cari.kod, tarih: '2026-11-30', kalemler: [{ aciklama: 'Danışmanlık', miktar: '2', birim: 'HUR', birimFiyat: '150000', kdvOrani: 20 }] }) });
+  assert.equal(k.kod, 200, JSON.stringify(k.v));
+  const no = k.v.fatura.no;
+  const ay = (await iste(`/api/fatura?anahtar=${encodeURIComponent(no)}`, { baslik: B })).v;
+  assert.equal(ay.kalemler.length, 1); assert.equal(ay.toplam.odenecekTL, '360000');
+  const ip = await iste('/api/fatura/iptal', { yontem: 'POST', baslik: { ...J, 'x-denk-istek': 'fatura-ekran-istek-2' }, govde: JSON.stringify({ no, tarih: '2026-11-30', gerekce: 'Yanlış müşteri' }) });
+  assert.equal(ip.kod, 200, JSON.stringify(ip.v));
+  const sonra = (await iste('/api/faturalar?tur=satis', { baslik: B })).v.find((f: any) => f.no === no);
+  assert.equal(sonra.iptal.gerekce, 'Yanlış müşteri');
+  assert.ok(Array.isArray((await iste('/api/faturalar?tur=alis', { baslik: B })).v));
+  assert.equal((await iste('/api/fatura?anahtar=YOK', { baslik: B })).kod >= 400, true);
+});

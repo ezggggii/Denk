@@ -122,7 +122,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 
 ### D. Arayüz (altyapı bitince derinlemesine)
 
-19. 🤖 Eksik ekranlar: Faturalar, Stok, Vergi & Beyanname, Personel & Bordro, Müşavir paneli, Belge onay, Raporlar, e-Belge posta kutusu seçimi.
+19. 🟡 Eksik ekranlar: Faturalar, Stok, Vergi & Beyanname, Personel & Bordro, Müşavir paneli, Belge onay, Raporlar, e-Belge posta kutusu seçimi. 10 Aralık: Faturalar ekranı açıldı (satış ve alış listesi, ayrıntı, iptal, yeni fatura; tutar ve vergi hesabı motorda). Ekranlar 21. maddede birlikte incelenecek; tasarım değişebilir.
 20. 🤖 Var olan 6 ekranın gözden geçirilmesi; Logo/Paraşüt/Luca alışkanlıklarına göre menü düzeni; açık tema varsayılan, koyu mod düğmeyle.
 21. 👤 Ekranları birlikte tek tek inceleyip değişiklikleri vermeniz.
 

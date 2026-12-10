@@ -94,3 +94,13 @@ tfoot td{font-weight:600;background:var(--side)}
 .msg .not{display:block;margin-top:6px;font-size:11.5px;color:var(--muted)}
 .composer{display:flex;gap:6px;padding:10px;border-top:1px solid var(--line)}
 .composer input{flex:1;min-width:0;border:1px solid var(--line);border-radius:7px;padding:7px 10px;background:var(--panel)}
+/* Fatura ekranı */
+tr.tikla{cursor:pointer}
+tr.tikla:hover td,tr.tikla:focus td{background:var(--side)}
+#kalemler input,#kalemler select{width:100%;min-width:72px}
+#kalemler input[name=aciklama]{min-width:180px}
+#kalemler .x{border:0;background:none;font-size:18px;color:var(--muted);cursor:pointer}
+#faturaFormu label{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+#iptalFormu{display:flex;gap:8px;align-items:center;margin-top:10px}
+select{font:inherit;color:inherit}
+.card input:not([type=checkbox]),.card select{border:1px solid var(--line);border-radius:7px;padding:6px 9px;background:var(--panel)}
