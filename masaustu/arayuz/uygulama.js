@@ -249,9 +249,10 @@ const SAYFALAR = {
   async cariler() {
     const c = await api('/cariler');
     const TUR = { musteri: 'Müşteri', tedarikci: 'Tedarikçi', 'musteri-tedarikci': 'Müşteri ve tedarikçi' };
-    return `<div class="head"><div><h1>Cari Hesaplar</h1><div class="sub">${c.length} kayıt</div></div></div>
+    return `<div class="head"><div><h1>Cari Hesaplar</h1><div class="sub">${c.length} kayıt</div></div><div class="sp"></div><button class="btn ai" data-cari-yeni>Yeni cari</button></div>
+    <div id="cariPanel"></div>
     <div class="card tbl-wrap"><table><thead><tr><th>Kod</th><th>Unvan</th><th>Tür</th><th>Vergi no</th><th>Fatura</th><th class="r">Alacak</th><th class="r">Borç</th><th class="r">Vadesi geçen</th></tr></thead><tbody>
-    ${c.map(x => `<tr><td class="num">${esc(x.kod)}</td><td>${esc(x.unvan)}</td><td>${TUR[x.tur] ?? esc(x.tur)}</td><td class="num">${x.kisiselVeri ? '<span title="Kişisel veri: T.C. kimlik no gizli">•••</span>' : esc(x.vergiNo ?? '')}</td><td>${x.eFatura ? '<span class="pill p-ok">e-Fatura</span>' : '<span class="pill p-ink">e-Arşiv</span>'}</td><td class="r num">${tl(x.alacak)}</td><td class="r num">${tl(x.borc)}</td><td class="r num ${BigInt(x.vadesiGecen) ? 'down' : ''}">${tl(x.vadesiGecen)}</td></tr>`).join('')}
+    ${c.map(x => `<tr class="tikla" data-cari="${esc(x.kod)}" tabindex="0"><td class="num">${esc(x.kod)}</td><td>${esc(x.unvan)}</td><td>${TUR[x.tur] ?? esc(x.tur)}</td><td class="num">${x.kisiselVeri ? '<span title="Kişisel veri: T.C. kimlik no gizli">•••</span>' : esc(x.vergiNo ?? '')}</td><td>${x.eFatura ? '<span class="pill p-ok">e-Fatura</span>' : '<span class="pill p-ink">e-Arşiv</span>'}</td><td class="r num">${tl(x.alacak)}</td><td class="r num">${tl(x.borc)}</td><td class="r num ${BigInt(x.vadesiGecen) ? 'down' : ''}">${tl(x.vadesiGecen)}</td></tr>`).join('')}
     </tbody></table></div>`;
   },
 
@@ -588,6 +589,79 @@ $('#sayfa').addEventListener('submit', async e => {
     if (!net) { o.textContent = 'Tutar okunamadı'; return; }
     try { const r = await api(`/bordro/netten-brute?net=${net}&tarih=${BORDRO.donem.slice(0, 4)}-01-31`); o.innerHTML = `Brüt ücret: <b>${tl(r.brut)}</b>`; }
     catch (er) { o.textContent = er.message; }
+  }
+});
+
+// ── Cari: ayrıntı, e-Fatura posta kutusu seçimi, yeni cari ve vergi numarası sorgusu ──
+const CARI_TUR = { musteri: 'Müşteri', tedarikci: 'Tedarikçi', 'musteri-tedarikci': 'Müşteri ve tedarikçi' };
+async function cariGoster(kod) {
+  const c = await api(`/cari?kod=${encodeURIComponent(kod)}`);
+  const satir = (ad, d) => (d ? `<div class="row"><div>${ad}</div><span>${d}</span></div>` : '');
+  $('#cariPanel').innerHTML = `<div class="card" style="margin-bottom:14px"><h2>${esc(c.kod)} · ${esc(c.unvan)}</h2><div class="list">
+    ${satir('Tür', esc(CARI_TUR[c.tur] ?? c.tur))}${satir(c.kisiselVeri ? 'T.C. kimlik no' : 'Vergi no', c.vergiNo ? `<span class="num">${esc(c.vergiNo)}</span>` : '')}${satir('Vergi dairesi', esc(c.vergiDairesi ?? ''))}
+    ${satir('Adres', esc([c.adres, c.ilce, c.il].filter(Boolean).join(', ')))}${satir('E-posta', esc(c.eposta ?? ''))}${satir('Telefon', esc(c.telefon ?? ''))}${satir('Vade', c.vadeGun ? `${esc(c.vadeGun)} gün` : '')}
+    ${satir('Bakiye', `<span class="num">${tl(c.bakiye.net)}</span> <small>(alacak ${tl(c.bakiye.alacak)} · borç ${tl(c.bakiye.borc)})</small>`)}
+    ${satir('Fatura türü', c.eFatura ? '<span class="pill p-ok">e-Fatura</span>' : '<span class="pill p-ink">e-Arşiv</span>')}
+    ${c.eFatura ? satir('e-Fatura posta kutusu', c.ebelgeEtiketi ? `<span class="num">${esc(c.ebelgeEtiketi)}</span>` : '<small>Seçilmedi (tek kutu varsa o kullanılır)</small>') : ''}
+  </div>
+  ${c.eFatura && c.vergiNo && !c.kisiselVeri ? `<div id="postaKutusu" style="margin-top:10px"><button class="btn sm" data-posta-kutusu="${esc(c.kod)}" ${c.entegrator ? '' : 'disabled title="Entegratör bağlantısı yok"'}>GİB'den posta kutularını getir</button></div>` : ''}
+  <button type="button" class="btn sm" data-cari-kapat style="margin-top:8px">Kapat</button><div class="err" id="cariHata" hidden></div></div>`;
+}
+const cariHata = m => { const h = $('#cariHata'); if (h) { h.hidden = !m; h.textContent = m ?? ''; } };
+$('#sayfa').addEventListener('click', async e => {
+  if (e.target.closest('[data-cari-kapat]')) { $('#cariPanel').innerHTML = ''; return; }
+  if (e.target.closest('[data-cari-yeni]')) {
+    $('#cariPanel').innerHTML = `<form class="card" id="cariFormu" style="margin-bottom:14px"><h2>Yeni cari</h2><div class="grid two">
+      <label>Tür<select name="tur"><option value="musteri">Müşteri</option><option value="tedarikci">Tedarikçi</option><option value="musteri-tedarikci">Müşteri ve tedarikçi</option></select></label>
+      <label>Vergi no ya da T.C. kimlik no<span class="row"><input name="vergiNo" inputmode="numeric" maxlength="11"> <button type="button" class="btn sm" data-vkn-sorgu>Sorgula</button></span><small id="vknSonuc" class="sub"></small></label>
+      <label>Unvan ya da ad soyad<input name="unvan" required></label><label>Vergi dairesi<input name="vergiDairesi"></label>
+      <label>İl<input name="il"></label><label>Adres<input name="adres"></label>
+      <label>E-posta<input name="eposta" type="email"></label><label>Telefon<input name="telefon" inputmode="tel"></label>
+      <label>Vade (gün)<input name="vadeGun" inputmode="numeric"></label><label><span><input type="checkbox" name="eFatura"> GİB e-Fatura kayıtlı kullanıcısı</span></label></div>
+      <button class="btn pri" type="submit">Kaydet</button> <button type="button" class="btn" data-cari-kapat>Vazgeç</button><div class="err" id="cariHata" hidden></div></form>`;
+    return;
+  }
+  if (e.target.closest('[data-vkn-sorgu]')) {
+    const f = $('#cariFormu'), no = f.vergiNo.value.trim(), o = $('#vknSonuc');
+    try {
+      const r = await api(`/vkn-sorgu?no=${encodeURIComponent(no)}`);
+      if (r.unvan && !f.unvan.value) f.unvan.value = r.unvan;
+      if (r.eFatura !== undefined) f.eFatura.checked = r.eFatura;
+      o.textContent = [r.gecerli ? (r.tur === 'tckn' ? 'Geçerli T.C. kimlik no' : 'Geçerli vergi no') : 'Geçersiz numara', r.kaynak === 'entegrator' ? (r.eFatura ? 'e-Fatura kayıtlı' : 'e-Fatura kayıtlı değil') : '', r.mevcutCari ? `zaten kayıtlı: ${r.mevcutCari.unvan}` : '', r.uyari ?? ''].filter(Boolean).join(' · ');
+    } catch (er) { o.textContent = er.message; }
+    return;
+  }
+  const pk = e.target.closest('[data-posta-kutusu]');
+  if (pk) {
+    pk.disabled = true;
+    try {
+      const r = await api(`/cari/posta-kutulari?kod=${encodeURIComponent(pk.dataset.postaKutusu)}`);
+      $('#postaKutusu').innerHTML = !r.kayitli ? '<div class="sub">Bu numara GİB e-Fatura listesinde yok; fatura e-Arşiv olarak kesilir.</div>'
+        : `<form id="postaKutusuFormu" data-kod="${esc(pk.dataset.postaKutusu)}"><div class="sub">${r.secimGerekli ? 'Birden çok posta kutusu var; faturanın gideceğini seçin:' : 'Posta kutuları:'}</div>
+          ${r.adaylar.map(a => `<label><input type="radio" name="etiket" value="${esc(a)}" ${a === r.kullanilacak ? 'checked' : ''}> <span class="num">${esc(a)}</span></label>`).join('')}
+          <button class="btn sm">Seçimi kaydet</button></form>`;
+    } catch (er) { cariHata(er.message); pk.disabled = false; }
+    return;
+  }
+  const r = e.target.closest('[data-cari]'); if (r) { try { await cariGoster(r.dataset.cari); } catch (er) { $('#cariPanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; } }
+});
+$('#sayfa').addEventListener('keydown', e => { const r = e.target.closest?.('[data-cari]'); if (r && e.key === 'Enter') r.click(); });
+$('#sayfa').addEventListener('submit', async e => {
+  if (e.target.id === 'cariFormu') {
+    e.preventDefault();
+    const f = e.target, v = Object.fromEntries([...new FormData(f)].map(([k, x]) => [k, String(x).trim()]).filter(([, x]) => x !== ''));
+    const g = { ...v, eFatura: v.eFatura === 'on' };
+    if (v.vadeGun) g.vadeGun = Number(v.vadeGun);
+    const d = f.querySelector('[type=submit]'); d.disabled = true;
+    try { const c = await api('/cari', g); await git('cariler'); await cariGoster(c.kod); }
+    catch (er) { cariHata(er.message); d.disabled = false; }
+  }
+  if (e.target.id === 'postaKutusuFormu') {
+    e.preventDefault();
+    const f = e.target, etiket = new FormData(f).get('etiket');
+    if (!etiket) return cariHata('Bir posta kutusu seçin');
+    try { await api('/cari/posta-kutusu', { kod: f.dataset.kod, etiket }); await cariGoster(f.dataset.kod); }
+    catch (er) { cariHata(er.message); }
   }
 });
 

@@ -138,3 +138,16 @@ test('motor: personel eklenir, kimlik no maskeli döner, bordro önizlenir; kesi
   const nb = (await iste(`/api/bordro/netten-brute?net=${s.net}&tarih=2026-11-30`, { baslik: B })).v;
   assert.equal(nb.brut, '5000000');
 });
+
+test('motor: cari ayrıntısı bakiye verir, kişinin kimlik no maskeli; yeni cari açılır', async () => {
+  const l = (await iste('/api/cariler', { baslik: B })).v;
+  const kisi = l.find((c: any) => c.kisiselVeri);
+  const k = (await iste(`/api/cari?kod=${kisi.kod}`, { baslik: B })).v;
+  assert.match(k.vergiNo, /^\d{3}\*{6}\d{2}$/); assert.ok('net' in k.bakiye);
+  const vkn = (await iste('/api/vkn-sorgu?no=1234567890', { baslik: B })).v;
+  assert.equal(typeof vkn.gecerli, 'boolean');
+  const y = await iste('/api/cari', { yontem: 'POST', baslik: { ...B, 'content-type': 'application/json', 'x-denk-istek': 'cari-ekran-istek-1' }, govde: JSON.stringify({ tur: 'tedarikci', unvan: 'Örnek Kırtasiye Ltd.' }) });
+  assert.equal(y.kod, 200, JSON.stringify(y.v));
+  assert.equal((await iste(`/api/cari?kod=${y.v.kod}`, { baslik: B })).v.unvan, 'Örnek Kırtasiye Ltd.');
+  assert.equal((await iste('/api/cari?kod=YOK', { baslik: B })).kod >= 400, true);
+});

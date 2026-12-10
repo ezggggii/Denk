@@ -10,7 +10,7 @@ import { anaHesap } from '../cekirdek/hesapPlani.ts';
 import { KDV_ORANLARI, TEVKIFAT_ORANLARI } from '../cekirdek/kurallar.ts';
 import { hesapBakiyesi } from '../cekirdek/ekstre.ts';
 import { firmaOku } from '../kartlar/firma.ts';
-import { cariler, cariBakiyesi } from '../kartlar/cari.ts';
+import { cariler, cariBakiyesi, cariOku } from '../kartlar/cari.ts';
 import { nakitHesaplar, nakitBakiyesi } from '../kartlar/nakit.ts';
 import { yaslandirma } from '../kartlar/tahsilat.ts';
 import { kuyruk, kuyrukOku } from '../belge/kuyruk.ts';
@@ -341,6 +341,12 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       }
       if (req.method === 'GET' && yol === '/bordro') return gonder(200, bordroOzeti(depo, url.searchParams.get('donem') ?? g.slice(0, 7)));
       if (req.method === 'GET' && yol === '/bordro/netten-brute') return gonder(200, { brut: nettenBrute(sayi(url.searchParams.get('net') ?? undefined, 'Net ücret'), { tarih: metin(url.searchParams.get('tarih') ?? g, 'Tarih') }) });
+      if (req.method === 'GET' && yol === '/cari') {
+        const c = cariOku(depo, metin(url.searchParams.get('kod'), 'Cari'));
+        if (!c) throw new DefterHatasi('BULUNAMADI', 'Cari bulunamadı');
+        const b = cariBakiyesi(depo.fisler(), c, g);
+        return gonder(200, { ...c, ...(c.kisiselVeri && c.vergiNo ? { vergiNo: tcknMaske(c.vergiNo) } : {}), bakiye: { alacak: b.alacak, borc: b.borc, net: b.net }, entegrator: !!a.entegrator });
+      }
       if (req.method === 'GET' && yol === '/faturalar') return gonder(200, faturaListesi(depo, url.searchParams.get('tur') === 'alis' ? 'alis' : 'satis'));
       if (req.method === 'GET' && yol === '/fatura') return gonder(200, faturaAyrintisi(depo, metin(url.searchParams.get('anahtar'), 'Fatura')));
       if (req.method === 'GET' && yol === '/vkn-sorgu') return gonder(200, await vknSorgula(depo, metin(url.searchParams.get('no'), 'Vergi numarası'), await a.entegrator?.(depo)));
