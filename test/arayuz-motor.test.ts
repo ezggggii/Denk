@@ -160,3 +160,27 @@ test('motor: raporlar gelir tablosu, dengede bilanço, yaşlandırma, nakit tahm
   assert.ok('bugunkuNakit' in r.nakit && Array.isArray(r.denetim) && Array.isArray(r.merkezler));
   assert.equal((await iste('/api/raporlar?bas=2026-12-01&bit=2026-01-01', { baslik: B })).kod, 400);
 });
+
+test('motor: mali müşavirim ekranı talepleri, mesajları ve aktarımı yönetir', async () => {
+  const P = (yol: string, govde: unknown, istek: string) => iste(yol, { yontem: 'POST', baslik: { ...B, 'content-type': 'application/json', 'x-denk-istek': istek }, govde: JSON.stringify(govde) });
+  const o = (await iste('/api/musavir', { baslik: B })).v;
+  assert.equal(o.rol, 'sahip');
+  const t = o.talepler.find((x: any) => x.tur === 'eksik-belge');
+  assert.ok(t && t.durum === 'acik' && o.okunmamis === 1);
+  assert.equal((await iste('/api/ana-sayfa', { baslik: B })).v.acikTalep, 1);
+  // Talebi yalnız mali müşavir açar ve kapatır; işletme yanıtlar.
+  assert.equal((await P('/api/talep', { tur: 'bilgi', baslik: 'x' }, 'musavir-talep-0001')).kod, 403);
+  assert.equal((await P('/api/talep/kapat', { no: t.no }, 'musavir-kapat-0001')).kod, 403);
+  const y = await P('/api/talep/yanit', { no: t.no, metin: 'Yarın yüklüyorum', belgeler: [] }, 'musavir-yanit-0001');
+  assert.equal(y.v.durum, 'yanitlandi');
+  assert.equal((await P('/api/mesaj', { metin: 'Teşekkürler' }, 'musavir-mesaj-0001')).kod, 200);
+  assert.equal((await P('/api/mesaj/okundu', {}, 'musavir-okundu-0001')).kod, 200);
+  assert.equal((await iste('/api/musavir', { baslik: B })).v.okunmamis, 0);
+  // Aktarım: dosya hazırlanır, işaretlenen fiş bir daha gelmez.
+  const a = (await iste('/api/musavir/aktarim?hedef=luca&bas=2026-01-01&bit=2026-11-30', { baslik: B })).v;
+  assert.ok(a.fisler > 0 && a.dosya.split('\n')[0].includes('Fiş No;Fiş Tarihi'), a.dosya.slice(0, 40));
+  assert.equal((await P('/api/aktarim/isaretle', { hedef: 'luca', bas: '2026-01-01', bit: '2026-11-30' }, 'musavir-aktar-0001')).v.fisler, a.fisler);
+  const b = (await iste('/api/musavir/aktarim?hedef=luca&bas=2026-01-01&bit=2026-11-30', { baslik: B })).v;
+  assert.equal(b.fisler, 0); assert.equal(b.atlanan, a.fisler);
+  assert.equal((await iste('/api/musavir/aktarim?hedef=yok', { baslik: B })).kod, 400);
+});
