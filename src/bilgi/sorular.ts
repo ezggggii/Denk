@@ -49,8 +49,9 @@ export const SORULAR: readonly Soru[] = [
 ];
 
 /** Doğrulanmamış kural tablosu değerleri: her biri resmî metinle karşılaştırılmalı. */
-export function dogrulanacakKurallar(): { tablo: string; baslangic: string; kaynak: string }[] {
-  return Object.values(KURAL_TABLOLARI).flatMap(t => (t.tumu() as readonly { baslangic: string; kaynak: string; dogrulandi: boolean }[]).filter(k => !k.dogrulandi).map(k => ({ tablo: t.ad, baslangic: k.baslangic, kaynak: k.kaynak })));
+export function dogrulanacakKurallar(): { tablo: string; baslangic: string; kaynak: string; resmiMetin?: string }[] {
+  return Object.values(KURAL_TABLOLARI).flatMap(t => (t.tumu() as readonly { baslangic: string; kaynak: string; dogrulandi: boolean; resmiMetin?: { kaynak: string; okundu: string } }[])
+    .filter(k => !k.dogrulandi).map(k => ({ tablo: t.ad, baslangic: k.baslangic, kaynak: k.kaynak, ...(k.resmiMetin ? { resmiMetin: `${k.resmiMetin.okundu}: ${k.resmiMetin.kaynak}` } : {}) })));
 }
 
 const TURLER: Record<SoruTuru, string> = { onay: 'Onayınızı bekleyenler', karar: 'Sizin kararınız', erisim: 'Erişim ve hesap gerekenler', smmm: 'SMMM incelemesine gidecekler (süreci bekletmez)' };
@@ -62,8 +63,9 @@ export function sorularMarkdown(): string {
     for (const s of SORULAR.filter(x => x.tur === tur)) out.push(`- **${s.soru}** Şimdiki varsayım: ${s.varsayim}`);
     out.push('');
   }
-  out.push('## Doğrulanmamış kural değerleri', '', '| Tablo | Geçerlilik | Kaynak |', '|---|---|---|');
-  for (const k of dogrulanacakKurallar()) out.push(`| ${k.tablo} | ${k.baslangic} | ${k.kaynak.replace(/\|/g, '/')} |`);
+  out.push('## Doğrulanmamış kural değerleri', '', 'Resmî metin sütunu doluysa değer Resmî Gazete metniyle karşılaştırılıp tutmuştur; yalnız SMMM onayı bekler.', '',
+    '| Tablo | Geçerlilik | Kaynak | Resmî metin |', '|---|---|---|---|');
+  for (const k of dogrulanacakKurallar()) out.push(`| ${k.tablo} | ${k.baslangic} | ${k.kaynak.replace(/\|/g, '/')} | ${(k.resmiMetin ?? '').replace(/\|/g, '/')} |`);
   out.push('', '## Açık araştırma maddeleri', '');
   for (const a of ARASTIRMA_KUYRUGU.filter(x => x.durum !== 'kapandi')) out.push(`${a.no}. ${a.konu}`);
   return out.join('\n') + '\n';

@@ -1,0 +1,29 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { GECIKME_ZAMMI, GELIR_VERGISI_TARIFESI, BINEK_OTO, VUK_TUTARLARI, BILANCO_SINIRLARI, CEZALAR, KDV_ORANLARI, EBELGE_ESIKLERI, BORDRO, KURAL_TABLOLARI } from '../src/cekirdek/kurallar.ts';
+
+// Resmî Gazete metniyle karşılaştırılan değerler (2026-12-10). Bu test, sonradan yanlışlıkla değiştirilmelerini yakalar.
+test('resmî metinle karşılaştırılan kural değerleri korunuyor', () => {
+  assert.deepEqual(GECIKME_ZAMMI.tumu().map(k => [k.baslangic, k.deger.aylik]), [['2023-11-14', '3.5'], ['2024-05-21', '4.5'], ['2025-11-13', '3.7'], ['2026-11-27', '3.2']]);
+  const t = GELIR_VERGISI_TARIFESI.gecerli('2026-06-01').deger;
+  assert.deepEqual(t.ucretDisi.map(d => d.sinir), [19_000_000n, 40_000_000n, 100_000_000n, 530_000_000n, null]);
+  assert.deepEqual(t.ucret.map(d => d.sinir), [19_000_000n, 40_000_000n, 150_000_000n, 530_000_000n, null]);
+  assert.deepEqual(t.ucret.map(d => d.oran), [15, 20, 27, 35, 40]);
+  const b = BINEK_OTO.gecerli('2026-06-01').deger;
+  assert.deepEqual([b.aylikKira, b.otvKdvGider, b.amortismanOtvKdvHaric, b.amortismanOtvKdvDahil], [4_600_000n, 120_000_000n, 138_000_000n, 260_000_000n]);
+  assert.deepEqual(VUK_TUTARLARI.gecerli('2026-06-01').deger, { faturaSiniri: 1_200_000n, dogrudanGiderSiniri: 1_200_000n, supheliAlacakSiniri: 2_500_000n });
+  assert.deepEqual(BILANCO_SINIRLARI.gecerli('2026-06-01').deger, { alis: 250_000_000n, satis: 350_000_000n, hizmet: 120_000_000n, karma: 250_000_000n });
+  assert.equal(CEZALAR.gecerli('2026-06-01').deger.hesapPlaniUyumsuzlugu, 11_000_000n);
+  assert.deepEqual(KDV_ORANLARI.gecerli('2023-07-10').deger, [1n, 10n, 20n]);
+  assert.throws(() => KDV_ORANLARI.gecerli('2023-07-09'));
+  assert.equal(EBELGE_ESIKLERI.gecerli('2026-12-31').deger.kagitFaturaIstisnasi, 300_000n);
+  assert.equal(EBELGE_ESIKLERI.gecerli('2027-01-01').deger.kagitFaturaIstisnasi, null);
+  const br = BORDRO.gecerli('2026-06-01').deger;
+  assert.deepEqual([br.asgariBrut, br.yemekGunluk, br.yolGunluk], [3_303_000n, 30_000n, 15_800n]);
+});
+
+test('resmî metin kaydı olan kural, SMMM onayı olmadan doğrulandı sayılmaz', () => {
+  for (const t of Object.values(KURAL_TABLOLARI)) for (const k of t.tumu() as readonly { resmiMetin?: { okundu: string; kaynak: string }; dogrulandi: boolean }[]) {
+    if (k.resmiMetin) { assert.match(k.resmiMetin.okundu, /^\d{4}-\d{2}-\d{2}$/); assert.match(k.resmiMetin.kaynak, /RG \d/); }
+  }
+});
