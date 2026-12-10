@@ -19,7 +19,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 - Kasa, banka, çek ve senet hareketlerini izlemek
 - Stok giriş-çıkışını ve maliyeti izlemek
 - Her işlemi çift taraflı yevmiye kaydına çevirmek; kebir, hesap bakiyeleri, gelir tablosu ve bilanço çıkarmak
-- KDV ve diğer beyannameler için hesap ve listeleri hazırlamak (KDV, muhtasar, Ba-Bs)
+- KDV ve diğer beyannameler için hesap ve listeleri hazırlamak (KDV, muhtasar; eski dönemler için Ba-Bs)
 - e-Defter ve Defter Beyan Sistemi ile uyumlu kayıt tutmak
 - Kullanıcı yetkileri, yedekleme ve geçmişe dönük denetim izi sağlamak
 
@@ -554,13 +554,13 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 
 #### Ba-Bs ve fatura bilgileri
 
-- **Amaç:** Ba-Bs bildirimlerini ve fatura bilgileri listesini hazırlamak.
+- **Amaç:** Geçmiş dönemler (Ağustos 2024 ve öncesi) için Ba-Bs listesini hazırlamak; Eylül 2024 sonrası formun kalktığını göstermek.
 - **Kim kullanır:** mali müşavir
-- **Ne için:** Ay sonu Ba-Bs hazırlığı; Karşı tarafla mutabakat
-- **Otomasyon:** Cari ve fatura bazında sınırı aşanları toplar
-- **Kurallar:** Bildirim sınırı ve kapsamı tebliğe göre
-- **Mevzuat:** Ba-Bs
-- **Nasıl çalışır:** Sınır kural tablosunda; e-belgeyle bildirimi kalkan işlemler ayrıca işaretlenir.
+- **Ne için:** Eski dönem Ba-Bs düzeltmesi ve incelemesi; Karşı tarafla mutabakat
+- **Otomasyon:** Cari ve fatura bazında sınırı aşanları toplar; Eylül 2024 ve sonrası dönem seçilirse liste üretmez, kaldırıldığını söyler
+- **Kurallar:** Bildirim sınırı ve kapsamı tebliğe göre; Eylül 2024 ve sonrası dönemler için Ba-Bs verilmez (VUK GT 565)
+- **Mevzuat:** Ba-Bs, Ba-Bs kaldırıldı
+- **Nasıl çalışır:** Sınır ve kaldırılma tarihi kural tablosunda; takvimde artık Ba-Bs günü yok.
 - **Yeri:** Raporlar > Vergi > Ba-Bs özeti · Faz 3 · çalışıyor
 
 #### Vergi hesaplayıcıları (fark)
@@ -936,7 +936,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 16. VUK 274 stok maliyet yöntemleri (ağırlıklı ortalama, FIFO), yöntem seçimi ve değiştirme şartı; aralıklı ve sürekli envanterin hangi işletmede kullanılacağı (açık)
 17. Tevkifat kodları (601-627 vb.) ve KDV istisna kodları (301, 350, 351...) listesini GİB e-Fatura kod listesinden indirmek; 0 KDV'li alışta 350 kodunun doğruluğu (açık)
 18. DBS (Defter Beyan Sistemi) toplu yükleme dosya biçimi ve işletme hesabı özeti alanları (açık)
-19. Ba-Bs: e-Fatura ve e-Arşiv belgelerinin 2026'da bildirime dahil olup olmadığı ve sınırın KDV hariç mi olduğu (açık)
+19. Ba-Bs: e-Fatura ve e-Arşiv belgelerinin 2026'da bildirime dahil olup olmadığı ve sınırın KDV hariç mi olduğu. 2026-12-10: VUK GT 565 (RG 25.09.2024/32673) okundu: Ba-Bs Eylül 2024 ve sonraki dönemler için kaldırıldı; program bu dönemler için liste üretmiyor (kapandi)
 20. Gecikme zammı aylık oranı (Cumhurbaşkanı kararı) ve gecikme faizi ile farkı; güncel oranı Resmî Gazete'den. 2026-12-10: dört karar (7782, 8484, 10556, 12028) Resmî Gazete'den okundu, tarih ve oranlar tuttu; gecikme faizi farkı SMMM sorusunda (kapandi)
 21. 2026 ve 2027 resmî tatil ve dini bayram günleri (arife yarım günü vergi süresini etkiler mi); Diyanet ve 2429 sayılı Kanun. 2026-12-10: 2429 s.K. güncel metni okundu, sabit tatiller tuttu; arife 13.00'ten tatil. Dini bayram tarihleri Diyanet'in resmî sayfasından henüz okunamadı; arife yarım gününün VUK 18 süresine etkisi açık (devam)
 22. Serbest meslek kazancında giderlerin ödeme esası (GVK 68) ve işletme defterinde tahakkuk/tahsil ayrımı (açık)
@@ -1285,7 +1285,8 @@ Hiçbiri henüz resmî metinle doğrulanmadı.
 | VUK 280 | VUK madde 280 | Dövizli işlemlerin değerlemesi ve kur farkı |
 | VUK GT 509 | VUK Genel Tebliği Sıra No 509 | e-Fatura, e-Arşiv, e-İrsaliye, e-SMM, e-Müstahsil zorunlulukları ve uygulama esasları |
 | VUK GT 588 | VUK Genel Tebliği Sıra No 588 | 2026 yılı had ve tutarları (fatura sınırı, doğrudan gider, şüpheli alacak vb.) |
-| Ba-Bs | VUK Genel Tebliği Sıra No 396 ve değişiklikleri | Mal ve hizmet alış-satış bildirim formları (Ba-Bs) |
+| Ba-Bs kaldırıldı | VUK Genel Tebliği Sıra No 565 | Eylül 2024 ve sonraki dönemler için Form Ba ve Bs verilmemesi (RG 25.09.2024/32673) |
+| Ba-Bs | VUK Genel Tebliği Sıra No 396 ve değişiklikleri | Mal ve hizmet alış-satış bildirim formları (Ba-Bs); Ağustos 2024 ve önceki dönemler için |
 | e-Defter GT | Elektronik Defter Genel Tebliği (Sıra No 1) ve e-Defter uygulama kılavuzları | e-Defter oluşturma, berat yükleme süreleri ve saklama |
 | DBS | Defter Beyan Sistemi düzenlemeleri | İşletme defteri ve serbest meslek kazanç defteri tutanların kayıt ve beyan sistemi |
 | UBL-TR | GİB UBL-TR 1.2.1 paket ve kılavuzları | e-Fatura ve e-Arşiv XML formatı, doğrulama kuralları, yuvarlama |

@@ -369,11 +369,11 @@ export const HIZMETLER: readonly Hizmet[] = [
   },
   {
     kod: 'vergi.babs', ad: 'Ba-Bs ve fatura bilgileri', alan: 'Vergi', tur: 'temel',
-    amac: 'Ba-Bs bildirimlerini ve fatura bilgileri listesini hazırlamak.',
-    kimKullanir: [M], neIcinKullanilir: ['Ay sonu Ba-Bs hazırlığı', 'Karşı tarafla mutabakat'],
-    otomasyon: ['Cari ve fatura bazında sınırı aşanları toplar'],
-    kurallar: ['Bildirim sınırı ve kapsamı tebliğe göre'],
-    mevzuat: ['VUK-GT-396'], strateji: 'Sınır kural tablosunda; e-belgeyle bildirimi kalkan işlemler ayrıca işaretlenir.',
+    amac: 'Geçmiş dönemler (Ağustos 2024 ve öncesi) için Ba-Bs listesini hazırlamak; Eylül 2024 sonrası formun kalktığını göstermek.',
+    kimKullanir: [M], neIcinKullanilir: ['Eski dönem Ba-Bs düzeltmesi ve incelemesi', 'Karşı tarafla mutabakat'],
+    otomasyon: ['Cari ve fatura bazında sınırı aşanları toplar', 'Eylül 2024 ve sonrası dönem seçilirse liste üretmez, kaldırıldığını söyler'],
+    kurallar: ['Bildirim sınırı ve kapsamı tebliğe göre', 'Eylül 2024 ve sonrası dönemler için Ba-Bs verilmez (VUK GT 565)'],
+    mevzuat: ['VUK-GT-396', 'VUK-GT-565'], strateji: 'Sınır ve kaldırılma tarihi kural tablosunda; takvimde artık Ba-Bs günü yok.',
     ekran: 'Raporlar > Vergi > Ba-Bs özeti', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['ba', 'bs', 'bildirim', 'mutabakat'],
   },
   {

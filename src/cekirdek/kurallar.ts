@@ -190,9 +190,14 @@ export const BINEK_OTO = new KuralTablosu<{ giderOrani: number; aylikKira: bigin
     resmiMetin: { kaynak: 'RG 31.12.2025/33124 5. mük., GVK GT 332 md. 3/2-e: aylık kira 46.000 TL, ÖTV+KDV gideri 1.200.000 TL, amortisman 1.380.000 TL (vergiler hariç) / 2.600.000 TL (vergiler maliyette ya da ikinci el). %70 gider oranı mevzuat.gov.tr GVK 40/5 güncel metniyle tuttu', okundu: '2026-12-10' } },
 ]);
 
-/** Ba-Bs bildirim sınırı (KDV hariç, kuruş), VUK GT 396. */
-export const BA_BS_SINIRI = new KuralTablosu<{ sinir: bigint; eBelgelerDahil: boolean | null }>('Ba-Bs sınırı', [
-  { baslangic: '2019-01-01', deger: { sinir: 500_000n, eBelgelerDahil: null }, kaynak: 'VUK GT 396 ve değişiklikleri', mevzuat: 'VUK-GT-396', dogrulandi: false },
+/**
+ * Ba-Bs bildirim sınırı (KDV hariç, kuruş), VUK GT 396. Form Ba ve Bs, Eylül 2024 ve sonraki dönemler için
+ * VUK GT 565 ile kaldırıldı (kaldirildi: true); bilgi artık e-Belgelerden alınıyor. Eski dönemler için tablo duruyor.
+ */
+export const BA_BS_SINIRI = new KuralTablosu<{ sinir: bigint; eBelgelerDahil: boolean | null; kaldirildi: boolean }>('Ba-Bs sınırı', [
+  { baslangic: '2019-01-01', bitis: '2024-08-31', deger: { sinir: 500_000n, eBelgelerDahil: null, kaldirildi: false }, kaynak: 'VUK GT 396 ve değişiklikleri', mevzuat: 'VUK-GT-396', dogrulandi: false },
+  { baslangic: '2024-09-01', deger: { sinir: 0n, eBelgelerDahil: null, kaldirildi: true }, kaynak: 'VUK GT 565 (RG 25.09.2024/32673): Eylül 2024 ve sonrası dönemler için Form Ba ve Bs verilmez; GT 362, 381 ve 396 bu dönemler için yürürlükten kalktı', mevzuat: 'VUK-GT-565', dogrulandi: false,
+    resmiMetin: { kaynak: 'RG 25.09.2024/32673, VUK GT 565 tam metni (Resmî Gazete sayfası, okundu)', okundu: '2026-12-10' } },
 ]);
 
 /**
@@ -204,12 +209,11 @@ export const VERGI_TAKVIMI_KURALLARI = new KuralTablosu<readonly TakvimKurali[]>
   { baslangic: Y2025, deger: [
     { ad: 'KDV beyannamesi ve ödemesi', donem: 'aylik', ayOfset: 1, gun: 28, kimler: ['hepsi'], mevzuat: 'KDVK' },
     { ad: 'Muhtasar ve prim hizmet beyannamesi', donem: 'aylik', ayOfset: 1, gun: 26, kimler: ['isveren'], mevzuat: 'MUHSGK' },
-    { ad: 'Ba-Bs formları', donem: 'aylik', ayOfset: 1, gun: 0, kimler: ['bilanco', 'kurum'], mevzuat: 'VUK-GT-396' },
     { ad: 'Geçici vergi beyannamesi', donem: 'ceyrek', ayOfset: 2, gun: 17, kimler: ['bilanco', 'isletme', 'serbest-meslek', 'kurum'], mevzuat: 'GVK' },
     { ad: 'Yıllık gelir vergisi beyannamesi', donem: 'yillik', ayOfset: 3, gun: 31, kimler: ['gercek-kisi'], mevzuat: 'GVK' },
     { ad: 'Kurumlar vergisi beyannamesi', donem: 'yillik', ayOfset: 4, gun: 30, kimler: ['kurum'], mevzuat: 'KVK' },
     { ad: 'Defter Beyan Sistemi kayıtları', donem: 'aylik', ayOfset: 1, gun: 26, kimler: ['isletme', 'serbest-meslek'], mevzuat: 'DBS' },
-  ], kaynak: 'GİB vergi takvimi (ikincil); geçici vergi 4. dönem kaldırıldı (7338), doğrulanacak', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false },
+  ], kaynak: 'GİB vergi takvimi (ikincil); geçici vergi 4. dönem kaldırıldı (7338); Ba-Bs Eylül 2024\'ten itibaren kaldırıldı (VUK GT 565), doğrulanacak', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false },
 ]);
 
 /** Amortisman (VUK 313-321). Faydalı ömür (yıl) GİB listesinden; burada sık kullanılanlar. */
@@ -239,7 +243,7 @@ export const BORDRO = new KuralTablosu<{
 }>('Bordro parametreleri', [
   { baslangic: Y2026, bitis: '2026-12-31', deger: { asgariBrut: 3_303_000n, sgkIsci: 14, issizlikIsci: 1, sgkIsveren: 21.75, issizlikIsveren: 2, hazineIndirimi: 2, imalatIndirimi: 5, damgaBinde: '7.59', tavanKat: 9, yemekGunluk: 30_000n, yolGunluk: 15_800n },
     kaynak: 'Asgari Ücret Tespit Komisyonu 2026 kararı (brüt 33.030 TL); 5510 s.K. 81-82; 7566 (tavan 9 kat); 7577 (yemek 300 TL) — Kolay İK 2026 bordro parametreleri, okundu 2026-12-01', mevzuat: 'SGK-5510', dogrulandi: false,
-    resmiMetin: { kaynak: 'Asgari ücret: RG 26.12.2025/33119 Asgari Ücret Tespit Komisyonu Kararı 2025/1 (günlük 1.101 TL × 30 = 33.030 TL, 1.1.2026 yürürlük). Yemek 300 TL ve yol 158 TL: RG 31.12.2025/33124 5. mük. GVK GT 332 md. 3/2-c, ç. SGK prim oranları, Hazine indirimi, damga ve tavan resmî metinle henüz karşılaştırılmadı', okundu: '2026-12-10' } },
+    resmiMetin: { kaynak: 'Asgari ücret: RG 26.12.2025/33119 Asgari Ücret Tespit Komisyonu Kararı 2025/1 (günlük 1.101 TL × 30 = 33.030 TL, 1.1.2026 yürürlük). Yemek 300 TL ve yol 158 TL: RG 31.12.2025/33124 5. mük. GVK GT 332 md. 3/2-c, ç. mevzuat.gov.tr güncel metin 5510 md. 81 (MYÖ işçi %9 + işveren %12, kısa vade işveren %2,25, GSS işçi %5 + işveren %7,5; Hazine 2 puan), md. 82 (tavan 9 kat) ve 4447 md. 49 (işsizlik işçi %1, işveren %2) tuttu. İmalat ek indirimi ve damga oranı henüz karşılaştırılmadı', okundu: '2026-12-10' } },
 ]);
 
 /**
