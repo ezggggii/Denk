@@ -701,7 +701,7 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Kurallar:** Varsayılan kapalı; yalnız işletme sahibi, verinin yapay zekâ sağlayıcısına (yurt dışına olabilir) aktarılmasını onaylayarak açar; Yurt dışı aktarım için hukuki dayanak avukatla netleşmeden satışta açık tutulmaz
 - **Mevzuat:** KVKK
 - **Nasıl çalışır:** Model Context Protocol (JSON-RPC) üzerinden motorun salt okunur uçlarına vekil; erişim tek anahtarla ve denetim kaydıyla.
-- **Yeri:** Ayarlar > Bağlantılar > Yapay zekâ bağlantısı · Faz 3 · çalışıyor
+- **Yeri:** Ayarlar > e-Belge > Yapay zekâ bağlantısı · Faz 3 · çalışıyor
 
 #### Süre ve mevzuat uyarıları (fark)
 
@@ -770,7 +770,7 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Kurallar:** Belge numarası ve yevmiye sırası bulutta kesinleşir
 - **Mevzuat:** Özel entegratör, KVKK
 - **Nasıl çalışır:** Masaüstü ana ürün (yerel veritabanı), bulut eşitleme; mobil ve web ek kanal.
-- **Yeri:** Ayarlar > Bağlantılar, Uygulamalar · Faz 2 · çalışıyor
+- **Yeri:** Ayarlar > e-Belge, Uygulamalar · Faz 2 · çalışıyor
 
 #### Abonelik ve kontör
 
@@ -803,7 +803,7 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Kurallar:** İçe alınan her kayıt normal doğrulamalardan geçer
 - **Mevzuat:** KVKK
 - **Nasıl çalışır:** İçe aktarım taslak üretir, onaydan sonra kayda döner.
-- **Yeri:** Her listede Excel düğmesi; Ayarlar > Bağlantılar · Faz 2 · çalışıyor
+- **Yeri:** Her listede Excel düğmesi; Ayarlar > e-Belge · Faz 2 · çalışıyor
 
 #### Klavye kısayolları ve hızlı giriş
 
@@ -832,7 +832,7 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Kurallar:** API anahtarı kullanıcı başına, yetkisi sınırlı; API'den gelen kayıt da onay kuyruğuna düşer; Kişisel veri KVKK kurallarına göre
 - **Mevzuat:** KVKK
 - **Nasıl çalışır:** Programın kendi kullandığı servislerin aynısı dışarı açılır; örnek koleksiyon ve belge sayfası yayımlanır.
-- **Yeri:** Ayarlar > Bağlantılar > API · Faz 5 · çalışıyor
+- **Yeri:** Ayarlar > e-Belge > API · Faz 5 · çalışıyor
 
 #### Ücretsiz deneme ve canlı demo (fark)
 
