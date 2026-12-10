@@ -40,6 +40,10 @@ jobs:
       - run: node scripts/paketle.ts
       - run: cargo check --locked
         working-directory: masaustu/src-tauri
+      # Mali mühür kartı bağlantısı (PKCS#11) yazılım kartı SoftHSM ile uçtan uca denenir.
+      - run: sudo apt-get install -y softhsm2
+      - run: cargo test --locked
+        working-directory: masaustu/muhur
   motor-paketi:
     # Motorun Node kurulu olmayan bilgisayarda çalışacak tek dosyası üç işletim sisteminde üretilir ve denenir.
     strategy:

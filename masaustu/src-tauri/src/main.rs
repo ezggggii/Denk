@@ -11,6 +11,9 @@
 //   motor → kabuk  {"port", "belirtec"}          pencere bu bilgiyi `motor_bilgisi` komutuyla alır
 //   motor → kabuk  {"sirIstek": {"no", "islem": "oku"|"yaz", "ad", "deger"?}}   bulut cihaz sırları (jeton, cihaz anahtarı)
 //   kabuk → motor  {"sirYanit": {"no", "deger"?, "tamam"?}}
+//   motor → kabuk  {"muhurIstek": {"no", "islem": "listele"|"imzala", "kitaplik"?, "yuva"?, "sertifika"?, "pin"?, "veri"?}}
+//   kabuk → motor  {"muhurYanit": {"no", "kartlar"? | "imza"? | "hata"?}}   mali mühür kartı (PKCS#11, masaustu/muhur);
+//                                                 veri, imza ve sertifikalar onaltılık; PIN saklanmaz
 // Anahtar diske düz yazılmaz, komut satırında ya da ortam değişkeninde taşınmaz. Pencere kapanınca motorun girdisi
 // kapatılır; motor veritabanını düzgünce kapatıp çıkar.
 //
@@ -93,6 +96,58 @@ fn sir_istegi(v: &Value, veri: &Path) -> Value {
     }
 }
 
+fn onaltilik(b: &[u8]) -> String {
+    b.iter().map(|c| format!("{c:02x}")).collect()
+}
+fn onaltiliktan(s: &str) -> Option<Vec<u8>> {
+    if s.len() % 2 != 0 {
+        return None;
+    }
+    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok()).collect()
+}
+
+/// Mali mühür isteği: kitaplık verilmezse bilinen yollardaki ilk kitaplık kullanılır. Kartla konuşma yavaş olabilir;
+/// çağıran ayrı iş parçacığında çalıştırır.
+fn muhur_istegi(v: &Value) -> Value {
+    let no = v.get("no").cloned().unwrap_or(Value::Null);
+    let hata = |m: String| json!({ "muhurYanit": { "no": no, "hata": m } });
+    let kitaplik = match v.get("kitaplik").and_then(Value::as_str) {
+        Some(k) if !k.is_empty() => PathBuf::from(k),
+        _ => match denk_muhur::bilinen_kitapliklar().into_iter().next() {
+            Some(k) => k,
+            None => return hata("Bu bilgisayarda mali mühür kartı kitaplığı bulunamadı; kartın sürücüsünü kurun ya da kitaplık dosyasını seçin".into()),
+        },
+    };
+    let p = match denk_muhur::ac(&kitaplik) {
+        Ok(p) => p,
+        Err(e) => return hata(e.to_string()),
+    };
+    match v.get("islem").and_then(Value::as_str) {
+        Some("listele") => match denk_muhur::listele(&p) {
+            Ok(k) => json!({ "muhurYanit": { "no": no, "kitaplik": kitaplik.display().to_string(), "kartlar": k.iter().map(|k| json!({
+                "yuva": k.yuva, "etiket": k.etiket, "uretici": k.uretici, "seri": k.seri,
+                "sertifikalar": k.sertifikalar.iter().map(|s| json!({ "kimlik": s.kimlik, "etiket": s.etiket, "der": onaltilik(&s.der) })).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>() } }),
+            Err(e) => hata(e.to_string()),
+        },
+        Some("imzala") => {
+            let (Some(yuva), Some(sertifika), Some(pin), Some(veri)) = (
+                v.get("yuva").and_then(Value::as_u64),
+                v.get("sertifika").and_then(Value::as_str),
+                v.get("pin").and_then(Value::as_str),
+                v.get("veri").and_then(Value::as_str).and_then(onaltiliktan),
+            ) else {
+                return hata("İmza isteği eksik".into());
+            };
+            match denk_muhur::imzala(&p, yuva, sertifika, pin, &veri) {
+                Ok(i) => json!({ "muhurYanit": { "no": no, "imza": onaltilik(&i) } }),
+                Err(e) => hata(e.to_string()),
+            }
+        }
+        _ => hata("Bilinmeyen mühür işlemi".into()),
+    }
+}
+
 /// Uygulamanın yanındaki paketlenmiş motor (Tauri externalBin onu ana programla aynı klasöre koyar).
 fn paket_motoru() -> Option<PathBuf> {
     let ad = if cfg!(windows) {
@@ -125,6 +180,11 @@ fn satir_isle(
     }
     if let Some(istek) = v.get("sirIstek") {
         satir_gonder(girdi, sir_istegi(istek, veri));
+        return None;
+    }
+    if let Some(istek) = v.get("muhurIstek").cloned() {
+        let g = girdi.clone();
+        std::thread::spawn(move || satir_gonder(&g, muhur_istegi(&istek)));
         return None;
     }
     serde_json::from_value(v).ok()

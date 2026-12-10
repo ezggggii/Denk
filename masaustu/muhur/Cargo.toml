@@ -1,0 +1,9 @@
+[package]
+name = "denk-muhur"
+version = "0.1.0"
+description = "Denk: mali mühür / e-imza kartına PKCS#11 ile bağlantı (sertifika listeleme, SHA-256 RSA imza)"
+edition = "2021"
+publish = false
+
+[dependencies]
+cryptoki = "0.12"

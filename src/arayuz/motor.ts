@@ -49,6 +49,7 @@ import type { Entegrator } from '../ebelge/entegrator.ts';
 import { ENTEGRATORLER, entegratorKur, postaKutulari, postaKutusuSec } from '../ebelge/entegratorler.ts';
 import { baglantilar, baglantiKaydet } from '../genel/baglanti.ts';
 import { mesajGonder, mesajlar, mesajlariOku, talepAc, talepKapat, talepler, talepYanitla, type TalepTuru } from '../musavir/talep.ts';
+import { kartiDene, kartlariListele, type MuhurKoprusu } from '../edefter/kart.ts';
 import { calisanAta, calisanEkle, donemKontrol, gorulebilirMukellefler, mukellefDefteri, mukellefEkle, mukellefleriIceAl, mukellefPasifle, ofisCalisanlari, type Mukellef, type OfisBaglantisi } from '../musavir/panel.ts';
 import { AKTARIM_SABLONLARI, aktarildiIsaretle, aktarimHazirla, aktarilanlar, type HedefProgram } from '../musavir/aktarim.ts';
 
@@ -100,6 +101,8 @@ export interface MotorAyari {
   ofis?: OfisBaglantisi;
   /** Cihaz sır kasası (işletim sisteminin anahtar zinciri): entegratör API anahtarı buraya yazılır, veritabanına yazılmaz. */
   sirKasasi?: { oku(ad: string): Promise<string | undefined>; yaz(ad: string, deger: string): Promise<boolean> };
+  /** Mali mühür kartı köprüsü (masaüstü kabuğu, PKCS#11). Yoksa kart ekranı "yalnız masaüstünde" der. */
+  muhur?: MuhurKoprusu;
 }
 export interface Motor { sunucu: Server; port: number; belirtec: string }
 
@@ -583,6 +586,19 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         if (yol === '/ofis/esitle') return gonder(200, await o.esitle(metin(x.vkn, 'Mükellef'), kim));
         const adres = (typeof x.adres === 'string' && x.adres.trim() ? x.adres.trim() : a.bulutAdresi) ?? (() => { throw new DefterHatasi('GIRDI', 'Bulut adresi eksik'); })();
         return gonder(200, await o.davetleBagla({ vkn: metin(x.vkn, 'Vergi numarası'), ...(typeof x.unvan === 'string' ? { unvan: x.unvan } : {}), adres, kod: metin(x.kod, 'Davet kodu'), cihazAdi: metin(x.cihazAdi, 'Bilgisayarın adı') }, kim, simdi));
+      }
+      // ── Mali mühür kartı (e-Defter imzası). PIN yalnız kabuğa geçer; kayda ve denetim izine yazılmaz. ──
+      if (yol === '/muhur/kartlar' || yol === '/muhur/dene') {
+        if (kim.rol !== 'sahip' && kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Mali mühürü işletme sahibi veya mali müşavir kullanır');
+        if (req.method === 'GET' && yol === '/muhur/kartlar') return gonder(200, { masaustu: !!a.muhur, ...(a.muhur ? await kartlariListele(a.muhur, url.searchParams.get('kitaplik') || undefined, simdi) : { kartlar: [] }) });
+        if (req.method === 'POST' && yol === '/muhur/dene') {
+          const x = await girdi();
+          const yuva = Number(x.yuva);
+          if (!Number.isInteger(yuva) || yuva < 0) throw new DefterHatasi('GIRDI', 'Kart seçilmedi');
+          const r = await kartiDene(a.muhur, { ...(typeof x.kitaplik === 'string' && x.kitaplik ? { kitaplik: x.kitaplik } : {}), yuva, sertifika: metin(x.sertifika, 'Sertifika'), pin: metin(x.pin, 'PIN') }, simdi);
+          depo.denetimEkle({ zaman: simdi.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'mali mühür denendi', ayrinti: r.sahibi });
+          return gonder(200, r);
+        }
       }
       // ── Gece e-belge işleri ve alıcı posta kutusu ──
       if (req.method === 'GET' && yol === '/ebelge/baglanti') {

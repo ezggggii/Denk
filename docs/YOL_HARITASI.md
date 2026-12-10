@@ -42,6 +42,7 @@ Son güncelleme: 10 Aralık 2026. Bu dosya projenin ana takip listesidir. İşle
 | 10 Ara | Eksik ekranlar açıldı (iş 19): Faturalar, Stok, Vergi & Beyanname, Belge onayı, Personel & Bordro, Mali Tablolar, Mali Müşavirim (talepler, mesajlar, Luca/Zirve/Logo/Mikro/ETA aktarımı), cari ayrıntısı ve e-Fatura posta kutusu seçimi; müşavir ofisi için Mükellefler paneli (dönem kontrol tablosu, çalışan atama) |
 | 10 Ara | Ekranlar gözden geçirildi (iş 20): menü alışılmış gruplamaya göre düzenlendi; Kasa & Banka'dan tahsilat, ödeme, virman, banka ekstresi yükleme ve hareket onayı; Hesap Bakiyeleri'nde alt hesaplar ve hesap hareketleri; Ayarlar'da firma bilgileri, kullanıcılar ve e-Belge entegratör bağlantısı |
 | 10 Ara | Mali müşavir ofisi gerçek kullanıma hazır: mükellefin defteri davet koduyla ve mükellefin onayıyla müşavirin bilgisayarına şifreli gelir, tablodan deftere geçilir, müşavirin kaydı mükellefe döner (iş 19 kalanı) |
+| 10 Ara | Mali mühür kartı bağlantısı: masaüstü program karttaki sertifikayı görür, PIN'le kartta imza attırır ve imzayı doğrular; e-Defter imzası bunu kullanır (iş 2 kalanı) |
 
 Rakamlarla bugün: 62 hizmet (61'i çalışan kodda, 1'i yalnız demoda), yaklaşık 170 otomatik test, yaklaşık 60 mevzuat kaydı, 31 araştırma maddesi (2'si kapandı, 4'ü sürüyor, 25'i açık).
 
@@ -76,7 +77,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 | R5 | Gelen e-Faturaları gece kendiliğinden çekme | Mihsap | ✅ | Her gece 02:30'da çekilip onay kuyruğuna düşüyor; bilgisayar kapalıysa açılışta yapılıyor. |
 | R6 | GİB'e **e-Beyanname gönderme** (tek tıkla) | Luca, Zirve, Logo | ⛔ | Beyanname taslakları hesaplanıyor; GİB'e yüklenecek beyanname dosyası ve gönderim yok. |
 | R7 | Defter Beyan Sistemi (DBS) bağlantısı | Mihsap, Luca | 🟡 | Okunur döküm var; resmî toplu yükleme biçimi araştırılmadı (araştırma 18). |
-| R8 | e-Defter **berat alma ve mali mühürle imzalama** | Tüm e-Defter yazılımları | 🟡 | İmza ve berat yazıldı, GİB'in gerçek imzalı örneğiyle sınandı. Mühür kartına bağlantı ve GİB'e gerçek yükleme, mali mühür ve uyumluluk onayı gelince. |
+| R8 | e-Defter **berat alma ve mali mühürle imzalama** | Tüm e-Defter yazılımları | 🟡 | İmza ve berat yazıldı, GİB'in gerçek imzalı örneğiyle sınandı. Mühür kartına bağlantı (PKCS#11) yazıldı ve yazılım kartıyla denendi. GİB'e gerçek yükleme, mali mühür ve uyumluluk onayı gelince. |
 | R9 | e-İrsaliye ve e-Müstahsil makbuzu düzenleme | Logo, Paraşüt, Luca, entegratörler | ✅ | Üç belge de üretiliyor ve denetleniyor; e-İrsaliye ve e-SMM NES test ortamında teslim oldu, e-MM SMS sağlayıcı kodunu bekliyor. |
 | R10 | SGK e-Bildirge (APHB) dosyası, teşvikler, izin ve avans takibi | Luca, Logo, Mikro | ⛔ | Bordro hesabı var; SGK dosyası ve teşvikler yok (bordronun kapsamı kararı sizde). |
 | R11 | Çoklu depo, seri/lot takibi, fiyat listeleri | Logo GO 3, Mikro, Paraşüt | ✅ | Depolar ve aktarım, seri numarası ve lot (son kullanma tarihli, FEFO), cariye ve miktara göre fiyat listeleri. Ekranları arayüz işinde. |
@@ -102,7 +103,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 
 ### B. Altyapıyı bitirmek (önce bu)
 
-2. ✅ e-Defter berat ve mali mühür imzası (9 Aralık). Kalan iki parça mühür ve GİB onayı bekliyor: mali mühür kartına bağlantı (masaüstünde PKCS#11) ve GİB test ortamında yükleme denemesi.
+2. ✅ e-Defter berat ve mali mühür imzası (9 Aralık). 10 Aralık gece: mali mühür kartına bağlantı yazıldı (masaüstü kabuğunda PKCS#11; AKİS ve SafeNet kitaplıkları kendiliğinden aranır, listede olmayanın yolu seçilir). Kart, sertifikalar ve geçerlilik Ayarlar > Mali mühür'de görünür; "Dene" kartta imza attırıp sertifikayla doğrular. PIN saklanmaz; yanlış anahtar ya da süresi geçmiş sertifikayla imza atılmaz. Yazılım kartı (SoftHSM) ile uçtan uca denendi. Kalan: gerçek mali mühürle deneme (şirket ve mühür gelince) ve GİB test ortamında yükleme (uyumluluk onayı gelince).
 3. ✅ e-İrsaliye, e-Müstahsil, e-SMM belgelerinin üretimi ve gönderimi (9 Aralık, R9). NES canlı denemesinde e-İrsaliye ve e-SMM geçti. Kalan: e-Müstahsilde SMS sağlayıcısının geçerli kod listesi (NES'e soruldu) ve SMS hizmeti seçimi.
 4. ✅ Gelen e-Fatura için gece otomatik çekim zamanlayıcısı (R5); posta kutusu seçimi ve deneme firması (test VKN) ayarı (10 Aralık).
 5. ✅ Belge fotoğrafı ve PDF okuma (R1): bilgisayarda çalışan Türkçe OCR, karekod ve PDF okuma; kurulum paketinde Node'suz denendi (10 Aralık).

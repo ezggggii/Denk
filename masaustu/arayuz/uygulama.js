@@ -894,7 +894,7 @@ $('#sayfa').addEventListener('submit', async e => {
 
 // ── Ayarlar: firma, kullanıcılar, bulut, e-Belge, yapay zekâ bağlantısı, kurtarma anahtarı ──
 const AYAR = { sekme: 'firma', mcpAnahtar: '' };
-const AYAR_SEKMELER = [['firma', 'Firma'], ['kullanicilar', 'Kullanıcılar'], ['bulut', 'Bulut ve cihazlar'], ['ebelge', 'e-Belge'], ['yz', 'Yapay zekâ bağlantısı'], ['guvenlik', 'Kurtarma anahtarı']];
+const AYAR_SEKMELER = [['firma', 'Firma'], ['kullanicilar', 'Kullanıcılar'], ['bulut', 'Bulut ve cihazlar'], ['ebelge', 'e-Belge'], ['muhur', 'Mali mühür'], ['yz', 'Yapay zekâ bağlantısı'], ['guvenlik', 'Kurtarma anahtarı']];
 const HUKUKI = { sahis: 'Şahıs işletmesi', 'adi-ortaklik': 'Adi ortaklık', 'serbest-meslek': 'Serbest meslek', kollektif: 'Kollektif şirket', komandit: 'Komandit şirket', limited: 'Limited şirket', anonim: 'Anonim şirket', kooperatif: 'Kooperatif', 'dernek-vakif-iktisadi': 'Dernek/vakıf iktisadi işletmesi', 'kamu-iktisadi': 'Kamu iktisadi işletmesi' };
 const FAALIYET = { 'alim-satim': 'Alım satım (ticaret)', imalat: 'İmalat', hizmet: 'Hizmet', karma: 'Karma', 'serbest-meslek': 'Serbest meslek', tarim: 'Tarım' };
 const DEFTER = { bilanco: 'Bilanço esası', isletme: 'İşletme hesabı', 'serbest-meslek': 'Serbest meslek kazanç defteri', 'ciftci-isletme': 'Çiftçi işletme defteri' };
@@ -967,6 +967,21 @@ const AYAR_BOLUM = {
       : '<div class="card" style="margin-top:14px"><h2>Gelen e-Fatura çekimi</h2><div class="empty">Deneme verisinde gece çekimi çalışmaz. Gerçek firmada gelen e-Faturalar her gece kendiliğinden çekilip Belgeler ekranına düşer.</div></div>';
     return baglanti + gece;
   },
+  // Mali mühür kartı: e-Defter ve beratlar bununla imzalanır. PIN yalnız imza anında karta gider, saklanmaz.
+  async muhur() {
+    const k = await api(`/muhur/kartlar${AYAR.kitaplik ? `?kitaplik=${encodeURIComponent(AYAR.kitaplik)}` : ''}`).catch(er => ({ hata: er.message, masaustu: true, kartlar: [] }));
+    if (!k.masaustu) return '<div class="card"><h2>Mali mühür</h2><div class="empty">Mali mühür kartı yalnız masaüstü programında kullanılır (tarayıcıdaki geliştirme kipinde kart yok).</div></div>';
+    const sertler = k.kartlar.flatMap(c => c.sertifikalar.map(s => ({ ...s, yuva: c.yuva, kart: c.etiket || c.uretici })));
+    return `<div class="card"><h2>Mali mühür kartı</h2>
+      <p class="sub">e-Defter ve beratları Kamu SM'den alınan mali mühürle imzalanır. Kartı takın; kartın sürücüsü (ör. AKİS) kurulu olmalı. Özel anahtar kartta kalır, PIN yalnız imza sırasında karta iletilir ve hiçbir yere kaydedilmez.</p>
+      ${k.hata ? `<div class="err">${esc(k.hata)}</div>` : ''}${k.kitaplik ? `<p class="sub">Kart kitaplığı: ${esc(k.kitaplik)}</p>` : ''}
+      ${sertler.length ? `<div class="list">${sertler.map(s => `<div class="row"><div>${esc(s.sahibi)}<small>${esc(s.kart)} · ${esc(s.duzenleyen)} · ${tarih(s.gecerlilikBit)} tarihine kadar${s.vergiNo ? ` · VKN ${esc(s.vergiNo)}` : ''}</small></div>${s.suresiGecmis ? '<span class="pill p-bad">Süresi geçmiş</span>' : '<span class="pill p-ok">Geçerli</span>'}</div>`).join('')}</div>
+      <form id="muhurFormu" style="margin-top:10px"><div class="grid two"><label>Sertifika<select name="secim">${sertler.map(s => `<option value="${s.yuva}|${esc(s.kimlik)}">${esc(s.sahibi)} (${esc(s.kart)})</option>`).join('')}</select></label>
+        <label>PIN<input name="pin" type="password" autocomplete="off" inputmode="numeric" required></label></div>
+        <p class="sub">"Dene" kartın imza attığını ve imzanın sertifikayla doğrulandığını sınar. PIN'i art arda yanlış girmek kartı kilitler.</p><button class="btn pri">Dene</button><div id="muhurSonuc" class="sub"></div></form>`
+      : '<div class="empty">Takılı kart ya da kartta sertifika bulunamadı.</div>'}
+      <form id="kitaplikFormu" style="margin-top:10px"><label>Kart kitaplığı (listede yoksa; ör. C:\\Windows\\System32\\akisp11.dll)<input name="kitaplik" value="${esc(AYAR.kitaplik ?? '')}" placeholder="Boş bırakılırsa bilinen yerler denenir"></label><button class="btn">Kartları yeniden ara</button></form></div>`;
+  },
   async yz() {
     const m = await api('/mcp');
     return `<div class="card"><h2>Yapay zekâ bağlantısı (MCP) ${m.acik ? '<span class="pill p-ok">Açık</span>' : '<span class="pill p-ink">Kapalı</span>'}</h2>
@@ -996,7 +1011,16 @@ $('#sayfa').addEventListener('change', async e => {
   try { await api('/kullanici/guncelle', { id: r.dataset.kulRol, rol: r.value }); await git('ayarlar'); } catch (er) { ayarHata(er.message); }
 });
 $('#sayfa').addEventListener('submit', async e => {
-  const f = e.target; if (!['firmaFormu', 'kullaniciFormu', 'mcpFormu', 'entegratorFormu'].includes(f.id)) return;
+  const f = e.target;
+  if (f.id === 'kitaplikFormu') { e.preventDefault(); AYAR.kitaplik = new FormData(f).get('kitaplik').trim(); return git('ayarlar'); }
+  if (f.id === 'muhurFormu') {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(f)), [yuva, sertifika] = v.secim.split('|'), d = f.querySelector('button.pri'); d.disabled = true;
+    try { const r = await api('/muhur/dene', { yuva: Number(yuva), sertifika, pin: v.pin, ...(AYAR.kitaplik ? { kitaplik: AYAR.kitaplik } : {}) }); $('#muhurSonuc').textContent = `Kart çalışıyor: ${r.sahibi} adına imza atıldı ve doğrulandı.`; }
+    catch (er) { $('#muhurSonuc').textContent = er.message; }
+    f.pin.value = ''; d.disabled = false; return;
+  }
+  if (!['firmaFormu', 'kullaniciFormu', 'mcpFormu', 'entegratorFormu'].includes(f.id)) return;
   e.preventDefault();
   const v = Object.fromEntries(new FormData(f)), d = f.querySelector('button'); if (d) d.disabled = true;
   try {

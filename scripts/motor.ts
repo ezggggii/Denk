@@ -14,6 +14,7 @@ import { acikEntegrator } from '../src/ebelge/entegratorler.ts';
 import type { TamDepo } from '../src/depo/sqlite.ts';
 import { mcpKopruCalistir } from '../src/mcp/kopru.ts';
 import { MukellefDosyalari } from '../src/musavir/ofis.ts';
+import type { MuhurKoprusu, MuhurYaniti } from '../src/edefter/kart.ts';
 
 /**
  * Arayüz motorunu başlatır.
@@ -30,6 +31,8 @@ import { MukellefDosyalari } from '../src/musavir/ofis.ts';
  *   motor → kabuk  {"port": n, "belirtec": "..."}             motor hazır
  *   motor → kabuk  {"sirIstek": {"no", "islem": "oku"|"yaz", "ad", "deger"?}}   bulut cihaz sırları (erişim jetonu, cihaz anahtarı)
  *   kabuk → motor  {"sirYanit": {"no", "deger"?: string|null, "tamam"?: bool}}
+ *   motor → kabuk  {"muhurIstek": {"no", "islem": "listele"|"imzala", ...}}   mali mühür kartı (src/edefter/kart.ts)
+ *   kabuk → motor  {"muhurYanit": {"no", "kartlar"? | "imza"? | "hata"?}}
  *   Girdi akışı kapanınca motor veritabanını kapatıp çıkar.
  *   node scripts/motor.ts --mcp --veri <dosya.db>   Yapay zekâ uygulaması için salt okunur MCP köprüsü (src/mcp/kopru.ts).
  * DENK_BULUT_ADRES: bulut servisinin adresi (https); verilmezse kullanıcı Ayarlar'da yazar.
@@ -53,9 +56,14 @@ const mcpKipi = arg.includes('--mcp');
 const girdi = mcpKipi ? undefined : createInterface({ input: process.stdin });
 // Kasa yanıtları numarayla eşleşir (aynı anda birden çok istek olabilir); diğer satırlar sıradaki bekleyene gider.
 const sirBekleyen = new Map<number, (v: { deger?: string | null; tamam?: boolean }) => void>();
+const muhurBekleyen = new Map<number, (v: MuhurYaniti) => void>();
 girdi?.on('line', s => {
   if (s.startsWith('{"sirYanit"')) {
     try { const y = (JSON.parse(s) as { sirYanit: { no: number; deger?: string | null; tamam?: boolean } }).sirYanit; sirBekleyen.get(y.no)?.(y); sirBekleyen.delete(y.no); } catch { /* bozuk satır */ }
+    return;
+  }
+  if (s.startsWith('{"muhurYanit"')) {
+    try { const y = (JSON.parse(s) as { muhurYanit: MuhurYaniti & { no: number } }).muhurYanit; muhurBekleyen.get(y.no)?.(y); muhurBekleyen.delete(y.no); } catch { /* bozuk satır */ }
     return;
   }
   const b = bekleyenler.shift(); if (b) b(s); else satirlar.push(s);
@@ -102,6 +110,15 @@ function kabukKasasi(): SirKasasi {
     async yaz(ad, deger) { return (await iste('yaz', ad, deger)).tamam === true; },
   };
 }
+/** Mali mühür kartı kabukta (PKCS#11). Kartla konuşma yavaş olabilir; 60 sn beklenir. */
+let muhurNo = 0;
+const kabukMuhuru: MuhurKoprusu = istek => new Promise(ok => {
+  const no = ++muhurNo;
+  const t = setTimeout(() => { muhurBekleyen.delete(no); ok({ hata: 'Mali mühür kartı yanıt vermedi' }); }, 60_000);
+  muhurBekleyen.set(no, v => { clearTimeout(t); ok(v); });
+  yaz({ muhurIstek: { no, ...istek } });
+});
+
 /** Geliştirme kasası: sırlar düz dosyada. GÜVENSİZ; yalnız geliştirme ve deneme. */
 function dosyaKasasi(dosya: string | undefined): SirKasasi {
   const bellek = new Map<string, string>();
@@ -132,7 +149,9 @@ async function calistir() {
     : undefined;
   await ofis?.baslat().catch(e => console.error(`Mükellef defterleri açılamadı: ${(e as Error).message}`));
   const m = await motorBaslat(kaynak, {
-    bulut, entegrator, sirKasasi: kasa, ...(gece ? { gece } : {}), ...(process.env.DENK_BULUT_ADRES ? { bulutAdresi: process.env.DENK_BULUT_ADRES } : {}),
+    bulut, entegrator, sirKasasi: kasa,
+    // Kart yalnız kabukla (masaüstü) çalışır; deneme ve geliştirme kasasında kabuk yok.
+    ...(gelistirme ? {} : { muhur: kabukMuhuru }), ...(gece ? { gece } : {}), ...(process.env.DENK_BULUT_ADRES ? { bulutAdresi: process.env.DENK_BULUT_ADRES } : {}),
     port: Number(deger('--port') ?? 0),
     ...(deneme ? {} : { mcpDosyasi: `${deger('--veri') ?? 'denk.db'}.mcp.json` }),
     // Deneme verisinde girişsiz çalışılır; gerçek veride kullanıcı girişi zorunludur (ilk açılışta işletme sahibi hesabı kurulur).
