@@ -50,7 +50,7 @@ import { ENTEGRATORLER, entegratorKur, postaKutulari, postaKutusuSec } from '../
 import { baglantilar, baglantiKaydet } from '../genel/baglanti.ts';
 import { mesajGonder, mesajlar, mesajlariOku, talepAc, talepKapat, talepler, talepYanitla, type TalepTuru } from '../musavir/talep.ts';
 import { kartiDene, kartlariListele, type MuhurKoprusu } from '../edefter/kart.ts';
-import { calisanAta, calisanEkle, donemKontrol, gorulebilirMukellefler, mukellefDefteri, mukellefEkle, mukellefleriIceAl, mukellefPasifle, ofisCalisanlari, type Mukellef, type OfisBaglantisi } from '../musavir/panel.ts';
+import { isletmeKipi, isletmeKipiYaz, calisanAta, calisanEkle, donemKontrol, gorulebilirMukellefler, mukellefDefteri, mukellefEkle, mukellefleriIceAl, mukellefPasifle, ofisCalisanlari, type Mukellef, type OfisBaglantisi } from '../musavir/panel.ts';
 import { AKTARIM_SABLONLARI, aktarildiIsaretle, aktarimHazirla, aktarilanlar, type HedefProgram } from '../musavir/aktarim.ts';
 
 /**
@@ -99,6 +99,11 @@ export interface MotorAyari {
    * çalışır (OFIS_YOLLARI hariç).
    */
   ofis?: OfisBaglantisi;
+  /**
+   * true ise ofis kipi yalnız veritabanı ilk kurulumda "mali müşavir ofisi" olarak kurulduysa açılır (masaüstü programı;
+   * kip veritabanında saklanır). false ya da verilmezse `ofis` verildiği an açıktır (komut satırı --ofis, deneme).
+   */
+  ofisKipineBagli?: boolean;
   /** Cihaz sır kasası (işletim sisteminin anahtar zinciri): entegratör API anahtarı buraya yazılır, veritabanına yazılmaz. */
   sirKasasi?: { oku(ad: string): Promise<string | undefined>; yaz(ad: string, deger: string): Promise<boolean> };
   /** Mali mühür kartı köprüsü (masaüstü kabuğu, PKCS#11). Yoksa kart ekranı "yalnız masaüstünde" der. */
@@ -432,6 +437,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       }
       let depo: TamDepo = depoAni;
       let defter = defterAl(depo);
+      const ofisB = a.ofis && (!a.ofisKipineBagli || isletmeKipi(depo) === 'ofis') ? a.ofis : undefined;
       if (mcpAnahtari) {
         if (!mcpAnahtariGecerli(depo, mcpAnahtari)) return gonder(401, { hata: 'Yapay zekâ bağlantısı kapalı ya da anahtar geçersiz', kod: 'MCP' });
         if (req.method !== 'GET' || !MCP_YOLLARI.has(yol)) return gonder(403, { hata: 'Yapay zekâ bağlantısı yalnız okuyabilir', kod: 'MCP' });
@@ -443,12 +449,14 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       // ── Oturum ──
       if (req.method === 'GET' && yol === '/oturum') {
         const o = oturumOku(depo);
-        return gonder(200, { kurulumGerekli: !a.kullanici && kurulumGerekli(depo), kullanici: o ?? null, urun: URUN.ad, ...(guvenlik ? { guvenlik } : {}) });
+        return gonder(200, { kurulumGerekli: !a.kullanici && kurulumGerekli(depo), ofisSecilebilir: !!a.ofis && !!a.ofisKipineBagli, kullanici: o ?? null, urun: URUN.ad, ...(guvenlik ? { guvenlik } : {}) });
       }
       if (req.method === 'POST' && yol === '/kurulum') {
         if (a.kullanici || !kurulumGerekli(depo)) return gonder(409, { hata: 'Kurulum zaten yapılmış' });
         const b = await girdi();
         const h = kullaniciEkle(depo, { ad: metin(b.ad, 'Ad'), rol: 'sahip', parola: metin(b.parola, 'Parola'), ...(typeof b.eposta === 'string' ? { eposta: b.eposta } : {}) }, null, simdi);
+        // Kip yalnız ilk kurulumda seçilir: mali müşavir ofisi ya da işletme.
+        if (a.ofis && a.ofisKipineBagli) isletmeKipiYaz(depo, b.kip === 'ofis' ? 'ofis' : 'isletme', { id: h.id, ad: h.ad, rol: h.rol }, simdi);
         return gonder(200, { oturum: oturumAc({ id: h.id, ad: h.ad, rol: h.rol }), kullanici: hesapOzeti(h) });
       }
       if (req.method === 'POST' && yol === '/giris') {
@@ -462,23 +470,23 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (!girisKim) return gonder(401, { hata: 'Giriş yapın', kod: 'GIRIS' });
       // Ofis kipinde ofis veritabanının sahibi ofisin mali müşaviridir; ofis ve mükellef defterlerinde o rolle çalışır.
       // Ofisin kendi yönetimi (kullanıcılar, kurtarma anahtarı, ofisin bulutu, yapay zekâ bağlantısı) yine sahip olarak yapılır.
-      const kim: Kullanici = a.ofis && girisKim.rol === 'sahip' && !OFIS_SAHIP_YOLLARI.test(yol) ? { ...girisKim, rol: 'mali-musavir' } : girisKim;
+      const kim: Kullanici = ofisB && girisKim.rol === 'sahip' && !OFIS_SAHIP_YOLLARI.test(yol) ? { ...girisKim, rol: 'mali-musavir' } : girisKim;
       const oturumAnahtari = a.kullanici ? '' : String(req.headers['x-denk-oturum'] ?? '');
       let mukellef: Mukellef | undefined;
-      if (a.ofis && !mcpAnahtari && !OFIS_YOLLARI.test(yol)) {
+      if (ofisB && !mcpAnahtari && !OFIS_YOLLARI.test(yol)) {
         const vkn = aktifMukellef.get(oturumAnahtari);
         if (vkn) {
-          mukellef = gorulebilirMukellefler(a.ofis.depo, kim).find(m => m.vkn === vkn);
+          mukellef = gorulebilirMukellefler(ofisB.depo, kim).find(m => m.vkn === vkn);
           if (!mukellef) { aktifMukellef.delete(oturumAnahtari); throw new DefterHatasi('YETKI', 'Bu mükellef artık size atanmamış; ofise dönüldü'); }
           if (MUKELLEFTE_KAPALI.test(yol)) throw new DefterHatasi('YETKI', 'e-Belge işlemleri mükellefin kendi programından, kendi entegratör hesabıyla yapılır');
-          depo = mukellefDefteri(a.ofis, mukellef);
+          depo = mukellefDefteri(ofisB, mukellef);
           defter = defterAl(depo);
         }
       }
       // Mükellef defterindeyken entegratör bağlantısı kullanılmaz (ofisin anahtarıyla mükellef adına sorgu ya da gönderim yok).
       const entegratorAl = mukellef ? undefined : a.entegrator;
 
-      if (req.method === 'GET' && yol === '/ana-sayfa') return gonder(200, { ...anaSayfa(depo, g), ofis: !!a.ofis, mukellef: mukellef ? { vkn: mukellef.vkn, unvan: mukellef.unvan } : null, ...(guvenlik ? { guvenlik } : {}) });
+      if (req.method === 'GET' && yol === '/ana-sayfa') return gonder(200, { ...anaSayfa(depo, g), ofis: !!ofisB, mukellef: mukellef ? { vkn: mukellef.vkn, unvan: mukellef.unvan } : null, ...(guvenlik ? { guvenlik } : {}) });
       if (req.method === 'GET' && yol === '/cariler') return gonder(200, cariListesi(depo, g));
       if (req.method === 'GET' && yol === '/belgeler') return gonder(200, belgeListesi(depo));
       if (req.method === 'GET' && yol === '/fatura-secenekleri') return gonder(200, faturaSecenekleri(g));
@@ -501,10 +509,10 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (req.method === 'GET' && yol === '/firma') return gonder(200, { firma: firmaOku(depo) ?? null, duzenleyebilir: kim.rol === 'sahip' || kim.rol === 'mali-musavir' });
       if (req.method === 'GET' && yol === '/kasa-banka/hesap') { const q = url.searchParams; return gonder(200, kasaBankaHesabi(depo, metin(q.get('kod'), 'Hesap'), q.get('bas') ?? `${g.slice(0, 7)}-01`, q.get('bit') ?? g)); }
       if (req.method === 'GET' && yol === '/ofis') {
-        if (!a.ofis) return gonder(200, { kullanilabilir: false });
+        if (!ofisB) return gonder(200, { kullanilabilir: false });
         const aktif = aktifMukellef.get(oturumAnahtari);
-        return gonder(200, { ...ofisOzeti(a.ofis, kim, Number(url.searchParams.get('yil') ?? g.slice(0, 4)), g), aktif: aktif ?? null,
-          ...(a.ofis.durumlar ? { defterler: a.ofis.durumlar(kim), davet: !!a.ofis.davetleBagla, bulutAdresi: a.bulutAdresi ?? null } : {}) });
+        return gonder(200, { ...ofisOzeti(ofisB, kim, Number(url.searchParams.get('yil') ?? g.slice(0, 4)), g), aktif: aktif ?? null,
+          ...(ofisB.durumlar ? { defterler: ofisB.durumlar(kim), davet: !!ofisB.davetleBagla, bulutAdresi: a.bulutAdresi ?? null } : {}) });
       }
       if (req.method === 'GET' && yol === '/musavir') return gonder(200, musavirOzeti(depo, kim));
       if (req.method === 'GET' && yol === '/musavir/aktarim') { const q = url.searchParams; return gonder(200, aktarimOnizle(depo, q.get('hedef'), q.get('bas') ?? `${g.slice(0, 4)}-01-01`, q.get('bit') ?? g, q.get('gunluk') === '1')); }
@@ -580,7 +588,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       }
       // ── Ofis: mükellef defterini davetle bağlama ve eşitleme (bulut; eşzamansız) ──
       if (req.method === 'POST' && (yol === '/ofis/davet' || yol === '/ofis/esitle')) {
-        const o = a.ofis;
+        const o = ofisB;
         if (!o?.davetleBagla || !o.esitle) throw new DefterHatasi('OFIS', 'Bu kurulumda mükellef defteri bulutla bağlanamaz');
         const x = await girdi();
         if (yol === '/ofis/esitle') return gonder(200, await o.esitle(metin(x.vkn, 'Mükellef'), kim));
@@ -692,8 +700,8 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
           if (yol === '/banka/hareket/yok-say') { hareketYokSay(depo, metin(b.id, 'Hareket'), metin(b.gerekce, 'Gerekçe'), kim, simdi); return { tamam: true }; }
           if (yol === '/banka/hareket/toplu') return topluOnayla(depo, defter, Array.isArray(b.idler) ? b.idler.map(String) : [], kim);
           if (yol.startsWith('/ofis/')) {
-            if (!a.ofis) throw new DefterHatasi('OFIS', 'Ofis kipi kapalı');
-            const o = a.ofis.depo;
+            if (!ofisB) throw new DefterHatasi('OFIS', 'Ofis kipi kapalı');
+            const o = ofisB.depo;
             if (yol === '/ofis/mukellef') { const vkn = metin(b.vkn, 'Vergi numarası').replace(/\s/g, ''); return mukellefEkle(o, { vkn, unvan: metin(b.unvan, 'Unvan'), dosya: typeof b.dosya === 'string' && b.dosya.trim() ? b.dosya.trim() : `${vkn}.denk` }, kim, simdi); }
             if (yol === '/ofis/ice-al') return mukellefleriIceAl(o, metin(b.metin, 'Dosya'), kim);
             if (yol === '/ofis/calisan') { const rol = b.rol === 'mali-musavir' ? 'mali-musavir' : 'musavir-calisani'; const c = { id: metin(b.id, 'Kullanıcı adı'), ad: metin(b.ad, 'Ad'), rol } as const; calisanEkle(o, c, kim); return c; }
@@ -701,7 +709,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
             if (yol === '/ofis/pasifle') {
               const vkn = metin(b.vkn, 'Mükellef');
               mukellefPasifle(o, vkn, kim, metin(b.not, 'Neden'));
-              a.ofis.birakildi?.(vkn);
+              ofisB.birakildi?.(vkn);
               for (const [t, v] of aktifMukellef) if (v === vkn) aktifMukellef.delete(t);
               return { tamam: true };
             }
@@ -710,7 +718,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
               if (b.vkn === null || b.vkn === undefined || b.vkn === '') { aktifMukellef.delete(oturumAnahtari); return { mukellef: null }; }
               const m = gorulebilirMukellefler(o, kim).find(x => x.vkn === String(b.vkn));
               if (!m) throw new DefterHatasi('YETKI', 'Bu mükellef size atanmamış ya da listede yok');
-              mukellefDefteri(a.ofis, m);
+              mukellefDefteri(ofisB, m);
               aktifMukellef.set(oturumAnahtari, m.vkn);
               o.denetimEkle({ zaman: simdi.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'mükellef defterine geçiş', ayrinti: m.vkn });
               return { mukellef: { vkn: m.vkn, unvan: m.unvan } };
@@ -745,7 +753,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         }
         const metni = json(sonuc);
         depo.kartYaz('motor-istek', istek, { yol, kim: kim.id, kod, sonuc: metni, zaman: simdi.toISOString() });
-        if (kod === 200) { if (mukellef) a.ofis?.degisti?.(mukellef.vkn); else a.bulut?.degisti(); }
+        if (kod === 200) { if (mukellef) ofisB?.degisti?.(mukellef.vkn); else a.bulut?.degisti(); }
         res.writeHead(kod, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...cors });
         return res.end(metni);
       }

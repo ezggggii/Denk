@@ -137,3 +137,15 @@ export function mukellefDefteri(o: OfisBaglantisi, m: Mukellef): TamDepo {
   if (f.vergiNo !== m.vkn) throw new DefterHatasi('BULUT', `Dosyadaki firma (${f.vergiNo}) bu mükellef değil`);
   return d;
 }
+
+/**
+ * Veritabanının kipi: "isletme" (kendi defteri) ya da "ofis" (mali müşavir ofisi: mükellef listesi, çalışanlar; defter
+ * tutulmaz, mükellef defterleri ayrı dosyalarda). Masaüstünde ilk kurulumda seçilir ve sonradan değişmez.
+ */
+export type IsletmeKipi = 'isletme' | 'ofis';
+export const isletmeKipi = (d: TamDepo): IsletmeKipi => d.kart<{ kip: IsletmeKipi }>('ofis-ayar', 'kip')?.kip ?? 'isletme';
+export function isletmeKipiYaz(d: TamDepo, kip: IsletmeKipi, kim: Kullanici, zaman = new Date()) {
+  if (d.kart('ofis-ayar', 'kip')) throw new DefterHatasi('KIP', 'Kip ilk kurulumda seçilir, sonradan değişmez');
+  d.kartYaz('ofis-ayar', 'kip', { kip, zaman: zaman.toISOString(), kim: kim.id });
+  d.denetimEkle({ zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'kurulum kipi', ayrinti: kip });
+}

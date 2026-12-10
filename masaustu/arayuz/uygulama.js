@@ -85,7 +85,9 @@ async function girisEkrani() {
   $('#sayfa').innerHTML = `<div class="card" style="max-width:380px;margin:40px auto;padding:20px">
     <h1>${kurulum ? 'İlk kurulum' : 'Giriş'}</h1>
     <p class="sub">${kurulum ? 'İşletme sahibi hesabını oluşturun. Parola en az 10 karakter.' : 'Kullanıcı adınız ve parolanızla girin.'}</p>
-    <form id="girisFormu"><label>Kullanıcı adı<input name="ad" autocomplete="username" required></label>
+    <form id="girisFormu">${kurulum && o.ofisSecilebilir ? `<fieldset style="border:0;padding:0;margin:0 0 10px"><legend class="sub">Denk'i ne için kuruyorsunuz? Sonradan değişmez.</legend>
+      <label><span><input type="radio" name="kip" value="isletme" checked> Kendi işletmemin muhasebesi</span></label>
+      <label><span><input type="radio" name="kip" value="ofis"> Mali müşavir ofisi (mükelleflerimin defterleri)</span></label></fieldset>` : ''}<label>Kullanıcı adı<input name="ad" autocomplete="username" required></label>
     <label>Parola<input name="parola" type="password" autocomplete="${kurulum ? 'new-password' : 'current-password'}" required></label>
     ${kurulum ? '' : '<label>İki adımlı kod (açıksa)<input name="kod" inputmode="numeric" autocomplete="one-time-code"></label>'}
     <button class="btn pri" type="submit">${kurulum ? 'Hesabı oluştur' : 'Giriş yap'}</button><div class="err" id="girisHata" hidden></div></form></div>`;
@@ -1275,4 +1277,9 @@ async function guncellemeDenetle() {
   };
 }
 
-girisEkrani().then(() => { git('ana'); guncellemeDenetle(); }).catch(e => { $('#sayfa').innerHTML = `<div class="err">Motora ulaşılamadı: ${esc(e.message)}</div>`; });
+girisEkrani().then(async () => {
+  // Ofis kipinde açılış sayfası Mükellefler (bir mükellefin defterine geçilmediyse).
+  let ilk = 'ana';
+  try { const o = await api('/ana-sayfa'); if (o.ofis && !o.mukellef) { OFIS = true; ilk = 'mukellefler'; } } catch { /* sayfa hatayı gösterir */ }
+  git(ilk); guncellemeDenetle();
+}).catch(e => { $('#sayfa').innerHTML = `<div class="err">Motora ulaşılamadı: ${esc(e.message)}</div>`; });

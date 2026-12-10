@@ -144,9 +144,8 @@ async function calistir() {
   // Deneme verisinde gece işleri çalışmaz (gerçek entegratöre bağlanılmaz).
   const gece = deneme ? undefined : new GeceZamanlayici({ depo: depoAl, entegrator: () => { const d = depoAl(); return d ? entegrator(d) : undefined; } });
   gece?.baslat();
-  const ofis = ofisKipi && !deneme
-    ? new MukellefDosyalari({ klasor: `${deger('--veri') ?? 'denk.db'}.mukellefler`, ofisDepo: depoAl, kasa })
-    : undefined;
+  // Gerçek veride ofis bağlantısı hep kurulur; ofis kipi ya --ofis ile ya da ilk kurulumda "mali müşavir ofisi" seçilince açılır.
+  const ofis = deneme ? undefined : new MukellefDosyalari({ klasor: `${deger('--veri') ?? 'denk.db'}.mukellefler`, ofisDepo: depoAl, kasa });
   await ofis?.baslat().catch(e => console.error(`Mükellef defterleri açılamadı: ${(e as Error).message}`));
   const m = await motorBaslat(kaynak, {
     bulut, entegrator, sirKasasi: kasa,
@@ -157,7 +156,7 @@ async function calistir() {
     // Deneme verisinde girişsiz çalışılır; gerçek veride kullanıcı girişi zorunludur (ilk açılışta işletme sahibi hesabı kurulur).
     ...(deneme ? { kullanici: ofisKipi ? { id: 'deneme-mm', ad: 'Deneme Mali Müşavir', rol: 'mali-musavir' as const } : { id: 'sahip', ad: 'İşletme sahibi', rol: 'sahip' as const }, bugun: () => '2026-11-30' } : {}),
     // Ofis kipi: denemede bellekte üç mükellef; gerçekte mükellef defterleri bulut davetiyle gelir.
-    ...(deneme && ofisKipi && k instanceof SqliteDepo ? { ofis: denemeOfisiKur(k) } : ofis ? { ofis } : {}),
+    ...(deneme && ofisKipi && k instanceof SqliteDepo ? { ofis: denemeOfisiKur(k) } : ofis ? { ofis, ofisKipineBagli: !ofisKipi } : {}),
     ...(arg.includes('--arayuz') ? { arayuzKlasoru: join(kok, 'masaustu', 'arayuz') } : {}),
     ...(yapayZeka ? { yapayZeka } : {}),
   });

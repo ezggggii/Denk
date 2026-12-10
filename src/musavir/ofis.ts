@@ -46,8 +46,7 @@ export class MukellefDosyalari implements OfisBaglantisi {
   private readonly hatalar = new Map<string, string>();
 
   constructor(a: OfisAyari) {
-    this.a = a;
-    mkdirSync(a.klasor, { recursive: true });
+    this.a = a; // klasör ilk mükellef bağlanınca oluşturulur (işletme kipinde hiç oluşmaz)
   }
 
   /** Ofis veritabanı (motorun `ofis.depo`'su). Kilitliyse hata. */
@@ -86,6 +85,7 @@ export class MukellefDosyalari implements OfisBaglantisi {
 
   private async dosyaAc(m: Mukellef, yeni: boolean): Promise<SqliteDepo> {
     const yol = this.yol(m);
+    if (yeni) mkdirSync(this.a.klasor, { recursive: true });
     if (this.a.sifresiz) return new SqliteDepo(yol);
     const ad = `mukellef-anahtar:${m.vkn}`;
     if (yeni) {

@@ -158,3 +158,31 @@ test('ofis: çalışan yalnız atanan mükellefin defterine geçer; bırakılan 
     rmSync(klasor, { recursive: true, force: true });
   }
 });
+
+test('masaüstü: ofis kipi ilk kurulumda seçilir; işletme kurulumunda ofis ekranı kapalı kalır', async () => {
+  const klasor = mkdtempSync(join(tmpdir(), 'denk-ofis-'));
+  const kur = async (kip?: string) => {
+    const d = new SqliteDepo(':memory:');
+    const ofis = new MukellefDosyalari({ klasor, ofisDepo: () => d, kasa: kasa() });
+    const m = await motorBaslat(d, { bugun: () => '2026-11-30', belirtec: 'kip-b', ofis, ofisKipineBagli: true });
+    let oturum = '';
+    const api = async (yol: string, govde?: unknown) => {
+      const h: Record<string, string> = { 'x-denk-belirtec': 'kip-b', ...(oturum ? { 'x-denk-oturum': oturum } : {}) };
+      const r = await fetch(`http://127.0.0.1:${m.port}/api${yol}`, govde === undefined ? { headers: h } : { method: 'POST', headers: { ...h, 'content-type': 'application/json', 'x-denk-istek': crypto.randomUUID().replace(/-/g, '') }, body: JSON.stringify(govde) });
+      return r.json() as Promise<any>;
+    };
+    assert.equal((await api('/oturum')).ofisSecilebilir, true);
+    oturum = (await api('/kurulum', { ad: 'Kurucu', parola: 'çok-gizli-parola-1', ...(kip ? { kip } : {}) })).oturum;
+    return { d, m, api };
+  };
+  const o = await kur('ofis'), i = await kur();
+  try {
+    assert.equal((await o.api('/ofis?yil=2026')).kullanilabilir, true);
+    assert.equal((await o.api('/ana-sayfa')).ofis, true);
+    assert.equal((await i.api('/ofis?yil=2026')).kullanilabilir, false);
+    assert.equal((await i.api('/ana-sayfa')).ofis, false);
+    const { isletmeKipiYaz } = await import('../src/musavir/panel.ts');
+    assert.throws(() => isletmeKipiYaz(i.d, 'ofis', { id: 'x', ad: 'X', rol: 'sahip' }), /sonradan değişmez/);
+    assert.deepEqual(readdirSync(klasor), [], 'mükellef bağlanmadan klasörde dosya oluşmaz');
+  } finally { o.m.sunucu.close(); i.m.sunucu.close(); rmSync(klasor, { recursive: true, force: true }); }
+});
