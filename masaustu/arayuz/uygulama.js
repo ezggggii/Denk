@@ -109,9 +109,9 @@ const MENU = [
   ['Raporlar', [['raporlar', 'Mali Tablolar'], ['bakiyeler', 'Hesap Bakiyeleri'], ['vergi', 'Vergi & Beyanname'], ['bordro', 'Personel & Bordro']]],
   ['Sistem', [['ayarlar', 'Ayarlar']]],
 ];
-let rozet = {};
+let rozet = {}, OFIS = false;
 function menuCiz(aktif) {
-  $('#menu').innerHTML = MENU.map(([g, ogeler]) => `<div class="grp">${g}</div>` + ogeler.map(([k, ad, sirada]) =>
+  $('#menu').innerHTML = (OFIS ? [['Ofis', [['mukellefler', 'Mükellefler']]], ...MENU] : MENU).map(([g, ogeler]) => `<div class="grp">${g}</div>` + ogeler.map(([k, ad, sirada]) =>
     `<button class="nav" data-git="${k}" ${sirada ? 'disabled' : ''} ${k === aktif ? 'aria-current="page"' : ''}>${ad}${sirada ? '<span class="soon">sırada</span>' : rozet[k] ? `<span class="badge">${rozet[k]}</span>` : ''}</button>`).join('')).join('')
     + `<div class="foot">Kayıtlar bu bilgisayarda.<br>Tutarlar doğrulanmamış kural tablolarına dayanır; mali müşavir incelemesi bekleniyor.</div>`;
 }
@@ -122,7 +122,7 @@ const SAYFALAR = {
   async ana() {
     const o = await api('/ana-sayfa');
     $('#firma').textContent = o.firma?.unvan ?? 'Firma tanımlı değil';
-    BUGUN = o.bugun; $('#tarih').textContent = tarih(o.bugun);
+    BUGUN = o.bugun; OFIS = !!o.ofis; $('#tarih').textContent = tarih(o.bugun);
     rozet.belgeler = o.bekleyenBelge || '';
     rozet.musavir = o.acikTalep || '';
     const ay = o.gelirGider.filter(x => BigInt(x.gelir) || BigInt(x.gider));
@@ -285,6 +285,36 @@ const SAYFALAR = {
     <div class="card" style="margin-top:14px"><h2>Dijital denetim</h2><p class="sub">Vergi incelemesinde ilk bakılan noktaların kendi kayıtlarınızda kontrolü.</p><div class="list">
       ${r.denetim.length ? r.denetim.map(x => `<div class="row"><div>${esc(x.baslik)}<small>${esc(x.ayrinti)}</small></div><span class="pill ${(SEV[x.seviye] ?? SEV.bilgi)[1]}">${(SEV[x.seviye] ?? SEV.bilgi)[0]}</span></div>`).join('') : '<div class="empty">Bulgu yok.</div>'}
     </div></div>`;
+  },
+
+  // Mali müşavir ofisi: mükellef × ay dönem kontrol tablosu, bekleyen işler, mükellef ve çalışan yönetimi.
+  async mukellefler() {
+    OFIS_DURUM.yil ||= Number((BUGUN || new Date().toISOString()).slice(0, 4));
+    const o = await api(`/ofis?yil=${OFIS_DURUM.yil}`);
+    if (!o.kullanilabilir) return '<div class="empty">Ofis kipi kapalı.</div>';
+    const mm = o.rol === 'mali-musavir', t = o.toplam;
+    const AY = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+    const hucre = a => `<td class="c" title="${esc(a.donem)}: ${a.fisSayisi} fiş${a.kilitli ? ', kapandı' : ''}${a.kdvMahsup ? ', KDV mahsubu yapıldı' : ''}${BigInt(a.odenecekKdv) ? `, ödenecek KDV ${tl(a.odenecekKdv)}` : ''}"><span class="ay ay-${a.durum}">${a.durum === 'kapandi' ? '✓' : a.durum === 'devam' ? a.fisSayisi : '·'}</span></td>`;
+    const calAd = id => esc(o.calisanlar?.find(c => c.id === id)?.ad ?? id);
+    return `<div class="head"><div><h1>Mükellefler</h1><div class="sub">Her mükellefin defteri ayrı dosyada durur; bu tablo onları açıp okur, birleştirmez</div></div>
+      <div class="sp"></div><label class="row">Yıl <input type="number" id="ofisYil" value="${o.yil}" min="2000" max="2100" style="width:90px"></label>
+      ${mm ? '<button class="btn" data-ofis="calisan">Çalışan ekle</button> <button class="btn" data-ofis="ice-al">Excel\'den al</button> <button class="btn ai" data-ofis="mukellef">Mükellef ekle</button>' : ''}</div>
+    <div id="ofisPanel"></div>
+    <div class="grid kpis">
+      <div class="card kpi"><div class="l">Mükellef</div><div class="v">${t.mukellef}</div>${t.hatali ? `<div class="d down">${t.hatali} dosya açılamadı</div>` : ''}</div>
+      <div class="card kpi"><div class="l">Onay bekleyen belge</div><div class="v">${t.onayBekleyen}</div>${t.okunamayan ? `<div class="d">${t.okunamayan} belge okunamadı</div>` : ''}</div>
+      <div class="card kpi"><div class="l">Açık talep</div><div class="v">${t.acikTalep}</div><div class="d">Mükelleften yanıt beklenen</div></div>
+      <div class="card kpi"><div class="l">Kritik bulgu</div><div class="v ${t.kritikBulgu ? 'down' : ''}">${t.kritikBulgu}</div><div class="d">Dijital denetimden</div></div>
+    </div>
+    <div class="card tbl-wrap" style="margin-top:14px"><h2>${o.yil} dönem kontrolü</h2>
+      <p class="sub">✓ ay kapandı (kilitli) · sayı: o ayın fiş sayısı, kapanmadı · nokta: kayıt yok. Ayrıntı için hücrenin üzerine gelin.</p>
+      ${o.mukellefler.length ? `<table class="donem"><thead><tr><th>Mükellef</th>${AY.map(a => `<th class="c">${a}</th>`).join('')}<th class="r">Belge</th><th class="r">Talep</th><th class="r">Kritik</th>${mm ? '<th>Sorumlu</th><th></th>' : ''}</tr></thead><tbody>
+      ${o.mukellefler.map(r => `<tr><td>${esc(r.unvan)}<small class="sub" style="display:block">${esc(r.vkn)}</small></td>
+        ${r.hata ? `<td colspan="15" class="down">${esc(r.hata)}</td>` : `${r.aylar.map(hucre).join('')}<td class="r num">${r.onayBekleyen || ''}${r.okunamayan ? ` <small class="down">+${r.okunamayan}</small>` : ''}</td><td class="r num">${r.acikTalep || ''}</td><td class="r num ${r.kritikBulgu ? 'down' : ''}">${r.kritikBulgu || ''}</td>`}
+        ${mm ? `<td>${(o.atamalar[r.vkn] ?? []).map(calAd).join(', ') || '<small class="sub">yalnız siz</small>'}</td><td><button class="btn sm" data-ofis="ata" data-vkn="${esc(r.vkn)}">Ata</button> <button class="btn sm" data-ofis="pasifle" data-vkn="${esc(r.vkn)}" data-unvan="${esc(r.unvan)}">Bırak</button></td>` : ''}</tr>`).join('')}
+      </tbody></table>` : '<div class="empty">Mükellef yok.</div>'}
+    </div>
+    ${mm && o.calisanlar?.length ? `<div class="card" style="margin-top:14px"><h2>Ofis çalışanları</h2><div class="list">${o.calisanlar.map(c => `<div class="row"><div>${esc(c.ad)}<small>${esc(c.id)} · ${ROL_ADI[c.rol] ?? esc(c.rol)}</small></div></div>`).join('')}</div><p class="sub">Çalışan yalnız kendisine atanan mükellefleri görür.</p></div>` : ''}`;
   },
 
   // Mali Müşavirim: müşavirin açtığı talepler (eksik belge, bilgi, onay, ödeme), mesajlar ve muhasebe programına aktarım.
@@ -734,6 +764,46 @@ $('#sayfa').addEventListener('submit', async e => {
     try { await api('/cari/posta-kutusu', { kod: f.dataset.kod, etiket }); await cariGoster(f.dataset.kod); }
     catch (er) { cariHata(er.message); }
   }
+});
+
+// ── Mükellefler (ofis kipi) ──
+const OFIS_DURUM = { yil: 0 };
+const ofisHata = m => { const h = $('#ofisHata'); if (h) { h.hidden = !m; h.textContent = m ?? ''; } };
+const ofisForm = (baslik, ic, dugme) => `<form class="card" id="ofisFormu" style="margin-bottom:14px"><h2>${baslik}</h2>${ic}<button class="btn pri">${dugme}</button> <button type="button" class="btn" data-ofis="kapat">Vazgeç</button><div class="err" id="ofisHata" hidden></div></form>`;
+$('#sayfa').addEventListener('change', e => { if (e.target.id === 'ofisYil' && Number(e.target.value) >= 2000) { OFIS_DURUM.yil = Number(e.target.value); git('mukellefler'); } });
+$('#sayfa').addEventListener('click', async e => {
+  const d = e.target.closest('[data-ofis]'); if (!d) return;
+  const p = $('#ofisPanel'), is = d.dataset.ofis;
+  if (is === 'kapat') { p.innerHTML = ''; return; }
+  if (is === 'mukellef') p.innerHTML = ofisForm('Mükellef ekle', `<input type="hidden" name="islem" value="mukellef"><div class="grid two"><label>Vergi ya da T.C. kimlik no<input name="vkn" inputmode="numeric" maxlength="11" required></label><label>Unvan<input name="unvan" required></label>
+    <label>Veri dosyası<input name="dosya" placeholder="Boş bırakılırsa vergino.denk"></label></div>`, 'Ekle');
+  if (is === 'ice-al') p.innerHTML = ofisForm('Excel\'den mükellef al', `<input type="hidden" name="islem" value="ice-al"><p class="sub">Excel'de "Vergi No; Unvan; Dosya" sütunlarıyla CSV olarak kaydedin. İlk satır başlıktır; hatalı satırlar atlanıp listelenir.</p>
+    <label>CSV dosyası<input type="file" name="csv" accept=".csv,text/csv" required></label>`, 'İçe al');
+  if (is === 'calisan') p.innerHTML = ofisForm('Ofis çalışanı ekle', `<input type="hidden" name="islem" value="calisan"><div class="grid two"><label>Ad soyad<input name="ad" required></label><label>Kullanıcı adı<input name="id" required></label>
+    <label>Rol<select name="rol"><option value="musavir-calisani">Müşavir çalışanı (yalnız atananları görür)</option><option value="mali-musavir">Mali müşavir (hepsini görür)</option></select></label></div>`, 'Ekle');
+  if (is === 'ata') {
+    const o = await api(`/ofis?yil=${OFIS_DURUM.yil}`);
+    p.innerHTML = ofisForm('Mükellefi çalışana ata', `<input type="hidden" name="islem" value="ata"><input type="hidden" name="vkn" value="${esc(d.dataset.vkn)}"><label>Çalışan<select name="calisan">${(o.calisanlar ?? []).map(c => `<option value="${esc(c.id)}">${esc(c.ad)}</option>`).join('')}</select></label>`, 'Ata');
+  }
+  if (is === 'pasifle') p.innerHTML = ofisForm(`${esc(d.dataset.unvan)} ile çalışmayı bırak`, `<input type="hidden" name="islem" value="pasifle"><input type="hidden" name="vkn" value="${esc(d.dataset.vkn)}"><p class="sub">Mükellef listeden çıkar; dosyası silinmez (yasal saklama).</p><label>Neden<input name="not" required></label>`, 'Listeden çıkar');
+});
+$('#sayfa').addEventListener('submit', async e => {
+  if (e.target.id !== 'ofisFormu') return;
+  e.preventDefault();
+  const f = e.target, v = Object.fromEntries(new FormData(f)), d = f.querySelector('button'); d.disabled = true;
+  try {
+    if (v.islem === 'mukellef') await api('/ofis/mukellef', { vkn: v.vkn.trim(), unvan: v.unvan.trim(), dosya: v.dosya.trim() });
+    if (v.islem === 'calisan') await api('/ofis/calisan', { id: v.id.trim(), ad: v.ad.trim(), rol: v.rol });
+    if (v.islem === 'ata') await api('/ofis/ata', { vkn: v.vkn, calisan: v.calisan });
+    if (v.islem === 'pasifle') await api('/ofis/pasifle', { vkn: v.vkn, not: v.not.trim() });
+    if (v.islem === 'ice-al') {
+      const r = await api('/ofis/ice-al', { metin: await v.csv.text() });
+      await git('mukellefler');
+      $('#ofisPanel').innerHTML = `<div class="card" style="margin-bottom:14px">${r.eklenen} mükellef eklendi.${r.hatalar.length ? `<div class="err">${r.hatalar.map(h => `${h.satir}. satır: ${esc(h.hata)}`).join('<br>')}</div>` : ''}</div>`;
+      return;
+    }
+    await git('mukellefler');
+  } catch (er) { ofisHata(er.message); d.disabled = false; }
 });
 
 // ── Mali Müşavirim: talepler, mesajlar, aktarım ──

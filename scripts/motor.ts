@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { SqliteDepo } from '../src/depo/sqlite.ts';
-import { denemeVerisiKur } from '../src/genel/deneme.ts';
+import { denemeOfisiKur, denemeVerisiKur } from '../src/genel/deneme.ts';
 import { motorBaslat } from '../src/arayuz/motor.ts';
 import { AnthropicIstemcisi } from '../src/asistan/anthropic.ts';
 import { GuvenliVeritabani, type AnahtarKasasi } from '../src/guvenlik/veritabani.ts';
@@ -18,6 +18,7 @@ import { mcpKopruCalistir } from '../src/mcp/kopru.ts';
  * Arayüz motorunu başlatır.
  *   node scripts/motor.ts --veri <dosya.db>      Tauri bunu yan süreç olarak açar.
  *   node scripts/motor.ts --deneme --arayuz      Geliştirme: Lezzet Durağı Kafe deneme verisiyle (bellekte) tarayıcıda açılır.
+ *   node scripts/motor.ts --deneme --ofis --arayuz   Aynısı, mali müşavir ofis kipinde (Mükellefler ekranı, üç deneme mükellefi).
  *
  * Kabukla konuşma (her satır bir JSON; girdi ve çıktı akışı yalnız bu iki süreç arasında, başkası göremez):
  *   kabuk → motor  ilk satır: {"anahtar": "<hex>" | null}   bilgisayarın kasasındaki veritabanı anahtarı
@@ -36,6 +37,7 @@ import { mcpKopruCalistir } from '../src/mcp/kopru.ts';
 const arg = process.argv.slice(2);
 const deger = (ad: string) => { const i = arg.indexOf(ad); return i >= 0 ? arg[i + 1] : undefined; };
 const deneme = arg.includes('--deneme');
+const ofisKipi = arg.includes('--ofis');
 const kok = join(dirname(fileURLToPath(import.meta.url)), '..');
 const yapayZeka = process.env.ANTHROPIC_API_KEY ? new AnthropicIstemcisi() : undefined;
 const yaz = (v: object) => process.stdout.write(JSON.stringify(v) + '\n');
@@ -127,7 +129,9 @@ async function calistir() {
     port: Number(deger('--port') ?? 0),
     ...(deneme ? {} : { mcpDosyasi: `${deger('--veri') ?? 'denk.db'}.mcp.json` }),
     // Deneme verisinde girişsiz çalışılır; gerçek veride kullanıcı girişi zorunludur (ilk açılışta işletme sahibi hesabı kurulur).
-    ...(deneme ? { kullanici: { id: 'sahip', ad: 'İşletme sahibi', rol: 'sahip' as const }, bugun: () => '2026-11-30' } : {}),
+    ...(deneme ? { kullanici: ofisKipi ? { id: 'deneme-mm', ad: 'Deneme Mali Müşavir', rol: 'mali-musavir' as const } : { id: 'sahip', ad: 'İşletme sahibi', rol: 'sahip' as const }, bugun: () => '2026-11-30' } : {}),
+    // Ofis kipi şimdilik yalnız deneme verisiyle: gerçek mükellef dosyalarının müşavir bilgisayarına nasıl geleceği (bulut eşitlemesi) bağlanınca açılacak.
+    ...(deneme && ofisKipi && k instanceof SqliteDepo ? { ofis: denemeOfisiKur(k) } : {}),
     ...(arg.includes('--arayuz') ? { arayuzKlasoru: join(kok, 'masaustu', 'arayuz') } : {}),
     ...(yapayZeka ? { yapayZeka } : {}),
   });

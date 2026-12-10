@@ -106,3 +106,7 @@ tr.tikla:hover td,tr.tikla:focus td{background:var(--side)}
 #iptalFormu{display:flex;gap:8px;align-items:center;margin-top:10px}
 select{font:inherit;color:inherit}
 .card input:not([type=checkbox]),.card select{border:1px solid var(--line);border-radius:7px;padding:6px 9px;background:var(--panel)}
+/* Mükellefler: dönem kontrol tablosu */
+table.donem td.c,table.donem th.c{text-align:center;padding-left:2px;padding-right:2px}
+.ay{display:inline-block;min-width:22px;padding:2px 4px;border-radius:5px;font-size:12px;font-variant-numeric:tabular-nums}
+.ay-kapandi{background:var(--ok-bg);color:var(--ok)}.ay-devam{background:var(--warn-bg);color:var(--warn)}.ay-bos{color:var(--muted,#999)}

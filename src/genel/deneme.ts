@@ -8,6 +8,8 @@ import { satisFaturasiKes, alisFaturasiKaydet } from '../belge/fatura.ts';
 import { sablonlaKaydet } from '../belge/sablon.ts';
 import { belgeEkle } from '../belge/kuyruk.ts';
 import { mesajGonder, talepAc } from '../musavir/talep.ts';
+import { calisanAta, calisanEkle, mukellefEkle, type Mukellef } from '../musavir/panel.ts';
+import { SqliteDepo } from '../depo/sqlite.ts';
 
 /**
  * Ücretsiz deneme ve canlı demo (hizmet: genel.deneme). Örnek işletme "Lezzet Durağı Kafe" ile dolu bir veritabanı kurar:
@@ -47,6 +49,38 @@ export function denemeVerisiKur(depo: TamDepo, simdi = new Date('2026-11-30T09:0
     mesajGonder(depo, 'Merhaba, kasım KDV beyannamesini 26 Aralık\'tan önce vereceğim. Eksik belge kalırsa haber veririm.', MM, simdi);
     return { cariler: 3, faturalar, belgeler: 2 };
   });
+}
+
+/**
+ * Deneme mali müşavir ofisi (geliştirme: `--deneme --ofis`). Üç mükellef: deneme kafesi (verilen depo), fişleri ve kapanmış
+ * ayları olan bir toptancı, dosyası bu bilgisayarda olmayan bir yazılım şirketi (panelde hata satırı nasıl görünür).
+ */
+export function denemeOfisiKur(kafe: TamDepo, simdi = new Date('2026-11-30T09:00:00Z')): { depo: TamDepo; ac: (m: Mukellef) => TamDepo } {
+  const ofis = new SqliteDepo(':memory:');
+  const toptanci = new SqliteDepo(':memory:');
+  const defter = new Defter(toptanci, () => simdi);
+  toptanci.islemde(() => {
+    firmaKaydet(toptanci, { vergiNo: '4567890128', unvan: 'Anadolu Gıda Toptan Ltd. (DENEME)', vergiDairesi: 'Ümraniye', hukukiYapi: 'limited', faaliyet: 'alim-satim', defterTuru: 'bilanco', nace: '46.39.01', adres: 'Sanayi Cd. 5', il: 'İstanbul', ilce: 'Ümraniye', eFatura: true, eArsiv: true, eDefter: true, eIrsaliye: true, subeler: [] }, SISTEM, simdi);
+    const banka = nakitHesapAc(toptanci, { tur: 'banka', ad: 'Ticari hesap', iban: 'TR330006100519786457841326' }, SISTEM, simdi);
+    defter.kaydet({ tarih: '2026-01-02', aciklama: 'Açılış: sermaye', satirlar: [{ hesap: banka.hesap, borc: 100_000_000n, alacak: 0n }, { hesap: '500', borc: 0n, alacak: 100_000_000n }] }, SISTEM);
+    for (let ay = 1; ay <= 11; ay++) {
+      const donem = `2026-${String(ay).padStart(2, '0')}`;
+      defter.kaydet({ tarih: `${donem}-15`, aciklama: 'Kira ödemesi', satirlar: [{ hesap: '770', borc: 2_000_000n, alacak: 0n }, { hesap: banka.hesap, borc: 0n, alacak: 2_000_000n }] }, SISTEM);
+      if (ay <= 9) toptanci.donemKilitle(donem);
+    }
+  });
+  const kim = { id: 'deneme-mm', ad: 'Deneme Mali Müşavir', rol: 'mali-musavir' as const };
+  calisanEkle(ofis, { id: 'deneme-mm', ad: 'Deneme Mali Müşavir', rol: 'mali-musavir' }, kim);
+  calisanEkle(ofis, { id: 'stajyer', ad: 'Deneme Stajyer', rol: 'musavir-calisani' }, kim);
+  mukellefEkle(ofis, { vkn: '1234567890', unvan: 'Lezzet Durağı Gıda Ltd. Şti. (DENEME)', dosya: 'lezzet.denk' }, kim, simdi);
+  mukellefEkle(ofis, { vkn: '4567890128', unvan: 'Anadolu Gıda Toptan Ltd. (DENEME)', dosya: 'anadolu.denk' }, kim, simdi);
+  mukellefEkle(ofis, { vkn: '9876543217', unvan: 'Yıldız Yazılım A.Ş. (DENEME)', dosya: 'yildiz.denk' }, kim, simdi);
+  calisanAta(ofis, '4567890128', 'stajyer', kim);
+  const dosyalar = new Map<string, TamDepo>([['lezzet.denk', kafe], ['anadolu.denk', toptanci]]);
+  return {
+    depo: ofis,
+    ac: m => { const d = dosyalar.get(m.dosya); if (!d) throw new DefterHatasi('DOSYA', `${m.dosya} bu bilgisayarda yok; mükellef dosyası eşitlenmemiş`); return d; },
+  };
 }
 
 // ── Abonelik iskeleti (ayar.abonelik): paketler ve kullanım ölçümü. Fiyatlar ve kotalar kullanıcı kararıyla en son girilecek. ──
