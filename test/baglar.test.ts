@@ -38,7 +38,7 @@ test('bağ: rakamlar kural tablosundan okunur ve rehberle aynı', () => {
   assert.equal(d('fatura-7-gun').gun, 7);
   assert.equal(d('fatura-7-gun').uyariGunu, 5);
   assert.equal(d('e-irsaliye').eIrsaliyeHasilat, 1_000_000_000n); // 10 milyon TL
-  assert.equal(d('e-irsaliye').eIrsaliyeBaslangic, '2026-07-01');
+  assert.equal(d('e-irsaliye').eIrsaliyeGecisAyi, 7);
   assert.equal(d('ebelge-zorunlulugu').kagitFaturaIstisnasi, 300_000n); // 3.000 TL
   assert.equal(d('hesap-plani-cezasi').hesapPlaniUyumsuzlugu, 11_000_000n); // 110.000 TL
   assert.equal(d('tevkifat').get('temizlik'), 9);

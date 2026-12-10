@@ -102,14 +102,17 @@ export const SAKLAMA_SURELERI = new KuralTablosu<{ vuk: number; ttk: number; sgk
     resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin VUK 253 (izleyen yıldan başlayarak beş yıl) ve TTK 82/5 (on yıl). SGK 10 yıl ve amortisman sonrası süre henüz karşılaştırılmadı', okundu: '2026-12-10' } },
 ]);
 
-/** e-Belge eşikleri (kuruş). Kâğıt fatura istisnası yalnız basit usul ve işletme esası için, 31.12.2026'ya kadar. */
-export const EBELGE_ESIKLERI = new KuralTablosu<{ kagitFaturaIstisnasi: bigint | null; eIrsaliyeHasilat: bigint; eIrsaliyeBaslangic: string }>('e-Belge eşikleri', [
-  { baslangic: Y2026, bitis: '2026-12-31', deger: { kagitFaturaIstisnasi: 300_000n, eIrsaliyeHasilat: 1_000_000_000n, eIrsaliyeBaslangic: '2026-07-01' }, kaynak: 'VUK GT 509 IV.2.4.3 (GT 573 ve 589 değişiklikleriyle); e-İrsaliye eşiği Sovos 2026 takvimi', mevzuat: 'VUK-GT-509', dogrulandi: false,
-    resmiMetin: { kaynak: 'Kâğıt fatura sınırı: RG 12.11.2024/32720 VUK GT 573 md. 2 (2025\'te vergiler dahil 3 Bin TL, 2026\'dan itibaren tutarına bakılmaksızın e-Arşiv) ve RG 31.12.2025/33124 5. mük. VUK GT 589 (basit usul ve işletme esası için 2025 kuralı 31.12.2026\'ya kadar, 1.1.2027\'den tutarsız). e-İrsaliye eşiği resmî metinle henüz karşılaştırılmadı', okundu: '2026-12-10' } },
+/**
+ * e-Belge eşikleri (kuruş). Kâğıt fatura istisnası yalnız basit usul ve işletme esası için, 31.12.2026'ya kadar.
+ * e-İrsaliye: bir yılın brüt satış hasılatı eIrsaliyeHasilat ve üstüyse izleyen yılın eIrsaliyeGecisAyi'nci ayı başından zorunlu.
+ */
+export const EBELGE_ESIKLERI = new KuralTablosu<{ kagitFaturaIstisnasi: bigint | null; eIrsaliyeHasilat: bigint; eIrsaliyeGecisAyi: number }>('e-Belge eşikleri', [
+  { baslangic: Y2026, bitis: '2026-12-31', deger: { kagitFaturaIstisnasi: 300_000n, eIrsaliyeHasilat: 1_000_000_000n, eIrsaliyeGecisAyi: 7 }, kaynak: 'VUK GT 509 IV.2.4.3 (GT 573 ve 589 değişiklikleriyle); e-İrsaliye IV.3.5-6', mevzuat: 'VUK-GT-509', dogrulandi: false,
+    resmiMetin: { kaynak: 'Kâğıt fatura sınırı: RG 12.11.2024/32720 VUK GT 573 md. 2 (2025\'te vergiler dahil 3 Bin TL, 2026\'dan itibaren tutarına bakılmaksızın e-Arşiv) ve RG 31.12.2025/33124 5. mük. VUK GT 589 (basit usul ve işletme esası için 2025 kuralı 31.12.2026\'ya kadar, 1.1.2027\'den tutarsız). e-İrsaliye: mevzuat.gov.tr birleştirilmiş VUK GT 509 IV.3.5-7 (2021 ve sonrası hesap dönemlerinde brüt satış hasılatı 10 Milyon TL ve üzeri olanlar müteakip hesap döneminin 7. ayı başından; ÖTV, maden, demir-çelik, şeker, gübre, hal ve inşaat demiri izleme kapsamındakiler için ayrı başlangıç; GİB yazılı bildirimle de zorunlu tutabilir) tuttu', okundu: '2026-12-10' } },
   // 01.01.2027'den itibaren tutardan bağımsız e-belge bekleniyor; kesin metin araştırma kuyruğu madde 4.
   // 01.01.2027: e-Arşiv'e dahil olmayanlar faturayı GİB portalı, Güvenli Mobil Ödeme (GT 507), Taksi Mali Cihaz (GT 591) ya da
   // e-Belge izinli YN ÖKC (GT 593) üzerinden e-Arşiv olarak düzenleyebilir; ÖKC fatura bilgi fişi kalkar (VUK GT 598, RG 24.11.2026/33440).
-  { baslangic: '2027-01-01', deger: { kagitFaturaIstisnasi: null, eIrsaliyeHasilat: 1_000_000_000n, eIrsaliyeBaslangic: '2026-07-01' }, kaynak: 'VUK GT 509 IV.2.4.3 (GT 589 ile basit usul ve işletme esası 1.1.2027\'den tutarsız); VUK GT 598', mevzuat: 'VUK-GT-509', dogrulandi: false,
+  { baslangic: '2027-01-01', deger: { kagitFaturaIstisnasi: null, eIrsaliyeHasilat: 1_000_000_000n, eIrsaliyeGecisAyi: 7 }, kaynak: 'VUK GT 509 IV.2.4.3 (GT 589 ile basit usul ve işletme esası 1.1.2027\'den tutarsız); VUK GT 598', mevzuat: 'VUK-GT-509', dogrulandi: false,
     resmiMetin: { kaynak: 'RG 31.12.2025/33124 5. mük. VUK GT 589 md. 1; RG 24.11.2026/33440 VUK GT 598 md. 2, 7, 15 (1.1.2027 yürürlük)', okundu: '2026-12-10' } },
 ]);
 

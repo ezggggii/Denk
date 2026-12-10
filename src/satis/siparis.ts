@@ -171,11 +171,24 @@ export function faturalanmamisIrsaliyeler(depo: TamDepo, bugun: string) {
   }).filter(x => x.durum !== 'normal');
 }
 
-/** e-İrsaliye zorunlu mu? Önceki yıl brüt satış hasılatı firma tarafından beyan edilir. */
-export function eIrsaliyeZorunluMu(depo: TamDepo, tarih: string, oncekiYilHasilat: bigint): { zorunlu: boolean; neden: string } {
+/**
+ * e-İrsaliye zorunlu mu? (VUK GT 509 IV.3.5-6) Bir yılın brüt satış hasılatı eşik ve üstüyse izleyen yılın 7. ayı başından
+ * zorunlu. Hasılatları firma beyan eder: oncekiYilHasilat tarihten bir önceki yıl, ikiYilOncekiHasilat ondan önceki yıl.
+ * Sektörel zorunluluklar (ÖTV, maden, demir-çelik, şeker, gübre, hal, inşaat demiri) ve GİB yazılı bildirimi firma kartındaki
+ * e-İrsaliye işaretiyle girilir.
+ */
+export function eIrsaliyeZorunluMu(depo: TamDepo, tarih: string, oncekiYilHasilat: bigint, ikiYilOncekiHasilat = 0n): { zorunlu: boolean; neden: string; baslangic?: string } {
   const f = firmaOku(depo);
   const e = EBELGE_ESIKLERI.gecerli(tarih).deger;
   if (f?.eIrsaliye) return { zorunlu: true, neden: 'Firma e-İrsaliye kullanıcısı' };
-  if (tarih >= e.eIrsaliyeBaslangic && oncekiYilHasilat >= e.eIrsaliyeHasilat && f?.eFatura) return { zorunlu: true, neden: 'Hasılat eşiği aşıldı; e-İrsaliyeye geçiş zorunlu' };
+  const yil = Number(tarih.slice(0, 4));
+  const ay = String(e.eIrsaliyeGecisAyi).padStart(2, '0');
+  if (ikiYilOncekiHasilat >= e.eIrsaliyeHasilat) return { zorunlu: true, neden: `${yil - 2} hasılatı eşiği aştı; ${yil - 1}-${ay}-01'den beri e-İrsaliye zorunlu`, baslangic: `${yil - 1}-${ay}-01` };
+  if (oncekiYilHasilat >= e.eIrsaliyeHasilat) {
+    const baslangic = `${yil}-${ay}-01`;
+    return tarih >= baslangic
+      ? { zorunlu: true, neden: `${yil - 1} hasılatı eşiği aştı; ${baslangic}'den itibaren e-İrsaliye zorunlu`, baslangic }
+      : { zorunlu: false, neden: `${yil - 1} hasılatı eşiği aştı; ${baslangic}'den itibaren e-İrsaliye zorunlu olacak, hazırlık yapılmalı`, baslangic };
+  }
   return { zorunlu: false, neden: 'Eşik altında' };
 }
