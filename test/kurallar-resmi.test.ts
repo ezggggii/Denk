@@ -36,3 +36,20 @@ test('tevkifat (KDV GUT I/C-2.1.3.2), bordro indirimleri ve Ba-Bs kaldırılmas�
   assert.equal(BA_BS_SINIRI.gecerli('2024-09-01').deger.kaldirildi, true);
   assert.equal(BA_BS_SINIRI.gecerli('2024-08-31').deger.kaldirildi, false);
 });
+
+test('Tekdüzen hesap planı: 1992 ana metnindeki her kod planda, plandaki her kod ana metinde ya da kaynaklı sonraki eklerde', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { ANA_HESAPLAR, SONRAKI_EKLER } = await import('../src/cekirdek/hesapPlani.ts');
+  const resmi = readFileSync(new URL('./veri/resmi/tekduzen-hesap-plani-1992.txt', import.meta.url), 'utf8')
+    .split('\n').filter(l => /^\d{3} /.test(l)).map(l => ({ kod: l.slice(0, 3), ad: l.slice(4) }));
+  const plan = new Map(ANA_HESAPLAR.map(h => [h.kod, h]));
+  assert.equal(plan.size, ANA_HESAPLAR.length, 'aynı kod iki kez');
+  for (const r of resmi) assert.ok(plan.has(r.kod), `${r.kod} ${r.ad} planda yok`);
+  const resmiKod = new Set(resmi.map(r => r.kod));
+  for (const h of ANA_HESAPLAR) assert.ok(resmiKod.has(h.kod) || SONRAKI_EKLER[h.kod], `${h.kod} ${h.ad} kaynağı yok`);
+  // Eksi (-) işaretli düzenleyici hesaplar ters bakiyeli
+  for (const h of ANA_HESAPLAR.filter(x => x.ad.includes('(-)'))) {
+    assert.equal(h.normal, /^[12]/.test(h.kod) ? 'alacak' : 'borc', `${h.kod} ${h.ad}`);
+  }
+  assert.ok(!plan.has('336'), '336 ana metinde boş; diğer çeşitli borçlar 339');
+});

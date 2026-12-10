@@ -113,7 +113,7 @@ test('müstahsil makbuzu: kesinti oranı, kayıt, muhtasar, e-Defter belge tür�
   // 175.000 TL brüt: %2 stopaj 3.500, mera fonu 350, borsa 175 → net 170.975
   assert.equal(r.makbuz.no, 'MMK2026000000001');
   assert.deepEqual(r.fis.satirlar.map(s => [s.hesap, s.borc, s.alacak]), [
-    ['153', 17_500_000n, 0n], ['360', 0n, 350_000n], ['360', 0n, 35_000n], ['336', 0n, 17_500n], [kasa.hesap, 0n, 17_097_500n],
+    ['153', 17_500_000n, 0n], ['360', 0n, 350_000n], ['360', 0n, 35_000n], ['339', 0n, 17_500n], [kasa.hesap, 0n, 17_097_500n],
   ]);
   assert.equal(r.makbuz.net, 17_097_500n);
   const st = stopajKayitlari(depo, '2026-11');
