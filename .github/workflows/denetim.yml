@@ -25,8 +25,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
   masaustu:
-    # Tauri kabuğunun derlendiğini denetler (paket üretmez).
-    runs-on: ubuntu-latest
+    # Tauri kabuğunun derlendiğini denetler (paket üretmez). Sürüm sabit: ubuntu-latest 26.04'e geçerken bazı
+    # makinelerde Ubuntu paket arşivi tanımsız geliyor ve WebKit paketleri bulunamıyordu.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libdbus-1-dev pkg-config
