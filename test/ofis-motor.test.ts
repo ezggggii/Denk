@@ -10,7 +10,7 @@ const kafe = new SqliteDepo(':memory:');
 denemeVerisiKur(kafe);
 const ofis = denemeOfisiKur(kafe);
 const mm = await motorBaslat(kafe, { kullanici: { id: 'deneme-mm', ad: 'MM', rol: 'mali-musavir' }, bugun: () => '2026-11-30', belirtec: 'b1-gizli', ofis });
-const cal = await motorBaslat(kafe, { kullanici: { id: 'stajyer', ad: 'Stajyer', rol: 'musavir-calisani' }, bugun: () => '2026-11-30', belirtec: 'b2-gizli', ofis });
+const cal = await motorBaslat(kafe, { kullanici: { id: 'stajyer', ad: 'Stajyer', rol: 'calisan' }, bugun: () => '2026-11-30', belirtec: 'b2-gizli', ofis });
 const yalin = await motorBaslat(kafe, { kullanici: { id: 's', ad: 'Sahip', rol: 'sahip' }, bugun: () => '2026-11-30', belirtec: 'b3-gizli' });
 after(() => { for (const m of [mm, cal, yalin]) m.sunucu.close(); kafe.kapat(); });
 
