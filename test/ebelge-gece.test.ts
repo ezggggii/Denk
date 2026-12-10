@@ -118,6 +118,16 @@ test('posta kutusu: birden çok adayda seçim istenir, cari kartta saklanır, ba
   assert.equal(k.etiket, 'urn:mail:subepk@yildiz.com'); assert.equal(k.adaylar!.length, 2);
 });
 
+test('posta kutusu: e-Fatura ve e-İrsaliye seçimleri birbirine karışmaz', () => {
+  const { depo } = ortam();
+  const c = cariAc(depo, { tur: 'musteri', unvan: 'Ay Ltd.', vergiNo: '9876543217' }, mert, simdi);
+  postaKutusuSec(depo, c.kod, 'urn:mail:faturapk@ay.com', mert);
+  const sec = cariEtiketSecici(depo);
+  const adaylar = [{ etiket: 'urn:mail:faturapk@ay.com' }, { etiket: 'urn:mail:irsaliyepk@ay.com' }];
+  assert.equal(sec('9876543217', adaylar, 'fatura'), 'urn:mail:faturapk@ay.com');
+  assert.equal(sec('9876543217', adaylar, 'irsaliye'), undefined, 'fatura seçimi irsaliyeye taşınmaz');
+});
+
 test('deneme firması: GİB test VKN kabul edilir, gerçek firmada reddedilir; deneme firması canlı entegratöre bağlanamaz', () => {
   assert.equal(vergiKimligi('1234567801'), null);
   assert.equal(vergiKimligi('1234567801', { testVkn: true }), 'vkn');

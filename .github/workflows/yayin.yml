@@ -37,6 +37,13 @@ jobs:
       WINDOWS_IMZA: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
     steps:
       - uses: actions/checkout@v4
+      # Etiket (v1.2.3) ile tauri.conf.json sürümü aynı olmalı: yoksa güncelleme bildirimi bir sürümü, paket başka
+      # sürümü söyler ve programlar güncellemeyi sonsuza dek yeniden ister.
+      - if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          SURUM=$(node -p "require('./masaustu/src-tauri/tauri.conf.json').version")
+          [ "v$SURUM" = "$GITHUB_REF_NAME" ] || { echo "::error::Etiket $GITHUB_REF_NAME ama tauri.conf.json sürümü $SURUM"; exit 1; }
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libdbus-1-dev libayatana-appindicator3-dev pkg-config
       - uses: dtolnay/rust-toolchain@stable

@@ -30,7 +30,8 @@
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -118,9 +119,19 @@ fn muhur_istegi(v: &Value) -> Value {
             None => return hata("Bu bilgisayarda mali mühür kartı kitaplığı bulunamadı; kartın sürücüsünü kurun ya da kitaplık dosyasını seçin".into()),
         },
     };
-    let p = match denk_muhur::ac(&kitaplik) {
-        Ok(p) => p,
-        Err(e) => return hata(e.to_string()),
+    // Kitaplık başına tek bağlam: her istekte yeni bağlam açıp kapatmak (C_Finalize) aynı anda süren başka bir kart
+    // işlemini bozar. Kart işlemleri de sırayla yapılır (kilit işlem boyunca tutulur).
+    static KARTLAR: OnceLock<Mutex<HashMap<PathBuf, denk_muhur::Pkcs11>>> = OnceLock::new();
+    let mut kartlar = KARTLAR.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    let p = match kartlar.get(&kitaplik) {
+        Some(p) => p.clone(),
+        None => match denk_muhur::ac(&kitaplik) {
+            Ok(p) => {
+                kartlar.insert(kitaplik.clone(), p.clone());
+                p
+            }
+            Err(e) => return hata(e.to_string()),
+        },
     };
     match v.get("islem").and_then(Value::as_str) {
         Some("listele") => match denk_muhur::listele(&p) {
@@ -321,7 +332,10 @@ async fn guncelleme_kur(app: tauri::AppHandle) -> Result<(), String> {
         .await
         .map_err(|e| format!("Güncelleme indirilemedi ya da imzası doğrulanamadı: {e}"))?;
     motoru_durdur(&app);
-    u.install(paket).map_err(|e| format!("Güncelleme kurulamadı: {e}"))?;
+    if let Err(e) = u.install(paket) {
+        // Motor kapatıldı ama kurulum olmadı: program motorsuz kalmasın diye eski sürümle yeniden açılır.
+        eprintln!("Güncelleme kurulamadı: {e}");
+    }
     app.restart();
 }
 

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { TEVKIFAT_KODLARI } from '../src/ebelge/ubl.ts';
 import { GECIKME_ZAMMI, GELIR_VERGISI_TARIFESI, BINEK_OTO, VUK_TUTARLARI, BILANCO_SINIRLARI, CEZALAR, KDV_ORANLARI, EBELGE_ESIKLERI, BORDRO, TEVKIFAT_ORANLARI, BA_BS_SINIRI, KURAL_TABLOLARI } from '../src/cekirdek/kurallar.ts';
 
 // Resmî Gazete metniyle karşılaştırılan değerler (2026-12-10). Bu test, sonradan yanlışlıkla değiştirilmelerini yakalar.
@@ -31,6 +32,8 @@ test('resmî metin kaydı olan kural, SMMM onayı olmadan doğrulandı sayılmaz
 test('tevkifat (KDV GUT I/C-2.1.3.2), bordro indirimleri ve Ba-Bs kaldırılması resmî metinle', () => {
   const t = TEVKIFAT_ORANLARI.gecerli('2026-06-01').deger;
   assert.deepEqual([t.get('yapim'), t.get('isgucu'), t.get('temizlik'), t.get('yemek'), t.get('yuk-tasimaciligi'), t.get('ticari-reklam')], [4, 9, 9, 5, 2, 3]);
+  // Seçilebilen her tevkifat türünün e-Faturada GİB kodu olmalı (yoksa UBL'de TaxTypeCode boş kalırdı).
+  for (const tablo of TEVKIFAT_ORANLARI.tumu()) assert.deepEqual([...tablo.deger.keys()].sort(), [...TEVKIFAT_KODLARI.keys()].sort());
   const b = BORDRO.gecerli('2026-06-01').deger;
   assert.deepEqual([b.hazineIndirimi, b.imalatIndirimi, b.damgaBinde], [2, 5, '7.59']);
   assert.equal(BA_BS_SINIRI.gecerli('2024-09-01').deger.kaldirildi, true);

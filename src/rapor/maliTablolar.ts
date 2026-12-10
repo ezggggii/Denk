@@ -29,8 +29,9 @@ export function gelirTablosu(fisler: readonly Fis[], bas: string, bit: string): 
   const top = (on: string[], isaret: 1n | -1n) => [...b].filter(([k]) => on.some(o => k.startsWith(o))).reduce((a, [, v]) => a + isaret * v, 0n);
   // 7/A maliyet hesapları (7xx) yansıtma yapılmadan raporlanırsa faaliyet gideri sayılır
   const brutSatislar = top(['60'], -1n), indirimler = top(['61'], 1n), satislarinMaliyeti = top(['62'], 1n);
-  const faaliyetGiderleri = top(['63', '7'], 1n) - top(['780'], 1n);
-  const digerGelirler = top(['64'], -1n), digerGiderler = top(['65'], 1n), finansmanGiderleri = top(['66', '780'], 1n);
+  // 78 grubu (780 finansman gideri, 781 yansıtma, 782 fark) finansman giderine gider: 780 → 781 → 660 yansıtması iki satırı da doğru bırakır.
+  const faaliyetGiderleri = top(['63', '7'], 1n) - top(['78'], 1n);
+  const digerGelirler = top(['64'], -1n), digerGiderler = top(['65'], 1n), finansmanGiderleri = top(['66', '78'], 1n);
   const olaganDisiGelir = top(['67'], -1n), olaganDisiGider = top(['68'], 1n);
   const netSatislar = brutSatislar - indirimler, brutKar = netSatislar - satislarinMaliyeti, faaliyetKari = brutKar - faaliyetGiderleri;
   const olaganKar = faaliyetKari + digerGelirler - digerGiderler - finansmanGiderleri;

@@ -102,7 +102,7 @@ export class MukellefDosyalari implements OfisBaglantisi {
   ac(m: Mukellef): TamDepo {
     const x = this.acik.get(m.vkn);
     if (x) return x.depo;
-    throw new Error(this.hatalar.get(m.vkn) ?? 'Defter bu bilgisayarda yok: mükelleften davet kodu alıp "Davetle bağla" ile bağlayın');
+    throw new DefterHatasi('DOSYA', this.hatalar.get(m.vkn) ?? 'Defter bu bilgisayarda yok: mükelleften davet kodu alıp "Davetle bağla" ile bağlayın');
   }
 
   /**
@@ -113,12 +113,13 @@ export class MukellefDosyalari implements OfisBaglantisi {
     yetkili(kim);
     const ofis = this.depo;
     const vkn = g.vkn.replace(/\s/g, '');
-    let m = mukellefler(ofis).find(x => x.vkn === vkn);
-    const yeniKayit = !m;
-    if (!m) m = mukellefEkle(ofis, { vkn, unvan: g.unvan ?? '', dosya: `${vkn}.denk` }, kim, zaman);
     if (this.acik.has(vkn)) throw new DefterHatasi('BULUT', 'Bu mükellefin defteri zaten bağlı');
-    const yol = this.yol(m);
+    const var_ = mukellefler(ofis).find(x => x.vkn === vkn);
+    // Denetimler listeye eklemeden önce: yarım kayıt kalmasın.
+    const yol = this.yol(var_ ?? { vkn, unvan: '', dosya: `${vkn}.denk`, atananlar: [], eklenme: '', pasif: false });
     if (existsSync(yol)) throw new DefterHatasi('BULUT', `Bu bilgisayarda ${basename(yol)} dosyası zaten var; önce eski dosyayı yedekleyip kaldırın`);
+    const yeniKayit = !var_;
+    const m = var_ ?? mukellefEkle(ofis, { vkn, unvan: g.unvan ?? '', dosya: `${vkn}.denk` }, kim, zaman);
     let depo: SqliteDepo | undefined;
     try {
       depo = await this.dosyaAc(m, true);

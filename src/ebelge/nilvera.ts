@@ -93,9 +93,9 @@ export class NilveraEntegratoru implements Entegrator, EkBelgeEntegratoru {
   }
 
   /** Birden çok posta kutusu olabilir: kullanıcının seçtiği (secici), yoksa "defaultpk", yoksa PK türü, yoksa ilki. */
-  private etiketBelirle(vkn: string, liste: Mukellef[]): string | undefined {
+  private etiketBelirle(vkn: string, liste: Mukellef[], tur: 'fatura' | 'irsaliye' = 'fatura'): string | undefined {
     const etiketli = liste.filter(m => m.Name);
-    const secilen = this.secici?.(vkn, etiketli.map(m => ({ etiket: m.Name! })));
+    const secilen = this.secici?.(vkn, etiketli.map(m => ({ etiket: m.Name! })), tur);
     if (secilen) return secilen;
     return (etiketli.find(m => /defaultpk/i.test(m.Name!)) ?? etiketli.find(m => (m.Type ?? '').toUpperCase() === 'PK') ?? etiketli[0])?.Name ?? undefined;
   }
@@ -155,7 +155,7 @@ export class NilveraEntegratoru implements Entegrator, EkBelgeEntegratoru {
   async irsaliyeKayitli(vkn: string) {
     const liste = (await this.http.jsonYoksaBos<Mukellef[]>(`/general/GlobalCompany/Check/TaxNumber/${encodeURIComponent(vkn)}?globalUserType=DespatchAdvice`, 'e-İrsaliye mükellef sorgusu')) ?? [];
     if (!liste.length) return { kayitli: false };
-    const sec = this.etiketBelirle(vkn, liste);
+    const sec = this.etiketBelirle(vkn, liste, 'irsaliye');
     return sec ? { kayitli: true, etiket: sec, adaylar: liste.filter(m => m.Name).map(m => m.Name!) } : { kayitli: true };
   }
 

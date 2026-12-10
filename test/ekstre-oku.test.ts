@@ -109,3 +109,10 @@ test('motor: /banka/ekstre-dosyasi', async () => {
     assert.equal(r.status, 200); assert.equal(v.eklenen.length, 14); assert.equal(v.ekstre.banka, 'İş Bankası'); assert.equal(v.ekstre.bakiyeTutarli, true);
   } finally { m.sunucu.close(); }
 });
+
+test('ekstre: açıklamadaki karşı taraf IBAN\'ı hesabın IBAN\'ı sanılmaz', async () => {
+  const csv = new TextEncoder().encode(['Tarih;Açıklama;Tutar;Bakiye', '01.11.2026;GELEN EFT TR33 0006 1005 1978 6457 8413 26 ACME;100,00;1.100,00'].join('\n'));
+  const e = await ekstreDosyasiOku(csv, 'ekstre.csv');
+  assert.equal(e.iban, undefined, 'başlık üstünde IBAN yok');
+  assert.deepEqual(e.ibanlar, ['TR330006100519786457841326']);
+});

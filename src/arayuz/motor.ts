@@ -366,7 +366,7 @@ export function musavirOzeti(depo: TamDepo, kim: Kullanici) {
   };
 }
 const TALEP_TURLERI = new Set<TalepTuru>(['eksik-belge', 'bilgi', 'onay', 'odeme']);
-const hedefOku = (v: unknown): HedefProgram => { if (typeof v !== 'string' || !(v in AKTARIM_SABLONLARI)) throw new DefterHatasi('GIRDI', 'Aktarım hedefi geçersiz'); return v as HedefProgram; };
+const hedefOku = (v: unknown): HedefProgram => { if (typeof v !== 'string' || !Object.hasOwn(AKTARIM_SABLONLARI, v)) throw new DefterHatasi('GIRDI', 'Aktarım hedefi geçersiz'); return v as HedefProgram; };
 /** Aktarım önizlemesi: dosya, aktarılacak ve daha önce aktarılmış fiş sayısı. Dosya UTF-8 CSV (başlık satırlı). */
 export function aktarimOnizle(depo: TamDepo, hedef: unknown, bas: string, bit: string, gunluk: boolean) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(bas) || !/^\d{4}-\d{2}-\d{2}$/.test(bit) || bas > bit) throw new DefterHatasi('TARIH', 'Başlangıç ve bitiş tarihi YYYY-AA-GG olmalı');
@@ -428,7 +428,9 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       const depoAni = vt ? vt.depo : (kaynak as TamDepo);
       const guvenlik = vt?.durum();
       if (!depoAni) {
-        // Kilitli: kasada anahtar yok ya da uymuyor.
+        // Kilitli: kasada anahtar yok ya da uymuyor. MCP anahtarı ancak açık veritabanında doğrulanabilir; kilitliyken
+        // MCP başlıklı istek (arayüz belirteci olmadan) hiçbir uca, özellikle kilit açmaya ulaşamaz.
+        if (mcpAnahtari) return gonder(401, { hata: 'Yapay zekâ bağlantısı kapalı', kod: 'MCP' });
         if (req.method === 'GET' && yol === '/oturum') return gonder(200, { kilitli: true, kurulumGerekli: false, kullanici: null, urun: URUN.ad });
         if (req.method === 'POST' && yol === '/kilit-ac') {
           const b = JSON.parse((await govde(req)) || '{}') as { kurtarma?: string };
@@ -445,7 +447,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (mcpAnahtari) {
         if (!mcpAnahtariGecerli(depo, mcpAnahtari)) return gonder(401, { hata: 'Yapay zekâ bağlantısı kapalı ya da anahtar geçersiz', kod: 'MCP' });
         if (req.method !== 'GET' || !MCP_YOLLARI.has(yol)) return gonder(403, { hata: 'Yapay zekâ bağlantısı yalnız okuyabilir', kod: 'MCP' });
-        depo.denetimEkle({ zaman: simdi.toISOString(), kim: `${MCP_KULLANICISI.ad} (${MCP_KULLANICISI.rol})`, islem: 'MCP okuma', ayrinti: url.pathname + url.search });
+        depo.denetimEkle({ zaman: simdi.toISOString(), kim: `${MCP_KULLANICISI.ad} (${MCP_KULLANICISI.rol})`, islem: 'MCP okuma', ayrinti: url.pathname });
       }
       // Belge ve ekstre yüklemede gövde base64 dosya taşır (belge en çok 25, ekstre 50 MB; base64 ≈ 4/3 katı).
       const girdi = async () => JSON.parse((await govde(req, yol === '/belge/yukle' || yol === '/banka/ekstre-dosyasi' ? 70_000_000 : 100_000)) || '{}') as Record<string, unknown>;

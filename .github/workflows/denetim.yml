@@ -41,7 +41,7 @@ jobs:
       - run: cargo check --locked
         working-directory: masaustu/src-tauri
       # Mali mühür kartı bağlantısı (PKCS#11) yazılım kartı SoftHSM ile uçtan uca denenir.
-      - run: sudo apt-get install -y softhsm2
+      - run: sudo apt-get update && sudo apt-get install -y softhsm2
       - run: cargo test --locked
         working-directory: masaustu/muhur
   motor-paketi:

@@ -133,13 +133,14 @@ export class Defter {
     this.depo.denetimEkle({ zaman: this.saat().toISOString(), kim: `${kim.ad} (${kim.rol})`, islem, ayrinti });
   }
 
-  private dogrula_(g: FisGirdisi) {
+  /** `eskiHesaplar`: ters kayıtta asıl fişin hesapları (plandan sonradan çıkan bir hesaptaki eski kayıt da iptal edilebilsin). */
+  private dogrula_(g: FisGirdisi, eskiHesaplar?: ReadonlySet<string>) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(g.tarih) || Number.isNaN(Date.parse(g.tarih))) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${g.tarih}`);
     if (!g.aciklama.trim()) throw new DefterHatasi('ACIKLAMA', 'Fiş açıklaması boş olamaz');
     if (g.satirlar.length < 2) throw new DefterHatasi('SATIR', 'Fişte en az iki satır olmalı');
     let borc = 0n, alacak = 0n;
     for (const s of g.satirlar) {
-      if (!anaHesap(s.hesap)) throw new DefterHatasi('HESAP', `Hesap planında yok: ${s.hesap}`);
+      if (!anaHesap(s.hesap) && !eskiHesaplar?.has(s.hesap)) throw new DefterHatasi('HESAP', `Hesap planında yok: ${s.hesap}`);
       if (s.borc < 0n || s.alacak < 0n) throw new DefterHatasi('NEGATIF', `Negatif tutar: ${s.hesap}`);
       if ((s.borc === 0n) === (s.alacak === 0n)) throw new DefterHatasi('TARAF', `Satır ya borç ya alacak olmalı: ${s.hesap}`);
       if (s.doviz) {
@@ -197,7 +198,7 @@ export class Defter {
       tarih, aciklama: `İptal: #${yevmiyeNo} · ${gerekce}`, kaynakBelge: asil.kaynakBelge,
       satirlar: asil.satirlar.map(s => ({ hesap: s.hesap, borc: s.alacak, alacak: s.borc, ...(s.aciklama !== undefined ? { aciklama: s.aciklama } : {}), ...(s.doviz ? { doviz: { ...s.doviz } } : {}), ...(s.kdvMatrahi !== undefined ? { kdvMatrahi: s.kdvMatrahi } : {}) })),
     };
-    this.dogrula_(g);
+    this.dogrula_(g, new Set(asil.satirlar.map(s => s.hesap)));
     return this.islemde(() => {
       const f = this.yaz(g, kim, yevmiyeNo);
       this.depo.fisIsaretle(yevmiyeNo, f.yevmiyeNo);

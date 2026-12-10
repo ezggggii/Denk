@@ -21,6 +21,10 @@ export type FaturaTipi = 'SATIS' | 'IADE' | 'TEVKIFAT' | 'ISTISNA' | 'OZELMATRAH
 export const TEVKIFAT_KODLARI: ReadonlyMap<string, string> = new Map([
   ['yapim', '601'], ['etut-plan', '602'], ['makine-bakim', '603'], ['yemek', '604'], ['organizasyon', '605'], ['isgucu', '606'],
   ['ozel-guvenlik', '607'], ['yapi-denetim', '608'], ['fason-tekstil', '609'], ['temizlik', '612'],
+  // 2026-12-10: GİB kod listesindeki 610-625 hizmet kodları (ikincil kaynak: mdpgroup.com tevkifat kodları tablosu, oranlar
+  // kurallar.ts ile tutuyor; GİB UBL-TR kod listesinden doğrulanacak, SORULACAKLAR).
+  ['turistik-magaza', '610'], ['spor-kulubu', '611'], ['servis-tasimaciligi', '614'], ['baski-basim', '615'], ['diger-hizmet', '616'],
+  ['yuk-tasimaciligi', '624'], ['ticari-reklam', '625'],
 ]);
 
 /** Kuruşu UBL tutarına çevirir: 12345n → "123.45" */
@@ -79,7 +83,7 @@ export function ublUret(f: Fatura, firma: Firma, alici: Cari, s: UblSecenek): st
       t('cbc:ID', i + 1), t('cbc:InvoicedQuantity', k.miktar, { unitCode: k.birim }), tutar('cbc:LineExtensionAmount', k.matrah),
       e('cac:TaxTotal', null, tutar('cbc:TaxAmount', k.kdv), vergiAlt({ matrah: k.matrah, kdv: k.kdv, oran: k.kdvOrani, istisna: k.istisnaKodu })),
       k.tevkifat > 0n ? e('cac:WithholdingTaxTotal', null, tutar('cbc:TaxAmount', k.tevkifat), e('cac:TaxSubtotal', null, tutar('cbc:TaxableAmount', k.kdv), tutar('cbc:TaxAmount', k.tevkifat),
-        e('cac:TaxCategory', null, e('cac:TaxScheme', null, t('cbc:Name', 'KDV Tevkifat'), t('cbc:TaxTypeCode', tevKod ?? '')))) ) : '',
+        e('cac:TaxCategory', null, e('cac:TaxScheme', null, t('cbc:Name', 'KDV Tevkifat'), t('cbc:TaxTypeCode', tevKod ?? (() => { throw new DefterHatasi('TEVKIFAT', `Tevkifat türünün GİB kodu yok: ${k.tevkifatIsTuru}`); })())))) ) : '',
       e('cac:Item', null, t('cbc:Name', k.aciklama), k.stokKodu ? e('cac:SellersItemIdentification', null, t('cbc:ID', k.stokKodu)) : ''),
       e('cac:Price', null, tutar('cbc:PriceAmount', k.birimFiyat)),
     );

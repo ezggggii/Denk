@@ -103,7 +103,7 @@ export class NesEntegratoru implements Entegrator, EkBelgeEntegratoru {
     const adaylar: EtiketAdayi[] = (k?.aliases ?? []).filter(a => a.alias)
       .map(a => (a.creationTime ? { etiket: a.alias, olusturma: a.creationTime } : { etiket: a.alias }));
     if (!k || !adaylar.length) return { kayitli: false };
-    const etiket = this.secici?.(vkn, adaylar) ?? etiketSec(adaylar)!;
+    const etiket = this.secici?.(vkn, adaylar, 'fatura') ?? etiketSec(adaylar)!;
     this.etiketler.set(vkn, etiket);
     return { kayitli: true, etiket, adaylar: adaylar.map(a => a.etiket), ...(k.title ? { unvan: k.title } : {}) };
   }
@@ -183,7 +183,7 @@ export class NesEntegratoru implements Entegrator, EkBelgeEntegratoru {
     const k = await this.http.jsonYoksaBos<KullaniciBilgisi>(`/edespatch/v1/users/${encodeURIComponent(vkn)}/Pk`, 'e-İrsaliye mükellef sorgusu');
     const adaylar: EtiketAdayi[] = (k?.aliases ?? []).filter(a => a.alias).map(a => (a.creationTime ? { etiket: a.alias, olusturma: a.creationTime } : { etiket: a.alias }));
     if (!k || !adaylar.length) return { kayitli: false };
-    const etiket = this.secici?.(vkn, adaylar) ?? etiketSec(adaylar)!;
+    const etiket = this.secici?.(vkn, adaylar, 'irsaliye') ?? etiketSec(adaylar)!;
     this.irsaliyeEtiketleri.set(vkn, etiket);
     return { kayitli: true, etiket, adaylar: adaylar.map(a => a.etiket), ...(k.title ? { unvan: k.title } : {}) };
   }
