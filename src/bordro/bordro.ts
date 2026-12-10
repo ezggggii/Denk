@@ -87,15 +87,17 @@ export function nettenBrute(net: Kurus, g: Omit<BordroGirdisi, 'brut'>): Kurus {
 
 export interface AylikBordro { donem: string; satirlar: { personel: string; ad: string; s: BordroSatiri }[]; yevmiyeNo: number }
 export const bordrolar = (depo: TamDepo) => depo.kartlar<AylikBordro>(BORDRO_KART);
+export const bordroOku = (depo: TamDepo, donem: string) => depo.kart<AylikBordro>(BORDRO_KART, donem);
 
-/** Ayın bordrosunu hesaplar, tahakkuk fişini ve stopaj kayıtlarını yazar. Mali müşavir. */
-export function bordroKaydet(depo: TamDepo, defter: Defter, donem: string, kim: Kullanici, ekler: Record<string, { gun?: number; ek?: Kurus; yemekNakit?: Kurus }> = {}): { bordro: AylikBordro; fis: Fis } {
-  if (kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Bordroyu mali müşavir kesinleştirir');
-  if (depo.kart(BORDRO_KART, donem)) throw new DefterHatasi('TEKRAR', `${donem} bordrosu zaten var`);
+/**
+ * Ayın bordrosunu kaydetmeden hesaplar (önizleme): o ay çalışan personel, yılbaşından kümülatif matrahlarla.
+ * bordroKaydet aynı hesabı kullanır; ekranda görülen ile deftere yazılan aynıdır.
+ */
+export function bordroOnizle(depo: TamDepo, donem: string, ekler: Record<string, { gun?: number; ek?: Kurus; yemekNakit?: Kurus }> = {}) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(donem)) throw new DefterHatasi('DONEM', `Dönem YYYY-AA olmalı: ${donem}`);
   const [y, a] = donem.split('-').map(Number);
   const sonGun = `${donem}-${String(new Date(Date.UTC(y!, a!, 0)).getUTCDate()).padStart(2, '0')}`;
   const aktif = personeller(depo).filter(p => p.giris <= sonGun && (!p.cikis || p.cikis >= `${donem}-01`));
-  if (!aktif.length) throw new DefterHatasi('PERSONEL', 'Bu ayda çalışan personel yok');
   const onceki = bordrolar(depo).filter(b => b.donem.startsWith(`${y}-`) && b.donem < donem);
   const satirlar = aktif.map(p => {
     const kum = onceki.flatMap(b => b.satirlar).filter(x => x.personel === p.kod);
@@ -103,6 +105,15 @@ export function bordroKaydet(depo: TamDepo, defter: Defter, donem: string, kim: 
     const s = bordroHesapla({ brut: p.brut, tarih: sonGun, ...(p.imalat ? { imalat: true } : {}), ...(son ? { kumulatifMatrah: son.yeniKumulatifMatrah, kumulatifAsgariMatrah: son.yeniKumulatifAsgariMatrah } : {}), ...ekler[p.kod] });
     return { personel: p.kod, ad: p.ad, s };
   });
+  return { sonGun, aktif, satirlar };
+}
+
+/** Ayın bordrosunu hesaplar, tahakkuk fişini ve stopaj kayıtlarını yazar. Mali müşavir. */
+export function bordroKaydet(depo: TamDepo, defter: Defter, donem: string, kim: Kullanici, ekler: Record<string, { gun?: number; ek?: Kurus; yemekNakit?: Kurus }> = {}): { bordro: AylikBordro; fis: Fis } {
+  if (kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Bordroyu mali müşavir kesinleştirir');
+  if (depo.kart(BORDRO_KART, donem)) throw new DefterHatasi('TEKRAR', `${donem} bordrosu zaten var`);
+  const { sonGun, aktif, satirlar } = bordroOnizle(depo, donem, ekler);
+  if (!aktif.length) throw new DefterHatasi('PERSONEL', 'Bu ayda çalışan personel yok');
   const top = (f: (s: BordroSatiri) => Kurus) => satirlar.reduce((x, r) => x + f(r.s), 0n);
   const brut = top(s => s.brut), isveren = top(s => s.sgkIsveren + s.issizlikIsveren - s.hazineIndirimi);
   const sgk = top(s => s.sgkIsci + s.issizlikIsci) + isveren, vergi = top(s => s.gv + s.damga), net = top(s => s.net);

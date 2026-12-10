@@ -106,7 +106,7 @@ async function girisEkrani() {
 const MENU = [
   ['Genel', [['ana', 'Ana Sayfa'], ['faturalar', 'Faturalar'], ['belgeler', 'Belgeler']]],
   ['Hesaplar', [['cariler', 'Cari Hesaplar'], ['kasa', 'Kasa & Banka'], ['stok', 'Stok']]],
-  ['Raporlar', [['bakiyeler', 'Hesap Bakiyeleri'], ['vergi', 'Vergi & Beyanname'], ['bordro', 'Personel & Bordro', true]]],
+  ['Raporlar', [['bakiyeler', 'Hesap Bakiyeleri'], ['vergi', 'Vergi & Beyanname'], ['bordro', 'Personel & Bordro']]],
   ['Sistem', [['ayarlar', 'Ayarlar']]],
 ];
 let rozet = {};
@@ -218,6 +218,34 @@ const SAYFALAR = {
     </div></div>`;
   },
 
+  // Personel & Bordro: personel listesi, seçilen ayın bordrosu (kayıtlı ya da önizleme), netten brüt hesabı.
+  async bordro() {
+    BORDRO.donem ||= (BUGUN || new Date().toISOString()).slice(0, 7);
+    const b = await api(`/bordro?donem=${BORDRO.donem}`);
+    const top = f => b.satirlar.reduce((a, r) => a + BigInt(r[f]), 0n);
+    const aktif = b.personel.filter(p => !p.cikis);
+    return `<div class="head"><div><h1>Personel & Bordro</h1><div class="sub">${aktif.length} çalışan · oranlar 2026 asgari ücret ve SGK tablolarından; bordroyu mali müşaviriniz kesinleştirir</div></div>
+      <div class="sp"></div><label class="row">Dönem <input type="month" id="bordroDonem" value="${esc(b.donem)}"></label> <button class="btn ai" data-personel-yeni>Personel ekle</button></div>
+    <div id="bordroPanel"></div>
+    ${b.kumulatifEksik ? '<div class="err" style="margin-bottom:14px">Yılın önceki ayları için kaydedilmiş bordro yok; gelir vergisi bu ay ilk ay gibi hesaplandı. Önceki ayları sırayla kesinleştirin ya da mali müşavirinize yılbaşından kümülatif matrahı sorun.</div>' : ''}
+    <div class="grid kpis">
+      <div class="card kpi"><div class="l">Brüt ücretler</div><div class="v">${tl(top('brut'))}</div></div>
+      <div class="card kpi"><div class="l">Ödenecek net</div><div class="v">${tl(top('net'))}</div></div>
+      <div class="card kpi"><div class="l">Gelir ve damga vergisi</div><div class="v">${tl(top('gv') + top('damga'))}</div><div class="d">Muhtasara geçer</div></div>
+      <div class="card kpi"><div class="l">İşveren maliyeti</div><div class="v">${tl(top('isverenMaliyeti'))}</div><div class="d">Hazine indirimi düşülmüş</div></div>
+    </div>
+    <div class="card tbl-wrap" style="margin-top:14px"><h2>${esc(b.donem)} bordrosu ${b.kayitli ? `<span class="pill p-ok">Kesinleşti · yevmiye ${esc(b.yevmiyeNo)}</span>` : '<span class="pill p-warn">Önizleme</span>'}</h2>
+      ${b.satirlar.length ? `<table><thead><tr><th>Personel</th><th class="r">Brüt</th><th class="r">SGK + işsizlik (işçi)</th><th class="r">Gelir vergisi</th><th class="r">Damga</th><th class="r">Net</th><th class="r">İşveren maliyeti</th></tr></thead><tbody>
+      ${b.satirlar.map(r => `<tr title="${esc(r.notlar.join(' · '))}"><td>${esc(r.ad)}</td><td class="r num">${tl(r.brut)}</td><td class="r num">${tl(BigInt(r.sgkIsci) + BigInt(r.issizlikIsci))}</td><td class="r num">${tl(r.gv)}${BigInt(r.asgariGvIstisnasi) ? ` <small>istisna ${tl(r.asgariGvIstisnasi)}</small>` : ''}</td><td class="r num">${tl(r.damga)}</td><td class="r num"><b>${tl(r.net)}</b></td><td class="r num">${tl(r.isverenMaliyeti)}</td></tr>`).join('')}
+      </tbody></table>${b.kayitli ? '' : '<button class="btn pri" data-bordro-kaydet style="margin-top:10px">Bordroyu kesinleştir (mali müşavir)</button>'}` : '<div class="empty">Bu ayda çalışan personel yok.</div>'}
+    </div>
+    <div class="grid two" style="margin-top:14px">
+      <div class="card tbl-wrap"><h2>Personel</h2>${b.personel.length ? `<table><thead><tr><th>Kod</th><th>Ad soyad</th><th>T.C. kimlik</th><th>Giriş</th><th class="r">Brüt</th></tr></thead><tbody>${b.personel.map(p => `<tr><td class="num">${esc(p.kod)}</td><td>${esc(p.ad)}${p.imalat ? ' <small>imalat</small>' : ''}${p.cikis ? ` <span class="pill p-ink">Çıktı ${tarih(p.cikis)}</span>` : ''}</td><td class="num">${esc(p.tckn)}</td><td class="num">${tarih(p.giris)}</td><td class="r num">${tl(p.brut)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Personel yok.</div>'}</div>
+      <form class="card" id="nettenBruteFormu"><h2>Netten brüt</h2><p class="sub">Elde edilmesi istenen net ücretten brütü bulur (yılın ilk ayı, eksik gün yok varsayımıyla).</p>
+        <label>Net ücret<input name="net" inputmode="decimal" placeholder="0,00" required></label> <button class="btn sm">Hesapla</button><div id="nettenBruteSonuc" class="sub"></div></form>
+    </div>`;
+  },
+
   async cariler() {
     const c = await api('/cariler');
     const TUR = { musteri: 'Müşteri', tedarikci: 'Tedarikçi', 'musteri-tedarikci': 'Müşteri ve tedarikçi' };
@@ -326,6 +354,7 @@ $('#sayfa').addEventListener('click', async e => {
 // ── Fatura ekranı: sekme, ayrıntı, iptal ve yeni fatura formu ──
 const FATURA = { tur: 'satis' };
 const VERGI = { donem: '' };
+const BORDRO = { donem: '' };
 $('#sayfa').addEventListener('change', e => { if (e.target.id === 'vergiDonem' && e.target.value) { VERGI.donem = e.target.value; git('vergi'); } });
 let SECENEK;
 const TEVKIFAT_ADI = { yapim: 'Yapım işleri', 'etut-plan': 'Etüt, proje, danışmanlık', 'makine-bakim': 'Makine bakım ve onarım', yemek: 'Yemek servisi', organizasyon: 'Organizasyon', isgucu: 'İşgücü temini', 'ozel-guvenlik': 'Özel güvenlik', 'yapi-denetim': 'Yapı denetimi', 'fason-tekstil': 'Fason tekstil ve ayakkabı', 'turistik-magaza': 'Turistik mağaza müşteri bulma', 'spor-kulubu': 'Spor kulübü yayın ve reklam', temizlik: 'Temizlik, çevre ve bahçe bakım', 'yuk-tasimaciligi': 'Yük taşımacılığı', 'servis-tasimaciligi': 'Servis taşımacılığı', 'baski-basim': 'Baskı ve basım', 'diger-hizmet': 'Diğer hizmetler (kamu, banka alıcı)', 'ticari-reklam': 'Ticari reklam' };
@@ -520,6 +549,46 @@ $('#sayfa').addEventListener('submit', async e => {
     await git('belgeler'); await belgeGoster(f.dataset.id);
     if (r.uyarilar?.length) $('#belgePanel .card').insertAdjacentHTML('afterbegin', `<div class="err" style="margin-bottom:8px">${r.uyarilar.map(esc).join('<br>')}</div>`);
   } catch (er) { const h = $('#belgeHata'); h.hidden = false; h.textContent = er.message; d.disabled = false; }
+});
+
+// ── Personel & Bordro ──
+$('#sayfa').addEventListener('change', e => { if (e.target.id === 'bordroDonem' && e.target.value) { BORDRO.donem = e.target.value; git('bordro'); } });
+$('#sayfa').addEventListener('click', async e => {
+  if (e.target.closest('[data-personel-yeni]')) {
+    $('#bordroPanel').innerHTML = `<form class="card" id="personelFormu" style="margin-bottom:14px"><h2>Personel ekle</h2><div class="grid two">
+      <label>Ad soyad<input name="ad" required></label><label>T.C. kimlik no<input name="tckn" inputmode="numeric" maxlength="11" required></label>
+      <label>İşe giriş<input name="giris" type="date" value="${esc(BUGUN)}" required></label><label>Aylık brüt ücret<input name="brut" inputmode="decimal" placeholder="0,00" required></label>
+      <label><span><input type="checkbox" name="imalat"> İmalat sektöründe çalışıyor (hazine indirimi 5 puan)</span></label><label><span><input type="checkbox" name="engelli"> Engelli</span></label></div>
+      <p class="sub">Kimlik numarası kişisel veridir; ekranlarda maskeli görünür.</p>
+      <button class="btn pri" type="submit">Ekle</button> <button type="button" class="btn" data-bordro-kapat>Vazgeç</button><div class="err" id="bordroHata" hidden></div></form>`;
+    return;
+  }
+  if (e.target.closest('[data-bordro-kapat]')) { $('#bordroPanel').innerHTML = ''; return; }
+  const k = e.target.closest('[data-bordro-kaydet]');
+  if (k) {
+    k.disabled = true;
+    try { await api('/bordro', { donem: BORDRO.donem }); await git('bordro'); }
+    catch (er) { $('#bordroPanel').innerHTML = `<div class="err" style="margin-bottom:14px">${esc(er.message)}</div>`; k.disabled = false; }
+  }
+});
+$('#sayfa').addEventListener('submit', async e => {
+  if (e.target.id === 'personelFormu') {
+    e.preventDefault();
+    const f = e.target, v = Object.fromEntries(new FormData(f));
+    const hata = m => { const h = $('#bordroHata'); h.hidden = false; h.textContent = m; };
+    const brut = kurusOku(v.brut); if (!brut) return hata('Brüt ücret okunamadı (örnek: 33.030,00)');
+    const d = f.querySelector('[type=submit]'); d.disabled = true;
+    try { await api('/personel', { ad: v.ad.trim(), tckn: v.tckn.trim(), giris: v.giris, brut, imalat: v.imalat === 'on', engelli: v.engelli === 'on' }); await git('bordro'); }
+    catch (er) { hata(er.message); d.disabled = false; }
+  }
+  if (e.target.id === 'nettenBruteFormu') {
+    e.preventDefault();
+    const net = kurusOku(new FormData(e.target).get('net'));
+    const o = $('#nettenBruteSonuc');
+    if (!net) { o.textContent = 'Tutar okunamadı'; return; }
+    try { const r = await api(`/bordro/netten-brute?net=${net}&tarih=${BORDRO.donem.slice(0, 4)}-01-31`); o.innerHTML = `Brüt ücret: <b>${tl(r.brut)}</b>`; }
+    catch (er) { o.textContent = er.message; }
+  }
 });
 
 let aktif = 'ana';

@@ -121,3 +121,20 @@ test('motor: belge ayrıntısı; okunamamış belge onaylanamaz', async () => {
     assert.equal(o.kod, 400);
   }
 });
+
+test('motor: personel eklenir, kimlik no maskeli döner, bordro önizlenir; kesinleştirmeyi yalnız mali müşavir yapar', async () => {
+  const J = { ...B, 'content-type': 'application/json' };
+  const p = await iste('/api/personel', { yontem: 'POST', baslik: { ...J, 'x-denk-istek': 'bordro-ekran-istek-1' }, govde: JSON.stringify({ ad: 'Can Yılmaz', tckn: '10000000146', giris: '2026-01-01', brut: '5000000' }) });
+  assert.equal(p.kod, 200, JSON.stringify(p.v));
+  assert.equal(p.v.tckn, '100******46');
+  const b = (await iste('/api/bordro?donem=2026-11', { baslik: B })).v;
+  assert.equal(b.kayitli, false); assert.equal(b.kumulatifEksik, true);
+  assert.equal(b.personel[0].tckn, '100******46');
+  const s = b.satirlar[0];
+  assert.equal(s.brut, '5000000');
+  assert.equal(BigInt(s.net), BigInt(s.brut) - BigInt(s.sgkIsci) - BigInt(s.issizlikIsci) - BigInt(s.gv) - BigInt(s.damga));
+  const k = await iste('/api/bordro', { yontem: 'POST', baslik: { ...J, 'x-denk-istek': 'bordro-ekran-istek-2' }, govde: JSON.stringify({ donem: '2026-11' }) });
+  assert.ok(k.kod >= 400 && /mali müşavir/.test(k.v.hata));
+  const nb = (await iste(`/api/bordro/netten-brute?net=${s.net}&tarih=2026-11-30`, { baslik: B })).v;
+  assert.equal(nb.brut, '5000000');
+});
