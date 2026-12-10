@@ -52,24 +52,24 @@ Resmî metin sütunu doluysa değer Resmî Gazete metniyle karşılaştırılıp
 
 | Tablo | Geçerlilik | Kaynak | Resmî metin |
 |---|---|---|---|
-| KDV indirim hakkı süresi | 2026-01-01 | KDVK 29/3 (7104 sayılı Kanunla değişik metin, doğrulanacak) |  |
+| KDV indirim hakkı süresi | 2026-01-01 | KDVK 29/3 (7104 sayılı Kanunla değişik metin, doğrulanacak) | 2026-12-10: mevzuat.gov.tr güncel metin KDVK 29/3: vergiyi doğuran olayın vuku bulduğu takvim yılını takip eden takvim yılı aşılmamak şartıyla |
 | KDV oranları | 2023-07-10 | CBK 7346 (RG 07.07.2023/32241), 2007/13033 sayılı BKK 1. madde | 2026-12-10: RG 07.07.2023/32241, CBK 7346: %18→%20, %8→%10; yayımını izleyen üçüncü gün (10.07.2023) yürürlük. %1 oranı 2007/13033 sayılı BKK'da değişmedi (BKK tam metni ayrıca okunacak) |
 | VUK tutarları | 2026-01-01 | VUK GT 588 (RG 31.12.2025/33124 5. mük.) | 2026-12-10: RG 31.12.2025/33124 5. mük., VUK GT 588 eki liste: md. 232 fatura 12.000 TL, md. 313 doğrudan gider 12.000 TL, md. 323 şüpheli alacak 25.000 TL |
-| Fatura düzenleme süresi | 2026-01-01 | VUK 231/5 (alomaliye 08.01.2026) |  |
+| Fatura düzenleme süresi | 2026-01-01 | VUK 231/5 (alomaliye 08.01.2026) | 2026-12-10: mevzuat.gov.tr güncel metin VUK 231/5: fatura teslim veya hizmetten itibaren azami yedi gün içinde; süresinde düzenlenmeyen fatura hiç düzenlenmemiş sayılır |
 | Bilanço esası sınırları | 2025-01-01 | VUK 177, VUK GT 577 (PwC had ve tutarlar tablosu, okundu 2026-12-09) |  |
 | Bilanço esası sınırları | 2026-01-01 | VUK 177, VUK GT 588 (RG 31.12.2025/33124 5. mük.) | 2026-12-10: RG 31.12.2025/33124 5. mük., VUK GT 588 eki liste md. 177: alış 2.500.000, satış 3.500.000, iş hasılatı 1.200.000, hasılatın beş katı + satış 2.500.000 TL |
-| Saklama süreleri | 2026-01-01 | VUK 253, TTK 82, 5510 (TÜRMOB) |  |
+| Saklama süreleri | 2026-01-01 | VUK 253, TTK 82, 5510 (TÜRMOB) | 2026-12-10: mevzuat.gov.tr güncel metin VUK 253 (izleyen yıldan başlayarak beş yıl) ve TTK 82/5 (on yıl). SGK 10 yıl ve amortisman sonrası süre henüz karşılaştırılmadı |
 | e-Belge eşikleri | 2026-01-01 | VUK GT 509 IV.2.4.3 (GT 573 ve 589 değişiklikleriyle); e-İrsaliye eşiği Sovos 2026 takvimi | 2026-12-10: Kâğıt fatura sınırı: RG 12.11.2024/32720 VUK GT 573 md. 2 (2025'te vergiler dahil 3 Bin TL, 2026'dan itibaren tutarına bakılmaksızın e-Arşiv) ve RG 31.12.2025/33124 5. mük. VUK GT 589 (basit usul ve işletme esası için 2025 kuralı 31.12.2026'ya kadar, 1.1.2027'den tutarsız). e-İrsaliye eşiği resmî metinle henüz karşılaştırılmadı |
 | e-Belge eşikleri | 2027-01-01 | VUK GT 509 IV.2.4.3 (GT 589 ile basit usul ve işletme esası 1.1.2027'den tutarsız); VUK GT 598 | 2026-12-10: RG 31.12.2025/33124 5. mük. VUK GT 589 md. 1; RG 24.11.2026/33440 VUK GT 598 md. 2, 7, 15 (1.1.2027 yürürlük) |
-| KDV tevkifat oranları | 2026-01-01 | KDV GUT I/C-2.1.3 (vergimerkezi.com.tr 25.11.2026 tablosu: 2025 ve 2026'da değişmedi), okundu 2026-12-06 |  |
+| KDV tevkifat oranları | 2026-01-01 | KDV GUT I/C-2.1.3 (vergimerkezi.com.tr 25.11.2026 tablosu: 2025 ve 2026'da değişmedi), okundu 2026-12-06 | 2026-12-10: RG 16.02.2021/31397 KDV GUT Seri 35 md. 2 (yapım 4/10; I/C-2.1.3.1/a alıcılarında KDV dahil 5 milyon TL ve üzeri) ve md. 6 (temizlik, çevre ve bahçe bakım 7/10→9/10). İşgücü 9/10 ile 2021 sonrası değişiklikler birleştirilmiş GUT metniyle ayrıca karşılaştırılacak |
 | Cezalar | 2026-01-01 | VUK 353/6, VUK GT 588 (RG 31.12.2025/33124 5. mük.) | 2026-12-10: RG 31.12.2025/33124 5. mük., VUK GT 588 eki liste md. 353 bent 6: muhasebe standartları, tek düzen hesap planı ve mali tablolara uymayanlara 110.000 TL (353, 352 değil) |
 | Stopaj oranları | 2025-01-01 | GVK 94 ve 2009/14592 sayılı BKK (güncel hali doğrulanacak) |  |
 | Müstahsil stopaj oranları | 2025-01-01 | GVK 94/11, 2009/14592 sayılı BKK; GİB Zirai Kazançlar Rehberi 2026 |  |
 | Gelir vergisi tarifesi | 2025-01-01 | GVK GT 324 (2025 tarifesi) |  |
 | Gelir vergisi tarifesi | 2026-01-01 | GVK GT 332 md. 3/3, RG 31.12.2025/33124 5. mük. | 2026-12-10: RG 31.12.2025/33124 5. mük., GVK GT 332 md. 3/3: 190.000 / 400.000 / 1.000.000 (ücrette 1.500.000) / 5.300.000 TL; %15, 20, 27, 35, 40 |
-| Kurumlar vergisi oranı | 2023-01-01 | KVK 32 (7456 sayılı Kanunla %25) |  |
+| Kurumlar vergisi oranı | 2023-01-01 | KVK 32 (7456 sayılı Kanunla %25) | 2026-12-10: mevzuat.gov.tr güncel metin KVK 32/1: kurum kazancı üzerinden %25 (banka, finans ve sigorta kurumları için ayrı oran) |
 | Binek otomobil kısıtlaması | 2025-01-01 | GVK GT 324 (PwC binek oto tablosu) |  |
-| Binek otomobil kısıtlaması | 2026-01-01 | GVK GT 332 md. 3/2-e ve ğ (RG 31.12.2025/33124 5. mük.); %70 oranı GVK 40/5 | 2026-12-10: RG 31.12.2025/33124 5. mük., GVK GT 332 md. 3/2-e: aylık kira 46.000 TL, ÖTV+KDV gideri 1.200.000 TL, amortisman 1.380.000 TL (vergiler hariç) / 2.600.000 TL (vergiler maliyette ya da ikinci el). %70 gider oranı kanun metninden ayrıca okunacak |
+| Binek otomobil kısıtlaması | 2026-01-01 | GVK GT 332 md. 3/2-e ve ğ (RG 31.12.2025/33124 5. mük.); %70 oranı GVK 40/5 | 2026-12-10: RG 31.12.2025/33124 5. mük., GVK GT 332 md. 3/2-e: aylık kira 46.000 TL, ÖTV+KDV gideri 1.200.000 TL, amortisman 1.380.000 TL (vergiler hariç) / 2.600.000 TL (vergiler maliyette ya da ikinci el). %70 gider oranı mevzuat.gov.tr GVK 40/5 güncel metniyle tuttu |
 | Ba-Bs sınırı | 2019-01-01 | VUK GT 396 ve değişiklikleri |  |
 | Vergi takvimi kuralları | 2025-01-01 | GİB vergi takvimi (ikincil); geçici vergi 4. dönem kaldırıldı (7338), doğrulanacak |  |
 | Amortisman | 2025-01-01 | VUK 313-321, VUK GT 333/339/365/389 amortisman listesi (seçilmiş kalemler) |  |
@@ -81,7 +81,7 @@ Resmî metin sütunu doluysa değer Resmî Gazete metniyle karşılaştırılıp
 | Enflasyon düzeltmesi uygulaması | 2024-01-01 | VUK mük. 298/A; 2024 geçici vergi dönemleri hariç (7491) |  |
 | Enflasyon düzeltmesi uygulaması | 2025-01-01 | 7571 sayılı Kanun, VUK geçici 37 (RG 25.12.2025); Cumhurbaşkanı 3 döneme kadar uzatabilir |  |
 | Asgari kurumlar vergisi | 2025-01-01 | 7524 sayılı Kanun ile KVK 32/C; KV Genel Tebliği (Seri No: 23); GİB Yurt İçi Asgari Kurumlar Vergisi Rehberi (Nisan 2026) bölüm 1.2, 2.6, 3.1-3.3 (alomaliye kopyası, okundu 2026-12-09) |  |
-| Geçici vergi oranları | 2023-01-01 | GVK 120, KVK 32 |  |
+| Geçici vergi oranları | 2023-01-01 | GVK 120, KVK 32 | 2026-12-10: mevzuat.gov.tr güncel metin GVK 120/1: tarifenin ilk gelir dilimi oranında (%15); KVK 32/8: cari dönemin kurumlar vergisi oranında |
 | NACE KDV oranı kontrolü | 2026-01-01 | GİB e-Belge duyuruları 16.03.2026 ve 27.03.2026 (erteleme; Narcon 2026/24 üzerinden) |  |
 
 ## Açık araştırma maddeleri
@@ -104,7 +104,7 @@ Resmî metin sütunu doluysa değer Resmî Gazete metniyle karşılaştırılıp
 17. Tevkifat kodları (601-627 vb.) ve KDV istisna kodları (301, 350, 351...) listesini GİB e-Fatura kod listesinden indirmek; 0 KDV'li alışta 350 kodunun doğruluğu
 18. DBS (Defter Beyan Sistemi) toplu yükleme dosya biçimi ve işletme hesabı özeti alanları
 19. Ba-Bs: e-Fatura ve e-Arşiv belgelerinin 2026'da bildirime dahil olup olmadığı ve sınırın KDV hariç mi olduğu
-21. 2026 ve 2027 resmî tatil ve dini bayram günleri (arife yarım günü vergi süresini etkiler mi); Diyanet ve 2429 sayılı Kanun
+21. 2026 ve 2027 resmî tatil ve dini bayram günleri (arife yarım günü vergi süresini etkiler mi); Diyanet ve 2429 sayılı Kanun. 2026-12-10: 2429 s.K. güncel metni okundu, sabit tatiller tuttu; arife 13.00'ten tatil. Dini bayram tarihleri Diyanet'in resmî sayfasından henüz okunamadı; arife yarım gününün VUK 18 süresine etkisi açık
 22. Serbest meslek kazancında giderlerin ödeme esası (GVK 68) ve işletme defterinde tahakkuk/tahsil ayrımı
 23. Binek otomobil amortismanında kıst amortisman ve sınırın ÖTV-KDV dahil/haric seçimi; finansman gider kısıtlaması oranı (%10) güncelliği. 2026-12-10: 2026 binek oto tutarları GVK GT 332 metniyle tuttu; kıst amortisman ve %10 oranı açık
 25. Nakit yemek bedeli istisnasının SGK tarafı, bordroda SGK teşvikleri (5510 dışı) ve eksik gün kodları

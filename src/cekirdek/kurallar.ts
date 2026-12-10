@@ -81,7 +81,8 @@ const Y2026 = '2026-01-01';
 
 /** Fatura düzenleme süresi (gün). Sayma yöntemi tartışmalı (araştırma kuyruğu madde 3). */
 export const FATURA_SURESI = new KuralTablosu<{ gun: number; uyariGunu: number }>('Fatura düzenleme süresi', [
-  { baslangic: Y2026, deger: { gun: 7, uyariGunu: 5 }, kaynak: 'VUK 231/5 (alomaliye 08.01.2026)', mevzuat: 'VUK-231-5', dogrulandi: false },
+  { baslangic: Y2026, deger: { gun: 7, uyariGunu: 5 }, kaynak: 'VUK 231/5 (alomaliye 08.01.2026)', mevzuat: 'VUK-231-5', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin VUK 231/5: fatura teslim veya hizmetten itibaren azami yedi gün içinde; süresinde düzenlenmeyen fatura hiç düzenlenmemiş sayılır', okundu: '2026-12-10' } },
 ]);
 
 /**
@@ -97,7 +98,8 @@ export const BILANCO_SINIRLARI = new KuralTablosu<{ alis: bigint; satis: bigint;
 
 /** Saklama süreleri (yıl). Amortismana tabi varlık belgesi: itfadan sonra ayrıca 5 yıl. */
 export const SAKLAMA_SURELERI = new KuralTablosu<{ vuk: number; ttk: number; sgk: number; amortismanSonrasi: number }>('Saklama süreleri', [
-  { baslangic: Y2026, deger: { vuk: 5, ttk: 10, sgk: 10, amortismanSonrasi: 5 }, kaynak: 'VUK 253, TTK 82, 5510 (TÜRMOB)', mevzuat: 'VUK-253', dogrulandi: false },
+  { baslangic: Y2026, deger: { vuk: 5, ttk: 10, sgk: 10, amortismanSonrasi: 5 }, kaynak: 'VUK 253, TTK 82, 5510 (TÜRMOB)', mevzuat: 'VUK-253', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin VUK 253 (izleyen yıldan başlayarak beş yıl) ve TTK 82/5 (on yıl). SGK 10 yıl ve amortisman sonrası süre henüz karşılaştırılmadı', okundu: '2026-12-10' } },
 ]);
 
 /** e-Belge eşikleri (kuruş). Kâğıt fatura istisnası yalnız basit usul ve işletme esası için, 31.12.2026'ya kadar. */
@@ -115,7 +117,8 @@ export const EBELGE_ESIKLERI = new KuralTablosu<{ kagitFaturaIstisnasi: bigint |
 export const TEVKIFAT_ORANLARI = new KuralTablosu<ReadonlyMap<string, number>>('KDV tevkifat oranları', [
   // Düzeltme 2026-12-06: önceki 7/10 ve 3/10 değerleri 2020 tarihli tablodan alınmıştı; 1.3.2021'den beri temizlik 9/10, yapım 4/10.
   // Yapım işlerinde belirlenmiş alıcı dışındaki alıcılar için tevkifat yalnız KDV dahil 5 milyon TL ve üzeri işlerde (kullanıcı seçer).
-  { baslangic: Y2026, deger: new Map([['temizlik', 9], ['isgucu', 9], ['yapim', 4]]), kaynak: 'KDV GUT I/C-2.1.3 (vergimerkezi.com.tr 25.11.2026 tablosu: 2025 ve 2026\'da değişmedi), okundu 2026-12-06', mevzuat: 'KDV-GUT', dogrulandi: false },
+  { baslangic: Y2026, deger: new Map([['temizlik', 9], ['isgucu', 9], ['yapim', 4]]), kaynak: 'KDV GUT I/C-2.1.3 (vergimerkezi.com.tr 25.11.2026 tablosu: 2025 ve 2026\'da değişmedi), okundu 2026-12-06', mevzuat: 'KDV-GUT', dogrulandi: false,
+    resmiMetin: { kaynak: 'RG 16.02.2021/31397 KDV GUT Seri 35 md. 2 (yapım 4/10; I/C-2.1.3.1/a alıcılarında KDV dahil 5 milyon TL ve üzeri) ve md. 6 (temizlik, çevre ve bahçe bakım 7/10→9/10). İşgücü 9/10 ile 2021 sonrası değişiklikler birleştirilmiş GUT metniyle ayrıca karşılaştırılacak', okundu: '2026-12-10' } },
 ]);
 
 /** Cezalar (kuruş). 110.000 TL'nin 352 mi 353 mü olduğu araştırma kuyruğu madde 5. */
@@ -127,7 +130,8 @@ export const CEZALAR = new KuralTablosu<{ hesapPlaniUyumsuzlugu: bigint }>('Ceza
 /** Tüm kural tabloları, adlarıyla. Bilgi katmanı yükümlülükleri bu adlarla tablolara bağlar. */
 /** KDVK 29/3: indirim hakkı, vergiyi doğuran olayın olduğu takvim yılını izleyen yılın sonuna kadar kullanılabilir. */
 export const KDV_INDIRIM_SURESI = new KuralTablosu<{ izleyenYil: number }>('KDV indirim hakkı süresi', [
-  { baslangic: Y2026, deger: { izleyenYil: 1 }, kaynak: 'KDVK 29/3 (7104 sayılı Kanunla değişik metin, doğrulanacak)', mevzuat: 'KDVK-29-34', dogrulandi: false },
+  { baslangic: Y2026, deger: { izleyenYil: 1 }, kaynak: 'KDVK 29/3 (7104 sayılı Kanunla değişik metin, doğrulanacak)', mevzuat: 'KDVK-29-34', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin KDVK 29/3: vergiyi doğuran olayın vuku bulduğu takvim yılını takip eden takvim yılı aşılmamak şartıyla', okundu: '2026-12-10' } },
 ]);
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -172,7 +176,8 @@ export const GELIR_VERGISI_TARIFESI = new KuralTablosu<{ ucretDisi: readonly Tar
 
 /** Kurumlar vergisi oranı (yüzde), KVK 32. */
 export const KURUMLAR_VERGISI_ORANI = new KuralTablosu<{ genel: number }>('Kurumlar vergisi oranı', [
-  { baslangic: '2023-01-01', deger: { genel: 25 }, kaynak: 'KVK 32 (7456 sayılı Kanunla %25)', mevzuat: 'KVK', dogrulandi: false },
+  { baslangic: '2023-01-01', deger: { genel: 25 }, kaynak: 'KVK 32 (7456 sayılı Kanunla %25)', mevzuat: 'KVK', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin KVK 32/1: kurum kazancı üzerinden %25 (banka, finans ve sigorta kurumları için ayrı oran)', okundu: '2026-12-10' } },
 ]);
 
 /**
@@ -182,7 +187,7 @@ export const KURUMLAR_VERGISI_ORANI = new KuralTablosu<{ genel: number }>('Kurum
 export const BINEK_OTO = new KuralTablosu<{ giderOrani: number; aylikKira: bigint; otvKdvGider: bigint; amortismanOtvKdvHaric: bigint; amortismanOtvKdvDahil: bigint }>('Binek otomobil kısıtlaması', [
   { baslangic: Y2025, bitis: '2025-12-31', deger: { giderOrani: 70, aylikKira: 3_700_000n, otvKdvGider: 99_000_000n, amortismanOtvKdvHaric: 110_000_000n, amortismanOtvKdvDahil: 210_000_000n }, kaynak: 'GVK GT 324 (PwC binek oto tablosu)', mevzuat: 'GVK-40', dogrulandi: false },
   { baslangic: Y2026, bitis: '2026-12-31', deger: { giderOrani: 70, aylikKira: 4_600_000n, otvKdvGider: 120_000_000n, amortismanOtvKdvHaric: 138_000_000n, amortismanOtvKdvDahil: 260_000_000n }, kaynak: 'GVK GT 332 md. 3/2-e ve ğ (RG 31.12.2025/33124 5. mük.); %70 oranı GVK 40/5', mevzuat: 'GVK-40', dogrulandi: false,
-    resmiMetin: { kaynak: 'RG 31.12.2025/33124 5. mük., GVK GT 332 md. 3/2-e: aylık kira 46.000 TL, ÖTV+KDV gideri 1.200.000 TL, amortisman 1.380.000 TL (vergiler hariç) / 2.600.000 TL (vergiler maliyette ya da ikinci el). %70 gider oranı kanun metninden ayrıca okunacak', okundu: '2026-12-10' } },
+    resmiMetin: { kaynak: 'RG 31.12.2025/33124 5. mük., GVK GT 332 md. 3/2-e: aylık kira 46.000 TL, ÖTV+KDV gideri 1.200.000 TL, amortisman 1.380.000 TL (vergiler hariç) / 2.600.000 TL (vergiler maliyette ya da ikinci el). %70 gider oranı mevzuat.gov.tr GVK 40/5 güncel metniyle tuttu', okundu: '2026-12-10' } },
 ]);
 
 /** Ba-Bs bildirim sınırı (KDV hariç, kuruş), VUK GT 396. */
@@ -262,7 +267,8 @@ export const ASGARI_KURUMLAR_VERGISI = new KuralTablosu<AsgariKvKurali>('Asgari 
 
 /** Geçici vergi oranları: gerçek kişilerde tarifenin ilk dilimi (GVK 120), kurumlarda kurumlar vergisi oranı (KVK 32). */
 export const GECICI_VERGI = new KuralTablosu<{ gercekKisi: number; kurum: number }>('Geçici vergi oranları', [
-  { baslangic: '2023-01-01', deger: { gercekKisi: 15, kurum: 25 }, kaynak: 'GVK 120, KVK 32', mevzuat: 'GVK-120', dogrulandi: false },
+  { baslangic: '2023-01-01', deger: { gercekKisi: 15, kurum: 25 }, kaynak: 'GVK 120, KVK 32', mevzuat: 'GVK-120', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin GVK 120/1: tarifenin ilk gelir dilimi oranında (%15); KVK 32/8: cari dönemin kurumlar vergisi oranında', okundu: '2026-12-10' } },
 ]);
 
 export const ENFLASYON_UYGULAMASI = new KuralTablosu<{ uygulanir: boolean }>('Enflasyon düzeltmesi uygulaması', [

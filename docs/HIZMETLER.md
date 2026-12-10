@@ -938,7 +938,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 18. DBS (Defter Beyan Sistemi) toplu yükleme dosya biçimi ve işletme hesabı özeti alanları (açık)
 19. Ba-Bs: e-Fatura ve e-Arşiv belgelerinin 2026'da bildirime dahil olup olmadığı ve sınırın KDV hariç mi olduğu (açık)
 20. Gecikme zammı aylık oranı (Cumhurbaşkanı kararı) ve gecikme faizi ile farkı; güncel oranı Resmî Gazete'den. 2026-12-10: dört karar (7782, 8484, 10556, 12028) Resmî Gazete'den okundu, tarih ve oranlar tuttu; gecikme faizi farkı SMMM sorusunda (kapandi)
-21. 2026 ve 2027 resmî tatil ve dini bayram günleri (arife yarım günü vergi süresini etkiler mi); Diyanet ve 2429 sayılı Kanun (açık)
+21. 2026 ve 2027 resmî tatil ve dini bayram günleri (arife yarım günü vergi süresini etkiler mi); Diyanet ve 2429 sayılı Kanun. 2026-12-10: 2429 s.K. güncel metni okundu, sabit tatiller tuttu; arife 13.00'ten tatil. Dini bayram tarihleri Diyanet'in resmî sayfasından henüz okunamadı; arife yarım gününün VUK 18 süresine etkisi açık (devam)
 22. Serbest meslek kazancında giderlerin ödeme esası (GVK 68) ve işletme defterinde tahakkuk/tahsil ayrımı (açık)
 23. Binek otomobil amortismanında kıst amortisman ve sınırın ÖTV-KDV dahil/haric seçimi; finansman gider kısıtlaması oranı (%10) güncelliği. 2026-12-10: 2026 binek oto tutarları GVK GT 332 metniyle tuttu; kıst amortisman ve %10 oranı açık (devam)
 24. Asgari kurumlar vergisi (KVK 32/C): matraha eklenecek ve düşülebilecek kalemler, istisnalar. 2026-12-09: GİB Yurt İçi Asgari KV Rehberi (Nisan 2026) ile kodlandı; SMMM son incelemesinde (kapandi)

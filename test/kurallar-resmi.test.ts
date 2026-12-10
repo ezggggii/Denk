@@ -24,6 +24,6 @@ test('resmî metinle karşılaştırılan kural değerleri korunuyor', () => {
 
 test('resmî metin kaydı olan kural, SMMM onayı olmadan doğrulandı sayılmaz', () => {
   for (const t of Object.values(KURAL_TABLOLARI)) for (const k of t.tumu() as readonly { resmiMetin?: { okundu: string; kaynak: string }; dogrulandi: boolean }[]) {
-    if (k.resmiMetin) { assert.match(k.resmiMetin.okundu, /^\d{4}-\d{2}-\d{2}$/); assert.match(k.resmiMetin.kaynak, /RG \d/); }
+    if (k.resmiMetin) { assert.match(k.resmiMetin.okundu, /^\d{4}-\d{2}-\d{2}$/); assert.match(k.resmiMetin.kaynak, /RG \d|mevzuat\.gov\.tr/); }
   }
 });
