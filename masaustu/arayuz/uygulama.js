@@ -128,6 +128,7 @@ const SAYFALAR = {
     const o = await api('/ana-sayfa');
     $('#firma').textContent = o.firma?.unvan ?? 'Firma tanımlı değil';
     BUGUN = o.bugun; OFIS = !!o.ofis; $('#tarih').textContent = tarih(o.bugun);
+    seritCiz(o.mukellef);
     rozet.belgeler = o.bekleyenBelge || '';
     rozet.musavir = o.acikTalep || '';
     const ay = o.gelirGider.filter(x => BigInt(x.gelir) || BigInt(x.gider));
@@ -303,7 +304,7 @@ const SAYFALAR = {
     const calAd = id => esc(o.calisanlar?.find(c => c.id === id)?.ad ?? id);
     return `<div class="head"><div><h1>Mükellefler</h1><div class="sub">Her mükellefin defteri ayrı dosyada durur; bu tablo onları açıp okur, birleştirmez</div></div>
       <div class="sp"></div><label class="yan">Yıl <input type="number" id="ofisYil" value="${o.yil}" min="2000" max="2100" style="width:90px"></label>
-      ${mm ? '<button class="btn" data-ofis="calisan">Çalışan ekle</button> <button class="btn" data-ofis="ice-al">Excel\'den al</button> <button class="btn ai" data-ofis="mukellef">Mükellef ekle</button>' : ''}</div>
+      ${mm ? `<button class="btn" data-ofis="calisan">Çalışan ekle</button> <button class="btn" data-ofis="ice-al">Excel'den al</button> <button class="btn" data-ofis="mukellef">Mükellef ekle</button>${o.davet ? ' <button class="btn ai" data-ofis="davet">Davetle bağla</button>' : ''}` : ''}</div>
     <div id="ofisPanel"></div>
     <div class="grid kpis">
       <div class="card kpi"><div class="l">Mükellef</div><div class="v">${t.mukellef}</div>${t.hatali ? `<div class="d down">${t.hatali} dosya açılamadı</div>` : ''}</div>
@@ -313,9 +314,10 @@ const SAYFALAR = {
     </div>
     <div class="card tbl-wrap" style="margin-top:14px"><h2>${o.yil} dönem kontrolü</h2>
       <p class="sub">✓ ay kapandı (kilitli) · sayı: o ayın fiş sayısı, kapanmadı · nokta: kayıt yok. Ayrıntı için hücrenin üzerine gelin.</p>
-      ${o.mukellefler.length ? `<table class="donem"><thead><tr><th>Mükellef</th>${AY.map(a => `<th class="c">${a}</th>`).join('')}<th class="r">Belge</th><th class="r">Talep</th><th class="r">Kritik</th>${mm ? '<th>Sorumlu</th><th></th>' : ''}</tr></thead><tbody>
+      ${o.mukellefler.length ? `<table class="donem"><thead><tr><th>Mükellef</th>${AY.map(a => `<th class="c">${a}</th>`).join('')}<th class="r">Belge</th><th class="r">Talep</th><th class="r">Kritik</th>${o.defterler ? '<th>Defter</th>' : ''}<th></th>${mm ? '<th>Sorumlu</th><th></th>' : ''}</tr></thead><tbody>
       ${o.mukellefler.map(r => `<tr><td>${esc(r.unvan)}<small class="sub" style="display:block">${esc(r.vkn)}</small></td>
         ${r.hata ? `<td colspan="15" class="down">${esc(r.hata)}</td>` : `${r.aylar.map(hucre).join('')}<td class="r num">${r.onayBekleyen || ''}${r.okunamayan ? ` <small class="down">+${r.okunamayan}</small>` : ''}</td><td class="r num">${r.acikTalep || ''}</td><td class="r num ${r.kritikBulgu ? 'down' : ''}">${r.kritikBulgu || ''}</td>`}
+        ${o.defterler ? `<td>${defterDurumu(o.defterler[r.vkn])}</td>` : ''}<td>${r.hata ? '' : `<button class="btn sm ${o.aktif === r.vkn ? 'pri' : ''}" data-ofis="gec" data-vkn="${esc(r.vkn)}">${o.aktif === r.vkn ? 'Açık' : 'Defteri aç'}</button>`}${o.defterler?.[r.vkn]?.dosya ? ` <button class="btn sm" data-ofis="esitle" data-vkn="${esc(r.vkn)}">Eşitle</button>` : ''}</td>
         ${mm ? `<td>${(o.atamalar[r.vkn] ?? []).map(calAd).join(', ') || '<small class="sub">yalnız siz</small>'}</td><td><button class="btn sm" data-ofis="ata" data-vkn="${esc(r.vkn)}">Ata</button> <button class="btn sm" data-ofis="pasifle" data-vkn="${esc(r.vkn)}" data-unvan="${esc(r.unvan)}">Bırak</button></td>` : ''}</tr>`).join('')}
       </tbody></table>` : '<div class="empty">Mükellef yok.</div>'}
     </div>
@@ -1033,6 +1035,24 @@ $('#sayfa').addEventListener('keydown', e => { const r = e.target.closest?.('[da
 
 // ── Mükellefler (ofis kipi) ──
 const OFIS_DURUM = { yil: 0 };
+// Bir mükellefin defterine geçilince üst şeritte görünür; bütün ekranlar o mükellefin defterinde çalışır.
+function seritCiz(m) {
+  const s = $('#mukellefSerit');
+  s.hidden = !m;
+  s.innerHTML = m ? `Mükellef defteri: <b>${esc(m.unvan)}</b> <small>${esc(m.vkn)}</small> <button class="btn sm" data-serit="ofis">Ofise dön</button>` : '';
+}
+$('#mukellefSerit').addEventListener('click', async e => {
+  if (!e.target.closest('[data-serit]')) return;
+  await api('/ofis/gec', { vkn: null }); seritCiz(null); git('mukellefler');
+});
+const DEFTER_DURUMU = { hazir: ['Eşitlendi', 'p-ok'], 'anahtar-bekleniyor': ['Mükellef onayı bekleniyor', 'p-warn'], 'baglanti-yok': ['Buluta ulaşılamadı', 'p-warn'], cakisma: ['Çakışma', 'p-bad'] };
+function defterDurumu(d) {
+  if (!d) return '';
+  if (d.hata) return `<span class="pill p-bad" title="${esc(d.hata)}">Açılamadı</span>`;
+  if (!d.dosya) return '<span class="pill p-ink">Bağlı değil</span>';
+  const [ad, sinif] = DEFTER_DURUMU[d.durum] ?? ['Kapalı', 'p-ink'];
+  return `<span class="pill ${sinif}" title="${esc(d.mesaj ?? '')}${d.sonEsitleme ? ` Son eşitleme ${esc(d.sonEsitleme.slice(0, 16).replace('T', ' '))}` : ''}">${ad}</span>`;
+}
 const ofisHata = m => { const h = $('#ofisHata'); if (h) { h.hidden = !m; h.textContent = m ?? ''; } };
 const ofisForm = (baslik, ic, dugme) => `<form class="card" id="ofisFormu" style="margin-bottom:14px"><h2>${baslik}</h2>${ic}<button class="btn pri">${dugme}</button> <button type="button" class="btn" data-ofis="kapat">Vazgeç</button><div class="err" id="ofisHata" hidden></div></form>`;
 $('#sayfa').addEventListener('change', e => { if (e.target.id === 'ofisYil' && Number(e.target.value) >= 2000) { OFIS_DURUM.yil = Number(e.target.value); git('mukellefler'); } });
@@ -1040,6 +1060,21 @@ $('#sayfa').addEventListener('click', async e => {
   const d = e.target.closest('[data-ofis]'); if (!d) return;
   const p = $('#ofisPanel'), is = d.dataset.ofis;
   if (is === 'kapat') { p.innerHTML = ''; return; }
+  if (is === 'gec' || is === 'esitle') {
+    d.disabled = true;
+    try {
+      if (is === 'esitle') { await api('/ofis/esitle', { vkn: d.dataset.vkn }); return git('mukellefler'); }
+      const r = await api('/ofis/gec', { vkn: d.dataset.vkn }); seritCiz(r.mukellef); return git('ana');
+    } catch (er) { p.innerHTML = `<div class="card err" style="margin-bottom:14px">${esc(er.message)}</div>`; d.disabled = false; return; }
+  }
+  if (is === 'davet') {
+    const o = await api(`/ofis?yil=${OFIS_DURUM.yil}`);
+    p.innerHTML = ofisForm('Mükellefin defterini davetle bağla', `<input type="hidden" name="islem" value="davet">
+    <p class="sub">Mükellef kendi Denk'inde Ayarlar &gt; Bulut'tan "mali müşavir" daveti oluşturur ve kodu size verir. Kodu girince bu bilgisayarın parmak izi çıkar; mükellef onu kendi ekranında onaylayınca defter buraya gelir. Defter bu bilgisayarda şifreli durur.</p>
+    <div class="grid two"><label>Vergi ya da T.C. kimlik no<input name="vkn" inputmode="numeric" maxlength="11" required></label><label>Unvan<input name="unvan" required></label>
+    <label>Davet kodu<input name="kod" autocomplete="off" spellcheck="false" required></label><label>Bu bilgisayarın adı<input name="cihazAdi" value="Müşavir ofisi" required></label>
+    ${o.bulutAdresi ? '' : '<label>Bulut adresi<input name="adres" placeholder="https://" required></label>'}</div>`, 'Bağla');
+  }
   if (is === 'mukellef') p.innerHTML = ofisForm('Mükellef ekle', `<input type="hidden" name="islem" value="mukellef"><div class="grid two"><label>Vergi ya da T.C. kimlik no<input name="vkn" inputmode="numeric" maxlength="11" required></label><label>Unvan<input name="unvan" required></label>
     <label>Veri dosyası<input name="dosya" placeholder="Boş bırakılırsa vergino.denk"></label></div>`, 'Ekle');
   if (is === 'ice-al') p.innerHTML = ofisForm('Excel\'den mükellef al', `<input type="hidden" name="islem" value="ice-al"><p class="sub">Excel'de "Vergi No; Unvan; Dosya" sütunlarıyla CSV olarak kaydedin. İlk satır başlıktır; hatalı satırlar atlanıp listelenir.</p>
@@ -1061,6 +1096,12 @@ $('#sayfa').addEventListener('submit', async e => {
     if (v.islem === 'calisan') await api('/ofis/calisan', { id: v.id.trim(), ad: v.ad.trim(), rol: v.rol });
     if (v.islem === 'ata') await api('/ofis/ata', { vkn: v.vkn, calisan: v.calisan });
     if (v.islem === 'pasifle') await api('/ofis/pasifle', { vkn: v.vkn, not: v.not.trim() });
+    if (v.islem === 'davet') {
+      const r = await api('/ofis/davet', { vkn: v.vkn.trim(), unvan: v.unvan.trim(), kod: v.kod.trim(), cihazAdi: v.cihazAdi.trim(), ...(v.adres ? { adres: v.adres.trim() } : {}) });
+      await git('mukellefler');
+      $('#ofisPanel').innerHTML = `<div class="card" style="margin-bottom:14px"><h2>Bağlandı, mükellefin onayı bekleniyor</h2><p>Mükellefe bu parmak izini söyleyin; Ayarlar &gt; Bulut &gt; Cihazlar'da aynı parmak izini görüp onaylamalı:</p><p style="font:600 18px var(--mono, monospace)">${esc(r.parmakIzi ?? '')}</p><p class="sub">Onaydan sonra "Eşitle"ye basın ya da bir dakika bekleyin.</p></div>`;
+      return;
+    }
     if (v.islem === 'ice-al') {
       const r = await api('/ofis/ice-al', { metin: await v.csv.text() });
       await git('mukellefler');

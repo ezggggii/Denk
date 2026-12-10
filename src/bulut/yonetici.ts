@@ -32,6 +32,11 @@ export interface YoneticiAyari {
   lisans?: string;
   fetch?: typeof fetch;
   saat?: () => Date;
+  /**
+   * Bulut ayarını yapabilecek roller (varsayılan yalnız işletme sahibi). Mali müşavir ofisinde mükellef dosyasının
+   * eşitlemesini ofisin mali müşaviri yönetir: o dosyada "sahip" yoktur, müşavir davetle katılmış bir cihazdır.
+   */
+  yetkiliRoller?: readonly Kullanici['rol'][];
 }
 export interface KurtarmaKaynagi { bulutKurtarmaBilgisi(): { anahtarDosyasi: AnahtarDosyasi; veriAnahtari: Buffer } | undefined }
 
@@ -47,7 +52,6 @@ export interface BulutDurumu {
 }
 
 const SIR = 'bulut-cihaz';
-const sahip = (kim: Kullanici) => { if (kim.rol !== 'sahip') throw new DefterHatasi('YETKI', 'Bulut ayarlarını işletme sahibi yapar'); };
 
 export class BulutYoneticisi {
   private readonly depoAl: () => SqliteDepo | undefined;
@@ -64,6 +68,9 @@ export class BulutYoneticisi {
     this.depoAl = depoAl; this.kasa = kasa; this.ayar = ayar; this.kurtarmaKaynagi = kurtarmaKaynagi;
   }
 
+  private sahip(kim: Kullanici) {
+    if (!(this.ayar.yetkiliRoller ?? ['sahip']).includes(kim.rol)) throw new DefterHatasi('YETKI', 'Bulut ayarlarını işletme sahibi yapar');
+  }
   private get saat() { return this.ayar.saat ?? (() => new Date()); }
   private depo(): SqliteDepo {
     const d = this.depoAl();
@@ -163,7 +170,7 @@ export class BulutYoneticisi {
 
   /** İşletme sahibi eşitlemeyi açar. Kurtarma kaydı varsa (şifreli veritabanı) hemen yazılır. */
   async ac(adres: string, cihazAdi: string, kim: Kullanici): Promise<BulutDurumu> {
-    sahip(kim); this.baglanmamis();
+    this.sahip(kim); this.baglanmamis();
     const d = this.depo();
     if (!firmaOku(d)) throw new DefterHatasi('FIRMA', 'Önce firma bilgilerini girin; kurtarma vergi numarasıyla yapılır');
     await this.kasaYazilabilir();
@@ -175,7 +182,7 @@ export class BulutYoneticisi {
 
   /** Davet koduyla katılır (müşavir ya da ikinci bilgisayar). Veritabanı boş olmalı. */
   async katil(adres: string, kod: string, cihazAdi: string, kim: Kullanici): Promise<BulutDurumu> {
-    sahip(kim); this.baglanmamis();
+    this.sahip(kim); this.baglanmamis();
     await this.kasaYazilabilir();
     const { esitleyici, sirlar } = await Esitleyici.davetleKatil(this.depo(), this.istemci(adres), kod, cihazAdi);
     await this.sirlariSakla(sirlar);
@@ -185,7 +192,7 @@ export class BulutYoneticisi {
 
   /** Kaybolan bilgisayarın verisini buluttan geri getirir; kurtarma kaydı hemen bu bilgisayarın anahtarıyla yenilenir. */
   async kurtar(adres: string, vkn: string, kurtarmaKodu: string, cihazAdi: string, kim: Kullanici): Promise<BulutDurumu> {
-    sahip(kim); this.baglanmamis();
+    this.sahip(kim); this.baglanmamis();
     await this.kasaYazilabilir();
     const { esitleyici, sirlar } = await Esitleyici.kurtar(this.depo(), this.istemci(adres), vkn, kurtarmaKodu, cihazAdi);
     await this.sirlariSakla(sirlar);
@@ -202,11 +209,11 @@ export class BulutYoneticisi {
   }
 
   private bagli(): Esitleyici { if (!this.e) throw new DefterHatasi('BULUT', 'Bulut eşitlemesi açık değil'); return this.e; }
-  async davetOlustur(rol: 'musavir' | 'cihaz', kim: Kullanici) { sahip(kim); return this.bagli().davetOlustur(rol); }
+  async davetOlustur(rol: 'musavir' | 'cihaz', kim: Kullanici) { this.sahip(kim); return this.bagli().davetOlustur(rol); }
   async cihazlar() {
     const d = this.depo();
     return (await this.bagli().cihazlar()).map(c => ({ ...c, onayli: ayarOku(d.db, `onayli:${c.id}`) === c.parmakIzi }));
   }
-  async anahtarVer(cihazId: string, parmakIzi: string, kim: Kullanici) { sahip(kim); await this.bagli().anahtarVer(cihazId, parmakIzi); this.degisti(); }
-  async cihazKaldir(cihazId: string, kim: Kullanici) { sahip(kim); await this.bagli().cihazKaldir(cihazId); this.degisti(); }
+  async anahtarVer(cihazId: string, parmakIzi: string, kim: Kullanici) { this.sahip(kim); await this.bagli().anahtarVer(cihazId, parmakIzi); this.degisti(); }
+  async cihazKaldir(cihazId: string, kim: Kullanici) { this.sahip(kim); await this.bagli().cihazKaldir(cihazId); this.degisti(); }
 }

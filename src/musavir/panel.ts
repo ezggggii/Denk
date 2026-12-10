@@ -112,3 +112,28 @@ export function donemKontrol(ofis: TamDepo, kim: Kullanici, yil: number, bugun: 
 
 /** Mükellef bilgisi sorgu bağlantısı (TÜRMOB KPS, GİB mükellef sorgu). Gerçek bağlayıcı erişim izni alınınca yazılacak. */
 export interface MukellefSorgu { sorgula(vkn: string): Promise<{ unvan: string; vergiDairesi: string; adres?: string; nace?: string } | undefined> }
+
+/**
+ * Motorun ofis kipinde kullandığı bağlantı. `depo` ofis veritabanı, `ac` mükellef defterini açar. Gerçek ofiste
+ * (MukellefDosyalari) defterler bulut eşitlemesiyle gelir; deneme ofisinde yalnız depo ve ac vardır.
+ */
+export interface OfisBaglantisi {
+  readonly depo: TamDepo;
+  ac: (m: Mukellef) => TamDepo;
+  davetleBagla?: (g: { vkn: string; unvan?: string; adres: string; kod: string; cihazAdi: string }, kim: Kullanici, zaman?: Date) => Promise<unknown>;
+  durumlar?: (kim: Kullanici) => Record<string, unknown>;
+  esitle?: (vkn: string, kim: Kullanici) => Promise<unknown>;
+  degisti?: (vkn: string) => void;
+  birakildi?: (vkn: string) => void;
+  /** Dosyaları açıp eşitlemeyi başlatır (açılışta ve ofis veritabanının kilidi açılınca) */
+  baslat?: () => Promise<void>;
+}
+
+/** Defterin bu mükellefe ait olduğunu doğrulayıp döndürür (deftere geçişte). */
+export function mukellefDefteri(o: OfisBaglantisi, m: Mukellef): TamDepo {
+  const d = o.ac(m);
+  const f = firmaOku(d);
+  if (!f) throw new DefterHatasi('BULUT', 'Mükellefin defteri henüz gelmedi: mükellef, Ayarlar > Bulut\'ta bu bilgisayarı parmak iziyle onaylamalı');
+  if (f.vergiNo !== m.vkn) throw new DefterHatasi('BULUT', `Dosyadaki firma (${f.vergiNo}) bu mükellef değil`);
+  return d;
+}

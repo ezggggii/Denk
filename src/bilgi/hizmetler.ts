@@ -418,9 +418,9 @@ export const HIZMETLER: readonly Hizmet[] = [
   {
     kod: 'musavir.panel', ad: 'Müşavir paneli ve mükellefler', alan: 'Mali Müşavir', tur: 'fark',
     amac: 'Mali müşavirin tüm mükelleflerini tek ekrandan yönetmesi.',
-    kimKullanir: [M, O], neIcinKullanilir: ['Mükellef eklemek', 'Mükellef × ay durumunu görmek', 'Toplu rapor almak', 'Ofis çalışanına mükellef atamak'],
-    otomasyon: ['Excel\'den toplu mükellef ekler', 'TÜRMOB KPS ile bilgileri günceller', 'Hangi mükellefin hangi ayı eksik gösterir'],
-    kurallar: ['Mükellef sayısı sınırsız', 'Çalışan yalnız atandığı mükellefi görür'],
+    kimKullanir: [M, O], neIcinKullanilir: ['Mükellef eklemek', 'Mükellef × ay durumunu görmek', 'Toplu rapor almak', 'Ofis çalışanına mükellef atamak', 'Mükellefin defterini davet koduyla bilgisayara getirmek', 'Tablodan bir mükellefin defterine geçip çalışmak'],
+    otomasyon: ['Excel\'den toplu mükellef ekler', 'TÜRMOB KPS ile bilgileri günceller', 'Hangi mükellefin hangi ayı eksik gösterir', 'Mükellef defterini uçtan uca şifreli bulut eşitlemesiyle getirir; müşavirin kaydı mükellefe kendiliğinden döner'],
+    kurallar: ['Mükellef sayısı sınırsız', 'Çalışan yalnız atandığı mükellefi görür', 'Her mükellefin defteri ayrı, şifreli dosyada; anahtarı bilgisayarın kasasında', 'Defter, mükellef müşavirin bilgisayarını parmak iziyle onaylamadan gelmez', 'Mükellef defterindeyken e-Belge gönderimi kapalı (mükellefin kendi entegratör hesabıyla yapılır)', 'Bırakılan mükellefin eşitlemesi durur, dosyası silinmez (VUK 253)'],
     mevzuat: ['KVKK'], strateji: 'Ofis = çalışanlar + atamalar + şubeler; yetki rol bazlı.',
     ekran: 'Müşavir Paneli > Mükellefler, Dönem kontrol, Ofis', faz: 3, durum: 'cekirdekte', anahtarKelimeler: ['mükellef', 'ofis', 'panel'],
   },
