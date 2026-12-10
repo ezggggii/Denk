@@ -71,7 +71,7 @@ fn kasaya_yaz(veri: &Path, anahtar: &str) -> bool {
 
 /// Bulut cihaz sırları: veritabanı dosyasına ve sırrın adına göre ayrı kayıt. Ad yalnız harf, rakam ve tire olabilir.
 fn sir_kasasi(veri: &Path, ad: &str) -> Option<keyring::Entry> {
-    if ad.is_empty() || ad.len() > 40 || !ad.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+    if ad.is_empty() || ad.len() > 64 || !ad.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
         return None;
     }
     keyring::Entry::new("Denk", &format!("{ad}:{}", veri.display())).ok()

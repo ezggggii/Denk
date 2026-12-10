@@ -140,7 +140,7 @@ async function calistir() {
   const bulut = new BulutYoneticisi(() => (k instanceof GuvenliVeritabani ? k.depo ?? undefined : k), kasa, {}, k instanceof GuvenliVeritabani ? k : undefined);
   await bulut.baslat().catch(e => console.error(`Bulut başlatılamadı: ${(e as Error).message}`));
   const depoAl = () => (k instanceof GuvenliVeritabani ? k.depo ?? undefined : k);
-  const entegrator = (d: TamDepo) => acikEntegrator(d, { oku: async ad => (await kasa.oku(ad)) ?? undefined });
+  const entegrator = (d: TamDepo, k: { oku(ad: string): Promise<string | undefined> } = kasa) => acikEntegrator(d, { oku: async ad => (await k.oku(ad)) ?? undefined });
   // Deneme verisinde gece işleri çalışmaz (gerçek entegratöre bağlanılmaz).
   const gece = deneme ? undefined : new GeceZamanlayici({ depo: depoAl, entegrator: () => { const d = depoAl(); return d ? entegrator(d) : undefined; } });
   gece?.baslat();

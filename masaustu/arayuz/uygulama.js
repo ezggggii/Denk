@@ -949,8 +949,15 @@ const AYAR_BOLUM = {
   async bulut() { return SAYFALAR._bulut(); },
   async ebelge() {
     const [b, g] = await Promise.all([api('/ebelge/baglanti'), api('/ebelge/gece')]);
-    const k = b.baglanti;
-    const baglanti = `<form class="card" id="entegratorFormu"><h2>Entegratör bağlantısı ${k ? (k.acik ? '<span class="pill p-ok">Açık</span>' : '<span class="pill p-ink">Kapalı</span>') : '<span class="pill p-ink">Kurulmadı</span>'}</h2>
+    const k = b.baglanti, v = b.vekalet;
+    // Mükellef defterinde: gönderim mükellefin kendi hesabıyla ve izniyle. İşletmede: müşavire izin verme.
+    const vekalet = b.musavirAdina
+      ? `<div class="card" style="margin-bottom:14px"><h2>Mükellef adına e-Belge ${v?.acik ? '<span class="pill p-ok">İzin var</span>' : '<span class="pill p-bad">İzin yok</span>'}</h2>
+        <p class="sub">${v?.acik ? `Mükellef ${tarih(v.zaman)} tarihinde izin verdi. Belgeler mükellefin vergi numarası ve mükellefin kendi entegratör hesabıyla gider; aşağıya mükellefin API anahtarını girin. Ofisinizin kendi anahtarı burada kullanılmaz.` : 'Mükellef kendi Denk\'inde Ayarlar &gt; e-Belge\'den "Mali müşavirim benim adıma e-Belge gönderebilir" iznini vermeden bu mükellef adına bağlantı kurulamaz.'}</p></div>`
+      : b.ofis ? '' : `<div class="card" style="margin-bottom:14px"><h2>Mali müşavirimin e-Belge göndermesi ${v?.acik ? '<span class="pill p-ok">İzin verildi</span>' : '<span class="pill p-ink">İzin yok</span>'}</h2>
+        <p class="sub">İzin verirseniz mali müşaviriniz, kendi programından sizin adınıza ve sizin entegratör hesabınızla e-Fatura, e-Arşiv ve e-İrsaliye gönderebilir. Bunun için API anahtarınızı ona ayrıca vermeniz gerekir. İzni istediğiniz an kaldırabilirsiniz; kaldırınca müşavir gönderemez.</p>
+        <button class="btn ${v?.acik ? '' : 'pri'}" data-vekalet="${v?.acik ? 0 : 1}">${v?.acik ? 'İzni kaldır' : 'İzin ver'}</button></div>`;
+    const baglanti = vekalet + `<form class="card" id="entegratorFormu"><h2>Entegratör bağlantısı ${k ? (k.acik ? '<span class="pill p-ok">Açık</span>' : '<span class="pill p-ink">Kapalı</span>') : '<span class="pill p-ink">Kurulmadı</span>'}</h2>
       <p class="sub">e-Fatura, e-Arşiv, e-İrsaliye ve e-Defter GİB'e özel entegratör üzerinden gider. API anahtarı veritabanına yazılmaz; bilgisayarın anahtar zincirinde saklanır.</p>
       ${k?.sonDeneme ? `<div class="list"><div class="row"><div>Son deneme<small>${zamanYaz(k.sonDeneme.zaman)} · ${esc(k.sonDeneme.mesaj ?? '')}</small></div><span class="pill ${k.sonDeneme.basarili ? 'p-ok' : 'p-bad'}">${k.sonDeneme.basarili ? 'Başarılı' : 'Hata'}</span></div></div>` : ''}
       <div class="grid two">
@@ -1003,6 +1010,8 @@ $('#sayfa').addEventListener('click', async e => {
   const a = e.target.closest('[data-kul-aktif]');
   if (a) { a.disabled = true; try { await api('/kullanici/guncelle', { id: a.dataset.kulAktif, aktif: a.dataset.aktif === '1' }); await git('ayarlar'); } catch (er) { ayarHata(er.message); a.disabled = false; } return; }
   if (e.target.closest('[data-ebelge-cek]')) { const d = e.target.closest('[data-ebelge-cek]'); d.disabled = true; try { const r = await api('/ebelge/gece/calistir', {}); $('#ebelgeSonuc').textContent = r.hata ? `Çekim tamamlanamadı: ${r.hata}` : `${r.gelen} yeni e-Fatura geldi, ${r.durumGuncellenen} gönderilen belgenin durumu güncellendi.`; } catch (er) { ayarHata(er.message); } d.disabled = false; return; }
+  const vk = e.target.closest('[data-vekalet]');
+  if (vk) { vk.disabled = true; try { await api('/ebelge/vekalet', { acik: vk.dataset.vekalet === '1' }); await git('ayarlar'); } catch (er) { ayarHata(er.message); vk.disabled = false; } return; }
   if (e.target.closest('[data-entegrator-kapat]')) { try { await api('/ebelge/baglanti/kapat', {}); await git('ayarlar'); } catch (er) { ayarHata(er.message); } return; }
   const m = e.target.closest('[data-mcp]'); if (m) { try { await api('/mcp/kapat', {}); AYAR.mcpAnahtar = ''; await git('ayarlar'); } catch (er) { ayarHata(er.message); } return; }
   const k = e.target.closest('[data-kurtarma]');

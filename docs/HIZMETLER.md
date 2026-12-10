@@ -647,9 +647,9 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 
 - **Amaç:** Mali müşavirin tüm mükelleflerini tek ekrandan yönetmesi.
 - **Kim kullanır:** mali müşavir, müşavir ofis çalışanı
-- **Ne için:** Mükellef eklemek; Mükellef × ay durumunu görmek; Toplu rapor almak; Ofis çalışanına mükellef atamak; Mükellefin defterini davet koduyla bilgisayara getirmek; Tablodan bir mükellefin defterine geçip çalışmak
+- **Ne için:** Mükellef eklemek; Mükellef × ay durumunu görmek; Toplu rapor almak; Ofis çalışanına mükellef atamak; Mükellefin defterini davet koduyla bilgisayara getirmek; Tablodan bir mükellefin defterine geçip çalışmak; Mükellefin izniyle onun adına e-Belge göndermek
 - **Otomasyon:** Excel'den toplu mükellef ekler; TÜRMOB KPS ile bilgileri günceller; Hangi mükellefin hangi ayı eksik gösterir; Mükellef defterini uçtan uca şifreli bulut eşitlemesiyle getirir; müşavirin kaydı mükellefe kendiliğinden döner
-- **Kurallar:** Mükellef sayısı sınırsız; Çalışan yalnız atandığı mükellefi görür; Her mükellefin defteri ayrı, şifreli dosyada; anahtarı bilgisayarın kasasında; Defter, mükellef müşavirin bilgisayarını parmak iziyle onaylamadan gelmez; Mükellef defterindeyken e-Belge gönderimi kapalı (mükellefin kendi entegratör hesabıyla yapılır); Bırakılan mükellefin eşitlemesi durur, dosyası silinmez (VUK 253)
+- **Kurallar:** Mükellef sayısı sınırsız; Çalışan yalnız atandığı mükellefi görür; Her mükellefin defteri ayrı, şifreli dosyada; anahtarı bilgisayarın kasasında; Defter, mükellef müşavirin bilgisayarını parmak iziyle onaylamadan gelmez; Mükellef adına e-Belge yalnız mükellefin izniyle ve mükellefin kendi entegratör hesabıyla gider; ofisin anahtarı kullanılmaz; Bırakılan mükellefin eşitlemesi durur, dosyası silinmez (VUK 253)
 - **Mevzuat:** KVKK
 - **Nasıl çalışır:** Ofis = çalışanlar + atamalar + şubeler; yetki rol bazlı.
 - **Yeri:** Müşavir Paneli > Mükellefler, Dönem kontrol, Ofis · Faz 3 · çalışıyor
