@@ -26,7 +26,7 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 
 ## SMMM incelemesine gidecekler (süreci bekletmez)
 
-- **Müstahsil makbuzunda kesinti oranları (hayvansal %2, borsada %1; bitkisel %4, borsada %2; orman hizmeti %2; diğer zirai hizmet %4) güncel mi? Mera fonu, borsa tescil ücreti ve SGK prim kesintisi hangi oranlarla ve hangi hesaplara (360, 339, 361) yazılmalı?** Şimdiki varsayım: Oranlar GİB Zirai Kazançlar Rehberi 2026'dan (2009/14592 BKK). Diğer üç kesinti kullanıcı tutar olarak giriyor; gelir vergisi kesintisi ve mera fonu 360, borsa tescil ücreti 339 (resmî planda diğer çeşitli borçlar; piyasada 336 da yaygın, SMMM'ye sorulacak), SGK prim kesintisi 361'e yazılıyor; alınan mal varsayılan 153.
+- **Müstahsil makbuzunda kesinti oranları (hayvansal %2, borsada %1; bitkisel %4, borsada %2; orman hizmeti %2; diğer zirai hizmet %4) güncel mi? Mera fonu, borsa tescil ücreti ve SGK prim kesintisi hangi oranlarla ve hangi hesaplara (360, 339, 361) yazılmalı?** Şimdiki varsayım: Oranlar GİB Zirai Kazançlar Rehberi 2026'dan (2009/14592 BKK). Diğer üç kesinti kullanıcı tutar olarak giriyor; gelir vergisi kesintisi ve mera fonu 360, borsa tescil ücreti 339 (resmî planda diğer çeşitli borçlar; piyasada 336 da yaygın), SGK prim kesintisi 361'e yazılıyor; alınan mal varsayılan 153.
 - **Serbest meslek kazanç defterinde giderler ödeme esasıyla mı yazılmalı?** Şimdiki varsayım: Tahsil esası uygulanıyor, ödenmemiş giderler için uyarı veriliyor (araştırma 22).
 - **KDV'si %0 alış faturası onaylanırken istisna kodu 350 (diğer) varsayılabilir mi?** Şimdiki varsayım: Kod 350 yazılıyor ve uyarı veriliyor (araştırma 17).
 - **UBL tevkifat kodları (601-627) eşleşmesi doğru mu?** Şimdiki varsayım: İkincil kaynaktan; doğrulanmadı (araştırma 17).
