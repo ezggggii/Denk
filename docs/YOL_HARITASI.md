@@ -52,6 +52,9 @@ Son güncelleme: 11 Aralık 2026. Bu dosya projenin ana takip listesidir. İşle
 | 11 Ara | Trendyol bağlantısı: siparişler çekilip faturaya dönüşüyor (stoktan düşer, alacak Trendyol carisine geçer), iptal/iade uyarısı, ödeme başına satış-komisyon-kesinti-net ve bankaya gelen ödemenin kaydı; anahtarlar bilgisayarın kasasında. Gerçek hesapla denenmedi |
 | 11 Ara | KDV beyannamesi e-Beyanname dosyası: Vergi ekranında "Dosyayı hazırla" ile GİB'e yüklenecek paket iniyor (mali müşavir yükleyip onaylar); dosya GİB'in kendi şemasıyla denetleniyor |
 | 11 Ara | Cariye göre otomatik tevkifat: cari kartında varsayılan iş türü ve belirlenmiş alıcı işareti; o cariye kesilen satış faturasında kaleme kendiliğinden gelir, kalemde değiştirilir ya da kaldırılır; fatura sınırı altında yine uygulanmaz |
+| 11 Ara | Akıllı otomasyonlar (iş 32): 30.000 TL nakit sınırı bekçisi (ceza tahmini ve 5 iş günlük bildirim son günü), cari ve ürün kartından varsayılanlar (istisna kodu, para birimi, senaryo, stopaj; öneriler), kur farkı hesabı ve faturası, gelen faturada 8 günlük itiraz bekçisi, e-Arşiv göndermeden önce alıcı sorgusu ve e-Fatura eşiği izleme, SGK işe giriş/çıkış bildirgesi bekçisi, vergiden düşülemeyen giderlerin (ceza, gecikme zammı) 689'a ayrılması, ortak borcu (131) adat faizi ve faturası, e-tebligat ve itiraz süreleri takvimi. Hepsi uyarı kutusuna bağlı ve elle hesaplanmış testli |
+| 11 Ara | KDV iade hazırlığı (iş 33): tevkifat ve ihracattan iade edilebilir tutar, devreden ve genel oran sınırı, 2 yıllık son gün, indirilecek KDV ve satış faturaları listeleri (CSV) |
+| 11 Ara | Hepsiburada, n11 ve Amazon sipariş bağlantıları (iş 17): her biri ortak biçime çevrilip Trendyol'la aynı yoldan faturalanıyor; anahtarlar kasada. Amazon resmî modelden; Hepsiburada ve n11 uç adresleri resmî belgeyle karşılaştırılacak. Gerçek hesapla denenmedi |
 
 Rakamlarla bugün: 62 hizmet (61'i çalışan kodda, 1'i yalnız demoda), yaklaşık 170 otomatik test, yaklaşık 60 mevzuat kaydı, 31 araştırma maddesi (2'si kapandı, 4'ü sürüyor, 25'i açık).
 
@@ -126,13 +129,17 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 
 31. 🟡 **Bilgisayar kapalıyken çalışma** (kullanıcı isteği, 10 Aralık). Yapıldı: bulut çalışanı (src/bulut/calisan.ts), masaüstünde aç/kapat ve iş seçimi (Ayarlar > Bulut uç noktaları; ekranı arayüz çalışmasında), iş listesi ve cihazda kalanlar (src/bulut/gorevler.ts). Bulutta yapılanlar: gelen e-Fatura gece çekimi ve e-Belge durumları, e-Belge yeniden gönderimi, planlı faturaların kesilip gönderilmesi (çalışanın kendi serisiyle, varsayılan BLF/BLA), TCMB kuru, süre hatırlatmaları, kapanan ayların e-Defter ön kontrolü ve imza hatırlatması, anlık görüntü. Numara çakışması çözüldü: bulutta yazılan fişler ayrı yevmiye aralığında (1.000.000.000 üstü, ayrı zincir), iç seriler ayrı ofsetle. **Zorunlu olarak bilgisayarda kalanlar:** mali mühürle imza (kart takılı olmalı), ıslak imzalı belgeler, yeni cihaz onayı ve erişim kaldırma, kurtarma anahtarı, bulut çalışanını açıp anahtarı ona verme, yapay zekâ uygulamasına (MCP) veri verme, belge fotoğrafı okuma (KVKK gereği yerelde). Kalan: hatırlatmaların kendiliğinden e-posta/WhatsApp ile gitmesi (şimdilik taslak; kanal ve izin kararı SORULACAKLAR otomatik-mesaj), açık bankacılık (banka sözleşmesi), Ayarlar > Bulut ekranı (arayüz çalışması), canlıya çıkış iş 27 ile.
 
+32. ✅ **Akıllı otomasyonlar** (kullanıcı isteği 11 Aralık, liste: https://claude.ai/artifact/FE9ra9vzcT9QCNvDNPoRna maddeler 1-9). Kalan: ekranlar (arayüz çalışmasında; motor uçları /api/otomasyon, /api/tebligat, /api/kur-farki, /api/adat hazır), adat oranı ve KKEG listesi SMMM incelemesinde.
+33. ✅ **KDV iade hazırlığı** (liste madde 10). Kalan: diğer iade hakkı doğuran istisnalar, yüklenilen KDV dağıtımı, İVD liste şablonuyla karşılaştırma.
+34. 👤 Açık bankacılık, vadeli fatura finansmanı (Figopara), ikas/Shopify (liste maddeleri 12-14): şirket ve iş ortaklığı gerekiyor.
+
 ### C. Sizin kararınızı bekleyen altyapı işleri (karar gelince yaparım)
 
 13. 👤 Bordro kapsamı: SGK e-Bildirge ve teşvikler eklensin mi (R10)? Not (11 Aralık): SGK e-Bildirge sitesi bulut ortamından açılmıyor; dosya biçimi resmî kaynaktan okunmadan yazılmayacak. Karar "evet" olursa biçim bilgisayarınızdaki tarayıcıyla okunur.
 14. 👤 Belge kanalları: WhatsApp Business ve belge e-posta adresi için hesap ve alan adı açılsın mı (R2)?
 15. 👤 Z raporu / yazar kasa için hangi markalarla başlansın (R15)?
 16. 👤 Mobil ve web uygulama (R3): ne zaman? Önerim masaüstü bittikten sonra.
-17. 🟡 Pazaryeri ve ödeme linki (R17, R18). Karar (11 Aralık): pazaryeri şimdi, Trendyol ile; ödeme linki şirket kurulunca. Trendyol kodu yazıldı, test verisiyle sınandı; gerçek hesapla deneme ve Hepsiburada sırada.
+17. 🟡 Pazaryeri ve ödeme linki (R17, R18). Karar (11 Aralık): pazaryeri şimdi, Trendyol ile; ödeme linki şirket kurulunca. Trendyol, Hepsiburada, n11 ve Amazon kodu yazıldı, test verisiyle sınandı. Kalan: Hepsiburada ve n11 resmî belgesiyle karşılaştırma (belge siteleri yalnız tarayıcıda açılıyor), gerçek hesaplarla deneme, hakediş Trendyol dışında, ikas/Shopify (iş ortaklığı ister).
 18. 👤 Geliştirici API'si internete açılsın mı?
 
 ### D. Arayüz (altyapı bitince derinlemesine)
