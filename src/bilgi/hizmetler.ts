@@ -109,7 +109,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     kod: 'belge.yukle', ad: 'Belge yükleme ve okuma', alan: 'Giderler ve Fişler', tur: 'fark',
     amac: 'Fiş, fatura, Z raporu, dekont ve ekstreyi elle yazmadan kayda çevirmek.',
     kimKullanir: [S, C, O], neIcinKullanilir: ['Akaryakıt veya market fişini telefonla çekip atmak', 'Mali müşavire belge göndermek'],
-    otomasyon: ['Belge türünü kendisi tanır', 'Tarih, VKN, tutar, KDV oranlarını okur', 'JPG, PNG, PDF ve XML kabul eder', 'Fotoğraftaki ya da PDF\'teki GİB karekodunu bulup alanları kesin okur', 'Karekod yoksa Türkçe OCR ile bilgisayarda okur; belge internete ya da yurt dışına gönderilmez', 'Taranmış PDF\'i görüntüden okur'],
+    otomasyon: ['Belge türünü kendisi tanır', 'Tarih, VKN, tutar, KDV oranlarını okur', 'JPG, PNG, PDF ve XML kabul eder', 'Fotoğraftaki ya da PDF\'teki GİB karekodunu bulup alanları kesin okur', 'Karekod yoksa Türkçe OCR ile bilgisayarda okur; belge internete ya da yurt dışına gönderilmez', 'Taranmış PDF\'i görüntüden okur', 'Z raporunda nakit ve kartlı satışı ayırır; kartlı kısmı POS alacağına yazar, banka yatırınca komisyonla kapanır'],
     asistan: 'Okuma bilgisayarda yapılır (Tesseract OCR, pdf.js); her belgeye güven puanı verir, tutarlar tutmazsa puan düşer ve kullanıcıya sorulur.',
     kurallar: ['Okunan KDV oranı geçerli oranlardan biri olmalı', 'Doğrudan gider sınırı üstündeki demirbaş gider yazılmaz'],
     mevzuat: ['VUK-229-232', 'KDVK-29-34', 'VUK-GT-588', 'VUK-313'], strateji: 'Önce yapılandırılmış veri (XML, karekod), sonra PDF metni, en son yerel OCR; sonuç her zaman onaya düşer. KVKK md. 9 nedeniyle yurt dışı yapay zekâ servisi kullanılmaz.',

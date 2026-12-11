@@ -261,7 +261,7 @@ Toplam 71 hizmet: 46 temel muhasebe işlevi, 25 Denk farkı.
 - **Amaç:** Fiş, fatura, Z raporu, dekont ve ekstreyi elle yazmadan kayda çevirmek.
 - **Kim kullanır:** işletme sahibi, çalışan, müşavir ofis çalışanı
 - **Ne için:** Akaryakıt veya market fişini telefonla çekip atmak; Mali müşavire belge göndermek
-- **Otomasyon:** Belge türünü kendisi tanır; Tarih, VKN, tutar, KDV oranlarını okur; JPG, PNG, PDF ve XML kabul eder; Fotoğraftaki ya da PDF'teki GİB karekodunu bulup alanları kesin okur; Karekod yoksa Türkçe OCR ile bilgisayarda okur; belge internete ya da yurt dışına gönderilmez; Taranmış PDF'i görüntüden okur
+- **Otomasyon:** Belge türünü kendisi tanır; Tarih, VKN, tutar, KDV oranlarını okur; JPG, PNG, PDF ve XML kabul eder; Fotoğraftaki ya da PDF'teki GİB karekodunu bulup alanları kesin okur; Karekod yoksa Türkçe OCR ile bilgisayarda okur; belge internete ya da yurt dışına gönderilmez; Taranmış PDF'i görüntüden okur; Z raporunda nakit ve kartlı satışı ayırır; kartlı kısmı POS alacağına yazar, banka yatırınca komisyonla kapanır
 - **Yapay zekâ:** Okuma bilgisayarda yapılır (Tesseract OCR, pdf.js); her belgeye güven puanı verir, tutarlar tutmazsa puan düşer ve kullanıcıya sorulur.
 - **Kurallar:** Okunan KDV oranı geçerli oranlardan biri olmalı; Doğrudan gider sınırı üstündeki demirbaş gider yazılmaz
 - **Mevzuat:** VUK 229-232, KDVK 29, 34, VUK GT 588, VUK 313
