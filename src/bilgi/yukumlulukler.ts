@@ -245,4 +245,9 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     programdaKarsiligi: 'Brüt satış izlenir, %90\'da uyarı, aşınca geçiş tarihleri; e-Arşiv göndermeden hemen önce alıcı GİB listesinde sorgulanır.',
     hizmetler: ['ebelge.tur-kontrolu', 'ebelge.gonder-al'], mevzuat: ['VUK-GT-509'], kaynaklar: ['gib-ebelge'], kuralTablosu: 'EBELGE_ESIKLERI', uygulama: 'kodda',
   },
+  {
+    kimlik: 'kdv-iade', kural: 'Kısmi tevkifat ve ihracattan doğan, indirimle giderilemeyen KDV iade edilir; tutar devreden KDV\'yi, ihracatta istisna bedeli × genel oranı aşamaz; talep iade hakkının doğduğu yılı izleyen 2. yılın sonuna kadar yapılır.',
+    programdaKarsiligi: 'Dönem için tevkifat ve ihracat bedeli toplanır, sınırlar uygulanır, talep tutarı ve son günü gösterilir; indirilecek KDV ve satış faturaları listeleri CSV hazırlanır.',
+    hizmetler: ['vergi.kdv-iade', 'vergi.kdv'], mevzuat: ['KDVK-29-34'], kaynaklar: ['gib-mevzuat'], kuralTablosu: 'KDV_IADE', uygulama: 'kodda',
+  },
 ];

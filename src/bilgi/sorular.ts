@@ -69,6 +69,7 @@ export const SORULAR: readonly Soru[] = [
   { kimlik: 'kkeg-listesi', tur: 'smmm', soru: 'Açıklamadan tanınan KKEG kalemleri (trafik, idari, belediye, SGK cezası; vergi cezası; gecikme zammı/faizi) yeterli mi, yanlış eşleşme riski kabul edilebilir mi?', varsayim: 'Yalnız 6xx/7xx gider hesaplarında, açıklamada açık ifade geçerse 689\'a alınıyor; kullanıcı değiştirebilir.', hizmetler: ['vergi.kkeg'] },
   { kimlik: 'efatura-esik', tur: 'smmm', soru: 'e-Fatura brüt satış eşiği (3 milyon TL; internetten satışta 500 bin TL) ve 1 Temmuz geçişi güncel mi?', varsayim: 'VUK GT 509 değişikliği özetlerinden alındı, resmî metinle karşılaştırılmadı.', hizmetler: ['ebelge.tur-kontrolu'] },
   { kimlik: 'tevsik-gruplama', tur: 'smmm', soru: 'Nakit sınırında aynı gün aynı kişiye bölünmüş ödemeleri toplamak doğru mu; farklı günlere bölünenler de tek işlem sayılmalı mı?', varsayim: 'Aynı gün, aynı kişi ve aynı yön toplanıyor; farklı günler ayrı sayılıyor.', hizmetler: ['banka.tevsik'] },
+  { kimlik: 'kdv-iade-kapsam', tur: 'smmm', soru: 'KDV iadesinde yalnız 301/302 ihracat kodları ve kısmi tevkifat tanınıyor; diğer iade hakkı doğuran istisnalar (ihraç kayıtlı, diplomatik, liman hizmetleri vb.) ve yüklenilen KDV dağıtımı nasıl eklenmeli? Liste sütunları İVD şablonuyla uyumlu mu?', varsayim: 'Diğer kodlar elle; listeler noktalı virgüllü CSV.', hizmetler: ['vergi.kdv-iade'] },
 ];
 
 /** Doğrulanmamış kural tablosu değerleri: her biri resmî metinle karşılaştırılmalı. */

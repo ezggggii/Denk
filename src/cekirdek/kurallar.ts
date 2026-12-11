@@ -384,10 +384,20 @@ export const KKEG_KALEMLERI = new KuralTablosu<readonly { tur: string; ad: strin
   ], kaynak: 'KVK 11/1-d; GVK 41 (para cezaları, vergi cezaları, gecikme zammı ve faizleri)', mevzuat: 'KVK-11', dogrulandi: false },
 ]);
 
+/**
+ * KDV iadesi (hizmet: vergi.kdv-iade). genelOran: ihracatta iade edilebilecek KDV, istisna bedeline genel oran uygulanarak
+ * bulunan tutarı aşamaz. talepSuresiYil: iade talebi, iade hakkı doğan takvim yılını izleyen 2. yılın sonuna kadar.
+ * iadeKodlari: iade hakkı doğuran tam istisna kodları (yalnız program tarafından tanınanlar; diğerleri elle).
+ */
+export const KDV_IADE = new KuralTablosu<{ genelOran: bigint; talepSuresiYil: number; iadeKodlari: readonly string[] }>('KDV iadesi', [
+  { baslangic: Y2025, deger: { genelOran: 20n, talepSuresiYil: 2, iadeKodlari: ['301', '302'] },
+    kaynak: 'KDVK 29/2 ve 32; KDV GUT IV/A (iade edilecek KDV, devreden KDV ve istisna bedeli × genel oran ile sınırlı); talep süresi GUT IV/A-1 (faturaport özeti, okundu 2026-12-11)', mevzuat: 'KDVK-29-34', dogrulandi: false },
+]);
+
 export const KURAL_TABLOLARI = {
   KDV_INDIRIM_SURESI, KDV_ORANLARI, VUK_TUTARLARI, FATURA_SURESI, BILANCO_SINIRLARI, SAKLAMA_SURELERI, EBELGE_ESIKLERI, TEVKIFAT_ORANLARI, CEZALAR,
   STOPAJ_ORANLARI, MUSTAHSIL_STOPAJ, GELIR_VERGISI_TARIFESI, KURUMLAR_VERGISI_ORANI, BINEK_OTO, BA_BS_SINIRI, VERGI_TAKVIMI_KURALLARI, AMORTISMAN, GECIKME_ZAMMI, BORDRO, ENFLASYON_UYGULAMASI,
   ASGARI_KURUMLAR_VERGISI, GECICI_VERGI, NACE_KDV_KONTROLU,
-  TEVSIK_ZORUNLULUGU, SGK_BILDIRIM, TEBLIGAT_SURELERI, TICARI_FATURA_YANIT, KKEG_KALEMLERI,
+  TEVSIK_ZORUNLULUGU, SGK_BILDIRIM, TEBLIGAT_SURELERI, TICARI_FATURA_YANIT, KKEG_KALEMLERI, KDV_IADE,
 } as const;
 export type KuralTablosuAdi = keyof typeof KURAL_TABLOLARI;

@@ -33,6 +33,7 @@ import { gelenFaturaKontrolleri } from '../ebelge/gelenKontrol.ts';
 import { kurFarkiHesapla, kurFarkiFaturasiKes } from '../belge/kurFarki.ts';
 import { adatHesapla, adatFaturasiKes } from '../rapor/adat.ts';
 import { kkegDokumu } from '../vergi/kkeg.ts';
+import { kdvIadeDurumu, indirilecekKdvListesiCsv, satisFaturalariListesiCsv } from '../vergi/kdvIade.ts';
 import { gelirGiderOzeti, nakitAkisi } from '../rapor/ozet.ts';
 import { gelirTablosu, bilanco } from '../rapor/maliTablolar.ts';
 import { dijitalDenetim } from '../rapor/denetim.ts';
@@ -548,6 +549,12 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         return gonder(200, { ...b, odemeHesaplari, merkezler: merkezler(depo).map(m => ({ kod: m.kod, ad: m.ad })) });
       }
       // Akıllı otomasyonlar özeti: nakit sınırı, SGK bildirgeleri, gelen fatura kontrolleri, e-Fatura eşiği, tebligatlar, KKEG.
+      if (req.method === 'GET' && yol === '/vergi/kdv-iade') {
+        const donem = url.searchParams.get('donem') ?? g.slice(0, 7);
+        const liste = url.searchParams.get('liste');
+        if (liste === 'alis' || liste === 'satis') { res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'no-store', ...cors, 'content-disposition': `attachment; filename="${liste === 'alis' ? 'indirilecek-kdv' : 'satis-faturalari'}-${donem}.csv"` }); return res.end(liste === 'alis' ? indirilecekKdvListesiCsv(depo, donem) : satisFaturalariListesiCsv(depo, donem)); }
+        return gonder(200, kdvIadeDurumu(depo, donem));
+      }
       if (req.method === 'GET' && yol === '/otomasyon') {
         const yil = g.slice(0, 4);
         return gonder(200, {

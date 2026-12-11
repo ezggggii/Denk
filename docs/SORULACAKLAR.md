@@ -68,6 +68,7 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 - **Açıklamadan tanınan KKEG kalemleri (trafik, idari, belediye, SGK cezası; vergi cezası; gecikme zammı/faizi) yeterli mi, yanlış eşleşme riski kabul edilebilir mi?** Şimdiki varsayım: Yalnız 6xx/7xx gider hesaplarında, açıklamada açık ifade geçerse 689'a alınıyor; kullanıcı değiştirebilir.
 - **e-Fatura brüt satış eşiği (3 milyon TL; internetten satışta 500 bin TL) ve 1 Temmuz geçişi güncel mi?** Şimdiki varsayım: VUK GT 509 değişikliği özetlerinden alındı, resmî metinle karşılaştırılmadı.
 - **Nakit sınırında aynı gün aynı kişiye bölünmüş ödemeleri toplamak doğru mu; farklı günlere bölünenler de tek işlem sayılmalı mı?** Şimdiki varsayım: Aynı gün, aynı kişi ve aynı yön toplanıyor; farklı günler ayrı sayılıyor.
+- **KDV iadesinde yalnız 301/302 ihracat kodları ve kısmi tevkifat tanınıyor; diğer iade hakkı doğuran istisnalar (ihraç kayıtlı, diplomatik, liman hizmetleri vb.) ve yüklenilen KDV dağıtımı nasıl eklenmeli? Liste sütunları İVD şablonuyla uyumlu mu?** Şimdiki varsayım: Diğer kodlar elle; listeler noktalı virgüllü CSV.
 
 ## Doğrulanmamış kural değerleri
 
@@ -117,6 +118,7 @@ Resmî metin sütunu doluysa değer Resmî Gazete metniyle karşılaştırılıp
 | Tebligat ve itiraz süreleri | 2016-01-01 | VUK 107/A ve VUK GT 596 (Faturaport özeti, okundu 2026-12-11); İYUK 7; VUK ek md. 1 ve 376; 6183 md. 58; 5510 md. 102 |  |
 | Ticari fatura yanıt süresi | 2014-01-01 | TTK 21/2; GİB e-Fatura uygulaması iptal, ihtar ve itiraz bildirim kılavuzu (Paraşüt ve alomaliye özetleri, okundu 2026-12-11) |  |
 | KKEG kalemleri | 2025-01-01 | KVK 11/1-d; GVK 41 (para cezaları, vergi cezaları, gecikme zammı ve faizleri) |  |
+| KDV iadesi | 2025-01-01 | KDVK 29/2 ve 32; KDV GUT IV/A (iade edilecek KDV, devreden KDV ve istisna bedeli × genel oran ile sınırlı); talep süresi GUT IV/A-1 (faturaport özeti, okundu 2026-12-11) |  |
 
 ## Açık araştırma maddeleri
 

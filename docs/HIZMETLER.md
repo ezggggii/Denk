@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 81 hizmet: 46 temel muhasebe işlevi, 35 Denk farkı.
+Toplam 82 hizmet: 46 temel muhasebe işlevi, 36 Denk farkı.
 
 ### Defter
 
@@ -695,6 +695,17 @@ Toplam 81 hizmet: 46 temel muhasebe işlevi, 35 Denk farkı.
 - **Nasıl çalışır:** src/vergi/tebligat.ts; süreler TEBLIGAT_SURELERI tablosunda.
 - **Yeri:** Vergi > Tebligatlar · Faz 5 · çalışıyor
 
+#### KDV iade hazırlığı (fark)
+
+- **Amaç:** Tevkifatlı satış ve ihracattan doğan KDV iade hakkını kaçırmamak, tutarı ve son günü göstermek, listeleri hazırlamak.
+- **Kim kullanır:** mali müşavir, işletme sahibi
+- **Ne için:** Dönemin iade edilebilir KDV'sini görmek; İndirilecek KDV ve satış faturaları listelerini indirmek
+- **Otomasyon:** Tevkif edilen KDV ve ihracat bedelini faturalardan toplar; Devreden KDV ve genel oran sınırını uygular; Talep son gününü (2 yıl) yazar; Listeleri CSV olarak hazırlar
+- **Kurallar:** İade edilecek KDV devreden KDV'yi aşamaz; İhracatta istisna bedeli × genel oranı aşamaz; Talep izleyen 2. yılın sonuna kadar
+- **Mevzuat:** KDVK 29, 34
+- **Nasıl çalışır:** src/vergi/kdvIade.ts; oran ve süre KDV_IADE tablosunda. Yüklenilen KDV dağıtımı ve YMM/teminat sınırları mali müşavirde.
+- **Yeri:** Vergi > KDV iadesi · Faz 5 · çalışıyor
+
 ### e-Belgeler
 
 #### e-Fatura, e-Arşiv ve diğer e-belgeler
@@ -1024,6 +1035,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 | Ortaklara faizsiz ya da emsalin altında faizle borç verilmesi örtülü kazanç dağıtımı sayılabilir; dönem sonunda faiz hesaplanıp fatura edilir. | 131 hesabının günlük bakiyesinden adat ve faiz çıkarılır, faiz faturası kesilir; çeyrek sonunda bakiye varsa hatırlatma, dijital denetimde uyarı. | Ortak borcu adat faizi, Dijital denetim |  | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
 | Dövizli işlemde tahsilat ya da ödemede doğan kur farkı KDV matrahına girer; lehine fark doğan taraf, asıl işlemin oranıyla fatura düzenler. | Tahsilat/ödeme kaydında dövizli faturası olan cariye hatırlatma, farkın oranlara bölünmesi, 646 hesabına kur farkı faturası. | Kur farkı faturası, Dövizli fatura |  | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
 | Brüt satış hasılatı eşiği (2025 ve sonrası 3 milyon TL, internetten satışta 500 bin TL) aşılırsa izleyen yılın 1 Temmuz'unda e-Fatura, ertesi yıl başında e-Defter zorunlu; e-Fatura kullanıcısına e-Arşiv düzenlenemez. | Brüt satış izlenir, %90'da uyarı, aşınca geçiş tarihleri; e-Arşiv göndermeden hemen önce alıcı GİB listesinde sorgulanır. | e-Belge türü son kontrolü ve e-Fatura eşiği, e-Fatura, e-Arşiv ve diğer e-belgeler | EBELGE_ESIKLERI | [GİB e-Belge portalı (UBL-TR paketi, kod listeleri, kılavuzlar)](https://ebelge.gib.gov.tr) | kodda |
+| Kısmi tevkifat ve ihracattan doğan, indirimle giderilemeyen KDV iade edilir; tutar devreden KDV'yi, ihracatta istisna bedeli × genel oranı aşamaz; talep iade hakkının doğduğu yılı izleyen 2. yılın sonuna kadar yapılır. | Dönem için tevkifat ve ihracat bedeli toplanır, sınırlar uygulanır, talep tutarı ve son günü gösterilir; indirilecek KDV ve satış faturaları listeleri CSV hazırlanır. | KDV iade hazırlığı, KDV hesabı ve listeleri | KDV_IADE | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
 
 ## Referans veriler
 

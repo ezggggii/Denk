@@ -768,4 +768,13 @@ export const HIZMETLER: readonly Hizmet[] = [
     mevzuat: ['VUK-107-A'], strateji: 'src/vergi/tebligat.ts; süreler TEBLIGAT_SURELERI tablosunda.',
     ekran: 'Vergi > Tebligatlar', faz: 5, durum: 'cekirdekte', anahtarKelimeler: ['tebligat', 'e-tebligat', 'ceza', 'ihbarname', 'ödeme emri', 'uzlaşma', 'itiraz'],
   },
+  {
+    kod: 'vergi.kdv-iade', ad: 'KDV iade hazırlığı', alan: 'Vergi', tur: 'fark',
+    amac: 'Tevkifatlı satış ve ihracattan doğan KDV iade hakkını kaçırmamak, tutarı ve son günü göstermek, listeleri hazırlamak.',
+    kimKullanir: [M, S], neIcinKullanilir: ['Dönemin iade edilebilir KDV\'sini görmek', 'İndirilecek KDV ve satış faturaları listelerini indirmek'],
+    otomasyon: ['Tevkif edilen KDV ve ihracat bedelini faturalardan toplar', 'Devreden KDV ve genel oran sınırını uygular', 'Talep son gününü (2 yıl) yazar', 'Listeleri CSV olarak hazırlar'],
+    kurallar: ['İade edilecek KDV devreden KDV\'yi aşamaz', 'İhracatta istisna bedeli × genel oranı aşamaz', 'Talep izleyen 2. yılın sonuna kadar'],
+    mevzuat: ['KDVK-29-34'], strateji: 'src/vergi/kdvIade.ts; oran ve süre KDV_IADE tablosunda. Yüklenilen KDV dağıtımı ve YMM/teminat sınırları mali müşavirde.',
+    ekran: 'Vergi > KDV iadesi', faz: 5, durum: 'cekirdekte', anahtarKelimeler: ['kdv iade', 'iade', 'tevkifat iadesi', 'ihracat', 'mahsup'],
+  },
 ];
