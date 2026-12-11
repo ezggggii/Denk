@@ -1,4 +1,5 @@
 import { test, after } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import { SqliteDepo } from '../src/depo/sqlite.ts';
@@ -19,7 +20,7 @@ const iste = (yol: string): Promise<{ kod: number; v: any }> => new Promise((ok,
   r.on('error', red); r.end();
 });
 
-test('motor: KDV1 paketi iner, içindeki XML ISO-8859-9 ve kredi kartı tutarı yazılır; dönem zorunlu', async () => {
+ornek(['vergi.beyanname'], 'motor: KDV1 paketi iner, içindeki XML ISO-8859-9 ve kredi kartı tutarı yazılır; dönem zorunlu', async () => {
   const r = await iste('/api/vergi/ebeyanname?donem=2026-11&krediKarti=123450');
   assert.equal(r.kod, 200, JSON.stringify(r.v));
   assert.equal(r.v.paketAdi, 'KDV1_1234567890_202611.zip');

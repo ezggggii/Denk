@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -23,7 +24,7 @@ function semayaUygun(bayt: Uint8Array) {
 const kalem = (birimFiyat: bigint, ek: Record<string, unknown> = {}) => ({ aciklama: 'Hizmet', miktar: '1', birim: 'C62', birimFiyat, kdvOrani: 20n, ...ek });
 const deger = (xml: string, ad: string) => [...xml.matchAll(new RegExp(`<${ad}>([^<]*)</${ad}>`, 'g'))].map(m => m[1]);
 
-test('KDV1: normal + kısmi tevkifatlı satış, yurt içi alım; devreden çıkar ve dosya GİB şemasına uyar', { skip: !XMLLINT && 'xmllint yok' }, () => {
+ornek(['vergi.beyanname', 'vergi.kdv', 'tevkifat'], 'KDV1: normal + kısmi tevkifatlı satış, yurt içi alım; devreden çıkar ve dosya GİB şemasına uyar', { skip: !XMLLINT && 'xmllint yok' }, () => {
   const { depo, defter } = ortam({ telefon: '0216 555 12 34', eposta: 'muhasebe@lezzet.com.tr' });
   const plaza = cariAc(depo, { tur: 'musteri', unvan: 'Plaza Yönetimi A.Ş.', vergiNo: '9876543217', tevkifatIsTuru: 'temizlik' }, mert, simdi);
   const musteri = cariAc(depo, { tur: 'musteri', unvan: 'Ayşe & Oğlu Gıda', vergiNo: '4567890128' }, mert, simdi);
@@ -65,7 +66,7 @@ test('KDV1: normal + kısmi tevkifatlı satış, yurt içi alım; devreden çık
   semayaUygun(b.bayt);
 });
 
-test('KDV1: tevkifatlı alışta tevkif edilen kısım 109, kalanı 108; dağılım tablosu boş bırakılır', { skip: !XMLLINT && 'xmllint yok' }, () => {
+ornek(['vergi.beyanname', 'tevkifat', 'KDVK-9'], 'KDV1: tevkifatlı alışta tevkif edilen kısım 109, kalanı 108; dağılım tablosu boş bırakılır', { skip: !XMLLINT && 'xmllint yok' }, () => {
   const { depo, defter } = ortam({ telefon: '+90 216 555 12 34' });
   const musteri = cariAc(depo, { tur: 'musteri', unvan: 'Müşteri', vergiNo: '4567890128' }, mert, simdi);
   const temizlikci = cariAc(depo, { tur: 'tedarikci', unvan: 'Pırıl Temizlik', vergiNo: '1234567890' }, mert, simdi);
@@ -82,7 +83,7 @@ test('KDV1: tevkifatlı alışta tevkif edilen kısım 109, kalanı 108; dağıl
   semayaUygun(b.bayt);
 });
 
-test('KDV1: işlemsiz ay "beyanımYok"; şahıs firması TC kimlikle; eksik telefon ve bilinmeyen vergi dairesi reddedilir', { skip: !XMLLINT && 'xmllint yok' }, () => {
+ornek(['vergi.beyanname', 'vergi.kdv', 'KDVK'], 'KDV1: işlemsiz ay "beyanımYok"; şahıs firması TC kimlikle; eksik telefon ve bilinmeyen vergi dairesi reddedilir', { skip: !XMLLINT && 'xmllint yok' }, () => {
   const { depo } = ortam({ telefon: '05325551234', vergiNo: '10000000146', hukukiYapi: 'sahis', unvan: 'Ali Kaya', defterTuru: 'isletme', eDefter: false } as any);
   const b = kdv1Hazirla(depo, '2026-09');
   assert.match(b.xml, /<beyanimYok><\/beyanimYok>/);
@@ -94,7 +95,7 @@ test('KDV1: işlemsiz ay "beyanımYok"; şahıs firması TC kimlikle; eksik tele
   assert.throws(() => kdv1Hazirla(v.depo, '2026-09'), hata('ALAN'));
 });
 
-test('yardımcılar: vergi dairesi kodu, tutar biçimi, ISO-8859-9, ZIP paketi; tevkifat kodları tabloyla aynı', () => {
+ornek(['vergi.beyanname', 'TEVKIFAT_ORANLARI'], 'yardımcılar: vergi dairesi kodu, tutar biçimi, ISO-8859-9, ZIP paketi; tevkifat kodları tabloyla aynı', () => {
   assert.equal(vergiDairesiKodu('Kadıköy V.D.').kod, '034272');
   assert.equal(vergiDairesiKodu('BEŞİKTAŞ VERGİ DAİRESİ MÜDÜRLÜĞÜ').kod, '034251');
   assert.equal(vergiDairesiKodu('034251').kod, '034251');
