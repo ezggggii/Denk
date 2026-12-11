@@ -19,6 +19,7 @@ import { muhtasarListesi } from './muhtasar.ts';
  */
 export interface GeciciVergiTaslagi {
   donem: string; donemKari: Kurus; kkeg: Kurus; matrah: Kurus; oran: number; hesaplanan: Kurus;
+  /** Önceki çeyreklerde beyan edilip ödenecek olarak tahakkuk eden geçici vergi toplamı. */
   oncekiGeciciVergi: Kurus; pesinOdenenVergi: Kurus; odenecek: Kurus; notlar: string[];
 }
 
@@ -71,10 +72,12 @@ export function geciciVergiTaslagi(depo: TamDepo, yil: number, ceyrek: 1 | 2 | 3
   const t = GECICI_VERGI.gecerli(bit).deger;
   const oran = kurum ? t.kurum : t.gercekKisi;
   const hesaplanan = oranla(matrah, BigInt(oran), 100n);
-  const onceki = depo.kartlar<GeciciKaydi>(KART).filter(x => x.donem.startsWith(`${yil}-Ç`) && Number(x.donem.slice(-1)) < ceyrek).reduce((a, x) => a + x.hesaplanan, 0n);
+  // Önceki çeyreklerde beyan edilip ödenen geçici vergi düşülür, hesaplanan değil: stopaj (193.02) kümülatif düşüldüğü için
+  // önceki hesaplanan düşülürse önceki çeyreklerin stopajı ikinci kez mahsup edilir (2026-12-11 elle hesaplanmış örnekle bulundu).
+  const onceki = depo.kartlar<GeciciKaydi>(KART).filter(x => x.donem.startsWith(`${yil}-Ç`) && Number(x.donem.slice(-1)) < ceyrek).reduce((a, x) => a + x.odenen, 0n);
   const { kesinti: pesin, belirsiz } = pesinVergi(depo, bas, bit);
   const net = hesaplanan - onceki - (pesin > 0n ? pesin : 0n);
-  const notlar = ['Kümülatif matrah; önceki çeyreklerin geçici vergisi mahsup edildi.'];
+  const notlar = ['Kümülatif matrah; önceki çeyreklerde beyan edilen (ödenen) geçici vergi ve yılbaşından bu yana kesilen stopaj mahsup edildi.'];
   if (belirsiz) notlar.push(belirsizNot(belirsiz));
   if (donemKari < 0n) notlar.push('Dönem zararı: geçici vergi çıkmaz; zarar yıllık beyanda dikkate alınır.');
   if (!kurum) notlar.push('Gerçek kişide matraha diğer kazanç unsurları eklenmez; yalnız ticari/mesleki kazanç.');
@@ -153,7 +156,8 @@ export function yillikBeyanTaslagi(depo: TamDepo, yil: number, g: { istisnalar?:
     notlar.push('Yalnız bu işletmenin kazancı; ücret, kira, menkul sermaye gibi diğer gelirler beyannameye ayrıca eklenir.');
   }
   const tahakkukEden = asgari !== undefined && asgari > hesaplanan ? asgari : hesaplanan;
-  const gecici = depo.kartlar<GeciciKaydi>(KART).filter(x => x.donem.startsWith(`${yil}-Ç`)).reduce((a, x) => a + x.hesaplanan, 0n);
+  // Yıllık beyanda mahsup edilen geçici vergi, beyan edilip ödenen tutardır; stopaj ayrıca düşüldüğü için hesaplanan kullanılmaz.
+  const gecici = depo.kartlar<GeciciKaydi>(KART).filter(x => x.donem.startsWith(`${yil}-Ç`)).reduce((a, x) => a + x.odenen, 0n);
   const { kesinti: pesin, belirsiz } = pesinVergi(depo, bas, bit);
   const p = pesin > 0n ? pesin : 0n;
   if (belirsiz) notlar.push(belirsizNot(belirsiz));
