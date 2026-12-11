@@ -24,6 +24,7 @@ import { kdvBeyani } from '../vergi/kdv.ts';
 import { vergiTakvimi, yaklasanlar } from '../vergi/takvim.ts';
 import { stopajKayitlari, muhtasarListesi } from '../vergi/muhtasar.ts';
 import { geciciVergiTaslagi } from '../vergi/beyanname.ts';
+import { beyannamePaketi, kdv1Hazirla } from '../vergi/ebeyanname.ts';
 import { personeller, personelEkle, bordroOnizle, bordroOku, bordroKaydet, bordrolar, nettenBrute } from '../bordro/bordro.ts';
 import { gelirGiderOzeti, nakitAkisi } from '../rapor/ozet.ts';
 import { gelirTablosu, bilanco } from '../rapor/maliTablolar.ts';
@@ -524,6 +525,14 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (req.method === 'GET' && yol === '/stoklar') return gonder(200, stokListesi(depo, g));
       if (req.method === 'GET' && yol === '/stok/hareketler') return gonder(200, stokHareketListesi(depo, metin(url.searchParams.get('kod'), 'Stok')));
       if (req.method === 'GET' && yol === '/vergi') return gonder(200, vergiOzeti(depo, url.searchParams.get('donem') ?? g.slice(0, 7), g));
+      // KDV1 e-Beyanname dosyası: XML (ISO-8859-9) ZIP paketinde, base64. Kredi kartı tutarı kuruş (isteğe bağlı).
+      if (req.method === 'GET' && yol === '/vergi/ebeyanname') {
+        const kk = url.searchParams.get('krediKarti');
+        const b = kdv1Hazirla(depo, metin(url.searchParams.get('donem'), 'Dönem'), kk ? { krediKarti: sayi(kk, 'Kredi kartı') } : {});
+        const paket = beyannamePaketi([{ ad: b.dosyaAdi, bayt: b.bayt }]);
+        return gonder(200, { tur: b.tur, donem: b.donem, kodVer: b.kodVer, dosyaAdi: b.dosyaAdi, paketAdi: b.dosyaAdi.replace(/\.xml$/, '.zip'),
+          paket: Buffer.from(paket).toString('base64'), ozet: b.ozet, uyarilar: b.uyarilar });
+      }
       if (req.method === 'GET' && yol === '/belge') {
         const b = kuyrukOku(depo, metin(url.searchParams.get('id'), 'Belge'));
         if (!b || b.durum === 'silindi') throw new DefterHatasi('BULUNAMADI', 'Belge bulunamadı');

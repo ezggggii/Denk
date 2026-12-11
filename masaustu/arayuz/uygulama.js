@@ -248,6 +248,10 @@ const SAYFALAR = {
         <div class="row"><div><b>Ödenecek</b></div><span class="num"><b>${tl(g.odenecek)}</b></span></div></div>
         ${g.notlar.length ? `<p class="sub">${g.notlar.map(esc).join('<br>')}</p>` : ''}`) : '<h2>Geçici vergi</h2><div class="empty">Geçici vergi mart, haziran ve eylül sonu dönemleri için hesaplanır.</div>'}</div>
     </div>
+    <div class="card" style="margin-top:14px"><h2>e-Beyanname dosyası (KDV1)</h2>
+      <p class="sub">Bu ayın KDV beyannamesini GİB'in e-Beyanname sistemine yüklenecek dosya olarak hazırlar. Dosyayı mali müşaviriniz yükler, kontrol eder ve onaylar. İstanbul'da KDV yeni e-Beyan sisteminde verildiği için bu dosya orada kullanılmaz.</p>
+      <form id="ebyForm" class="row" style="gap:8px;align-items:end"><label>Kredi kartıyla tahsil edilen satışlar (TL) <input name="krediKarti" placeholder="0,00" inputmode="decimal"></label><button class="btn pri">Dosyayı hazırla</button></form>
+      <div id="ebySonuc"></div></div>
     <div class="card" style="margin-top:14px"><h2>${v.donem.slice(0, 4)} vergi takvimi</h2><div class="list">
       ${v.takvim.sort((a, b) => a.sonGun.localeCompare(b.sonGun)).map(t => `<div class="row" style="${t.sonGun < v.bugun ? 'opacity:.5' : ''}"><div>${esc(t.ad)}<small>${esc(t.donem)} · ${esc(t.mevzuat)}${t.uzatildi ? ` · süre uzatıldı (${esc(t.uzatildi)})` : t.sonGun !== t.asilSonGun ? ' · tatil nedeniyle kaydı' : ''}</small></div><span class="pill ${t.sonGun < v.bugun ? 'p-ink' : t.sonGun.slice(0, 7) === v.bugun.slice(0, 7) ? 'p-warn' : 'p-ink'}">${tarih(t.sonGun)}</span></div>`).join('')}
     </div></div>`;
@@ -1335,6 +1339,24 @@ $('#sayfa').addEventListener('submit', async e => {
     e.preventDefault(); const d = f.querySelector('button'); d.disabled = true;
     try { await api('/mesaj', { metin: v.metin.trim() }); await git('musavir'); }
     catch (er) { musavirHata('#mesajHata', er.message); d.disabled = false; }
+  }
+  if (f.id === 'ebyForm') {
+    e.preventDefault(); const kutu = $('#ebySonuc');
+    const kk = v.krediKarti.trim() ? kurusOku(v.krediKarti) : '';
+    if (kk === null) { kutu.innerHTML = '<div class="err">Tutarı 1.250,50 biçiminde yazın.</div>'; return; }
+    try {
+      const p = await api(`/vergi/ebeyanname?donem=${encodeURIComponent(VERGI.donem || BUGUN.slice(0, 7))}${kk ? `&krediKarti=${kk}` : ''}`);
+      const bayt = Uint8Array.from(atob(p.paket), c => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bayt], { type: 'application/zip' }));
+      const o = p.ozet;
+      kutu.innerHTML = `<div class="list">
+        <div class="row"><div>Toplam matrah</div><span class="num">${tl(o.toplamMatrah)}</span></div>
+        <div class="row"><div>Hesaplanan KDV</div><span class="num">${tl(o.hesaplananKdv)}</span></div>
+        <div class="row"><div>İndirimler (önceki aydan devreden dahil)</div><span class="num">${tl(o.indirimler)}</span></div>
+        <div class="row"><div><b>${BigInt(o.odenecek) ? 'Ödenecek KDV' : 'Sonraki aya devreden'}</b></div><span class="num"><b>${tl(BigInt(o.odenecek) ? o.odenecek : o.sonrakiDevreden)}</b></span></div></div>
+        ${p.uyarilar.length ? `<p class="sub">${p.uyarilar.map(esc).join('<br>')}</p>` : ''}
+        <a class="btn" href="${url}" download="${esc(p.paketAdi)}">Paketi indir (${esc(p.paketAdi)})</a>`;
+    } catch (er) { kutu.innerHTML = `<div class="err">${esc(er.message)}</div>`; }
   }
   if (f.id === 'aktarimFormu') {
     e.preventDefault(); musavirHata('#aktarimHata');
