@@ -49,3 +49,19 @@ test('nakit akışı: alış faturasının ödenmiş kısmı beklenen çıkışa
   defter.kaydet({ tarih: '2026-11-30', aciklama: 'Ödeme', satirlar: [{ hesap: t.borcHesabi!, borc: 80_000n, alacak: 0n }, { hesap: banka.hesap, borc: 0n, alacak: 80_000n }] }, mert);
   assert.deepEqual(nakitAkisi(depo, '2026-11-30', 30).beklenenCikis, []);
 });
+
+test('hatırlatma: kullanıcının e-posta ve WhatsApp uygulamasında açılacak bağlantılar; numara biçimi', async () => {
+  const { hatirlatmaKanallari, whatsappNumarasi } = await import('../src/kartlar/tahsilat.ts');
+  const { satisFaturasiKes } = await import('../src/belge/fatura.ts');
+  assert.equal(whatsappNumarasi('0532 123 45 67'), '905321234567');
+  assert.equal(whatsappNumarasi('+90 (532) 123-45-67'), '905321234567');
+  assert.equal(whatsappNumarasi('5321234567'), '905321234567');
+  assert.equal(whatsappNumarasi('12'), undefined);
+  const { depo, defter } = ortam();
+  const c = cariAc(depo, { tur: 'musteri', unvan: 'Yıldız Ltd.', vergiNo: '9876543217', eposta: 'muhasebe@yildiz.test', telefon: '0532 123 45 67' }, mert, simdi);
+  satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-08-01', vadeTarihi: '2026-08-15', kalemler: [{ ...kalem(100_000n), hesap: '600' }] }, mert, simdi);
+  const h = hatirlatmaKanallari(depo, c.kod, '2026-11-30', 'Lezzet Durağı');
+  assert.match(h.eposta!, /^mailto:muhasebe%40yildiz\.test\?subject=/);
+  assert.ok(h.whatsapp!.startsWith('https://wa.me/905321234567?text=Say%C4%B1n'));
+  assert.ok(decodeURIComponent(h.whatsapp!.split('text=')[1]!).includes('Yıldız Ltd.'));
+});

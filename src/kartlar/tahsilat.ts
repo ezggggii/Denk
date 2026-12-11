@@ -76,6 +76,30 @@ export function hatirlatmaTaslagi(depo: TamDepo, cariKodu: string, bugun: string
     'Ödemeyi yaptıysanız bu mesajı dikkate almayınız. Herhangi bir sorunuz olursa memnuniyetle yardımcı oluruz.', '', 'Saygılarımızla,', firmaAdi].join('\n');
 }
 
+/** Telefonu WhatsApp bağlantısının istediği uluslararası biçime çevirir (Türkiye: 0532… / 532… / +90532… → 90532…). */
+export function whatsappNumarasi(tel: string): string | undefined {
+  const r = tel.replace(/[^\d+]/g, '');
+  const d = r.startsWith('+') ? r.slice(1) : r.startsWith('00') ? r.slice(2) : r.startsWith('0') ? `90${r.slice(1)}` : r.length === 10 ? `90${r}` : r;
+  return /^\d{10,15}$/.test(d) ? d : undefined;
+}
+
+/**
+ * Hatırlatmayı kullanıcının kendi e-posta ya da WhatsApp uygulamasında açılacak hâle getirir: program hiçbir şeyi
+ * kendisi göndermez; bağlantı kullanıcının uygulamasında taslak olarak açılır, gönder tuşuna kullanıcı basar.
+ * (Kendiliğinden toplu gönderim 6563 sayılı Kanun ve KVKK izinleri gerektirir; o yol bilerek yok.)
+ */
+export function hatirlatmaKanallari(depo: TamDepo, cariKodu: string, bugun: string, firmaAdi: string): { metin: string; konu: string; eposta?: string; whatsapp?: string } {
+  const c = cariOku(depo, cariKodu)!;
+  const metin = hatirlatmaTaslagi(depo, cariKodu, bugun, firmaAdi);
+  const konu = `${firmaAdi}: vadesi geçmiş faturalar`;
+  const wa = c.telefon ? whatsappNumarasi(c.telefon) : undefined;
+  return {
+    metin, konu,
+    ...(c.eposta ? { eposta: `mailto:${encodeURIComponent(c.eposta)}?subject=${encodeURIComponent(konu)}&body=${encodeURIComponent(metin)}` } : {}),
+    ...(wa ? { whatsapp: `https://wa.me/${wa}?text=${encodeURIComponent(metin)}` } : {}),
+  };
+}
+
 /** Şüpheli alacak karşılığı fişi (VUK 323): 128 (B) / 120 (A) ve 654 (B) / 129 (A). Mali müşavir kaydeder. */
 export function supheliAlacakAyir(depo: TamDepo, defter: Defter, g: { cariKodu: string; tarih: string; tutar: Kurus; safha: 'dava' | 'icra' | 'protesto-kucuk-alacak'; belge: string }, kim: Kullanici): Fis[] {
   if (kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Şüpheli alacak karşılığını mali müşavir ayırır');

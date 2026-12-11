@@ -18,7 +18,7 @@ import { kesilecekler, planDurumu, planEkle, planlar, planliKes, type Siklik } f
 import { hareketGeriAl, hareketler, hareketOnayla, hareketYokSay, oneriler, topluOnayla } from '../banka/hareket.ts';
 import { virmanYap } from '../banka/virman.ts';
 import { hesapEkstresi } from '../cekirdek/ekstre.ts';
-import { yaslandirma } from '../kartlar/tahsilat.ts';
+import { hatirlatmaKanallari, yaslandirma } from '../kartlar/tahsilat.ts';
 import { kuyruk, kuyrukOku } from '../belge/kuyruk.ts';
 import { kdvBeyani } from '../vergi/kdv.ts';
 import { vergiTakvimi, yaklasanlar } from '../vergi/takvim.ts';
@@ -540,6 +540,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (req.method === 'GET' && yol === '/musavir') return gonder(200, musavirOzeti(depo, kim));
       if (req.method === 'GET' && yol === '/musavir/aktarim') { const q = url.searchParams; return gonder(200, aktarimOnizle(depo, q.get('hedef'), q.get('bas') ?? `${g.slice(0, 4)}-01-01`, q.get('bit') ?? g, q.get('gunluk') === '1')); }
       if (req.method === 'GET' && yol === '/raporlar') return gonder(200, raporlar(depo, url.searchParams.get('bas') ?? `${g.slice(0, 4)}-01-01`, url.searchParams.get('bit') ?? g, g));
+      if (req.method === 'GET' && yol === '/tahsilat/hatirlatma') return gonder(200, hatirlatmaKanallari(depo, metin(url.searchParams.get('cari'), 'Cari'), g, firmaOku(depo)?.unvan ?? 'Firmamız'));
       if (req.method === 'GET' && yol === '/fatura/planlar') return gonder(200, { planlar: planlar(depo), kesilecek: kesilecekler(depo, g).map(k => ({ kod: k.plan.kod, ad: k.plan.ad, donemler: k.donemler })) });
       if (req.method === 'GET' && yol === '/faturalar') return gonder(200, faturaListesi(depo, url.searchParams.get('tur') === 'alis' ? 'alis' : 'satis'));
       if (req.method === 'GET' && yol === '/fatura') return gonder(200, faturaAyrintisi(depo, metin(url.searchParams.get('anahtar'), 'Fatura')));
