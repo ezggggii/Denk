@@ -75,7 +75,19 @@ export interface Depo {
   denetimKayitlari(): readonly DenetimKaydi[];
   /** Varsa: fiş ve denetim kaydı tek işlemde yazılır, biri olmadan öteki kalmaz. */
   islemde?<T>(f: () => T): T;
+  /** Bu depo bulut çalışanınınsa true: fişleri BULUT_BOLGESI üstünde numaralanır (bkz. BULUT_BOLGESI). */
+  bulutBolgesi?: boolean;
 }
+
+/**
+ * Bulut çalışanının yevmiye numaraları bu sayının üstünden başlar (kullanıcı kararı 2026-12-10, bilgisayar kapalıyken
+ * çalışma). Bilgisayar internetsizken fiş yazarken bulut çalışanı da (ör. planlı fatura) fiş yazarsa iki taraf aynı
+ * numarayı kullanmasın diye iki ayrı numara bölgesi vardır; her bölgenin kendi özet zinciri olur. Bu numara iç kimliktir:
+ * yasal yevmiye madde numarası e-Defter ve yevmiye dökümünde tarih sırasıyla yeniden verilir (src/edefter/edefter.ts
+ * maddeNumaralari), bu yüzden bölgeler yasal sırayı bozmaz.
+ */
+export const BULUT_BOLGESI = 1_000_000_000;
+const bolgesi = (no: number) => no > BULUT_BOLGESI;
 
 export class BellekDepo implements Depo {
   private f: Fis[] = [];
@@ -163,11 +175,12 @@ export class Defter {
   }
 
   private yaz(g: FisGirdisi, kim: Kullanici, tersKayitOlduguFis?: number): Fis {
-    const onceki = this.depo.fisler().at(-1);
+    const bulut = this.depo.bulutBolgesi === true;
+    const onceki = [...this.depo.fisler()].reverse().find(f => bolgesi(f.yevmiyeNo) === bulut);
     const taslak = {
       ...g,
       satirlar: g.satirlar.map(s => ({ ...s, ...(s.doviz ? { doviz: { ...s.doviz } } : {}) })),
-      yevmiyeNo: (onceki?.yevmiyeNo ?? 0) + 1,
+      yevmiyeNo: (onceki?.yevmiyeNo ?? (bulut ? BULUT_BOLGESI : 0)) + 1,
       kaydeden: kim.id,
       kayitZamani: this.saat().toISOString(),
       tersKayitOlduguFis,
@@ -234,12 +247,13 @@ export class Defter {
   fisler(): readonly Fis[] { return this.depo.fisler(); }
   denetimKayitlari(): readonly DenetimKaydi[] { return this.depo.denetimKayitlari(); }
 
-  /** Özet zincirini baştan sona kontrol eder. Bozuk ilk fişin numarasını döndürür; sağlamsa null. */
+  /** Özet zincirini baştan sona kontrol eder (bilgisayar ve bulut bölgesi ayrı zincir). Bozuk ilk fişin numarasını döndürür; sağlamsa null. */
   dogrula(): number | null {
-    let onceki = BASLANGIC_OZETI;
+    const onceki = [BASLANGIC_OZETI, BASLANGIC_OZETI];
     for (const f of this.depo.fisler()) {
-      if (f.oncekiOzet !== onceki || ozetle(onceki, f) !== f.ozet) return f.yevmiyeNo;
-      onceki = f.ozet;
+      const b = bolgesi(f.yevmiyeNo) ? 1 : 0;
+      if (f.oncekiOzet !== onceki[b] || ozetle(onceki[b]!, f) !== f.ozet) return f.yevmiyeNo;
+      onceki[b] = f.ozet;
     }
     return null;
   }

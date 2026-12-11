@@ -75,22 +75,32 @@ export function parmakIziAcik(acik: string): string {
 }
 
 /** Firma anahtarını alıcı cihazın açık anahtarıyla sarar. Çıktı: sürüm | geçici açık anahtar (44) | iv | etiket | şifreli. */
-export function anahtarSarAcik(firmaAnahtari: Buffer, aliciAcik: string): Buffer {
+export const anahtarSarAcik = (firmaAnahtari: Buffer, aliciAcik: string) => sar(firmaAnahtari, aliciAcik, 'denk-bulut:sarma-1', 'firma-anahtari');
+export const anahtarAcAcik = (sarili: Buffer, cift: AnahtarCifti) => ac(sarili, cift, 'denk-bulut:sarma-1', 'firma-anahtari');
+
+/**
+ * Herhangi bir sırrı (ör. entegratör API anahtarı) yalnız alıcı cihazın açabileceği biçimde mühürler. Firma anahtarı
+ * sarmasından ayrı alt anahtar türetilir (`amac`): biri diğerinin yerine kullanılamaz.
+ */
+export const sirSarAcik = (veri: Buffer, aliciAcik: string, amac: string) => sar(veri, aliciAcik, `denk-bulut:sir-1:${amac}`, amac);
+export const sirAcAcik = (sarili: Buffer, cift: AnahtarCifti, amac: string) => ac(sarili, cift, `denk-bulut:sir-1:${amac}`, amac);
+
+function sar(veri: Buffer, aliciAcik: string, bilgi: string, aad: string): Buffer {
   const alici = acikAnahtar(aliciAcik);
   const gecici = generateKeyPairSync('x25519');
   const geciciAcik = gecici.publicKey.export({ type: 'spki', format: 'der' });
   const ortak = diffieHellman({ privateKey: gecici.privateKey, publicKey: alici });
-  const kek = Buffer.from(hkdfSync('sha256', ortak, Buffer.concat([geciciAcik, Buffer.from(aliciAcik, 'base64')]), 'denk-bulut:sarma-1', 32));
-  return Buffer.concat([Buffer.from([geciciAcik.length]), geciciAcik, sifrele(kek, firmaAnahtari, 'firma-anahtari')]);
+  const kek = Buffer.from(hkdfSync('sha256', ortak, Buffer.concat([geciciAcik, Buffer.from(aliciAcik, 'base64')]), bilgi, 32));
+  return Buffer.concat([Buffer.from([geciciAcik.length]), geciciAcik, sifrele(kek, veri, aad)]);
 }
 
-export function anahtarAcAcik(sarili: Buffer, cift: AnahtarCifti): Buffer {
+function ac(sarili: Buffer, cift: AnahtarCifti, bilgi: string, aad: string): Buffer {
   const n = sarili[0]!;
   const geciciAcik = sarili.subarray(1, 1 + n);
   const ozel = createPrivateKey({ key: Buffer.from(cift.ozel, 'base64'), format: 'der', type: 'pkcs8' });
   const ortak = diffieHellman({ privateKey: ozel, publicKey: createPublicKey({ key: geciciAcik, format: 'der', type: 'spki' }) });
-  const kek = Buffer.from(hkdfSync('sha256', ortak, Buffer.concat([geciciAcik, Buffer.from(cift.acik, 'base64')]), 'denk-bulut:sarma-1', 32));
-  return coz(kek, sarili.subarray(1 + n), 'firma-anahtari');
+  const kek = Buffer.from(hkdfSync('sha256', ortak, Buffer.concat([geciciAcik, Buffer.from(cift.acik, 'base64')]), bilgi, 32));
+  return coz(kek, sarili.subarray(1 + n), aad);
 }
 
 /** Gizli sırrın sunucuda saklanan özeti (jeton, davet kodu, kurtarma girişi). */

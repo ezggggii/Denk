@@ -13,7 +13,8 @@ import { jetonUret, ozet } from './sifre.ts';
  *  - Bir cihaz aynı paketi iki kez gönderirse (bağlantı kopması) ikinci gönderim "tekrar" yanıtı alır, çift kayıt olmaz.
  *  - Erişim jetonu, davet kodu ve kurtarma girişi sunucuda yalnız SHA-256 özetiyle tutulur.
  */
-export type CihazRolu = 'sahip' | 'musavir' | 'cihaz';
+/** calisan: Denk'in bulut çalışanı (bilgisayar kapalıyken gece işleri; src/bulut/calisan.ts). */
+export type CihazRolu = 'sahip' | 'musavir' | 'cihaz' | 'calisan';
 export interface CihazBilgisi { ad: string; acikAnahtar: string }
 export interface Cihaz { id: string; firmaId: string; ad: string; rol: CihazRolu; acikAnahtar: string; eklenme: string; iptal?: string }
 export interface Kimlik { firmaId: string; cihazId: string; rol: CihazRolu }
@@ -104,7 +105,7 @@ export class BellekBulut implements BulutDeposu {
   async paketler(firmaId: string, sonra: number, sinir: number) {
     return this.paket.filter(x => x.firmaId === firmaId && x.sira > sonra).slice(0, sinir).map(({ firmaId: _, ...p }) => p);
   }
-  async goruntuYaz(firmaId: string, g: Goruntu) { this.goruntu.set(firmaId, g); }
+  async goruntuYaz(firmaId: string, g: Goruntu) { const e = this.goruntu.get(firmaId); if (!e || g.sira > e.sira) this.goruntu.set(firmaId, g); }
   async sonGoruntu(firmaId: string) { return this.goruntu.get(firmaId); }
   async kurtarmaYaz(firmaId: string, vknOzeti: string, anahtarDosyasi: string, girisAnahtari: Buffer) {
     this.kurtarma.set(firmaId, { vknOzeti, anahtarDosyasi, giris: ozet(girisAnahtari) });

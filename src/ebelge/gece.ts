@@ -155,6 +155,11 @@ export interface GeceZamanlayiciSecenegi {
   entegrator: () => Entegrator | undefined | Promise<Entegrator | undefined>;
   ayar?: GeceAyari;
   saat?: () => Date;
+  /**
+   * Gece işi bulut çalışanında yapılıyorsa true (src/bulut/calisanBaglanti.ts): zamanlanmış çalışma atlanır, sonuç
+   * eşitlemeyle gelir. Bulut çalışanına ulaşılamazsa false döner ve iş bu bilgisayarda yapılır. "Şimdi çek" etkilenmez.
+   */
+  bulutta?: () => Promise<boolean>;
 }
 
 /** Programın açık kaldığı sürece gece işlerini zamanlar. Motor açılınca `baslat`, kapanınca `durdur` çağrılır. */
@@ -178,12 +183,13 @@ export class GeceZamanlayici {
   }
 
   /** Entegratör bağlantısı hiç yoksa undefined (zamanlanmış çalışmada sessizce atlanır). */
-  private async calistir(): Promise<GeceSonucu | undefined> {
+  private async calistir(zamanli = false): Promise<GeceSonucu | undefined> {
     if (this.calisiyor) return this.calisiyor;
     const depo = this.secenek.depo();
     if (!depo) throw new DefterHatasi('KILITLI', 'Veritabanı kilitli; gece işleri çalışamaz');
     let bos = false;
     this.calisiyor = (async () => {
+      if (zamanli && this.secenek.bulutta && await this.secenek.bulutta().catch(() => false)) { bos = true; return undefined as unknown as GeceSonucu; }
       let ent: Entegrator | undefined;
       try { ent = await this.secenek.entegrator(); } catch (e) { ent = hataliEntegrator(e instanceof Error ? e.message : String(e)); }
       if (!ent) { bos = true; return undefined as unknown as GeceSonucu; }
@@ -207,7 +213,7 @@ export class GeceZamanlayici {
       : geceye ? sonrakiGeceSaati(this.saat(), this.ayar).getTime()
       : sonrakiCalisma(this.saat(), geceDurumu(depo), this.ayar).getTime();
     const bekle = Math.max(0, Math.min(hedef - this.saat().getTime(), 2 ** 31 - 1));
-    this.zaman = setTimeout(() => { if (this.secenek.depo()) void this.calistir().catch(() => this.kur(true)); else this.kur(); }, bekle);
+    this.zaman = setTimeout(() => { if (this.secenek.depo()) void this.calistir(true).catch(() => this.kur(true)); else this.kur(); }, bekle);
     this.zaman.unref?.();
   }
 }

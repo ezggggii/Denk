@@ -308,7 +308,10 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
   if (belgeTuru === 'e-fatura' && !cari.vergiNo) throw new DefterHatasi('CARI', 'e-Fatura alıcısının vergi numarası zorunlu');
   if (!cari.vergiNo) uyarilar.push('Alıcının vergi ya da T.C. kimlik numarası yok; e-Arşivde nihai tüketici olarak gönderilecek');
   const ayar = faturaAyari(depo);
-  const seri = g.seri ?? (belgeTuru === 'e-fatura' ? ayar.eFaturaSeri : ayar.eArsivSeri);
+  // Bulut çalışanı (bilgisayar kapalıyken planlı fatura) her zaman kendi serisini kullanır: bilgisayar internetsizken aynı
+  // seriden fatura keserse aynı numara iki faturaya verilmesin (src/bulut/calisan.ts).
+  const bulut = (depo as { bulutSerileri?: { eFatura: string; eArsiv: string } }).bulutSerileri;
+  const seri = bulut ? (belgeTuru === 'e-fatura' ? bulut.eFatura : bulut.eArsiv) : g.seri ?? (belgeTuru === 'e-fatura' ? ayar.eFaturaSeri : ayar.eArsivSeri);
   if (!/^[A-Z0-9]{3}$/.test(seri)) throw new DefterHatasi('SERI', `Seri 3 büyük harf ya da rakam olmalı: ${seri}`);
   const yil = g.tarih.slice(0, 4);
 

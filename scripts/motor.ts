@@ -10,6 +10,8 @@ import { AnthropicIstemcisi } from '../src/asistan/anthropic.ts';
 import { GuvenliVeritabani, type AnahtarKasasi } from '../src/guvenlik/veritabani.ts';
 import { BulutYoneticisi, type SirKasasi } from '../src/bulut/yonetici.ts';
 import { GeceZamanlayici } from '../src/ebelge/gece.ts';
+import { BulutCalisaniBaglantisi } from '../src/bulut/calisanBaglanti.ts';
+import { GorevPlanlayici } from '../src/bulut/gorevler.ts';
 import { acikEntegrator } from '../src/ebelge/entegratorler.ts';
 import type { TamDepo } from '../src/depo/sqlite.ts';
 import { mcpKopruCalistir } from '../src/mcp/kopru.ts';
@@ -36,6 +38,7 @@ import type { MuhurKoprusu, MuhurYaniti } from '../src/edefter/kart.ts';
  *   Girdi akışı kapanınca motor veritabanını kapatıp çıkar.
  *   node scripts/motor.ts --mcp --veri <dosya.db>   Yapay zekâ uygulaması için salt okunur MCP köprüsü (src/mcp/kopru.ts).
  * DENK_BULUT_ADRES: bulut servisinin adresi (https); verilmezse kullanıcı Ayarlar'da yazar.
+ * DENK_CALISAN_ADRES: bulut çalışanının adresi (https); verilirse Ayarlar > Bulut'ta "bilgisayarım kapalıyken de çalışsın" açılabilir.
  * --gelistirme-kasasi: kabuk olmadan denemek için anahtarı <veri>.gelistirme-anahtari dosyasında tutar. GÜVENSİZ; yalnız geliştirme.
  *
  * Yapay zekâ yalnız ANTHROPIC_API_KEY (ya da `ant auth login`) varsa ve işletme sahibi yurt dışı onayını verdiyse kullanılır.
@@ -142,16 +145,30 @@ async function calistir() {
   await bulut.baslat().catch(e => console.error(`Bulut başlatılamadı: ${(e as Error).message}`));
   const depoAl = () => (k instanceof GuvenliVeritabani ? k.depo ?? undefined : k);
   const entegrator = (d: TamDepo, k: { oku(ad: string): Promise<string | undefined> } = kasa) => acikEntegrator(d, { oku: async ad => (await k.oku(ad)) ?? undefined });
+  // Bilgisayar kapalıyken işleri yapan bulut çalışanı: açıksa ve ulaşılabilirse aşağıdaki işler bu bilgisayarda atlanır.
+  const calisan = deneme ? undefined : new BulutCalisaniBaglantisi({ depo: depoAl, bulut, kasa, ...(process.env.DENK_CALISAN_ADRES ? { adres: process.env.DENK_CALISAN_ADRES } : {}) });
   // Deneme verisinde gece işleri çalışmaz (gerçek entegratöre bağlanılmaz).
-  const gece = deneme ? undefined : new GeceZamanlayici({ depo: depoAl, entegrator: () => { const d = depoAl(); return d ? entegrator(d) : undefined; } });
+  const gece = deneme ? undefined : new GeceZamanlayici({
+    depo: depoAl, entegrator: () => { const d = depoAl(); return d ? entegrator(d) : undefined; },
+    ...(calisan ? { bulutta: () => calisan.bulutta('ebelge-gece') } : {}),
+  });
   gece?.baslat();
+  // Diğer zamanlanmış işler (e-Belge yeniden gönderimi, TCMB kuru, hatırlatmalar): bulut çalışanı yoksa ya da ulaşılamıyorsa burada.
+  const plan = deneme || !calisan ? undefined : new GorevPlanlayici({
+    depo: depoAl, gorevler: () => ['ebelge-yeniden', 'kur', 'uyarilar', 'edefter-hazirlik'], yer: 'cihaz',
+    kim: { id: 'sistem-zamanlayici', ad: 'Zamanlanmış işler', rol: 'sistem' },
+    entegrator: async () => { const d = depoAl(); return d ? entegrator(d) : undefined; },
+    atla: kod => calisan.bulutta(kod),
+    sonra: () => bulut.degisti(),
+  });
+  plan?.baslat();
   // Gerçek veride ofis bağlantısı hep kurulur; ofis kipi ya --ofis ile ya da ilk kurulumda "mali müşavir ofisi" seçilince açılır.
   const ofis = deneme ? undefined : new MukellefDosyalari({ klasor: `${deger('--veri') ?? 'denk.db'}.mukellefler`, ofisDepo: depoAl, kasa });
   await ofis?.baslat().catch(e => console.error(`Mükellef defterleri açılamadı: ${(e as Error).message}`));
   const m = await motorBaslat(kaynak, {
     bulut, entegrator, sirKasasi: kasa,
     // Kart yalnız kabukla (masaüstü) çalışır; deneme ve geliştirme kasasında kabuk yok.
-    ...(gelistirme ? {} : { muhur: kabukMuhuru }), ...(gece ? { gece } : {}), ...(process.env.DENK_BULUT_ADRES ? { bulutAdresi: process.env.DENK_BULUT_ADRES } : {}),
+    ...(gelistirme ? {} : { muhur: kabukMuhuru }), ...(gece ? { gece } : {}), ...(calisan ? { bulutCalisani: calisan } : {}), ...(process.env.DENK_BULUT_ADRES ? { bulutAdresi: process.env.DENK_BULUT_ADRES } : {}),
     port: Number(deger('--port') ?? 0),
     ...(deneme ? {} : { mcpDosyasi: `${deger('--veri') ?? 'denk.db'}.mcp.json` }),
     // Deneme verisinde girişsiz çalışılır; gerçek veride kullanıcı girişi zorunludur (ilk açılışta işletme sahibi hesabı kurulur).
@@ -163,7 +180,7 @@ async function calistir() {
   });
   yaz({ port: m.port, belirtec: m.belirtec });
   if (arg.includes('--arayuz')) console.error(`${URUN.ad} arayüzü: http://127.0.0.1:${m.port}/`);
-  const kapat = () => { bulut.durdur(); ofis?.kapat(); gece?.durdur(); m.sunucu.close(); kaynak.kapat(); process.exit(0); };
+  const kapat = () => { bulut.durdur(); ofis?.kapat(); gece?.durdur(); plan?.durdur(); m.sunucu.close(); kaynak.kapat(); process.exit(0); };
   process.on('SIGINT', kapat); process.on('SIGTERM', kapat);
   // Tauri penceresi kapanınca girdi akışı kapanır; motor da kapanır (yetim süreç kalmaz).
   if (!arg.includes('--arayuz')) { if (girdiBitti) kapat(); else girdi!.on('close', kapat); }

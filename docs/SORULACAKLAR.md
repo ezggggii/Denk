@@ -15,6 +15,9 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 - **Deneme süresi kaç gün, belge kotası ne olsun? Paket fiyatları (en sona bırakıldı).** Şimdiki varsayım: Abonelik iskeleti fiyatsız; süre parametre; süre bitince veri silinmiyor, yalnız yeni kayıt kapanıyor.
 - **Geliştirici API'si yalnız bilgisayarın içinde (127.0.0.1) açık. İnternete açılsın mı?** Şimdiki varsayım: Dışarı açılmadı.
 - **Ürün adı "Denk" kesinleşsin mi? TÜRKPATENT sorgusu yapılmadı.** Şimdiki varsayım: Ad tek yerden (src/urun.ts) değişiyor.
+- **Bilgisayar kapalıyken çalışma (bulut çalışanı) açıkken Denk'in Türkiye'deki ayrı sunucusu o firmanın defterini açabiliyor (eşitleme sunucusu hâlâ açamıyor). Bu, aydınlatma metninde ve kullanıcı sözleşmesinde ayrıca anlatılsın ve KVKK avukatına bu kapsamla gösterilsin mi?** Şimdiki varsayım: Özellik varsayılan kapalı, yalnız işletme sahibi açar; açma ve kapama denetim izine yazılır; kapatınca çalışanın kopyası silinir ve yeni firma anahtarına geçilir. Avukata gidecek KVKK listesine eklendi.
+- **Bulut çalışanı (bilgisayar kapalıyken kesilen planlı faturalar) kendi seri harfleriyle kesiyor: e-Fatura BLF, e-Arşiv BLA. Bu harfler uygun mu? Entegratör hesabında (NES/Nilvera) bu serilerin tanımlanması gerekiyor.** Şimdiki varsayım: BLF/BLA kullanılıyor; Ayarlar'dan değiştirilebilir hâle getirilecek (ekran arayüz çalışmasında). Ayrı seri, bilgisayar internetsizken aynı numaranın iki faturaya verilmesini önlemek için zorunlu.
+- **Hatırlatmalar (vergi günleri, e-Defter imza günü, geciken tahsilat) bulut tarafından kendiliğinden e-posta ya da WhatsApp ile gönderilsin mi? Kendinize mi, müşteriye de mi?** Şimdiki varsayım: Şimdilik bildirim kutusuna düşüyor; tahsilat hatırlatması sizin e-posta/WhatsApp uygulamanızda taslak açılıyor. Kendiliğinden gönderim için firmanın e-posta / WhatsApp Business hesabı gerekiyor; müşteriye izinsiz ticari ileti 6563 sayılı Kanun'a takılabilir.
 
 ## Erişim ve hesap gerekenler
 
@@ -49,6 +52,8 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 - **Luca, Zirve, Logo, Mikro, ETA fiş aktarma şablonları gerçek dosyalarla tutuyor mu?** Şimdiki varsayım: Genel şablonlara göre yazıldı (araştırma 12); ilk aktarımda birkaç fişle denenecek.
 - **DBS (Defter Beyan Sistemi) toplu yükleme biçimi.** Şimdiki varsayım: Okunur döküm üretiliyor; resmî biçim araştırma 18.
 - **Program, mali müşavirin hazırlayacağı örnek işlem setinden kuruşu kuruşuna geçmeli (yayın öncesi şart).** Şimdiki varsayım: Sınav düzeni hazır (ornek-set/BENI-OKU.md). Mali müşavirden 3-5 gerçekçi ay bekleniyor: satış, alış, iade, tevkifat, bordro, KDV mahsubu ve elle hesaplanmış sonuçlar. Şimdilik yalnız bizim elle hesapladığımız basit set var.
+- **Bilgisayar ve bulut çalışanı aynı anda kayıt yazabildiği için programın iç fiş numaraları iki bölgeli (bilgisayar 1, 2, 3...; bulut 1.000.000.001...). Yasal yevmiye madde numaraları e-Defter ve yevmiye dökümünde tarih sırasıyla 1'den müteselsil veriliyor. Bu yaklaşım VUK 215 ve 219 bakımından uygun mu?** Şimdiki varsayım: Uygun varsayıldı: madde numarası defter dökümünde ve e-Defterde yeniden verildiği için iç numara yasal sırayı etkilemiyor; her bölgenin kendi değişmezlik zinciri var.
+- **Aynı yıl içinde iki fatura serisi (bilgisayarda olağan seri, bulutta BLF/BLA) kullanmanın sakıncası var mı? Her seri kendi içinde müteselsil ve tarih sıralı.** Şimdiki varsayım: VUK GT 509 birden çok seri kullanımına izin veriyor; sakınca yok varsayıldı.
 
 ## Doğrulanmamış kural değerleri
 

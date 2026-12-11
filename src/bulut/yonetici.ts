@@ -136,7 +136,7 @@ export class BulutYoneticisi {
       this.sonHata = undefined;
       this.sonEsitleme = this.saat().toISOString();
       const d = this.depo();
-      if (s.durum === 'hazir' && ayarOku(d.db, 'rol') === 'sahip') {
+      if (s.durum === 'hazir' && (ayarOku(d.db, 'rol') === 'sahip' || ayarOku(d.db, 'rol') === 'calisan')) {
         const son = Date.parse(ayarOku(d.db, 'son_goruntu') ?? '1970-01-01T00:00:00Z');
         if (this.saat().getTime() - son >= (this.ayar.goruntuAraligiMs ?? 86_400_000)) {
           await e.goruntuGonder();
@@ -207,7 +207,7 @@ export class BulutYoneticisi {
   }
 
   private bagli(): Esitleyici { if (!this.e) throw new DefterHatasi('BULUT', 'Bulut eşitlemesi açık değil'); return this.e; }
-  async davetOlustur(rol: 'musavir' | 'cihaz', kim: Kullanici) { this.sahip(kim); return this.bagli().davetOlustur(rol); }
+  async davetOlustur(rol: 'musavir' | 'cihaz' | 'calisan', kim: Kullanici) { this.sahip(kim); return this.bagli().davetOlustur(rol); }
   async cihazlar() {
     const e = this.bagli();
     return (await e.cihazlar()).map(c => ({ ...c, onayli: e.onayliMi(c.id, c.acikAnahtar) }));
