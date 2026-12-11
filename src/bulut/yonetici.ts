@@ -136,7 +136,7 @@ export class BulutYoneticisi {
       this.sonHata = undefined;
       this.sonEsitleme = this.saat().toISOString();
       const d = this.depo();
-      if (s.durum === 'hazir' && ayarOku(d.db, 'rol') === 'sahip') {
+      if (s.durum === 'hazir' && (ayarOku(d.db, 'rol') === 'sahip' || ayarOku(d.db, 'rol') === 'calisan')) {
         const son = Date.parse(ayarOku(d.db, 'son_goruntu') ?? '1970-01-01T00:00:00Z');
         if (this.saat().getTime() - son >= (this.ayar.goruntuAraligiMs ?? 86_400_000)) {
           await e.goruntuGonder();

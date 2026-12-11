@@ -8,7 +8,7 @@ import { cariEtiketSecici, entegratorKur } from '../ebelge/entegratorler.ts';
 import type { Entegrator } from '../ebelge/entegrator.ts';
 import type { Baglanti } from '../genel/baglanti.ts';
 import type { Getirici } from '../kur/tcmb.ts';
-import { ayarOku } from './gunluk.ts';
+import { ayarOku, ayarYaz } from './gunluk.ts';
 import { BulutYoneticisi, type BulutDurumu, type SirKasasi } from './yonetici.ts';
 import { GOREVLER, GorevPlanlayici, type GorevKaydi, type GorevKodu } from './gorevler.ts';
 import { coz, ozet, parmakIziAcik, sifrele, sirAcAcik, type AnahtarCifti } from './sifre.ts';
@@ -205,6 +205,8 @@ export class BulutCalisani {
     const x = await this.ac(yer, true);
     try {
       await x.bulut.katil(a, kod, 'Denk bulut çalışanı', CALISAN);
+      // Sunucudaki rolü: anlık görüntü bırakabilir (yonetici.esitle günde bir).
+      ayarYaz(x.depo.db, 'rol', 'calisan');
       const cihazId = ayarOku(x.depo.db, 'cihaz')!;
       const acikAnahtar = (await this.cift(yer)).acik;
       const jeton = randomBytes(32).toString('base64url');

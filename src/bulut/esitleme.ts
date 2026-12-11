@@ -474,7 +474,7 @@ export class Esitleyici {
    * belirli bir sıranın birebir karşılığıdır. Yeni cihazlar eski paketleri tek tek almak yerine buradan başlar.
    */
   async goruntuGonder(): Promise<number> {
-    this.sahipMi();
+    if (this.ayar('rol') !== 'calisan') this.sahipMi(); // bulut çalışanı da bırakır (sahibin bilgisayarı kapalıyken)
     const s = await this.esitle();
     if (s.bekleyen) throw new DefterHatasi('BULUT', 'Gönderilmemiş değişiklik var; görüntü sonra alınacak');
     const no = this.sayi('anahtar_no') || 1, k = await this.anahtar(no);

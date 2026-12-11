@@ -120,7 +120,7 @@ test('bulut çalışanı: açma, entegratör anahtarı mühürlü gider, bilgisa
 
     const ayar = await baglanti.ac(sahip);
     assert.equal(ayar.etkin, true);
-    assert.deepEqual(ayar.gorevler, ['ebelge-gece', 'ebelge-yeniden', 'kur', 'uyarilar']);
+    assert.deepEqual(ayar.gorevler, ['ebelge-gece', 'ebelge-yeniden', 'kur', 'edefter-hazirlik', 'uyarilar']);
     assert.deepEqual(ayar.seriler, { eFatura: 'BLF', eArsiv: 'BLA' });
     const cihaz = (await yonetici.cihazlar()).find(c => c.id === ayar.cihazId)!;
     assert.equal(cihaz.rol, 'calisan'); assert.ok(cihaz.onayli, 'parmak izi iki kanaldan karşılaştırılıp onaylandı');
@@ -137,11 +137,12 @@ test('bulut çalışanı: açma, entegratör anahtarı mühürlü gider, bilgisa
     const [yer] = JSON.parse((await (calisan as any).s.kasa.oku('firmalar'))).map((k: { yer: string }) => k.yer);
     await calisan.esitle(yer);
     const yapilan = await calisan.tur(yer);
-    assert.deepEqual([...yapilan].sort(), ['ebelge-gece', 'kur', 'uyarilar']);
+    assert.deepEqual([...yapilan].sort(), ['ebelge-gece', 'edefter-hazirlik', 'kur', 'uyarilar']);
     assert.equal(gelenSir[0]!.anahtar, 'gizli-api-anahtari', 'entegratör anahtarı çalışana mühürlü ulaştı');
     assert.equal(gelenSir[0]!.baglanti!.ayarlar.saglayici, 'nes');
     const d = await calisan.durumSirli(yer);
     assert.equal(d.sirVar, true); assert.equal(d.bulut.durum, 'hazir');
+    assert.ok((calisan as any).acik.get(yer).depo.db.prepare("SELECT deger FROM esitleme_ayar WHERE ad = 'son_goruntu'").get(), 'bulut çalışanı anlık görüntü bıraktı');
     assert.equal(d.gorevler.kur!.hata, undefined); assert.equal(d.gorevler['ebelge-gece']!.yer, 'bulut');
 
     // Sahip bilgisayarını açınca sonuçlar gelmiş olur.
@@ -197,3 +198,26 @@ test('çalışan kasası: dosya şifreli, yeniden açılır; yanlış anahtarla 
   assert.throws(() => new DosyaKasasi(dosya, randomBytes(32)));
 });
 
+
+test('e-Defter hazırlığı: kontrol sonucu karta yazılır (değişmediyse yeniden yazılmaz), hazır dönemin son günü yaklaşınca bildirim', async () => {
+  const { edefterHazirla, edefterHazirligi } = await import('../src/bulut/gorevler.ts');
+  const depo = new SqliteDepo(':memory:'); denemeVerisiKur(depo);
+  const an = new Date('2026-12-11T06:00:00Z');
+  const r = edefterHazirla(depo, an);
+  assert.equal(r.donem, 4);
+  const kasim = edefterHazirligi(depo, '2026-11')!;
+  assert.equal(kasim.gecti, false); assert.ok(kasim.hatalar.some(h => /kilitlenmeden/.test(h)));
+  assert.ok(kasim.sonGun);
+  edefterHazirla(depo, new Date('2026-12-12T06:00:00Z'));
+  assert.equal(edefterHazirligi(depo, '2026-11')!.zaman, kasim.zaman, 'sonuç aynıysa kart yeniden yazılmaz');
+  // Aylar kilitlenince imzaya hazır; son güne 10 günden az kalınca bildirim.
+  const defter = new Defter(depo);
+  const ilk = depo.fisler().map(f => f.tarih.slice(0, 7)).sort()[0]!;
+  const aylar: string[] = [];
+  for (let m = Number(ilk.slice(5, 7)); m <= 11; m++) aylar.push(`2026-${String(m).padStart(2, '0')}`);
+  for (const ay of aylar) defter.donemKilitle(ay, { id: 'm', ad: 'Müşavir', rol: 'mali-musavir' }, 'ay sonu');
+  const yakin = new Date(Date.parse(`${kasim.sonGun}T06:00:00Z`) - 5 * 86_400_000);
+  edefterHazirla(depo, yakin);
+  assert.equal(edefterHazirligi(depo, '2026-11')!.gecti, true, JSON.stringify(edefterHazirligi(depo, '2026-11')!.hatalar));
+  assert.ok(bildirimler(depo).some(b => b.anahtar === 'edefter:2026-11:imza'));
+});

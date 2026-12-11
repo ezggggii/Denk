@@ -105,7 +105,7 @@ export class BellekBulut implements BulutDeposu {
   async paketler(firmaId: string, sonra: number, sinir: number) {
     return this.paket.filter(x => x.firmaId === firmaId && x.sira > sonra).slice(0, sinir).map(({ firmaId: _, ...p }) => p);
   }
-  async goruntuYaz(firmaId: string, g: Goruntu) { this.goruntu.set(firmaId, g); }
+  async goruntuYaz(firmaId: string, g: Goruntu) { const e = this.goruntu.get(firmaId); if (!e || g.sira > e.sira) this.goruntu.set(firmaId, g); }
   async sonGoruntu(firmaId: string) { return this.goruntu.get(firmaId); }
   async kurtarmaYaz(firmaId: string, vknOzeti: string, anahtarDosyasi: string, girisAnahtari: Buffer) {
     this.kurtarma.set(firmaId, { vknOzeti, anahtarDosyasi, giris: ozet(girisAnahtari) });

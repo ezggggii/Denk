@@ -1,9 +1,13 @@
+import { createHash } from 'node:crypto';
 import type { Kullanici } from '../cekirdek/defter.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { ebelgeler, yenidenDene, type Entegrator } from '../ebelge/entegrator.ts';
 import { geceDurumu, geceIsiCalistir, sonrakiCalisma, VARSAYILAN_GECE, type GeceAyari } from '../ebelge/gece.ts';
 import { KurServisi, istanbulTarihi, internettenGetir, type Getirici } from '../kur/tcmb.ts';
 import { uyarilariUret } from '../asistan/uyarilar.ts';
+import { beratSonGunu, edefterKaydi, onKontrol } from '../edefter/edefter.ts';
+import { firmaOku } from '../kartlar/firma.ts';
+import { bildir } from '../genel/bildirim.ts';
 
 /**
  * Zamanlanmış işler ve nerede çalıştıkları (hizmet: ayar.bulut-calisan).
@@ -22,22 +26,21 @@ export interface GorevTanimi {
   hizmet: string;
 }
 
-export type GorevKodu = 'ebelge-gece' | 'ebelge-yeniden' | 'kur' | 'uyarilar';
+export type GorevKodu = 'ebelge-gece' | 'ebelge-yeniden' | 'kur' | 'uyarilar' | 'edefter-hazirlik';
 
 /** Bilgisayar kapalıyken bulutta yapılabilen, programda kodu olan işler. */
 export const GOREVLER: readonly GorevTanimi[] = [
   { kod: 'ebelge-gece', ad: 'Gelen e-Faturaların gece çekimi', hizmet: 'ebelge.gonder-al', aciklama: 'Her gece 02:30 (Türkiye saati) gelen e-Faturalar entegratörden çekilir ve onay kuyruğuna düşer; gönderilmiş e-Fatura, e-Arşiv, e-İrsaliye, e-SMM ve e-MM durumları güncellenir; "kendiliğinden kesilsin" açık planlı faturaların (kira, abonelik...) günü gelenleri kesilip gönderilir. Bulutta kesilen fatura bulut çalışanının kendi serisini alır ve fişi bulut bölgesinde numaralanır; bilgisayarın internetsiz yazdıklarıyla çakışmaz. Hata olursa 30 dk - 4 sa arayla tekrar denenir.' },
   { kod: 'ebelge-yeniden', ad: 'Gönderilemeyen e-Belgelerin yeniden gönderimi', hizmet: 'ebelge.gonder-al', aciklama: 'Gönderim sonucu belirsiz kalan ya da entegratörün geçici hatayla geri çevirdiği belgeler 5 dakikada bir kontrol edilir; zamanı gelen yeniden gönderilir (aynı ETTN ile, çift gönderim olmaz).' },
   { kod: 'kur', ad: 'TCMB döviz kurlarının çekimi', hizmet: 'fatura.dovizli', aciklama: 'Hafta içi 15:35\'ten sonra günün TCMB bülteni çekilir ve saklanır (alınamazsa yarım saatte bir tekrar). Bilgisayar açıldığında kur hazırdır.' },
+  { kod: 'edefter-hazirlik', ad: 'e-Defter hazırlığı', hizmet: 'vergi.edefter', aciklama: 'Her sabah 07:00\'den sonra beratı alınmamış son dört ayın e-Defter ön kontrolü yapılır (dönem kilidi, denge, hesap planı, kaynak belge); sonuç e-Defter ekranında hazır olur. Kontrol geçtiyse ve son gün yaklaştıysa "mali mühürü takıp imzalayın", hata varsa ne düzeltileceği bildirilir. İmza mali mühür kartıyla bilgisayarda atılır.' },
   { kod: 'uyarilar', ad: 'Süre ve mevzuat hatırlatmaları', hizmet: 'asistan.mevzuat-uyari', aciklama: 'Her sabah 06:00\'dan sonra vergi günleri, çek-senet vadeleri, faturalanmamış irsaliyeler, kritik stok, e-Belge hataları, sözleşme tarihleri ve KVKK süreleri bildirim kutusuna yazılır.' },
 ];
 
 /** Buluta taşınması planlanan, henüz kodu ya da ön koşulu eksik işler. */
 export const BULUTA_TASINACAK: readonly { ad: string; engel: string; hizmet: string }[] = [
-  { ad: 'Hatırlatmaların e-posta / WhatsApp ile gönderilmesi', hizmet: 'genel.bildirim', engel: 'Bildirimler bulutta üretiliyor ama dışarı gönderen kanal (e-posta sağlayıcısı, WhatsApp Business) henüz bağlı değil.' },
-  { ad: 'e-Defter dosyalarının hazırlanması ve imzadan sonra GİB\'e yüklenmesi', hizmet: 'vergi.edefter', engel: 'Hazırlık bulutta yapılabilir; imza mali mühür kartı gerektirdiği için cihazda kalır (aşağıda). GİB yükleme bağlantısı henüz yok.' },
+  { ad: 'Hatırlatmaların e-posta / WhatsApp ile gönderilmesi', hizmet: 'genel.bildirim', engel: 'Bildirimler bulutta üretiliyor; tahsilat hatırlatması şimdilik kullanıcının kendi e-posta/WhatsApp uygulamasında taslak olarak açılıyor. Bulutun kendiliğinden göndermesi için firmanın e-posta / WhatsApp Business hesabı ve müşteriye otomatik mesaj gönderme kararı gerekli (SORULACAKLAR).' },
   { ad: 'Açık bankacılıktan hareket çekimi', hizmet: 'banka.hareket', engel: 'Açık bankacılık bağlantısı henüz yok; geldiğinde gece işi olarak bulutta çalışır.' },
-  { ad: 'Yeni cihaz için günlük anlık görüntü', hizmet: 'ayar.bulut', engel: 'Şu an yalnız işletme sahibinin bilgisayarı bırakıyor; bulut çalışanının da bırakabilmesi için servis yetkisi genişletilecek.' },
 ];
 
 /** Zorunlu olarak kullanıcının bilgisayarında kalan işler ve nedenleri. */
@@ -87,6 +90,8 @@ export function zamaniGeldi(kod: GorevKodu, depo: TamDepo, k: GorevKaydi, simdi:
       if (!trHaftaIci(simdi) || trSaat(simdi) < 15 * 60 + 35) return false;
       if (depo.kart('kur-bulteni', istanbulTarihi(simdi))) return false;
       return gecti(k, 30 * DAKIKA, simdi);
+    case 'edefter-hazirlik':
+      return trSaat(simdi) >= 7 * 60 && !!firmaOku(depo)?.eDefter && (!k.sonBasari || istanbulTarihi(new Date(k.sonBasari)) !== istanbulTarihi(simdi));
     case 'uyarilar':
       return trSaat(simdi) >= 6 * 60 && (!k.sonBasari || istanbulTarihi(new Date(k.sonBasari)) !== istanbulTarihi(simdi));
   }
@@ -113,11 +118,57 @@ export async function gorevCalistir(kod: GorevKodu, b: GorevBaglami): Promise<st
       if (!r.canli) throw new Error('TCMB\'ye ulaşılamadı');
       return `${r.bulten.tarih} bülteni (${r.bulten.bultenNo})`;
     }
+    case 'edefter-hazirlik': {
+      const r = edefterHazirla(b.depo, b.simdi);
+      return `${r.donem} dönem kontrol edildi, ${r.hazir} imzaya hazır, ${r.hatali} hatalı`;
+    }
     case 'uyarilar': {
       const r = uyarilariUret(b.depo, istanbulTarihi(b.simdi));
       return `${r.uretilen} yeni bildirim`;
     }
   }
+}
+
+export interface EDefterHazirlik { donem: string; zaman: string; gecti: boolean; hatalar: string[]; uyarilar: string[]; fisSayisi: number; sonGun?: string }
+export const edefterHazirligi = (depo: TamDepo, donem: string) => depo.kart<EDefterHazirlik>('edefter-hazirlik', donem);
+
+/**
+ * e-Defter hazırlığı (bulutta ya da bilgisayarda): beratı alınmamış son dört kapanmış ayın ön kontrolünü yapar ve sonucu
+ * `edefter-hazirlik` kartına yazar (yalnız sonuç değiştiyse; her gün eşitleme paketi üretmesin). İmzaya hazır dönemin son
+ * günü 10 gün içindeyse ya da hata varsa bildirim üretir. Dosyaların kendisi imza anında bilgisayarda üretilir
+ * (edefterGonder): imza mali mühür kartı ister, kart bilgisayarda.
+ */
+export function edefterHazirla(depo: TamDepo, simdi: Date): { donem: number; hazir: number; hatali: number } {
+  const f = firmaOku(depo);
+  const s = { donem: 0, hazir: 0, hatali: 0 };
+  if (!f?.eDefter) return s;
+  const bugun = istanbulTarihi(simdi);
+  const [y, a] = bugun.split('-').map(Number) as [number, number];
+  for (let i = 4; i >= 1; i--) {
+    const t = y * 12 + (a - 1) - i, donem = `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`;
+    if (edefterKaydi(depo, donem)?.durum === 'berat-alindi') continue;
+    s.donem++;
+    const k = onKontrol(depo, donem);
+    let sonGun: string | undefined;
+    try { sonGun = beratSonGunu(f, donem); } catch { /* takvim yoksa son gün gösterilmez */ }
+    const fisSayisi = depo.fisler().filter(x => x.tarih.startsWith(donem)).length;
+    const yeni: EDefterHazirlik = { donem, zaman: simdi.toISOString(), gecti: k.gecti, hatalar: k.hatalar, uyarilar: k.uyarilar, fisSayisi, ...(sonGun ? { sonGun } : {}) };
+    const eski = edefterHazirligi(depo, donem);
+    const ayni = eski && JSON.stringify({ ...eski, zaman: '' }) === JSON.stringify({ ...yeni, zaman: '' });
+    if (!ayni) depo.kartYaz('edefter-hazirlik', donem, yeni);
+    if (k.gecti) {
+      s.hazir++;
+      const kalan = sonGun ? Math.round((Date.parse(sonGun) - Date.parse(bugun)) / 86_400_000) : undefined;
+      if (kalan !== undefined && kalan <= 10) bildir(depo, { anahtar: `edefter:${donem}:imza`, tur: 'e-defter', baslik: `${donem} e-Defteri imzaya hazır`, metin: `Mali mühür kartını takıp e-Defter ekranından imzalayın; son gün ${sonGun}`, onem: kalan <= 3 ? 'kritik' : 'uyari', tarih: bugun, hizmet: 'vergi.edefter', sonTarih: sonGun! });
+    } else if (fisSayisi > 0) {
+      s.hatali++;
+      // Yalnız ay kilitlenmemişse ve son gün uzaksa uyarmak gürültü olur: son 15 gün ya da gerçek hata (kilit dışı) bildirilir.
+      const kilitDisi = k.hatalar.filter(h => !/kilitlenmeden/.test(h));
+      const kalan = sonGun ? Math.round((Date.parse(sonGun) - Date.parse(bugun)) / 86_400_000) : 99;
+      if (kilitDisi.length || kalan <= 15) bildir(depo, { anahtar: `edefter:${donem}:hata:${createHash('sha256').update(k.hatalar.join('|')).digest('hex').slice(0, 8)}`, tur: 'e-defter', baslik: `${donem} e-Defteri hazır değil`, metin: k.hatalar.slice(0, 3).join('; '), onem: kalan <= 7 ? 'kritik' : 'uyari', tarih: bugun, hizmet: 'vergi.edefter', ...(sonGun ? { sonTarih: sonGun } : {}) });
+    }
+  }
+  return s;
 }
 
 export interface PlanlayiciSecenegi {
