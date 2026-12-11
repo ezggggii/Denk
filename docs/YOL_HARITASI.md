@@ -1,6 +1,6 @@
 # Denk: Yol haritası ve ana iş listesi
 
-Son güncelleme: 11 Aralık 2026. Bu dosya projenin ana takip listesidir. İşler buradaki numara sırasıyla ilerler; biten iş işaretlenir, yeni iş doğru yere eklenir.
+Son güncelleme: 11 Aralık 2026 (gece). Bu dosya projenin ana takip listesidir. İşler buradaki numara sırasıyla ilerler; biten iş işaretlenir, yeni iş doğru yere eklenir.
 
 İşaretler: ✅ bitti · 🟡 kısmen var · ⛔ yok · 👤 sizin yapmanız ya da karar vermeniz gereken iş · 🤖 benim (Claude) yapacağım iş
 
@@ -133,12 +133,22 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 33. ✅ **KDV iade hazırlığı** (liste madde 10). Kalan: diğer iade hakkı doğuran istisnalar, yüklenilen KDV dağıtımı, İVD liste şablonuyla karşılaştırma.
 34. 👤 Açık bankacılık, vadeli fatura finansmanı (Figopara), ikas/Shopify (liste maddeleri 12-14): şirket ve iş ortaklığı gerekiyor.
 
+### Hatırlatmalar (yapılacaklar listesi, 11 Aralık)
+- [ ] R1: belgelerin bilgisayar dışında (bulutta) okunabilmesi; şimdi KVKK gereği yalnız bilgisayarda okunuyor. Yurt dışındaki yapay zekâya gönderim için KVKK avukatı görüşü şart (iş 25).
+- [ ] R1: belge okuma doğruluğunun gerçek belgelerle ölçülmesi.
+- [ ] R4: gerçek banka ekstreleriyle deneme; bankalardan otomatik hareket çekme (açık bankacılık, şirket sonrası, iş 34).
+- [ ] R6: muhtasar ve geçici vergi e-Beyanname dosyaları; GİB'e doğrudan gönderim (şirket ve GİB onayı gerekiyor).
+- [ ] R7: Defter Beyan Sistemi toplu yükleme biçiminin araştırılması (araştırma 18).
+- [ ] R8: mali mühürün gerçek kartla denenmesi ve GİB'e deneme yüklemesi.
+- [ ] R9: e-Müstahsil SMS sağlayıcı kodu (NES'e soruldu, zorunluluk 30.06.2027'ye ertelendi) ve SMS hizmeti seçimi.
+- [ ] R19: imza anahtarı, güncelleme yeri, Apple ve Windows sertifikaları (şirketle birlikte).
+
 ### C. Sizin kararınızı bekleyen altyapı işleri (karar gelince yaparım)
 
-13. 👤 Bordro kapsamı: SGK e-Bildirge ve teşvikler eklensin mi (R10)? Not (11 Aralık): SGK e-Bildirge sitesi bulut ortamından açılmıyor; dosya biçimi resmî kaynaktan okunmadan yazılmayacak. Karar "evet" olursa biçim bilgisayarınızdaki tarayıcıyla okunur.
-14. 👤 Belge kanalları: WhatsApp Business ve belge e-posta adresi için hesap ve alan adı açılsın mı (R2)?
-15. 👤 Z raporu / yazar kasa için hangi markalarla başlansın (R15)?
-16. 👤 Mobil ve web uygulama (R3): ne zaman? Önerim masaüstü bittikten sonra.
+13. 🤖 SGK e-Bildirge ve teşvikler (R10). KARAR (11 Aralık 22:46): eklensin, gereken her şey onaylı. Dosya biçimi SGK sitesinden bilgisayarınızdaki tarayıcıyla okunacak (bulut ortamından açılmıyor); muhtasar e-Beyanname dosyası (MUHSGK) da buna bağlı.
+14. 👤🤖 Belge kanalları (R2). KARAR (11 Aralık): hesap ve alan adı şimdi kurulacak, kanal çalışır hale getirilecek. Hesapları siz açıyorsunuz (adımlar konuşmada), bağlantıyı ben yazıyorum.
+15. 🤖 Z raporu / yazar kasa (R15). KARAR (11 Aralık): marka araştırması yapılsın, bize en uygun olan seçilsin.
+16. 🤖 Mobil ve web uygulama (R3). KARAR (11 Aralık): şimdi başlanıyor. Altyapı ortak (masaüstündeki her düzeltme mobil ve webde de geçerli); arayüz ayrıca ayrıntılı konuşulacak ve siz "yürürlüğe geçir" deyince açılacak.
 17. 🟡 Pazaryeri ve ödeme linki (R17, R18). Karar (11 Aralık): pazaryeri şimdi, Trendyol ile; ödeme linki şirket kurulunca. Trendyol, Hepsiburada, n11 ve Amazon kodu yazıldı, test verisiyle sınandı. Kalan: Hepsiburada ve n11 resmî belgesiyle karşılaştırma (belge siteleri yalnız tarayıcıda açılıyor), gerçek hesaplarla deneme, hakediş Trendyol dışında, ikas/Shopify (iş ortaklığı ister).
 18. 👤 Geliştirici API'si internete açılsın mı?
 
