@@ -81,3 +81,30 @@ test('çek/senet: son adım geri alınır, evrak önceki durum ve hesabına dön
   evrakGir(depo, defter, { tur: 'verilen-cek', seriNo: 'V1', cariKodu: t.kod, tutar: 25_000n, vade: '2026-02-10', tarih: '2026-01-10' }, mert);
   assert.equal(bakiyeleriCikar(defter.fisler(), '2026-01-01', '2026-12-31').dengede, true);
 });
+
+test('kasa/banka fişi geri alma: belgeye bağlı fiş kendi yolundan, kasa eksiye düşmez, fatura fişi reddedilir', async () => {
+  const { nakitFisiGeriAl } = await import('../src/banka/geriAl.ts');
+  const { satisFaturasiKes } = await import('../src/belge/fatura.ts');
+  const { depo, defter } = ortam();
+  const kasa = nakitHesapAc(depo, { tur: 'kasa', ad: 'Kasa' }, mert, simdi);
+  const b = nakitHesapAc(depo, { tur: 'banka', ad: 'TL', iban: IBAN }, mert, simdi);
+  const giris = nakitHareketiKaydet(depo, defter, { hesapKodu: kasa.kod, tarih: '2026-11-01', yon: 'giris', karsiHesap: '500', tutar: 100_000n, aciklama: 'Sermaye' }, mert);
+  const cikis = nakitHareketiKaydet(depo, defter, { hesapKodu: kasa.kod, tarih: '2026-11-02', yon: 'cikis', karsiHesap: '770', tutar: 80_000n, aciklama: 'Kırtasiye' }, mert);
+  // Girişi geri almak kasayı eksiye düşürür (80 çıkış hâlâ duruyor)
+  assert.throws(() => nakitFisiGeriAl(depo, defter, giris.yevmiyeNo, '2026-11-03', 'yanlış', mert), hata('KASA_EKSI'));
+  // Çıkış geri alınır, sonra giriş de
+  assert.equal(nakitFisiGeriAl(depo, defter, cikis.yevmiyeNo, '2026-11-03', 'yanlış hesap', mert).tur, 'fis');
+  nakitFisiGeriAl(depo, defter, giris.yevmiyeNo, '2026-11-03', 'yanlış', mert);
+  assert.equal(nakitBakiyesi(defter.fisler(), kasa).tl, 0n);
+  assert.throws(() => nakitFisiGeriAl(depo, defter, giris.yevmiyeNo, '2026-11-04', 'tekrar', mert), hata('ZATEN_IPTAL'));
+  // Banka hareketi fişi: hareket yeniden onay bekler
+  ekstreYukle(depo, b.kod, csvOku('T;A;Tutar\n05.11.2026;Faiz;10,00'), { tarih: 0, aciklama: 1, tutar: 2 }, mert);
+  const h = hareketler(depo, b.kod)[0]!;
+  const f = hareketOnayla(depo, defter, h.id, { karsiHesap: '642' }, mert);
+  assert.equal(nakitFisiGeriAl(depo, defter, f.yevmiyeNo, '2026-11-06', 'yanlış', mert).tur, 'banka-hareketi');
+  assert.equal(hareketOku(depo, h.id)!.durum, 'bekliyor');
+  // Kasa/banka fişi olmayan fiş reddedilir
+  const m = cariAc(depo, { tur: 'musteri', unvan: 'Müşteri', vergiNo: '9876543217' }, mert, simdi);
+  const sf = satisFaturasiKes(depo, defter, { cariKodu: m.kod, tarih: '2026-11-07', kalemler: [{ aciklama: 'Hizmet', miktar: '1', birim: 'C62', birimFiyat: 10_000n, kdvOrani: 20n }] }, mert, simdi);
+  assert.throws(() => nakitFisiGeriAl(depo, defter, sf.fatura.yevmiyeNo, '2026-11-08', 'x', mert), hata('DURUM'));
+});

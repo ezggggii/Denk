@@ -839,9 +839,9 @@ async function kasaGoster(kod) {
       ${r.bekleyen.some(x => x.oneriler[0]?.guven >= 90) ? '<button class="btn sm" data-hareket-toplu>Güçlü önerisi olanları toplu onayla (%90 ve üzeri)</button>' : ''}` : ''}
     <h2 style="margin-top:14px">Hareketler</h2>
     <div class="row" style="gap:8px;margin-bottom:6px"><label class="yan">Başlangıç <input type="date" id="kasaBas" value="${esc(r.bas)}"></label><label class="yan">Bitiş <input type="date" id="kasaBit" value="${esc(r.bit)}"></label></div>
-    <div class="tbl-wrap"><table><thead><tr><th>Tarih</th><th>Yevmiye</th><th>Belge</th><th>Açıklama</th><th class="r">Giriş</th><th class="r">Çıkış</th><th class="r">Bakiye</th></tr></thead><tbody>
-      <tr><td></td><td></td><td></td><td><i>Devreden</i></td><td></td><td></td><td class="r num">${tl(e.devir)}</td></tr>
-      ${e.satirlar.map(x => `<tr ${x.iptal ? 'class="iptal" title="İptal edilmiş"' : ''}><td class="num">${tarih(x.tarih)}</td><td class="num">${x.yevmiyeNo}</td><td class="num">${esc(x.kaynakBelge ?? '')}</td><td>${esc(x.aciklama)}</td><td class="r num">${BigInt(x.borc) ? tl(x.borc) : ''}</td><td class="r num">${BigInt(x.alacak) ? tl(x.alacak) : ''}</td><td class="r num">${tl(x.bakiye)}</td></tr>`).join('')}
+    <div class="tbl-wrap"><table><thead><tr><th>Tarih</th><th>Yevmiye</th><th>Belge</th><th>Açıklama</th><th class="r">Giriş</th><th class="r">Çıkış</th><th class="r">Bakiye</th><th></th></tr></thead><tbody>
+      <tr><td></td><td></td><td></td><td><i>Devreden</i></td><td></td><td></td><td class="r num">${tl(e.devir)}</td><td></td></tr>
+      ${e.satirlar.map(x => `<tr ${x.iptal ? 'class="iptal" title="İptal edilmiş"' : ''}><td class="num">${tarih(x.tarih)}</td><td class="num">${x.yevmiyeNo}</td><td class="num">${esc(x.kaynakBelge ?? '')}</td><td>${esc(x.aciklama)}</td><td class="r num">${BigInt(x.borc) ? tl(x.borc) : ''}</td><td class="r num">${BigInt(x.alacak) ? tl(x.alacak) : ''}</td><td class="r num">${tl(x.bakiye)}</td><td>${x.iptal ? '' : `<button class="btn sm" data-fis-geri-al="${x.yevmiyeNo}" title="Fişi ters kayıtla iptal eder">Geri al</button>`}</td></tr>`).join('')}
       <tr><td></td><td></td><td></td><td><b>Toplam</b></td><td class="r num"><b>${tl(e.toplamBorc)}</b></td><td class="r num"><b>${tl(e.toplamAlacak)}</b></td><td class="r num"><b>${tl(e.bakiye)}</b></td></tr>
     </tbody></table></div>
     <button type="button" class="btn sm" data-kasa="kapat" style="margin-top:8px">Kapat</button></div>`;
@@ -879,6 +879,11 @@ $('#sayfa').addEventListener('click', async e => {
     catch (er) { kasaHata(er.message); o.disabled = false; }
     return;
   }
+  const ga = e.target.closest('[data-fis-geri-al]');
+  if (ga) {
+    ga.closest('tr').insertAdjacentHTML('afterend', `<tr><td colspan="8"><form id="fisGeriAlFormu" data-no="${esc(ga.dataset.fisGeriAl)}" class="row" style="gap:8px"><input type="date" name="tarih" value="${esc(BUGUN)}" required><input name="gerekce" required placeholder="Neden geri alınıyor? (örn. yanlış hesaba girildi)" style="flex:1"><button class="btn sm">Ters kayıtla geri al</button></form></td></tr>`);
+    ga.disabled = true; return;
+  }
   const y = e.target.closest('[data-hareket-yoksay]');
   if (y) {
     const tr = y.closest('tr');
@@ -908,11 +913,12 @@ $('#sayfa').addEventListener('change', async e => {
 });
 $('#sayfa').addEventListener('submit', async e => {
   const f = e.target, v = Object.fromEntries(new FormData(f));
-  if (!['kasaHesapFormu', 'virmanFormu', 'kasaHareketFormu', 'yokSayFormu'].includes(f.id)) return;
+  if (!['kasaHesapFormu', 'virmanFormu', 'kasaHareketFormu', 'yokSayFormu', 'fisGeriAlFormu'].includes(f.id)) return;
   e.preventDefault();
   const d = f.querySelector('button'); d.disabled = true;
   try {
     if (f.id === 'kasaHesapFormu') { await api('/kasa-banka/hesap', v); await git('kasa'); return; }
+    if (f.id === 'fisGeriAlFormu') { await api('/kasa-banka/geri-al', { yevmiyeNo: Number(f.dataset.no), tarih: v.tarih, gerekce: v.gerekce.trim() }); await kasaYenile(); return; }
     if (f.id === 'yokSayFormu') { await api('/banka/hareket/yok-say', { id: f.dataset.id, gerekce: v.gerekce.trim() }); await kasaYenile(); return; }
     const tutar = kurusOku(v.tutar); if (!tutar) throw new Error('Tutar okunamadı (örnek: 1.250,50)');
     if (f.id === 'virmanFormu') { await api('/kasa-banka/virman', { ...v, tutar }); await git('kasa'); return; }
