@@ -240,6 +240,8 @@ export interface ImzaSonucu {
   imzaDegeri?: string; imzaZamani?: string;
 }
 
+const algoritma = (e: El | undefined) => (e ? nitelik(e, 'Algorithm') : undefined);
+
 /** Kök elemana gömülü XML-DSig/XAdES imzasını doğrular (özetler, SignedProperties, sertifika özeti, imza değeri). */
 export function imzaDogrula(xml: string): ImzaSonucu {
   const h: string[] = [];
@@ -249,13 +251,16 @@ export function imzaDogrula(xml: string): ImzaSonucu {
   if (!imza) return { gecerli: false, hatalar: ['İmza (ds:Signature) yok'] };
   const bilgi = ilk(imza, 'SignedInfo');
   if (!bilgi) return { gecerli: false, hatalar: ['ds:SignedInfo yok'] };
-  const kanonik = nitelik(ilk(bilgi, 'CanonicalizationMethod')!, 'Algorithm');
-  if (kanonik !== ALG.c14n && kanonik !== ALG.c14nYorumlu) h.push(`Desteklenmeyen kanonikleştirme: ${kanonik}`);
-  const yontem = nitelik(ilk(bilgi, 'SignatureMethod')!, 'Algorithm');
-  if (yontem !== ALG.rsaSha256) h.push(`Desteklenmeyen imza yöntemi: ${yontem}`);
+  // Bozuk imzada eleman eksik olabilir: çökmek yerine hata listesine yazılır.
+  const kanonik = algoritma(ilk(bilgi, 'CanonicalizationMethod'));
+  if (kanonik === undefined) h.push('ds:CanonicalizationMethod yok');
+  else if (kanonik !== ALG.c14n && kanonik !== ALG.c14nYorumlu) h.push(`Desteklenmeyen kanonikleştirme: ${kanonik}`);
+  const yontem = algoritma(ilk(bilgi, 'SignatureMethod'));
+  if (yontem === undefined) h.push('ds:SignatureMethod yok');
+  else if (yontem !== ALG.rsaSha256) h.push(`Desteklenmeyen imza yöntemi: ${yontem}`);
   for (const r of elemanlar(bilgi, 'Reference')) {
     const uri = nitelik(r, 'URI') ?? '';
-    if (nitelik(ilk(r, 'DigestMethod')!, 'Algorithm') !== ALG.sha256) { h.push(`Referans ${uri || '""'}: özet sha256 değil`); continue; }
+    if (algoritma(ilk(r, 'DigestMethod')) !== ALG.sha256) { h.push(`Referans ${uri || '""'}: özet sha256 değil`); continue; }
     const donusumler = elemanlar(ilk(r, 'Transforms') ?? { tur: 'el', ad: '', nitelikler: [], cocuk: [] }, 'Transform').map(t => nitelik(t, 'Algorithm'));
     const zarfli = donusumler.includes(ALG.zarfli);
     const yorumlu = donusumler.includes(ALG.c14nYorumlu) && uri !== '';

@@ -5,9 +5,15 @@
 export interface XmlDugum { ad: string; nitelik: Record<string, string>; cocuk: XmlDugum[]; metin: string }
 
 const KACIS: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' };
-export const kacis = (s: string) => s.replace(/[&<>"']/g, c => KACIS[c]!);
+// XML 1.0'da izinli olmayan denetim karakterleri belgeyi geçersiz kılar; kaçışlanamazlar, atılır.
+export const kacis = (s: string) => s.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/[&<>"']/g, c => KACIS[c]!);
+const kodNoktasi = (n: number) => {
+  // String.fromCodePoint aralık dışında ham RangeError atar; okuyucunun hata biçimiyle bildir.
+  if (!Number.isFinite(n) || n > 0x10ffff) throw new Error(`XML geçersiz karakter başvurusu: ${n}`);
+  return String.fromCodePoint(n);
+};
 const coz = (s: string) => s.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);/gi, (_, e: string) =>
-  e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" } as Record<string, string>)[e.toLowerCase()]!);
+  e[0] === '#' ? kodNoktasi(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" } as Record<string, string>)[e.toLowerCase()]!);
 
 /** Basit eleman yazıcı: e('cbc:ID', {schemeID:'VKN'}, '123') */
 export function e(ad: string, nitelik: Record<string, string | undefined> | null, ...icerik: (string | undefined | null | false)[]): string {
@@ -29,10 +35,12 @@ export function xmlOku(xml: string): XmlDugum {
     const lt = xml.indexOf('<', i);
     if (lt < 0) break;
     if (lt > i) yigin.at(-1)!.metin += coz(xml.slice(i, lt));
-    if (xml.startsWith('<!--', lt)) { i = xml.indexOf('-->', lt) + 3; continue; }
-    if (xml.startsWith('<?', lt)) { i = xml.indexOf('?>', lt) + 2; continue; }
-    if (xml.startsWith('<![CDATA[', lt)) { const s = xml.indexOf(']]>', lt); yigin.at(-1)!.metin += xml.slice(lt + 9, s); i = s + 3; continue; }
-    if (xml.startsWith('<!', lt)) { i = xml.indexOf('>', lt) + 1; continue; }
+    // Bitiş işareti yoksa indexOf -1 döner ve konum başa sarar (sonsuz döngü); kesik belgeyi reddet.
+    const son = (isaret: string, ne: string) => { const s = xml.indexOf(isaret, lt); if (s < 0) throw new Error(`XML kapanmamış ${ne}`); return s; };
+    if (xml.startsWith('<!--', lt)) { i = son('-->', 'yorum') + 3; continue; }
+    if (xml.startsWith('<?', lt)) { i = son('?>', 'işlem talimatı') + 2; continue; }
+    if (xml.startsWith('<![CDATA[', lt)) { const s = son(']]>', 'CDATA'); yigin.at(-1)!.metin += xml.slice(lt + 9, s); i = s + 3; continue; }
+    if (xml.startsWith('<!', lt)) { i = son('>', 'bildirim') + 1; continue; }
     const gt = xml.indexOf('>', lt);
     if (gt < 0) throw new Error('XML kapanmamış etiket');
     let govde = xml.slice(lt + 1, gt);

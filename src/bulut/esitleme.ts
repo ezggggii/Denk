@@ -5,9 +5,12 @@ import { DefterHatasi } from '../cekirdek/defter.ts';
 import type { SqliteDepo } from '../depo/sqlite.ts';
 import { anahtarCoz, type AnahtarDosyasi } from '../guvenlik/anahtar.ts';
 import type { Paket } from './depo.ts';
-import { ayarOku, ayarYaz, bekleyenler, bekleyenSayisi, goruntuAl, goruntuYukle, gunlukKur, gunlukKurulu, uygula, type Degisiklik } from './gunluk.ts';
+import { ayarOku, ayarYaz, bekleyenler, bekleyenSayisi, goruntuAl, goruntuYukle, gunlukKaldir, gunlukKur, gunlukKurulu, uygula, type Degisiklik } from './gunluk.ts';
 import { BulutHatasi, type BulutIstemci } from './istemci.ts';
-import { anahtarAcAcik, anahtarCiftiUret, anahtarSarAcik, ciftTuret, coz, parmakIziAcik, sifrele, turet, vknOzeti, type AnahtarCifti } from './sifre.ts';
+import {
+  anahtarAcAcik, anahtarCiftiUret, anahtarOzeti, anahtarSarAcik, ciftTuret, coz, davetEtiketi, esitMi, etiketDuzelt, kurtarmaCapasi, parmakIziAcik, sifrele,
+  turet, vknOzeti, zarfAc, zarfla, zincirEtiketi, zinciriDogrula, type AnahtarCifti,
+} from './sifre.ts';
 
 /**
  * Bulut eşitlemesi (hizmet: ayar.bulut): yerel veritabanı ↔ Denk bulut servisi.
@@ -24,6 +27,8 @@ import { anahtarAcAcik, anahtarCiftiUret, anahtarSarAcik, ciftTuret, coz, parmak
  */
 export interface CihazSirlari { jeton: string; cift: AnahtarCifti }
 export interface KurtarmaBilgisi { vkn: string; anahtarDosyasi: AnahtarDosyasi; veriAnahtari: Buffer }
+/** Sunucu sırları verir vermez çağrılır (yerel yazımdan önce): kasaya yazamazsa hata fırlatmalıdır. */
+export type SirSaklayici = (s: CihazSirlari) => Promise<void>;
 export type EsitlemeDurumu = 'kapali' | 'anahtar-bekleniyor' | 'hazir' | 'cakisma';
 export interface EsitlemeSonucu { alinan: number; gonderilen: number; bekleyen: number; durum: EsitlemeDurumu }
 
@@ -35,6 +40,37 @@ function ac(k: Buffer, paket: Buffer, aad: string): Degisiklik[] {
   const v = JSON.parse(gunzipSync(coz(k, paket, aad)).toString('utf8'));
   if (v.surum !== PAKET_SURUMU) throw new DefterHatasi('BULUT', `Bu paket daha yeni bir ${URUN.ad} sürümünden geliyor; programı güncelleyin`);
   return v.degisiklikler;
+}
+
+/**
+ * Yarım kalan kurulumu (açma, kurtarma) geri alır: veritabanı bağlanmamış hâline döner, yeniden denenebilir.
+ * Yoksa "zaten bağlı" der ama cihazın sırları ve buluttaki görüntü eksik kalırdı.
+ */
+function kurulumuGeriAl(db: SqliteDepo['db'], oncedenKurulu: boolean, ayarlar: string[]) {
+  if (!oncedenKurulu) { gunlukKaldir(db); return; }
+  const sil = db.prepare('DELETE FROM esitleme_ayar WHERE ad = ?');
+  for (const a of ayarlar) sil.run(a);
+}
+
+/** Davet kodunu sunucu kodu (16 karakter) ve doğrulama etiketine (12 karakter) ayırır; aradaki boşluklar serbest. */
+export function davetKoduAyir(kod: string): { sunucuKodu: string; etiket: string } {
+  const temiz = kod.replace(/\s/g, '');
+  const sunucuKodu = temiz.slice(0, 16), etiket = etiketDuzelt(temiz.slice(16));
+  if (sunucuKodu.length !== 16 || !/^[0-9A-Z]{12}$/.test(etiket)) throw new DefterHatasi('BULUT', 'Davet kodu eksik: kodun tamamını (28 karakter) girin');
+  return { sunucuKodu, etiket };
+}
+
+/** Sunucudan gelen sarılı anahtarları açar ve zincirle doğrular; açılamayan ya da doğrulanamayanlar `reddedilen`de döner. */
+function adaylariAc(liste: { anahtarNo: number; veri: Buffer }[], cift: AnahtarCifti, firmaId: string, guvenilir: (no: number, k: Buffer, z: ReturnType<typeof zarfAc>) => boolean) {
+  const adaylar = new Map<number, { anahtar: Buffer; zincir?: Buffer; z: ReturnType<typeof zarfAc> }>();
+  const reddedilen: number[] = [];
+  for (const a of liste) {
+    try { const z = zarfAc(a.veri); adaylar.set(a.anahtarNo, { anahtar: anahtarAcAcik(z.sarili, cift), ...(z.zincir ? { zincir: z.zincir } : {}), z }); }
+    catch { reddedilen.push(a.anahtarNo); }
+  }
+  const dogru = zinciriDogrula(firmaId, adaylar, (no, k) => guvenilir(no, k, adaylar.get(no)!.z));
+  for (const no of adaylar.keys()) if (!dogru.has(no)) reddedilen.push(no);
+  return { dogru, reddedilen };
 }
 
 export class Esitleyici {
@@ -63,39 +99,53 @@ export class Esitleyici {
 
   /**
    * İşletme sahibinin bilgisayarında eşitlemeyi ilk kez açar: buluttaki firma alanı açılır, mevcut veri şifreli anlık
-   * görüntü olarak gönderilir, bundan sonraki değişiklikler günlüğe düşer. Dönen sırlar kasaya yazılmalıdır.
+   * görüntü olarak gönderilir, bundan sonraki değişiklikler günlüğe düşer. Dönen sırlar kasaya yazılmalıdır
+   * (`sakla` verilirse sunucu yanıt verir vermez, yerel yazımdan önce onunla yazılır). Buluta gönderim yarıda kalırsa
+   * yerel değişiklikler geri alınır; açma yeniden denenebilir.
    */
-  static async firmaAc(depo: SqliteDepo, istemci: BulutIstemci, cihazAdi: string, kurtarma?: KurtarmaBilgisi): Promise<{ esitleyici: Esitleyici; sirlar: CihazSirlari }> {
-    if (gunlukKurulu(depo.db) && ayarOku(depo.db, 'firma')) throw new DefterHatasi('BULUT', 'Bu veritabanı zaten buluta bağlı');
+  static async firmaAc(depo: SqliteDepo, istemci: BulutIstemci, cihazAdi: string, kurtarma?: KurtarmaBilgisi, sakla?: SirSaklayici): Promise<{ esitleyici: Esitleyici; sirlar: CihazSirlari }> {
+    const oncedenKurulu = gunlukKurulu(depo.db);
+    if (oncedenKurulu && ayarOku(depo.db, 'firma')) throw new DefterHatasi('BULUT', 'Bu veritabanı zaten buluta bağlı');
     const cift = anahtarCiftiUret();
     const g = await istemci.firmaOlustur({ ad: cihazAdi, acikAnahtar: cift.acik });
     const sirlar = { jeton: g.jeton, cift };
+    await sakla?.(sirlar);
     const e = new Esitleyici(depo, istemci, sirlar);
     const anahtar = randomBytes(32);
     // Görüntü ve günlüğün başlangıcı aynı işlemde: arada yapılan değişiklik ne kaybolur ne iki kez gider.
     const goruntu = depo.islemde(() => {
       gunlukKur(depo.db);
       ayarYaz(depo.db, 'firma', g.firmaId); ayarYaz(depo.db, 'cihaz', g.cihazId); ayarYaz(depo.db, 'rol', 'sahip');
-      ayarYaz(depo.db, 'anahtar_no', 1); ayarYaz(depo.db, 'son_sunucu', 0); ayarYaz(depo.db, `onayli:${g.cihazId}`, parmakIziAcik(cift.acik));
+      ayarYaz(depo.db, 'anahtar_no', 1); ayarYaz(depo.db, 'anahtar:1', anahtarOzeti(g.firmaId, 1, anahtar)); ayarYaz(depo.db, 'son_sunucu', 0); ayarYaz(depo.db, `onayli:${g.cihazId}`, parmakIziAcik(cift.acik));
       ayarYaz(depo.db, 'son_gonderilen', (depo.db.prepare('SELECT coalesce(max(id), 0) n FROM esitleme_degisiklik').get() as { n: number }).n);
-      depo.denetimEkle({ zaman: new Date().toISOString(), kim: 'Sistem', islem: 'bulut eşitlemesi açıldı', ayrinti: `cihaz ${cihazAdi}` });
       return goruntuAl(depo.db);
     });
-    await istemci.anahtarBirak(g.cihazId, { anahtarNo: 1, veri: anahtarSarAcik(anahtar, cift.acik) });
-    e.anahtarlar.set(1, anahtar);
-    await istemci.goruntuYaz({ sira: 0, anahtarNo: 1, veri: kapat(anahtar, goruntu, goruntuAad(g.firmaId, 0)) });
-    if (kurtarma) await e.kurtarmaGuncelle(kurtarma);
+    try {
+      e.anahtarlar.set(1, anahtar);
+      await istemci.anahtarBirak(g.cihazId, { anahtarNo: 1, veri: e.sar(1, cift.acik) });
+      await istemci.goruntuYaz({ sira: 0, anahtarNo: 1, veri: kapat(anahtar, goruntu, goruntuAad(g.firmaId, 0)) });
+      if (kurtarma) await e.kurtarmaGuncelle(kurtarma);
+    } catch (x) {
+      depo.islemde(() => kurulumuGeriAl(depo.db, oncedenKurulu, ['firma', 'cihaz', 'rol', 'anahtar_no', 'anahtar:1', 'son_sunucu', `onayli:${g.cihazId}`, 'son_gonderilen', 'kurtarma_acik']));
+      throw x;
+    }
+    // Denetim kaydı görüntüden sonra: katılan cihaza yalnız ilk paketle bir kez gider; açma başarısızsa hiç yazılmaz.
+    depo.denetimEkle({ zaman: new Date().toISOString(), kim: 'Sistem', islem: 'bulut eşitlemesi açıldı', ayrinti: `cihaz ${cihazAdi}` });
     return { esitleyici: e, sirlar };
   }
 
   /** Davet koduyla (müşavir ya da ikinci bilgisayar) katılır. Veri, işletme sahibi parmak izini onaylayıp anahtar verince gelir. */
-  static async davetleKatil(bosDepo: SqliteDepo, istemci: BulutIstemci, kod: string, cihazAdi: string): Promise<{ esitleyici: Esitleyici; sirlar: CihazSirlari }> {
+  static async davetleKatil(bosDepo: SqliteDepo, istemci: BulutIstemci, kod: string, cihazAdi: string, sakla?: SirSaklayici): Promise<{ esitleyici: Esitleyici; sirlar: CihazSirlari }> {
+    const { sunucuKodu, etiket } = davetKoduAyir(kod);
     const cift = anahtarCiftiUret();
-    const g = await istemci.davetKullan(kod.trim(), { ad: cihazAdi, acikAnahtar: cift.acik });
+    const g = await istemci.davetKullan(sunucuKodu, { ad: cihazAdi, acikAnahtar: cift.acik });
     const sirlar = { jeton: g.jeton, cift };
+    await sakla?.(sirlar);
     bosDepo.islemde(() => {
       gunlukKur(bosDepo.db);
       ayarYaz(bosDepo.db, 'firma', g.firmaId); ayarYaz(bosDepo.db, 'cihaz', g.cihazId); ayarYaz(bosDepo.db, 'kurulum', 'bekliyor');
+      // Gelecek anahtar bu etiketle doğrulanır: sunucu kendi anahtarını koyarsa etiket tutmaz, anahtar kullanılmaz.
+      ayarYaz(bosDepo.db, 'davet_capa', JSON.stringify({ kod: sunucuKodu, etiket }));
     });
     return { esitleyici: new Esitleyici(bosDepo, istemci, sirlar), sirlar };
   }
@@ -103,9 +153,10 @@ export class Esitleyici {
   /**
    * Bilgisayar kaybolduğunda: vergi numarası ve kurtarma anahtarıyla buluttaki veriyi boş bir veritabanına geri getirir.
    * Bu bilgisayar yeni işletme sahibi cihazı olur. Kurtarma kaydı hemen bu bilgisayarın yeni anahtarıyla yenilenmelidir
-   * (kurtarmaGuncelle); eski kurtarma anahtarı o zamana kadar geçerli kalır.
+   * (kurtarmaGuncelle); eski kurtarma anahtarı o zamana kadar geçerli kalır. Görüntü yüklenemezse yerel değişiklikler
+   * geri alınır ve kurtarma yeniden denenebilir; görüntü yüklendikten sonraki eşitleme hatası sonra tekrar denenir.
    */
-  static async kurtar(bosDepo: SqliteDepo, istemci: BulutIstemci, vkn: string, kurtarmaKodu: string, cihazAdi: string): Promise<{ esitleyici: Esitleyici; sirlar: CihazSirlari }> {
+  static async kurtar(bosDepo: SqliteDepo, istemci: BulutIstemci, vkn: string, kurtarmaKodu: string, cihazAdi: string, sakla?: SirSaklayici): Promise<{ esitleyici: Esitleyici; sirlar: CihazSirlari }> {
     const kayitlar = await istemci.kurtarmaAra(vknOzeti(vkn));
     if (!kayitlar.length) throw new DefterHatasi('KURTARMA', 'Bu vergi numarasıyla bulutta kayıt bulunamadı');
     let bulunan: { firmaId: string; veriAnahtari: Buffer } | undefined;
@@ -117,21 +168,33 @@ export class Esitleyici {
     const cift = anahtarCiftiUret();
     const g = await istemci.kurtarmaGiris(bulunan.firmaId, turet(bulunan.veriAnahtari, 'kurtarma-giris'), { ad: cihazAdi, acikAnahtar: cift.acik });
     const sirlar = { jeton: g.jeton, cift };
+    await sakla?.(sirlar);
     const e = new Esitleyici(bosDepo, istemci, sirlar);
     const kurtarmaCifti = ciftTuret(turet(bulunan.veriAnahtari, 'kurtarma-cifti'));
-    for (const a of await istemci.anahtarlar(true)) {
-      const k = anahtarAcAcik(a.veri, kurtarmaCifti);
-      e.anahtarlar.set(a.anahtarNo, k);
-      await istemci.anahtarBirak(g.cihazId, { anahtarNo: a.anahtarNo, veri: anahtarSarAcik(k, cift.acik) });
-    }
+    // Kurtarma kaydındaki anahtarlar ancak çapası (veritabanı anahtarıyla) ya da zinciri tutarsa kullanılır.
+    const firma = bulunan.firmaId, veriAnahtari = bulunan.veriAnahtari;
+    const { dogru } = adaylariAc(await istemci.anahtarlar(true), kurtarmaCifti, firma, (no, k, z) => esitMi(z.capa, kurtarmaCapasi(veriAnahtari, firma, no, k)));
+    if (!dogru.size) throw new DefterHatasi('KURTARMA', 'Buluttaki kurtarma kaydı doğrulanamadı; eski bilgisayardan kurtarma anahtarını yenileyin');
+    for (const [no, k] of dogru) e.anahtarlar.set(no, k);
+    const oncedenKurulu = gunlukKurulu(bosDepo.db);
     bosDepo.islemde(() => {
       gunlukKur(bosDepo.db);
       ayarYaz(bosDepo.db, 'firma', g.firmaId); ayarYaz(bosDepo.db, 'cihaz', g.cihazId); ayarYaz(bosDepo.db, 'rol', 'sahip');
       ayarYaz(bosDepo.db, 'kurulum', 'bekliyor'); ayarYaz(bosDepo.db, 'anahtar_no', Math.max(...e.anahtarlar.keys()));
       ayarYaz(bosDepo.db, `onayli:${g.cihazId}`, parmakIziAcik(cift.acik));
       ayarYaz(bosDepo.db, 'kurtarma_acik', kurtarmaCifti.acik); // yeni kurtarma kaydı yazılana kadar eski kod geçerli
+      for (const [no, k] of e.anahtarlar) ayarYaz(bosDepo.db, `anahtar:${no}`, anahtarOzeti(g.firmaId, no, k));
     });
-    await e.esitle();
+    try {
+      for (const no of e.anahtarlar.keys()) await istemci.anahtarBirak(g.cihazId, { anahtarNo: no, veri: e.sar(no, cift.acik) });
+      await e.esitle();
+    } catch (x) {
+      // Görüntü yüklendiyse kurulum tamam: kalan paketler sonraki eşitlemede gelir. Yüklenmediyse baştan denenebilsin.
+      if (ayarOku(bosDepo.db, 'kurulum') === 'bekliyor') {
+        bosDepo.islemde(() => kurulumuGeriAl(bosDepo.db, oncedenKurulu, ['firma', 'cihaz', 'rol', 'kurulum', 'anahtar_no', `onayli:${g.cihazId}`, 'kurtarma_acik', ...[...e.anahtarlar.keys()].map(n => `anahtar:${n}`)]));
+        throw x;
+      }
+    }
     return { esitleyici: e, sirlar };
   }
 
@@ -143,7 +206,7 @@ export class Esitleyici {
     this.sahipMi();
     const cift = ciftTuret(turet(k.veriAnahtari, 'kurtarma-cifti'));
     await this.anahtarlariYukle();
-    for (const [no, a] of this.anahtarlar) await this.istemci.anahtarBirak('kurtarma', { anahtarNo: no, veri: anahtarSarAcik(a, cift.acik) });
+    for (const no of this.anahtarlar.keys()) await this.istemci.anahtarBirak('kurtarma', { anahtarNo: no, veri: this.sar(no, cift.acik, k.veriAnahtari) });
     ayarYaz(this.db, 'kurtarma_acik', cift.acik);
     await this.istemci.kurtarmaYaz(vknOzeti(k.vkn), JSON.stringify(k.anahtarDosyasi), turet(k.veriAnahtari, 'kurtarma-giris'));
   }
@@ -152,7 +215,18 @@ export class Esitleyici {
 
   private sahipMi() { if (this.ayar('rol') !== 'sahip') throw new DefterHatasi('YETKI', 'Bu işlemi işletme sahibinin bilgisayarı yapar'); }
 
-  async davetOlustur(rol: 'musavir' | 'cihaz' | 'calisan', gun = 7) { this.sahipMi(); return this.istemci.davetOlustur(rol, gun); }
+  /**
+   * Davet kodu iki parçadır: sunucunun verdiği kod ve bu bilgisayarın firma anahtarıyla hesaplanan 12 karakterlik etiket.
+   * Katılan cihaz, gelen anahtarı etiketle doğrular; böylece sunucu araya kendi anahtarını koyamaz.
+   */
+  async davetOlustur(rol: 'musavir' | 'cihaz' | 'calisan', gun = 7) {
+    this.sahipMi();
+    await this.anahtarlariYukle();
+    const no = this.sayi('anahtar_no') || 1, k = this.anahtarlar.get(no);
+    if (!k) throw new DefterHatasi('BULUT', 'Firma anahtarı yok');
+    const d = await this.istemci.davetOlustur(rol, gun);
+    return { ...d, kod: `${d.kod} ${davetEtiketi(k, this.firmaId, d.kod)}` };
+  }
 
   /** Cihazlar ve parmak izleri; anahtarı olmayanlar "onay bekliyor" görünür. */
   async cihazlar() {
@@ -170,7 +244,7 @@ export class Esitleyici {
     if (!c) throw new DefterHatasi('BULUNAMADI', 'Cihaz bulunamadı ya da erişimi kaldırılmış');
     if (parmakIziAcik(c.acikAnahtar) !== parmakIzi.toUpperCase().replace(/[^0-9A-F]/g, '').match(/.{4}/g)?.join(' ')) throw new DefterHatasi('BULUT', 'Parmak izi uymuyor; anahtar verilmedi. Cihazın ekranındaki parmak izini tekrar kontrol edin.');
     await this.anahtarlariYukle();
-    for (const [no, a] of this.anahtarlar) await this.istemci.anahtarBirak(cihazId, { anahtarNo: no, veri: anahtarSarAcik(a, c.acikAnahtar) });
+    for (const no of this.anahtarlar.keys()) await this.istemci.anahtarBirak(cihazId, { anahtarNo: no, veri: this.sar(no, c.acikAnahtar) });
     ayarYaz(this.db, `onayli:${cihazId}`, parmakIziAcik(c.acikAnahtar));
     this.depo.denetimEkle({ zaman: new Date().toISOString(), kim: 'İşletme sahibi', islem: 'bulut erişimi verildi', ayrinti: `${c.ad} (${c.rol}) parmak izi ${parmakIzi}` });
   }
@@ -181,22 +255,61 @@ export class Esitleyici {
    */
   async cihazKaldir(cihazId: string) {
     this.sahipMi();
-    await this.istemci.cihazIptal(cihazId);
+    try { await this.istemci.cihazIptal(cihazId); }
+    catch (x) {
+      // Önceki denemede iptal edilmiş ama yeni anahtar dağıtılamamışsa: anahtar yenilemeye devam edilir.
+      if (!(x instanceof BulutHatasi && x.durum === 404 && (await this.istemci.cihazlar()).some(c => c.id === cihazId && c.iptal))) throw x;
+    }
     await this.anahtarlariYukle();
     const no = Math.max(0, ...this.anahtarlar.keys()) + 1, yeni = randomBytes(32);
     // Yeni anahtar yalnız bu bilgisayarda parmak izi onaylanmış ve hâlâ aynı açık anahtarı taşıyan cihazlara verilir.
     const kalanlar = (await this.istemci.cihazlar()).filter(c => !c.iptal && this.ayar(`onayli:${c.id}`) === parmakIziAcik(c.acikAnahtar));
-    for (const c of kalanlar) await this.istemci.anahtarBirak(c.id, { anahtarNo: no, veri: anahtarSarAcik(yeni, c.acikAnahtar) });
-    const kurtarmaAcik = this.ayar('kurtarma_acik');
-    if (kurtarmaAcik) await this.istemci.anahtarBirak('kurtarma', { anahtarNo: no, veri: anahtarSarAcik(yeni, kurtarmaAcik) });
     this.anahtarlar.set(no, yeni);
-    ayarYaz(this.db, 'anahtar_no', no);
+    try {
+      for (const c of kalanlar) await this.istemci.anahtarBirak(c.id, { anahtarNo: no, veri: this.sar(no, c.acikAnahtar) });
+      const kurtarmaAcik = this.ayar('kurtarma_acik');
+      if (kurtarmaAcik) await this.istemci.anahtarBirak('kurtarma', { anahtarNo: no, veri: this.sar(no, kurtarmaAcik) });
+    } catch (x) { this.anahtarlar.delete(no); throw x; }
+    this.depo.islemde(() => { ayarYaz(this.db, `anahtar:${no}`, anahtarOzeti(this.firmaId, no, yeni)); ayarYaz(this.db, 'anahtar_no', no); });
     this.depo.denetimEkle({ zaman: new Date().toISOString(), kim: 'İşletme sahibi', islem: 'bulut erişimi kaldırıldı', ayrinti: `cihaz ${cihazId}, yeni anahtar ${no}` });
   }
 
-  /** Bu cihaza bırakılmış anahtarları açar; yeni anahtara geçilmişse sonraki paketler yenisiyle şifrelenir. */
+  /**
+   * Firma anahtarını alıcı için sarar; anahtar 2 ve sonrası bir önceki anahtarla zincir etiketi taşır, kurtarma kaydı için
+   * `veriAnahtari` verilirse çapa da eklenir.
+   */
+  private sar(no: number, aliciAcik: string, veriAnahtari?: Buffer): Buffer {
+    const k = this.anahtarlar.get(no)!, onceki = this.anahtarlar.get(no - 1);
+    if (no > 1 && !onceki) throw new DefterHatasi('BULUT', `Anahtar ${no - 1} bu bilgisayarda yok; anahtar ${no} dağıtılamıyor`);
+    return zarfla({
+      sarili: anahtarSarAcik(k, aliciAcik),
+      ...(onceki ? { zincir: zincirEtiketi(onceki, this.firmaId, no, k) } : {}),
+      ...(veriAnahtari ? { capa: kurtarmaCapasi(veriAnahtari, this.firmaId, no, k) } : {}),
+    });
+  }
+
+  /**
+   * Bu cihaza bırakılmış anahtarları açar; yeni anahtara geçilmişse sonraki paketler yenisiyle şifrelenir.
+   * Yalnız doğrulanan anahtar kullanılır: bu cihazda özeti saklı olan, davet etiketini tutturan ya da bunlardan birine
+   * zincirle bağlanan. Sunucunun bıraktığı uydurma anahtar reddedilir ve denetim kaydına yazılır.
+   */
   private async anahtarlariYukle() {
-    for (const a of await this.istemci.anahtarlar()) if (!this.anahtarlar.has(a.anahtarNo)) this.anahtarlar.set(a.anahtarNo, anahtarAcAcik(a.veri, this.sirlar.cift));
+    const firma = this.firmaId;
+    const capa = this.ayar('davet_capa') ? JSON.parse(this.ayar('davet_capa')!) as { kod: string; etiket: string } : undefined;
+    // Bu sürümden önce bağlanmış cihaz: saklı özet yoksa elindekine bir kez güvenir (eski davranış) ve özetleri yazar.
+    const eskiCihaz = !capa && !this.ayar('kurulum') && !(this.db.prepare("SELECT 1 FROM esitleme_ayar WHERE ad LIKE 'anahtar:%' LIMIT 1").get());
+    const { dogru, reddedilen } = adaylariAc(await this.istemci.anahtarlar(), this.sirlar.cift, firma, (no, k) =>
+      eskiCihaz || esitMi(this.anahtarlar.get(no), k) || this.ayar(`anahtar:${no}`) === anahtarOzeti(firma, no, k) || (!!capa && davetEtiketi(k, firma, capa.kod) === capa.etiket));
+    // Bellekteki anahtarlar zaten doğrulandı; sunucudaki kopya eksik ya da bozuk olsa da kalırlar.
+    const yeniler = [...dogru].filter(([no]) => !this.anahtarlar.has(no));
+    const redYeni = reddedilen.filter(no => !this.anahtarlar.has(no) && !this.ayar(`anahtar_red:${no}`));
+    if (yeniler.length || redYeni.length) this.depo.islemde(() => {
+      for (const [no, k] of yeniler) { this.anahtarlar.set(no, k); ayarYaz(this.db, `anahtar:${no}`, anahtarOzeti(firma, no, k)); }
+      for (const no of redYeni) {
+        ayarYaz(this.db, `anahtar_red:${no}`, new Date().toISOString());
+        this.depo.denetimEkle({ zaman: new Date().toISOString(), kim: 'Sistem', islem: 'bulut anahtarı reddedildi', ayrinti: `anahtar ${no} doğrulanamadı (sunucuda değiştirilmiş olabilir); kullanılmadı` });
+      }
+    });
     const enYeni = Math.max(0, ...this.anahtarlar.keys());
     if (enYeni > this.sayi('anahtar_no') && !this.ayar('kurulum')) ayarYaz(this.db, 'anahtar_no', enYeni);
   }
@@ -247,7 +360,7 @@ export class Esitleyici {
       ayarYaz(this.db, 'son_sunucu', g.sira);
       ayarYaz(this.db, 'son_gonderilen', (this.db.prepare('SELECT coalesce(max(id), 0) n FROM esitleme_degisiklik').get() as { n: number }).n);
       ayarYaz(this.db, 'anahtar_no', Math.max(...this.anahtarlar.keys()));
-      this.db.prepare("DELETE FROM esitleme_ayar WHERE ad = 'kurulum'").run();
+      this.db.prepare("DELETE FROM esitleme_ayar WHERE ad IN ('kurulum', 'davet_capa')").run();
     });
     return true;
   }

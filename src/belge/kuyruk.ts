@@ -6,7 +6,7 @@ import type { TamDepo } from '../depo/sqlite.ts';
 import { cariAc, cariBul } from '../kartlar/cari.ts';
 import { vergiKimligi } from '../kartlar/kimlik.ts';
 import { alisFaturasiKaydet, faturaOku } from './fatura.ts';
-import { ublCoz, karekodCoz } from '../ebelge/ubl.ts';
+import { ublCoz, karekodCoz, ublOku } from '../ebelge/ubl.ts';
 
 /**
  * Belge kuyruğu (hizmetler: belge.yukle, belge.kanallar, belge.onay, belge.durum, belge.cop).
@@ -34,7 +34,20 @@ export interface OkunanBelge {
   /** Alan bazında güven (0-100); okuyucu verir. Yapılandırılmış veride 100. */
   guven: number;
   tevkifat?: Kurus;
+  /** TRY dışındaki belge para birimi; kuyruktan onaylanmaz (kur/döviz kaydı alış faturası ekranında). */
+  paraBirimi?: string;
+  /** İade gibi olağan alış dışındaki fatura tipi; kuyruktan onaylanmaz. */
+  faturaTipi?: string;
 }
+
+/** Kuyruktan doğrudan kaydı engelleyen belge özellikleri (onay reddi ve uyarı için ortak). */
+function kuyruktanKaydedilemez(o: OkunanBelge): { kod: string; mesaj: string } | undefined {
+  if (o.tevkifat) return { kod: 'TEVKIFAT', mesaj: 'Tevkifatlı belge kuyruktan onaylanamaz; tevkifat türü seçilerek alış faturası olarak girin' };
+  if (o.paraBirimi && !TL.has(o.paraBirimi.toUpperCase())) return { kod: 'DOVIZ', mesaj: `${o.paraBirimi} cinsinden belge kuyruktan onaylanamaz; kur girilerek alış faturası olarak girin` };
+  if (o.faturaTipi && /IADE/i.test(o.faturaTipi)) return { kod: 'IADE', mesaj: 'İade faturası alış olarak kaydedilemez; iade kaydını yevmiye fişiyle elle girin' };
+  return undefined;
+}
+const TL = new Set(['TRY', 'TL']);
 
 export interface KuyrukBelgesi {
   id: string; kanal: Kanal; geldi: string; dosyaAdi: string; gonderen?: string;
@@ -54,24 +67,41 @@ export function yapilandirilmisOku(icerik: string): OkunanBelge | undefined {
     const o = ublCoz(s);
     const g = new Map<bigint, KdvGrubu>();
     for (const k of o.kalemler) { const x = g.get(k.kdvOrani) ?? { oran: k.kdvOrani, matrah: 0n, kdv: 0n }; x.matrah += k.matrah; x.kdv += k.kdv; g.set(k.kdvOrani, x); }
-    return { tur: 'alis-faturasi', vkn: o.satici.vkn, unvan: o.satici.unvan, no: o.no, tarih: o.tarih, ettn: o.ettn, kdvGruplari: [...g.values()], toplam: o.toplam.odenecek, guven: o.uyarilar.length ? 70 : 100, ...(o.toplam.tevkifat ? { tevkifat: o.toplam.tevkifat } : {}) };
+    return { tur: 'alis-faturasi', vkn: o.satici.vkn, unvan: o.satici.unvan, no: o.no, tarih: o.tarih, ettn: o.ettn, kdvGruplari: [...g.values()], toplam: o.toplam.odenecek, guven: o.uyarilar.length ? 70 : 100, ...(o.toplam.tevkifat ? { tevkifat: o.toplam.tevkifat } : {}),
+      ...(o.paraBirimi && !TL.has(o.paraBirimi.toUpperCase()) ? { paraBirimi: o.paraBirimi } : {}), ...(/IADE/i.test(o.tip) ? { faturaTipi: o.tip } : {}) };
   }
   if (s.startsWith('{')) {
     const q = karekodCoz(s);
-    const kdvGruplari = [...q.kdvler.entries()].map(([oran, kdv]) => ({ oran, kdv, matrah: oran ? (kdv * 100n) / oran : 0n }));
-    // Karekod yalnız toplam matrahı verir; oranlara bölüştürme KDV'den yapılır, kalan kuruş ilk gruba.
+    // karekodCoz oran bazında matrahı, para birimini ve tipi vermez; ham JSON'dan okunur (karekodCoz JSON'u doğruladı).
+    const j = JSON.parse(s) as Record<string, unknown>;
+    const matrahlar = new Map<bigint, Kurus>();
+    for (const [k, v] of Object.entries(j)) { const m = /^kdvmatrah\((\d+(?:[.,]\d+)?)\)$/.exec(k); if (m) matrahlar.set(BigInt(Math.round(Number(m[1]!.replace(',', '.')))), ublOku(String(v))); }
+    const turetilen = new Set<bigint>();
+    const kdvGruplari: KdvGrubu[] = [...q.kdvler.entries()].map(([oran, kdv]) => {
+      const mq = matrahlar.get(oran);
+      if (mq === undefined) turetilen.add(oran);
+      return { oran, kdv, matrah: mq ?? (oran ? (kdv * 100n) / oran : 0n) };
+    });
+    for (const [oran, matrah] of matrahlar) if (!q.kdvler.has(oran)) kdvGruplari.push({ oran, matrah, kdv: 0n });
+    // kdvmatrah(X) yoksa bölüştürme KDV'den yapılır; kalan kuruş KDV'den türetilen ilk gruba (karekodun verdiği matrah değişmez).
     const fark = q.matrah - kdvGruplari.reduce((a, x) => a + x.matrah, 0n);
-    if (kdvGruplari[0]) kdvGruplari[0].matrah += fark; else kdvGruplari.push({ oran: 0n, matrah: q.matrah, kdv: 0n });
-    return { tur: 'alis-faturasi', vkn: q.vkn, no: q.no, tarih: q.tarih, ...(q.ettn ? { ettn: q.ettn } : {}), kdvGruplari, toplam: q.odenecek, guven: 95 };
+    const hedef = kdvGruplari.find(x => turetilen.has(x.oran));
+    if (hedef) hedef.matrah += fark; else if (!kdvGruplari.length) kdvGruplari.push({ oran: 0n, matrah: q.matrah, kdv: 0n });
+    const pb = typeof j.parabirimi === 'string' ? j.parabirimi.trim() : '', tip = typeof j.tip === 'string' ? j.tip.trim() : '';
+    return { tur: 'alis-faturasi', vkn: q.vkn, no: q.no, tarih: q.tarih, ...(q.ettn ? { ettn: q.ettn } : {}), kdvGruplari, toplam: q.odenecek, guven: 95,
+      ...(pb && !TL.has(pb.toUpperCase()) ? { paraBirimi: pb } : {}), ...(/IADE/i.test(tip) ? { faturaTipi: tip } : {}) };
   }
   return undefined;
 }
 
-function mukerrerMi(depo: TamDepo, o: OkunanBelge, haric?: string): string | undefined {
+/** `yalnizOnayli`: onay anında yalnız kaydedilmiş belgelere bakılır (bekleyen kopya ilkini kilitlemesin). */
+function mukerrerMi(depo: TamDepo, o: OkunanBelge, haric?: string, yalnizOnayli = false): string | undefined {
   if (!o.vkn || !o.no) return undefined;
-  const d = kuyruk(depo).find(b => b.id !== haric && b.durum !== 'silindi' && b.durum !== 'mukerrer' && b.okunan?.vkn === o.vkn && b.okunan?.no === o.no);
+  // Fatura numarası büyük/küçük harf ve boşluk farkıyla aynı sayılır (alış faturası kaydı da büyük harfe çevirir).
+  const no = o.no.trim().toUpperCase();
+  const d = kuyruk(depo).find(b => b.id !== haric && b.durum !== 'silindi' && b.durum !== 'mukerrer' && (!yalnizOnayli || b.durum === 'onaylandi') && b.okunan?.vkn === o.vkn && b.okunan?.no?.trim().toUpperCase() === no);
   if (d) return d.id;
-  if (faturaOku(depo, `alis:${o.vkn}:${o.no}`)) return `alis:${o.vkn}:${o.no}`;
+  if (faturaOku(depo, `alis:${o.vkn}:${no}`)) return `alis:${o.vkn}:${no}`;
   return undefined;
 }
 
@@ -100,6 +130,8 @@ export function belgeEkle(depo: TamDepo, g: BelgeGirdisi, zaman = new Date()): K
       const t = o.kdvGruplari.reduce((a, x) => a + x.matrah + x.kdv, 0n) - (o.tevkifat ?? 0n);
       if (t !== o.toplam) b.uyarilar.push(`KDV grupları toplamı (${tlYaz(t)}) belge toplamıyla (${tlYaz(o.toplam)}) tutmuyor`);
       if (o.guven < 80) b.uyarilar.push(`Okuma güveni düşük (%${o.guven}); alanları kontrol edin`);
+      const engel = kuyruktanKaydedilemez(o);
+      if (engel) b.uyarilar.push(engel.mesaj);
     }
   } catch (e) { b.hata = (e as Error).message; }
   depo.kartYaz(KART, id, b);
@@ -127,7 +159,13 @@ export function belgeOnayla(depo: TamDepo, defter: Defter, id: string, g: OnayGi
   const b = kuyrukOku(depo, id);
   if (!b) throw new DefterHatasi('BULUNAMADI', `Belge yok: ${id}`);
   if (b.durum !== 'okundu') throw new DefterHatasi('DURUM', `${id} onaylanamaz: ${b.durum}`);
-  const o = b.okunan!;
+  // Çöp temizliğinde içeriği silinmiş (eski veride okundu kalmış) belge
+  if (!b.okunan) throw new DefterHatasi('ALAN', `${id} belgesinin okunan alanları yok; belgeyi düzeltin ya da yeniden yükleyin`);
+  const o = b.okunan;
+  const engel = kuyruktanKaydedilemez(o);
+  if (engel) throw new DefterHatasi(engel.kod, engel.mesaj);
+  const mk = mukerrerMi(depo, o, id, true);
+  if (mk) throw new DefterHatasi('MUKERRER', `Aynı belge daha önce kaydedildi: ${mk}`);
   const tarih = o.tarih;
   if (!tarih) throw new DefterHatasi('ALAN', 'Belge tarihi okunmadı; düzeltin');
   for (const x of o.kdvGruplari) if (!kdvOraniGecerliMi(tarih, x.oran)) throw new DefterHatasi('KDV_ORANI', `%${x.oran} KDV oranı geçerli değil; düzeltin`);
@@ -192,7 +230,8 @@ export function otomatikOnayla(depo: TamDepo, defter: Defter, simdi = new Date()
   if (!a?.acik) return { onaylanan, atlanan };
   const sistem: Kullanici = { id: 'sistem', ad: 'Otomatik onay', rol: 'sistem' };
   for (const b of kuyruk(depo, 'okundu')) {
-    const o = b.okunan!;
+    const o = b.okunan;
+    if (!o) { atlanan.push({ id: b.id, neden: 'okunan alan yok' }); continue; }
     const neden = !a.turler.includes(o.tur) ? 'belge türü kapsam dışı'
       : o.guven < a.enAzGuven ? `güven %${o.guven}` : o.toplam > a.azamiTutar ? 'tutar limit üstünde'
       : b.uyarilar.length ? 'uyarı var' : !b.oneri?.neden.startsWith('Bu satıcının') && o.tur !== 'z-raporu' ? 'hesap henüz öğrenilmedi' : undefined;
@@ -217,8 +256,13 @@ export function belgeSil(depo: TamDepo, id: string, kim: Kullanici, zaman = new 
 export function copuGeriAl(depo: TamDepo, id: string) {
   const b = kuyrukOku(depo, id) as (KuyrukBelgesi & { onceki?: KuyrukDurumu }) | undefined;
   if (!b || b.durum !== 'silindi') throw new DefterHatasi('DURUM', `${id} çöpte değil`);
-  const yeni: KuyrukBelgesi = { ...b, durum: b.onceki ?? 'okundu' };
+  // İçeriği temizlenmiş belge onaylanabilir durumda geri gelmez; içerik varsa mükerrer kontrolü yeniden yapılır.
+  const yeni: KuyrukBelgesi = { ...b, durum: !b.okunan ? 'okunamadi' : b.onceki ?? 'okundu' };
   delete yeni.silindi;
+  if (b.okunan && yeni.durum !== 'mukerrer') {
+    const m = mukerrerMi(depo, b.okunan, id);
+    if (m) { yeni.durum = 'mukerrer'; yeni.mukerrerOlan = m; yeni.uyarilar = [...(b.uyarilar ?? []), `Aynı belge daha önce geldi: ${m}`]; }
+  }
   depo.kartYaz(KART, id, yeni);
   return yeni;
 }

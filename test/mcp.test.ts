@@ -71,6 +71,10 @@ test('motor: MCP anahtarı yalnız izinli GET uçlarını okur, yazamaz, her oku
     const r = await sahip('/mcp/ac', { kvkkOnayi: true });
     assert.equal(r.status, 200);
     const { anahtar } = await r.json() as any;
+    // Anahtar tekrar koruması kaydında (motor-istek) saklanmaz; o kayıt eşitlenmez
+    assert.ok(!depo.kartlar<{ sonuc: string }>('motor-istek').some(k => k.sonuc.includes(anahtar)), 'anahtar kayıtta yok');
+    const { YEREL_KART_TURLERI } = await import('../src/bulut/gunluk.ts');
+    assert.ok((YEREL_KART_TURLERI as readonly string[]).includes('motor-istek'));
     const m = { 'x-denk-mcp': anahtar };
     assert.equal((await fetch(url('/cariler'), { headers: m })).status, 200);
     assert.equal((await fetch(url('/vkn-sorgu?no=9876543217'), { headers: m })).status, 200);

@@ -59,7 +59,10 @@ export function smmNettenBrut(net: Kurus, kdvOrani: bigint, stopajVar: boolean, 
   return brut;
 }
 
-export function smmDuzenle(depo: TamDepo, defter: Defter, g: SmmGirdisi, kim: Kullanici): { smm: Smm; fis: Fis } {
+export function smmDuzenle(depo: TamDepo, defter: Defter, g: SmmGirdisi, kim: Kullanici, simdi = new Date()): { smm: Smm; fis: Fis } {
+  // Satış faturasındaki kurallar: geçerli biçim, ileri tarih yok (makbuz tahsilde düzenlenir).
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(g.tarih)) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${g.tarih}`);
+  if (g.tarih > simdi.toISOString().slice(0, 10)) throw new DefterHatasi('TARIH', 'İleri tarihli makbuz düzenlenemez');
   const cari = cariOku(depo, g.cariKodu);
   if (!cari) throw new DefterHatasi('BULUNAMADI', `Cari yok: ${g.cariKodu}`);
   if (!g.aciklama.trim()) throw new DefterHatasi('ACIKLAMA', 'Makbuzda yapılan işin açıklaması zorunlu');
@@ -77,6 +80,9 @@ export function smmDuzenle(depo: TamDepo, defter: Defter, g: SmmGirdisi, kim: Ku
   }
   const seri = g.seri ?? 'SMM';
   const yil = g.tarih.slice(0, 4);
+  // Tarih sırası: sonraki numaralı makbuz önceki tarihi taşıyamaz.
+  const son = smmler(depo).filter(m => m.no.length === seri.length + 13 && m.no.startsWith(seri + yil)).sort((a, b) => a.no.localeCompare(b.no)).at(-1);
+  if (son && g.tarih < son.tarih) throw new DefterHatasi('TARIH_SIRASI', `${seri} serisinin son makbuzu ${son.no} ${son.tarih} tarihli; daha önceki tarihe makbuz düzenlenemez`);
   return depo.islemde(() => {
     const no = `${seri}${yil}${String(depo.seriSonraki(`smm-${seri}-${yil}`)).padStart(9, '0')}`;
     const satirlar = [

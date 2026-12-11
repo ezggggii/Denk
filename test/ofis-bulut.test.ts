@@ -146,6 +146,16 @@ test('ofis + bulut: davetle bağlama, onay, deftere geçiş, müşavirin kaydı 
     const ofis3 = new MukellefDosyalari({ klasor, ofisDepo: () => ofisDepo, kasa: kasa() });
     await ofis3.baslat();
     assert.match(ofis3.durumlar({ id: 's', ad: 'M', rol: 'mali-musavir' })['1234567890'].hata!, /yeni davet/);
+    // Yeni davetle yeniden bağlanabilir: açılamayan eski dosya silinmez, kenara alınır. Aynı anda ikinci bağlama reddedilir.
+    const mm = { id: 's', ad: 'M', rol: 'mali-musavir' as const };
+    const d2 = await ym.davetOlustur('musavir', sahip);
+    const g = { vkn: '1234567890', adres: bulutAdresi, kod: d2.kod, cihazAdi: 'Ofis 2' };
+    const [b1, b2] = await Promise.allSettled([ofis3.davetleBagla(g, mm), ofis3.davetleBagla(g, mm)]);
+    assert.equal(b1.status, 'fulfilled');
+    assert.equal(b2.status, 'rejected'); assert.match((b2 as PromiseRejectedResult).reason.message, /zaten kuruluyor/);
+    assert.ok(readdirSync(klasor).some(f => f.startsWith('1234567890.denk.eski-')), 'eski dosya saklandı');
+    assert.ok(readdirSync(klasor).includes('1234567890.denk'));
+    ofis3.kapat();
   } finally {
     m.sunucu.close(); ym.durdur(); ofis.kapat();
     await new Promise<void>(r => s.close(() => r())); s.closeAllConnections();

@@ -18,6 +18,12 @@ export interface ServisAyarlari {
   /** En büyük istek gövdesi (bayt, varsayılan 64 MB; anlık görüntü için) */
   enBuyukGovde?: number;
   saat?: () => Date;
+  /**
+   * Servis TLS sonlandıran yük dengeleyicinin arkasındaysa true: istek sınırı X-Forwarded-For'daki istemci adresine
+   * göre tutulur (yoksa bütün istemciler dengeleyicinin tek adresinden gelir). Verilmezse DENK_BULUT_VEKIL=1 ile açılır.
+   * Servis doğrudan internete açıksa açılmamalı: başlığı istemci uydurabilir.
+   */
+  guvenilirVekil?: boolean;
 }
 
 class IstekHatasi extends Error {
@@ -30,11 +36,13 @@ const b64 = (s: unknown, alan: string) => {
   if (typeof s !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(s)) throw new IstekHatasi(400, `${alan} geçersiz`);
   return Buffer.from(s, 'base64');
 };
-const tamsayi = (s: unknown, alan: string) => {
+const tamsayi = (s: unknown, alan: string, enAz = 0, enCok = Number.MAX_SAFE_INTEGER) => {
   const n = typeof s === 'string' ? Number(s) : s;
-  if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 0) throw new IstekHatasi(400, `${alan} geçersiz`);
+  if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < enAz || n > enCok) throw new IstekHatasi(400, `${alan} geçersiz`);
   return n;
 };
+// anahtar_no PostgreSQL'de integer (CHECK >= 1): aralık dışı değer veritabanına varıp 500 vermesin.
+const anahtarNo = (s: unknown) => tamsayi(s, 'anahtar no', 1, 2147483647);
 const metin = (s: unknown, alan: string, en = 200) => {
   if (typeof s !== 'string' || !s.trim() || s.length > en) throw new IstekHatasi(400, `${alan} geçersiz`);
   return s.trim();
@@ -48,6 +56,15 @@ export function bulutServisi(depo: BulutDeposu, ayar: ServisAyarlari = {}) {
   const saat = ayar.saat ?? (() => new Date());
   const sinir = ayar.dakikadaSinir ?? 20, enBuyuk = ayar.enBuyukGovde ?? 64 * 1024 * 1024;
   const sayac = new Map<string, { dakika: number; n: number }>();
+  const vekil = ayar.guvenilirVekil ?? process.env.DENK_BULUT_VEKIL === '1';
+  // Dengeleyici kendi gördüğü adresi başlığın sonuna ekler; öncekiler istemcinin uydurması olabilir, en sondaki esas.
+  const istemciAdresi = (r: IncomingMessage) => {
+    const soket = r.socket.remoteAddress ?? '?';
+    if (!vekil) return soket;
+    const b = r.headers['x-forwarded-for'];
+    const son = (Array.isArray(b) ? b.join(',') : b ?? '').split(',').map(x => x.trim()).filter(Boolean).at(-1);
+    return son ?? soket;
+  };
 
   const sinirla = (ip: string) => {
     const dakika = Math.floor(saat().getTime() / 60000);
@@ -80,7 +97,7 @@ export function bulutServisi(depo: BulutDeposu, ayar: ServisAyarlari = {}) {
   async function yonlendir(r: IncomingMessage): Promise<unknown> {
     const url = new URL(r.url ?? '/', 'http://x');
     const yol = url.pathname, y = r.method ?? 'GET';
-    const ip = r.socket.remoteAddress ?? '?';
+    const ip = istemciAdresi(r);
     if (y === 'GET' && yol === '/v1/saglik') return { durum: 'calisiyor' };
 
     // Kimliksiz uçlar
@@ -138,7 +155,7 @@ export function bulutServisi(depo: BulutDeposu, ayar: ServisAyarlari = {}) {
       const g = await govdeOku(r);
       const alici = metin(g.alici, 'alıcı', 36);
       if (alici !== 'kurtarma' && !(await depo.cihazlar(k.firmaId)).some(c => c.id === alici && !c.iptal)) throw new IstekHatasi(404, 'Alıcı cihaz bulunamadı');
-      await depo.anahtarBirak(k.firmaId, alici, { anahtarNo: tamsayi(g.anahtarNo, 'anahtar no'), veri: b64(g.veri, 'anahtar') });
+      await depo.anahtarBirak(k.firmaId, alici, { anahtarNo: anahtarNo(g.anahtarNo), veri: b64(g.veri, 'anahtar') });
       return { tamam: true };
     }
     if (y === 'GET' && yol === '/v1/anahtar') {
@@ -147,7 +164,7 @@ export function bulutServisi(depo: BulutDeposu, ayar: ServisAyarlari = {}) {
     }
     if (y === 'POST' && yol === '/v1/paket') {
       const g = await govdeOku(r);
-      const p = { ilkSira: tamsayi(g.ilkSira, 'ilk sıra'), sonSira: tamsayi(g.sonSira, 'son sıra'), anahtarNo: tamsayi(g.anahtarNo, 'anahtar no'), veri: b64(g.veri, 'paket') };
+      const p = { ilkSira: tamsayi(g.ilkSira, 'ilk sıra'), sonSira: tamsayi(g.sonSira, 'son sıra'), anahtarNo: anahtarNo(g.anahtarNo), veri: b64(g.veri, 'paket') };
       if (p.ilkSira < 1 || p.sonSira < p.ilkSira) throw new IstekHatasi(400, 'sıra geçersiz');
       return depo.paketEkle(k.firmaId, k.cihazId, tamsayi(g.sonGorulen, 'son görülen'), p, saat());
     }
@@ -158,7 +175,7 @@ export function bulutServisi(depo: BulutDeposu, ayar: ServisAyarlari = {}) {
     if (y === 'PUT' && yol === '/v1/goruntu') {
       sahip(k);
       const g = await govdeOku(r);
-      await depo.goruntuYaz(k.firmaId, { sira: tamsayi(g.sira, 'sıra'), anahtarNo: tamsayi(g.anahtarNo, 'anahtar no'), veri: b64(g.veri, 'görüntü'), zaman: saat().toISOString() });
+      await depo.goruntuYaz(k.firmaId, { sira: tamsayi(g.sira, 'sıra'), anahtarNo: anahtarNo(g.anahtarNo), veri: b64(g.veri, 'görüntü'), zaman: saat().toISOString() });
       return { tamam: true };
     }
     if (y === 'GET' && yol === '/v1/goruntu') {

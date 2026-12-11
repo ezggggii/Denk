@@ -1,5 +1,5 @@
 //! SoftHSM (yazılım PKCS#11 kartı) ile uçtan uca deneme: kart listelenir, sertifika görünür, kartta imza atılır ve
-//! imza karttaki açık anahtarla OpenSSL'de doğrulanır. SoftHSM kurulu değilse deneme atlanır.
+//! imza karttaki açık anahtarla OpenSSL'de doğrulanır. SoftHSM kurulu değilse deneme atlanır (CI'da atlanmaz, hata verir).
 //! Kurulum: Ubuntu `apt install softhsm2`, macOS `brew install softhsm`.
 use cryptoki::mechanism::Mechanism;
 use cryptoki::object::{Attribute, AttributeType, CertificateType, ObjectClass};
@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn softhsm() -> Option<PathBuf> {
-    ["/usr/lib/softhsm/libsofthsm2.so", "/usr/local/lib/softhsm/libsofthsm2.so", "/opt/homebrew/lib/softhsm/libsofthsm2.so"]
+    ["/usr/lib/softhsm/libsofthsm2.so", "/usr/lib/x86_64-linux-gnu/softhsm/libsofthsm2.so", "/usr/local/lib/softhsm/libsofthsm2.so", "/opt/homebrew/lib/softhsm/libsofthsm2.so"]
         .iter().map(PathBuf::from).find(|p| p.is_file())
 }
 
@@ -28,7 +28,12 @@ fn der_uzunluk(n: usize) -> Vec<u8> {
 
 #[test]
 fn softhsm_ile_listele_ve_imzala() {
-    let Some(kitaplik) = softhsm() else { eprintln!("SoftHSM yok; atlandı"); return; };
+    let Some(kitaplik) = softhsm() else {
+        // CI'da SoftHSM kurulur; bulunamazsa deneme sessizce geçmesin.
+        assert!(std::env::var_os("CI").is_none(), "CI'da SoftHSM bulunamadı; deneme atlanamaz");
+        eprintln!("SoftHSM yok; atlandı");
+        return;
+    };
     let dizin = std::env::temp_dir().join(format!("denk-muhur-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dizin);
     std::fs::create_dir_all(dizin.join("tokens")).unwrap();

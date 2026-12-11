@@ -174,8 +174,8 @@ export class BulutYoneticisi {
     const d = this.depo();
     if (!firmaOku(d)) throw new DefterHatasi('FIRMA', 'Önce firma bilgilerini girin; kurtarma vergi numarasıyla yapılır');
     await this.kasaYazilabilir();
-    const { esitleyici, sirlar } = await Esitleyici.firmaAc(d, this.istemci(adres), cihazAdi, this.kurtarmaBilgisi());
-    await this.sirlariSakla(sirlar);
+    // Sırlar sunucu yanıt verir vermez kasaya: yerel veritabanı "bağlı" derken kasada sır yok durumu olmasın.
+    const { esitleyici } = await Esitleyici.firmaAc(d, this.istemci(adres), cihazAdi, this.kurtarmaBilgisi(), s => this.sirlariSakla(s));
     this.bagla(esitleyici, adres);
     return this.esitle();
   }
@@ -184,8 +184,7 @@ export class BulutYoneticisi {
   async katil(adres: string, kod: string, cihazAdi: string, kim: Kullanici): Promise<BulutDurumu> {
     this.sahip(kim); this.baglanmamis();
     await this.kasaYazilabilir();
-    const { esitleyici, sirlar } = await Esitleyici.davetleKatil(this.depo(), this.istemci(adres), kod, cihazAdi);
-    await this.sirlariSakla(sirlar);
+    const { esitleyici } = await Esitleyici.davetleKatil(this.depo(), this.istemci(adres), kod, cihazAdi, s => this.sirlariSakla(s));
     this.bagla(esitleyici, adres);
     return this.esitle();
   }
@@ -194,8 +193,7 @@ export class BulutYoneticisi {
   async kurtar(adres: string, vkn: string, kurtarmaKodu: string, cihazAdi: string, kim: Kullanici): Promise<BulutDurumu> {
     this.sahip(kim); this.baglanmamis();
     await this.kasaYazilabilir();
-    const { esitleyici, sirlar } = await Esitleyici.kurtar(this.depo(), this.istemci(adres), vkn, kurtarmaKodu, cihazAdi);
-    await this.sirlariSakla(sirlar);
+    const { esitleyici } = await Esitleyici.kurtar(this.depo(), this.istemci(adres), vkn, kurtarmaKodu, cihazAdi, s => this.sirlariSakla(s));
     this.bagla(esitleyici, adres);
     await this.kurtarmaGuncelle();
     return this.esitle();

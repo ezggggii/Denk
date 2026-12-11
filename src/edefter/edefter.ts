@@ -16,6 +16,7 @@ import { stokDurumu, miktarYaz, type StokKarti } from '../stok/stok.ts';
 import { eDefterBeratSonGunu, type SureUzatma } from '../vergi/takvim.ts';
 import { bilanco } from '../rapor/maliTablolar.ts';
 import { faturaOku } from '../belge/fatura.ts';
+import { sertifikaOzeti } from './kart.ts';
 
 /**
  * e-Defter (hizmet: vergi.edefter; VUK 242 no.lu Genel Tebliğ, e-Defter Uygulama Kılavuzu, XBRL GL).
@@ -80,6 +81,14 @@ export function onKontrol(depo: TamDepo, donem: string): OnKontrol {
   else if (!f.eDefter) hatalar.push('Firma e-Defter kullanıcısı olarak işaretli değil');
   if (!depo.kilitliDonemler().has(donem)) hatalar.push(`${donem} dönemi kilitlenmeden e-Defter oluşturulmaz`);
   const fisler = depo.fisler();
+  // Madde numaraları yıl başından sayılır: önceki bir ay açık kalıp kayıt alırsa gönderilmiş numaralar kayar.
+  // Yılın kaydı olan ilk ayından bu döneme kadar her ay kilitli olmalı.
+  const yil = donem.slice(0, 4);
+  const ilkAy = fisler.filter(x => x.tarih.startsWith(`${yil}-`) && x.tarih < bas).map(x => x.tarih.slice(0, 7)).sort()[0];
+  if (ilkAy) for (let a = Number(ilkAy.slice(5, 7)); a < Number(donem.slice(5, 7)); a++) {
+    const d = `${yil}-${String(a).padStart(2, '0')}`;
+    if (!depo.kilitliDonemler().has(d)) { hatalar.push(`${d} dönemi kilitlenmeden ${donem} e-Defteri oluşturulmaz; önceki aylar kapanmalı (yevmiye madde numaraları yıl boyunca müteselsil)`); break; }
+  }
   const donemFis = fisler.filter(x => x.tarih >= bas && x.tarih <= bit);
   if (!donemFis.length) uyarilar.push('Dönemde kayıt yok; boş defter oluşturulacak');
   if (!bakiyeleriCikar(fisler, bas, bit).dengede) hatalar.push('Dönem hesap bakiyeleri dengede değil');
@@ -110,7 +119,7 @@ export function firmaEksikleri(f: Firma): string[] {
   return h;
 }
 
-const GERCEK_KISI = ['sahis', 'serbest-meslek', 'adi-ortaklik'];
+const GERCEK_KISI = ['sahis', 'serbest-meslek', 'adi-ortaklik', 'kollektif'];
 const stoklarHepsi = (depo: TamDepo) => depo.kartlar<StokKarti>('stok');
 
 /** Alt hesap adı: cari unvanı, kasa/banka adı; bulunamazsa ana hesap adı ve kod. */
@@ -495,7 +504,9 @@ export function beratDogrula(xml: string, dosyaAdi?: string): string[] {
   if (!(olus >= bit)) h.push('creationDate periodCoveredEnd ile aynı ya da sonra olmalı');
   if (!metinOf(ilk(di, 'sourceApplication')).trim()) h.push('sourceApplication zorunlu');
   if (dosyaAdi && !dosyaAdi.includes(`-${bas.slice(0, 4)}${bas.slice(5, 7)}-`)) h.push('Dosya adındaki dönem periodCoveredStart ile aynı olmalı');
-  const basliklar = elemanlar(ilk(xbrl, 'accountingEntries')!, 'entryHeader');
+  const ae = ilk(xbrl, 'accountingEntries');
+  if (!ae) h.push('gl-cor:accountingEntries zorunlu');
+  const basliklar = ae ? elemanlar(ae, 'entryHeader') : [];
   if (tur === 'assets' && basliklar.length) h.push('Envanter beratında entryHeader olmamalı');
   if (tur !== 'assets') {
     if (basliklar.length !== 1) h.push('Vergi detayı için tek entryHeader olmalı');
@@ -517,12 +528,15 @@ export function beratDogrula(xml: string, dosyaAdi?: string): string[] {
   if (!imza) h.push('Berat imzası (ds:Signature) yok');
   else {
     if (!nitelik(ilk(imza, 'SignatureValue') ?? b.kok, 'Id')) h.push('ds:SignatureValue Id niteliği taşımalı');
-    if (elemanlar(ilk(imza, 'SignedInfo')!, 'Reference').filter(r => nitelik(r, 'URI') === '').length !== 1) h.push('URI="" olan tek ds:Reference olmalı');
+    // Bozuk imzada eksik eleman çökertmemeli; eksiklik imzaDogrula'dan da hata olarak gelir.
+    const si = ilk(imza, 'SignedInfo');
+    if (!si || elemanlar(si, 'Reference').filter(r => nitelik(r, 'URI') === '').length !== 1) h.push('URI="" olan tek ds:Reference olmalı');
     if (!ilk(imza, 'KeyInfo', 'X509Data', 'X509Certificate')) h.push('ds:X509Certificate zorunlu');
     const ssp = ilk(imza, 'Object', 'QualifyingProperties', 'SignedProperties', 'SignedSignatureProperties');
     if (!ilk(ssp, 'SigningTime')) h.push('xades:SigningTime zorunlu');
     if (!ilk(ssp, 'SigningCertificate')) h.push('xades:SigningCertificate zorunlu');
-    if ((nitelik(ilk(imza, 'SignedInfo', 'SignatureMethod')!, 'Algorithm') ?? '').endsWith('sha1')) h.push('Özet algoritması sha1 olmamalı');
+    const sm = ilk(si, 'SignatureMethod');
+    if ((sm ? nitelik(sm, 'Algorithm') ?? '' : '').endsWith('sha1')) h.push('Özet algoritması sha1 olmamalı');
     const d = imzaDogrula(xml);
     if (!d.gecerli) h.push(...d.hatalar.map(x => `İmza: ${x}`));
   }
@@ -579,6 +593,10 @@ export async function edefterGonder(depo: TamDepo, donem: string, muhur: MaliMuh
   if (edefterKaydi(depo, donem)?.durum === 'berat-alindi') throw new DefterHatasi('TEKRAR', `${donem} beratı zaten alındı`);
   const f = firmaOku(depo);
   if (!f) throw new DefterHatasi('FIRMA', 'Firma kartı yok');
+  // Mühür bu firmaya ait ve imza anında geçerli olmalı; aksi hâlde GİB beratı reddeder ya da başkası adına imza atılır.
+  const so = sertifikaOzeti({ kimlik: '', etiket: '', der: Buffer.from(muhur.sertifika).toString('hex') }, zaman);
+  if (so.vergiNo && so.vergiNo !== f.vergiNo) throw new DefterHatasi('MUHUR', `Mali mühür sertifikası başka bir vergi numarasına ait (${so.vergiNo}); firma ${f.vergiNo}`);
+  if (so.suresiGecmis) throw new DefterHatasi('MUHUR', `Mali mühür sertifikası imza zamanında geçerli değil (${so.gecerlilikBas.slice(0, 10)} - ${so.gecerlilikBit.slice(0, 10)})`);
   const y = xbrlGlUret(depo, donem, 'Y', zaman, uyumluluk.yazilim), k = xbrlGlUret(depo, donem, 'K', zaman, uyumluluk.yazilim);
   const hatalar = [...edefterDogrula(y.xml, 'Y', y.dosyaAdi), ...edefterDogrula(k.xml, 'K', k.dosyaAdi)];
   if (hatalar.length) throw new DefterHatasi('EDEFTER', `GİB kurallarına uymuyor: ${hatalar.join('; ')}`);

@@ -5,13 +5,16 @@
 //! verilen baytların SHA-256 + RSA PKCS#1 v1.5 (CKM_SHA256_RSA_PKCS) imzasını kartta attırır. Özel anahtar kartı terk
 //! etmez; PIN yalnız o imza için kullanılır, saklanmaz. e-Defter XAdES imzası (src/edefter/imza.ts) bu imzayı kullanır.
 
-use cryptoki::context::{CInitializeArgs, CInitializeFlags, Pkcs11};
+use cryptoki::context::{CInitializeArgs, CInitializeFlags};
 use cryptoki::mechanism::Mechanism;
 use cryptoki::object::{Attribute, AttributeType, CertificateType, ObjectClass, ObjectHandle};
 use cryptoki::session::{Session, UserType};
 use cryptoki::slot::Slot;
 use cryptoki::types::AuthPin;
 use std::path::{Path, PathBuf};
+
+/// Yüklü PKCS#11 kitaplığı (kabuk bunu kitaplık başına bir kez açıp saklar).
+pub use cryptoki::context::Pkcs11;
 
 /// Karttaki bir sertifika.
 #[derive(Debug, Clone)]

@@ -96,6 +96,8 @@ export function eMmHazirla(depo: TamDepo, makbuzNo: string, sms: SmsDogrulama | 
 
 function durumYaz(depo: TamDepo, k: EkBelgeKaydi, durum: EBelgeDurumu, zaman: Date, aciklama?: string, ek: Partial<EkBelgeKaydi> = {}): EkBelgeKaydi {
   const y: EkBelgeKaydi = { ...k, ...ek, durum, gecmis: [...k.gecmis, { zaman: zaman.toISOString(), durum, ...(aciklama ? { aciklama } : {}) }] };
+  // Eski geçici hata işaretleri yalnız 'hata' durumunda anlamlı; kalırlarsa sonradan gelen kalıcı hata her gece yeniden gönderilir.
+  if (durum !== 'hata') { delete y.geciciHata; delete y.sonrakiDeneme; }
   depo.kartYaz(KART, anahtar(k.tur, k.belgeNo), y);
   return y;
 }
@@ -121,6 +123,11 @@ export async function ekBelgeGonder(depo: TamDepo, ent: EkBelgeEntegratoru, tur:
     if (oncekiBelirsiz) {
       const d = await ent.ekBelgeDurumu(tur, k.ettn);
       if (d) return durumYaz(depo, k, d, zaman, 'Önceki gönderim entegratöre ulaşmış; yeniden gönderilmedi');
+    }
+    // Hazırlandıktan sonra iptal edilen irsaliye gönderilmez (belirsizse önce yukarıda entegratöre soruldu).
+    if (tur === 'e-irsaliye' && satisBelgesi(depo, no)?.durum === 'iptal') {
+      durumYaz(depo, k, 'iptal', zaman, 'İrsaliye iptal edildi; e-İrsaliye gönderilmedi');
+      throw new DefterHatasi('IPTAL', `${no} iptal edilmiş; e-İrsaliye gönderilemez`);
     }
     let etiket = k.aliciEtiketi;
     if (tur === 'e-irsaliye' && !etiket) {
