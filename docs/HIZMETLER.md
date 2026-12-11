@@ -243,7 +243,7 @@ Toplam 82 hizmet: 46 temel muhasebe işlevi, 36 Denk farkı.
 - **Nasıl çalışır:** Belgeler aynı satırları taşır, dönüşümde yeniden giriş yok (Logo'daki döngü).
 - **Yeri:** Faturalar > Teklif, Sipariş, İrsaliye · Faz 2 · çalışıyor
 
-#### Pazaryeri bağlantısı (Trendyol) (fark)
+#### Pazaryeri bağlantısı (Trendyol, Hepsiburada, n11, Amazon) (fark)
 
 - **Amaç:** Pazaryerindeki siparişleri elle girmeden faturaya, stoğa ve hakediş kaydına çevirmek.
 - **Kim kullanır:** işletme sahibi, çalışan
@@ -251,7 +251,7 @@ Toplam 82 hizmet: 46 temel muhasebe işlevi, 36 Denk farkı.
 - **Otomasyon:** Siparişleri belirli aralıklarla çeker, aynı paketi iki kez yazmaz; İstenirse hazırlanan paketin faturasını kendiliğinden keser (yalnız sahip açar); Alacağı alıcıdan pazaryeri carisine aktarır; İptal ve iade gelen faturalı paketi dikkat listesine alır; Ödeme talimatı başına brüt, komisyon, kesinti ve net hesaplar
 - **Kurallar:** Fatura tutarı: brüt − satıcı indirimi (pazaryerinin karşıladığı indirim düşülmez; SMMM onayı bekliyor); Banka tutarı ekstre netiyle tutmazsa ödeme kaydedilmez; Anahtarlar veritabanına yazılmaz, bilgisayarın kasasında durur
 - **Mevzuat:** VUK 231/5, UBL-TR
-- **Nasıl çalışır:** Trendyol satıcı API (Basic kimlik, User-Agent zorunlu, 2 haftalık sipariş, 15 günlük ekstre aralığı); paket kartı pazaryeri-paket.
+- **Nasıl çalışır:** Trendyol satıcı API (Basic kimlik, User-Agent zorunlu, 2 haftalık sipariş, 15 günlük ekstre aralığı); Hepsiburada (Basic satıcı:servis anahtarı, 24 saatlik pencere), n11 REST (appkey/appsecret, 15 gün), Amazon SP-API (LWA belirteci, Orders v0). Her istemci ortak paket biçimine çevirir; paket kartı pazaryeri-paket. Hakediş şimdilik yalnız Trendyol.
 - **Yeri:** Faturalar > Pazaryeri · Faz 2 · çalışıyor
 
 #### Kur farkı faturası (fark)

@@ -1,5 +1,5 @@
 /**
- * Trendyol satıcı API istemcisi (hizmet: entegrasyon.pazaryeri, rakip eksiği R17).
+ * Trendyol satıcı API istemcisi (hizmet: satis.pazaryeri, rakip eksiği R17).
  *
  * Kaynak: developers.trendyol.com (okundu 11.12.2026):
  *  - Kimlik: Basic (API anahtarı : API gizli anahtarı). Bilgiler satıcı panelinde Hesap Bilgilerim > Entegrasyon Bilgileri'nde,

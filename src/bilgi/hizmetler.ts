@@ -551,13 +551,13 @@ export const HIZMETLER: readonly Hizmet[] = [
     ekran: 'Faturalar > Teklif, Sipariş, İrsaliye', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['teklif', 'sipariş', 'irsaliye', 'sevk'],
   },
   {
-    kod: 'satis.pazaryeri', ad: 'Pazaryeri bağlantısı (Trendyol)', alan: 'Faturalar', tur: 'fark',
+    kod: 'satis.pazaryeri', ad: 'Pazaryeri bağlantısı (Trendyol, Hepsiburada, n11, Amazon)', alan: 'Faturalar', tur: 'fark',
     amac: 'Pazaryerindeki siparişleri elle girmeden faturaya, stoğa ve hakediş kaydına çevirmek.',
     kimKullanir: [S, C], neIcinKullanilir: ['Trendyol siparişlerini faturalamak', 'Satılan ürünü stoktan düşmek', 'Trendyol ödemesini komisyon ve kesintileriyle bankaya eşlemek'],
     otomasyon: ['Siparişleri belirli aralıklarla çeker, aynı paketi iki kez yazmaz', 'İstenirse hazırlanan paketin faturasını kendiliğinden keser (yalnız sahip açar)', 'Alacağı alıcıdan pazaryeri carisine aktarır', 'İptal ve iade gelen faturalı paketi dikkat listesine alır', 'Ödeme talimatı başına brüt, komisyon, kesinti ve net hesaplar'],
     kurallar: ['Fatura tutarı: brüt − satıcı indirimi (pazaryerinin karşıladığı indirim düşülmez; SMMM onayı bekliyor)', 'Banka tutarı ekstre netiyle tutmazsa ödeme kaydedilmez', 'Anahtarlar veritabanına yazılmaz, bilgisayarın kasasında durur'],
-    mevzuat: ['VUK-231-5', 'UBL-TR'], strateji: 'Trendyol satıcı API (Basic kimlik, User-Agent zorunlu, 2 haftalık sipariş, 15 günlük ekstre aralığı); paket kartı pazaryeri-paket.',
-    ekran: 'Faturalar > Pazaryeri', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['trendyol', 'pazaryeri', 'hepsiburada', 'e-ticaret', 'hakediş', 'komisyon'],
+    mevzuat: ['VUK-231-5', 'UBL-TR'], strateji: 'Trendyol satıcı API (Basic kimlik, User-Agent zorunlu, 2 haftalık sipariş, 15 günlük ekstre aralığı); Hepsiburada (Basic satıcı:servis anahtarı, 24 saatlik pencere), n11 REST (appkey/appsecret, 15 gün), Amazon SP-API (LWA belirteci, Orders v0). Her istemci ortak paket biçimine çevirir; paket kartı pazaryeri-paket. Hakediş şimdilik yalnız Trendyol.',
+    ekran: 'Faturalar > Pazaryeri', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['trendyol', 'pazaryeri', 'hepsiburada', 'n11', 'amazon', 'e-ticaret', 'hakediş', 'komisyon'],
   },
   {
     kod: 'banka.cek-senet', ad: 'Çek ve senet', alan: 'Kasa ve Banka', tur: 'temel',

@@ -10,7 +10,9 @@ import { DIGER_FINANS_TURLERI, SETTLEMENT_TURLERI, TrendyolIstemci as TrendyolIs
 import { baglantilar } from '../genel/baglanti.ts';
 
 /**
- * Pazaryeri siparişlerinin deftere alınması (hizmet: entegrasyon.pazaryeri, R17). Şimdilik Trendyol.
+ * Pazaryeri siparişlerinin deftere alınması (hizmet: satis.pazaryeri, R17). Trendyol, Hepsiburada, n11 ve Amazon.
+ * Her pazaryeri istemcisi siparişlerini ortak paket biçimine (Trendyol alan adları ve durumları) çevirir; çekim, faturalama,
+ * iptal/iade takibi hepsinde aynıdır. Hakediş (cari hesap ekstresi) şimdilik yalnız Trendyol.
  *
  * Akış (kararlar, SMMM'ye sorulacaklar listesinde "pazaryeri-*"):
  *  1. Çekim: paketler `pazaryeri-paket` kartına yazılır (paket numarası anahtar; aynı paket ikinci kez gelirse durum güncellenir).
@@ -35,8 +37,16 @@ const yetki = (kim: Kullanici) => { if (!YAZABILIR.has(kim.rol)) throw new Defte
 const KESILMEZ = new Set(['Cancelled', 'UnSupplied', 'Returned', 'UnDelivered']);
 
 export type PaketDurumu = 'bekliyor' | 'faturalandi' | 'iptal' | 'dikkat';
+export type Pazaryeri = 'trendyol' | 'hepsiburada' | 'n11' | 'amazon';
+export const PAZARYERI_ADI: Record<Pazaryeri, string> = { trendyol: 'Trendyol', hepsiburada: 'Hepsiburada', n11: 'n11', amazon: 'Amazon' };
+/** Ortak paket biçimi: Trendyol alanları; diğer pazaryerlerinde paket numarası metin olabilir. Durumlar Trendyol sözlüğüyle
+ * (Created, Picking, Shipped, Delivered, Cancelled, Returned, UnSupplied, UnDelivered). */
+export type OrtakPaket = Omit<TrendyolPaketi, 'shipmentPackageId'> & { shipmentPackageId: number | string };
+export interface PaketKaynagi { pazaryeri: Pazaryeri; paketler(bas: Date, bit: Date): Promise<OrtakPaket[]> }
+/** Kayıt anahtarı: Trendyol'da paket numarası (eski kayıtlarla uyum), diğerlerinde "hepsiburada-123" gibi. */
+export const paketAnahtari = (pz: Pazaryeri, id: number | string) => (pz === 'trendyol' ? String(id) : `${pz}-${id}`);
 export interface PazaryeriPaketi {
-  pazaryeri: 'trendyol';
+  pazaryeri: Pazaryeri;
   paketId: string;
   siparisNo: string;
   /** Türkiye günü */
@@ -45,7 +55,7 @@ export interface PazaryeriPaketi {
   durum: PaketDurumu;
   /** KDV dahil fatura tutarı (satıcı indirimi düşülmüş) */
   tutar: Kurus;
-  ham: TrendyolPaketi;
+  ham: OrtakPaket;
   faturaNo?: string;
   cariKodu?: string;
   dikkat?: string;
@@ -61,6 +71,8 @@ export interface PazaryeriAyari {
   /** Faturalanacak paketin en erken Trendyol durumu: varsayılan hazırlanmaya başlanan (Picking) */
   sonCekim?: string;
   sonFinansCekim?: string;
+  /** Trendyol dışı pazaryerinin carisi */
+  cari?: string;
 }
 
 export const pazaryeriAyari = (depo: TamDepo): PazaryeriAyari => depo.kart<PazaryeriAyari>(AYAR, 'trendyol') ?? { otomatikFatura: false };
@@ -93,20 +105,37 @@ function trendyolCarisi(depo: TamDepo, kim: Kullanici, zaman: Date, vkn?: string
 
 const tarihTR = (ms: number) => turkiyeGunu(new Date(ms));
 
+/** Pazaryerinin carisi; Trendyol'da eski ayar alanı korunur. */
+function pazaryeriCarisi(depo: TamDepo, pz: Pazaryeri, kim: Kullanici, zaman: Date): Cari {
+  if (pz === 'trendyol') return trendyolCarisi(depo, kim, zaman);
+  const a = depo.kart<PazaryeriAyari>(AYAR, pz) ?? { otomatikFatura: false };
+  const var_ = a.cari ? cariOku(depo, a.cari) : undefined;
+  if (var_) return var_;
+  const c = cariAc(depo, { tur: 'musteri-tedarikci', unvan: `${PAZARYERI_ADI[pz]} (pazaryeri)` }, kim, zaman);
+  depo.kartYaz(AYAR, pz, { ...a, cari: c.kod });
+  return c;
+}
+
 /** Satırın KDV dahil fatura tutarı: brüt − satıcı indirimi. */
 function satirTutari(s: TrendyolPaketi['lines'][number]): Kurus {
   const brut = s.lineGrossAmount !== undefined ? kurusa(s.lineGrossAmount) : kurusa(s.lineUnitPrice) * BigInt(s.quantity);
   return brut - kurusa(s.lineSellerDiscount);
 }
-const paketTutari = (p: TrendyolPaketi) => p.lines.reduce((a, s) => a + satirTutari(s), 0n);
+const paketTutari = (p: OrtakPaket) => p.lines.reduce((a, s) => a + satirTutari(s), 0n);
 
-/** Paketleri çeker ve kaydeder. Faturalı paket Trendyol'da iptal/iade olduysa "dikkat"e alınır. */
-export async function trendyolCek(depo: TamDepo, istemci: TrendyolIstemci, bas: Date, bit: Date, simdi = new Date()): Promise<{ yeni: number; guncellenen: number; dikkat: number }> {
-  const paketler = await istemci.paketler(bas, bit);
+/** Trendyol paketlerini çeker ve kaydeder. */
+export function trendyolCek(depo: TamDepo, istemci: TrendyolIstemci, bas: Date, bit: Date, simdi = new Date()) {
+  return pazaryeriCek(depo, { pazaryeri: 'trendyol', paketler: (b, e) => istemci.paketler(b, e) }, bas, bit, simdi);
+}
+
+/** Paketleri çeker ve kaydeder. Faturalı paket pazaryerinde iptal/iade olduysa "dikkat"e alınır. */
+export async function pazaryeriCek(depo: TamDepo, kaynak: PaketKaynagi, bas: Date, bit: Date, simdi = new Date()): Promise<{ yeni: number; guncellenen: number; dikkat: number }> {
+  const pz = kaynak.pazaryeri, ad = PAZARYERI_ADI[pz];
+  const paketler = await kaynak.paketler(bas, bit);
   let yeni = 0, guncellenen = 0, dikkat = 0;
   depo.islemde(() => {
     for (const p of paketler) {
-      const id = String(p.shipmentPackageId);
+      const id = paketAnahtari(pz, p.shipmentPackageId);
       const eski = pazaryeriPaketi(depo, id);
       if (eski && eski.ham.lastModifiedDate !== undefined && p.lastModifiedDate !== undefined && p.lastModifiedDate < eski.ham.lastModifiedDate) continue;
       const kesilmez = KESILMEZ.has(p.status);
@@ -114,11 +143,11 @@ export async function trendyolCek(depo: TamDepo, istemci: TrendyolIstemci, bas: 
       let not: string | undefined = eski?.dikkat;
       if (kesilmez && eski?.faturaNo && durum !== 'dikkat') {
         durum = 'dikkat'; dikkat++;
-        not = p.status === 'Returned' ? `İade geldi; ${eski.faturaNo} için iade kaydı yapılmalı` : `Trendyol'da ${p.status}; ${eski.faturaNo} faturası iptal edilmeli`;
+        not = p.status === 'Returned' ? `İade geldi; ${eski.faturaNo} için iade kaydı yapılmalı` : `${ad}'da ${p.status}; ${eski.faturaNo} faturası iptal edilmeli`;
       } else if (kesilmez && !eski?.faturaNo) durum = 'iptal';
       else if (!kesilmez && durum === 'iptal') durum = 'bekliyor';
       const k: PazaryeriPaketi = {
-        pazaryeri: 'trendyol', paketId: id, siparisNo: p.orderNumber, tarih: tarihTR(p.orderDate), trendyolDurumu: p.status, durum,
+        pazaryeri: pz, paketId: id, siparisNo: p.orderNumber, tarih: tarihTR(p.orderDate), trendyolDurumu: p.status, durum,
         tutar: paketTutari(p), ham: p, cekildi: eski?.cekildi ?? simdi.toISOString(),
         ...(eski?.faturaNo ? { faturaNo: eski.faturaNo } : {}), ...(eski?.cariKodu ? { cariKodu: eski.cariKodu } : {}),
         ...(eski?.linkBildirildi ? { linkBildirildi: true } : {}), ...(not ? { dikkat: not } : {}),
@@ -126,21 +155,21 @@ export async function trendyolCek(depo: TamDepo, istemci: TrendyolIstemci, bas: 
       depo.kartYaz(PAKET, id, k);
       if (eski) guncellenen++; else yeni++;
     }
-    depo.kartYaz(AYAR, 'trendyol', { ...pazaryeriAyari(depo), sonCekim: bit.toISOString() });
+    depo.kartYaz(AYAR, pz, { ...(depo.kart<PazaryeriAyari>(AYAR, pz) ?? { otomatikFatura: false }), sonCekim: bit.toISOString() });
   });
-  depo.denetimEkle({ zaman: simdi.toISOString(), kim: 'Pazaryeri', islem: 'Trendyol sipariş çekimi', ayrinti: `${yeni} yeni, ${guncellenen} güncellenen, ${dikkat} dikkat` });
+  depo.denetimEkle({ zaman: simdi.toISOString(), kim: 'Pazaryeri', islem: `${ad} sipariş çekimi`, ayrinti: `${yeni} yeni, ${guncellenen} güncellenen, ${dikkat} dikkat` });
   return { yeni, guncellenen, dikkat };
 }
 
 /** Alıcı carisi: VKN → TCKN → Trendyol müşteri numarası; yoksa açılır. */
-function aliciCarisi(depo: TamDepo, p: TrendyolPaketi, kim: Kullanici, zaman: Date): Cari {
+function aliciCarisi(depo: TamDepo, pz: Pazaryeri, p: OrtakPaket, kim: Kullanici, zaman: Date): Cari {
   const adr = p.invoiceAddress ?? {};
   const vkn = (adr.taxNumber ?? p.taxNumber ?? '').replace(/\s/g, '');
   const tckn = (p.identityNumber ?? '').replace(/\s/g, '');
   // 11111111111: Trendyol'un ve GİB'in kimliği bilinmeyen nihai tüketici numarası; cari anahtarı yapılmaz.
   const kimlik = vkn && vergiKimligi(vkn) ? vkn : tckn && tckn !== '11111111111' && vergiKimligi(tckn) ? tckn : undefined;
   if (kimlik) { const c = cariBul(depo, kimlik); if (c) return c; }
-  const musteriAnahtari = p.customerId !== undefined ? `trendyol:${p.customerId}` : undefined;
+  const musteriAnahtari = p.customerId !== undefined ? `${pz}:${p.customerId}` : undefined;
   if (!kimlik && musteriAnahtari) {
     const kod = depo.kart<{ cari: string }>(MUSTERI, musteriAnahtari)?.cari;
     const c = kod ? cariOku(depo, kod) : undefined;
@@ -148,7 +177,7 @@ function aliciCarisi(depo: TamDepo, p: TrendyolPaketi, kim: Kullanici, zaman: Da
   }
   const ad = (adr.company?.trim() && kimlik === vkn ? adr.company : undefined) ?? adr.fullName ?? [adr.firstName ?? p.customerFirstName, adr.lastName ?? p.customerLastName].filter(Boolean).join(' ');
   const c = cariAc(depo, {
-    tur: 'musteri', unvan: ad?.trim() || `Trendyol müşterisi ${p.customerId ?? p.orderNumber}`,
+    tur: 'musteri', unvan: ad?.trim() || `${PAZARYERI_ADI[pz]} müşterisi ${p.customerId ?? p.orderNumber}`,
     ...(kimlik ? { vergiNo: kimlik } : {}), ...(adr.taxOffice ? { vergiDairesi: adr.taxOffice } : {}),
     ...(adr.fullAddress ?? adr.address1 ? { adres: adr.fullAddress ?? adr.address1 } : {}), ...(adr.city ? { il: adr.city } : {}), ...(adr.district ? { ilce: adr.district } : {}),
     ulke: adr.countryCode === 'TR' || !adr.countryCode ? 'Türkiye' : adr.countryCode,
@@ -165,13 +194,15 @@ function stokKarti(depo: TamDepo, s: TrendyolPaketi['lines'][number]) {
 
 export interface FaturalamaSonucu { faturaNo: string; fis: Fis; aktarimFisi: Fis; uyarilar: string[] }
 
-/** Paketin satış faturasını keser ve alacağı Trendyol carisine aktarır (tek işlemde). */
-export function trendyolFaturala(depo: TamDepo, defter: Defter, paketId: string, kim: Kullanici, simdi = new Date()): FaturalamaSonucu {
+/** Paketin satış faturasını keser ve alacağı pazaryeri carisine aktarır (tek işlemde). */
+export const trendyolFaturala = (...a: Parameters<typeof pazaryeriFaturala>) => pazaryeriFaturala(...a);
+export function pazaryeriFaturala(depo: TamDepo, defter: Defter, paketId: string, kim: Kullanici, simdi = new Date()): FaturalamaSonucu {
   yetki(kim);
   const k = pazaryeriPaketi(depo, paketId);
   if (!k) throw new DefterHatasi('BULUNAMADI', `Paket yok: ${paketId}`);
   if (k.faturaNo) throw new DefterHatasi('MUKERRER', `${paketId} paketi ${k.faturaNo} ile faturalandı`);
-  if (KESILMEZ.has(k.trendyolDurumu)) throw new DefterHatasi('DURUM', `Trendyol durumu ${k.trendyolDurumu}; fatura kesilmez`);
+  const pz = k.pazaryeri ?? 'trendyol', ad = PAZARYERI_ADI[pz];
+  if (KESILMEZ.has(k.trendyolDurumu)) throw new DefterHatasi('DURUM', `${ad} durumu ${k.trendyolDurumu}; fatura kesilmez`);
   const p = k.ham;
   if (p.currencyCode && p.currencyCode !== 'TRY') throw new DefterHatasi('DOVIZ', `${p.currencyCode} cinsinden paket (yurt dışı satış) bu yoldan faturalanmaz`);
   if (!p.lines.length) throw new DefterHatasi('ALAN', 'Pakette satır yok');
@@ -179,8 +210,8 @@ export function trendyolFaturala(depo: TamDepo, defter: Defter, paketId: string,
   // Fatura sipariş gününden önce kesilemez; bugün kesilir (teslim, kargoya verildiği gün; 7 gün denetimi fatura modülünde).
   const tarih = bugun < k.tarih ? k.tarih : bugun;
   return depo.islemde(() => {
-    const tc = trendyolCarisi(depo, kim, simdi);
-    const alici = aliciCarisi(depo, p, kim, simdi);
+    const tc = pazaryeriCarisi(depo, pz, kim, simdi);
+    const alici = aliciCarisi(depo, pz, p, kim, simdi);
     const uyarilar: string[] = [];
     const kalemler: FaturaKalemi[] = p.lines.map(s => {
       if (!Number.isInteger(s.quantity) || s.quantity <= 0) throw new DefterHatasi('ALAN', `${s.productName}: miktar geçersiz`);
@@ -200,19 +231,19 @@ export function trendyolFaturala(depo: TamDepo, defter: Defter, paketId: string,
         ...(oran === 0n ? { istisnaKodu: '350' } : {}), ...(kart ? { stokKodu: kart.kod } : {}),
       };
     });
-    const r = satisFaturasiKes(depo, defter, { cariKodu: alici.kod, tarih, teslimTarihi: tarih, kalemler, not: `Trendyol sipariş ${p.orderNumber}, paket ${paketId}` }, kim, simdi);
+    const r = satisFaturasiKes(depo, defter, { cariKodu: alici.kod, tarih, teslimTarihi: tarih, kalemler, not: `${ad} sipariş ${p.orderNumber}, paket ${paketId}` }, kim, simdi);
     uyarilar.push(...r.uyarilar);
     const fark = r.fatura.toplam.odenecekTL - k.tutar;
-    if (fark !== 0n) uyarilar.push(`Fatura toplamı Trendyol tutarından ${tlYaz(fark < 0n ? -fark : fark)} TL ${fark < 0n ? 'az' : 'fazla'} (birim fiyat yuvarlaması)`);
+    if (fark !== 0n) uyarilar.push(`Fatura toplamı ${ad} tutarından ${tlYaz(fark < 0n ? -fark : fark)} TL ${fark < 0n ? 'az' : 'fazla'} (birim fiyat yuvarlaması)`);
     const aktarim = defter.kaydet({
-      tarih, aciklama: `Trendyol ${p.orderNumber}: alacak pazaryerine aktarıldı`, kaynakBelge: r.fatura.no,
+      tarih, aciklama: `${ad} ${p.orderNumber}: alacak pazaryerine aktarıldı`, kaynakBelge: r.fatura.no,
       satirlar: [
-        { hesap: tc.alacakHesabi!, borc: r.fatura.toplam.odenecekTL, alacak: 0n, aciklama: `Trendyol paket ${paketId}` },
+        { hesap: tc.alacakHesabi!, borc: r.fatura.toplam.odenecekTL, alacak: 0n, aciklama: `${ad} paket ${paketId}` },
         { hesap: alici.alacakHesabi!, borc: 0n, alacak: r.fatura.toplam.odenecekTL, aciklama: r.fatura.no },
       ],
     }, kim);
     depo.kartYaz(PAKET, paketId, { ...k, durum: 'faturalandi', faturaNo: r.fatura.no, cariKodu: alici.kod } satisfies PazaryeriPaketi);
-    depo.denetimEkle({ zaman: simdi.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'pazaryeri faturası', ayrinti: `Trendyol ${paketId} → ${r.fatura.no}` });
+    depo.denetimEkle({ zaman: simdi.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'pazaryeri faturası', ayrinti: `${ad} ${paketId} → ${r.fatura.no}` });
     return { faturaNo: r.fatura.no, fis: r.fis, aktarimFisi: aktarim, uyarilar };
   });
 }
@@ -225,7 +256,7 @@ export function trendyolOtomatikFaturala(depo: TamDepo, defter: Defter, simdi = 
   for (const p of pazaryeriPaketleri(depo, 'bekliyor')) {
     // Henüz onaylanmamış (Created/Awaiting) paket iptal edilebilir: hazırlanmaya başlanınca kesilir.
     if (['Created', 'Awaiting'].includes(p.trendyolDurumu)) continue;
-    try { kesilen.push(trendyolFaturala(depo, defter, p.paketId, sistem, simdi).faturaNo); }
+    try { kesilen.push(pazaryeriFaturala(depo, defter, p.paketId, sistem, simdi).faturaNo); }
     catch (e) { atlanan.push({ paket: p.paketId, neden: (e as Error).message }); }
   }
   return { kesilen, atlanan };
@@ -336,7 +367,7 @@ export function pazaryeriOzeti(depo: TamDepo) {
   return {
     ayar: pazaryeriAyari(depo),
     sayilar: { bekliyor: say('bekliyor'), faturalandi: say('faturalandi'), iptal: say('iptal'), dikkat: say('dikkat') },
-    paketler: paketler.slice(0, 200).map(p => ({ paketId: p.paketId, siparisNo: p.siparisNo, tarih: p.tarih, trendyolDurumu: p.trendyolDurumu, durum: p.durum, tutar: p.tutar, faturaNo: p.faturaNo, dikkat: p.dikkat, alici: [p.ham.customerFirstName, p.ham.customerLastName].filter(Boolean).join(' '), satir: p.ham.lines.length })),
+    paketler: paketler.slice(0, 200).map(p => ({ pazaryeri: p.pazaryeri ?? 'trendyol', paketId: p.paketId, siparisNo: p.siparisNo, tarih: p.tarih, trendyolDurumu: p.trendyolDurumu, durum: p.durum, tutar: p.tutar, faturaNo: p.faturaNo, dikkat: p.dikkat, alici: [p.ham.customerFirstName, p.ham.customerLastName].filter(Boolean).join(' '), satir: p.ham.lines.length })),
     odemeler: trendyolOdemeleri(depo).slice(0, 50),
   };
 }
