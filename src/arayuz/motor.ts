@@ -25,6 +25,7 @@ import { vergiTakvimi, yaklasanlar } from '../vergi/takvim.ts';
 import { stopajKayitlari, muhtasarListesi } from '../vergi/muhtasar.ts';
 import { geciciVergiTaslagi } from '../vergi/beyanname.ts';
 import { beyannamePaketi, kdv1Hazirla } from '../vergi/ebeyanname.ts';
+import { ImapIstemci, epostaBelgeleriniCek, epostaKasaAdi, type Baglayici, type ImapAyari } from '../belge/eposta.ts';
 import { personeller, personelEkle, bordroOnizle, bordroOku, bordroKaydet, bordrolar, nettenBrute } from '../bordro/bordro.ts';
 import { gelirGiderOzeti, nakitAkisi } from '../rapor/ozet.ts';
 import { gelirTablosu, bilanco } from '../rapor/maliTablolar.ts';
@@ -117,6 +118,8 @@ export interface MotorAyari {
   muhur?: MuhurKoprusu;
   /** Pazaryeri istekleri için fetch (testte sahte sunucu) */
   pazaryeriFetch?: typeof fetch;
+  /** Belge e-postası IMAP bağlantısı (testte sahte sunucu) */
+  epostaBaglayici?: Baglayici;
 }
 export interface Motor { sunucu: Server; port: number; belirtec: string }
 
@@ -696,6 +699,51 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         } catch (e) { sonDeneme = { zaman: simdi.toISOString(), basarili: false, mesaj: (e as Error).message }; }
         baglantiKaydet(depo, { kod: eski?.kod ?? 'entegrator', tur: 'entegrator', ad: tanim.ad, acik: true, ayarlar, ...(saglayici === 'test' ? {} : { gizliAnahtar }), sonDeneme }, kim, simdi);
         return gonder(200, sonDeneme);
+      }
+      // ── Belge e-postası (IMAP): ekler onay kuyruğuna ──
+      if (yol.startsWith('/belge/eposta')) {
+        const kayit = () => baglantilar(depo).find(x => x.tur === 'eposta' && x.kod === 'belge-eposta');
+        const imapAyari = async (): Promise<ImapAyari & { izinliGonderenler: string[] }> => {
+          const b = kayit();
+          if (!b?.acik) throw new DefterHatasi('BAGLANTI', 'Belge e-postası bağlanmadı');
+          const sifre = b.gizliAnahtar ? await sirKasasi?.oku(b.gizliAnahtar) : undefined;
+          if (!sifre) throw new DefterHatasi('KASA', 'Posta kutusu şifresi bu bilgisayarın kasasında yok; bağlantıyı yeniden kaydedin');
+          return { sunucu: b.ayarlar.sunucu!, port: Number(b.ayarlar.port), kullanici: b.ayarlar.kullanici!, sifre, izinliGonderenler: (b.ayarlar.izinli ?? '').split(/[\s,;]+/).filter(Boolean) };
+        };
+        if (req.method === 'GET' && yol === '/belge/eposta') {
+          const b = kayit();
+          return gonder(200, { baglanti: b ? { acik: b.acik, sunucu: b.ayarlar.sunucu, port: b.ayarlar.port, kullanici: b.ayarlar.kullanici, izinli: b.ayarlar.izinli ?? '', sonDeneme: b.sonDeneme } : null, kasaVar: !!sirKasasi });
+        }
+        if (req.method === 'POST' && yol === '/belge/eposta/baglanti') {
+          if (kim.rol !== 'sahip' && kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Belge e-postasını işletme sahibi veya mali müşavir bağlar');
+          const x = await girdi();
+          const eski = kayit();
+          if (x.kapat === true) { if (eski) baglantiKaydet(depo, { ...eski, acik: false }, kim, simdi); return gonder(200, { tamam: true }); }
+          const sunucu = metin(x.sunucu, 'Sunucu').trim().toLowerCase(), kullanici = metin(x.kullanici, 'Kullanıcı adı').trim();
+          if (!/^[a-z0-9.-]{3,253}$/.test(sunucu)) throw new DefterHatasi('GIRDI', 'Sunucu adı hatalı (ör. imap.zoho.eu)');
+          const port = Number(x.port ?? 993);
+          if (!Number.isInteger(port) || port < 1 || port > 65535) throw new DefterHatasi('GIRDI', 'Port hatalı');
+          const gizliAnahtar = epostaKasaAdi(kullanici);
+          if (typeof x.sifre === 'string' && x.sifre) {
+            if (!sirKasasi) throw new DefterHatasi('KASA', 'Bu kurulumda anahtar zinciri yok; şifre saklanamaz');
+            if (!(await sirKasasi.yaz(gizliAnahtar, x.sifre))) throw new DefterHatasi('KASA', 'Şifre bilgisayarın anahtar zincirine yazılamadı');
+          }
+          const izinli = typeof x.izinli === 'string' ? x.izinli.trim().toLowerCase() : eski?.ayarlar.izinli ?? '';
+          const ayarlar = { sunucu, port: String(port), kullanici, izinli };
+          baglantiKaydet(depo, { kod: 'belge-eposta', tur: 'eposta', ad: 'Belge e-postası', acik: true, ayarlar, gizliAnahtar }, kim, simdi);
+          let sonDeneme: { zaman: string; basarili: boolean; mesaj?: string };
+          try {
+            const i = await ImapIstemci.ac(await imapAyari(), a.epostaBaglayici);
+            await i.sec(); const n = (await i.okunmamislar()).length; await i.cikis();
+            sonDeneme = { zaman: simdi.toISOString(), basarili: true, mesaj: `Bağlantı çalışıyor; ${n} okunmamış e-posta` };
+          } catch (e) { sonDeneme = { zaman: simdi.toISOString(), basarili: false, mesaj: (e as Error).message }; }
+          baglantiKaydet(depo, { kod: 'belge-eposta', tur: 'eposta', ad: 'Belge e-postası', acik: true, ayarlar, gizliAnahtar, sonDeneme }, kim, simdi);
+          return gonder(200, sonDeneme);
+        }
+        if (req.method === 'POST' && yol === '/belge/eposta/cek') {
+          if (kim.rol === 'salt-okunur' || kim.rol === 'asistan') throw new DefterHatasi('YETKI', `${kim.rol} e-posta çekemez`);
+          return gonder(200, await epostaBelgeleriniCek(depo, await imapAyari(), kim, { ...(a.epostaBaglayici ? { baglayici: a.epostaBaglayici } : {}), simdi }));
+        }
       }
       // ── Pazaryeri (Trendyol) ──
       if (yol.startsWith('/pazaryeri')) {

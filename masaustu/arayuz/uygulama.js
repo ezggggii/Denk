@@ -395,12 +395,23 @@ const SAYFALAR = {
   },
 
   async belgeler() {
-    const b = await api('/belgeler');
+    const [b, ep] = await Promise.all([api('/belgeler'), api('/belge/eposta').catch(() => null)]);
+    const eb = ep?.baglanti;
     const DURUM = { okundu: ['Onay bekliyor', 'p-warn'], okunamadi: ['Okunamadı', 'p-bad'], mukerrer: ['Mükerrer', 'p-bad'], onaylandi: ['Kaydedildi', 'p-ok'] };
     const KANAL = { yukleme: 'Yükleme', eposta: 'E-posta', whatsapp: 'WhatsApp', klasor: 'Klasör', qr: 'QR', 'e-fatura': 'e-Fatura', mobil: 'Mobil', api: 'API' };
     return `<div class="head"><div><h1>Belgeler</h1><div class="sub">Gelen fiş ve faturalar. Hiçbiri onayınız olmadan deftere yazılmaz. Okuma bu bilgisayarda yapılır, belge internete gönderilmez.</div></div>
       <div class="sp"></div><label class="btn ai" style="cursor:pointer">Belge yükle<input type="file" id="belgeDosya" accept="image/*,application/pdf,.xml,.zip" multiple hidden></label></div>
     <div id="belgePanel"></div>
+    ${ep ? `<details class="card" style="margin-bottom:14px" ${eb ? '' : 'open'}><summary><b>Belge e-postası</b>${eb ? ` · ${esc(eb.kullanici)}${eb.sonDeneme ? ` · ${esc(eb.sonDeneme.mesaj ?? '')}` : ''}` : ' · bağlı değil'}</summary>
+      <p class="sub">Bu posta kutusuna gelen e-postaların PDF, fotoğraf ve XML ekleri buraya düşer; onaylamadan deftere yazılmaz. Şifre bu bilgisayarın şifre kasasında saklanır. Gmail ve Zoho'da "uygulama şifresi" kullanın.</p>
+      <form id="epostaBaglanti" class="grid two">
+        <label>IMAP sunucusu<input name="sunucu" value="${esc(eb?.sunucu ?? '')}" placeholder="imap.zoho.eu" required></label>
+        <label>Port<input name="port" inputmode="numeric" value="${esc(eb?.port ?? '993')}"></label>
+        <label>Kullanıcı adı<input name="kullanici" value="${esc(eb?.kullanici ?? '')}" placeholder="belge@alanadiniz.com" required></label>
+        <label>Şifre<input name="sifre" type="password" autocomplete="off" placeholder="${eb ? 'değiştirmek için yazın' : ''}"></label>
+        <label style="grid-column:1/-1">Yalnız bu adreslerden kabul et (boşsa herkesten)<input name="izinli" value="${esc(eb?.izinli ?? '')}" placeholder="muhasebe@tedarikci.com, ayse@ornek.com"></label>
+        <div><button class="btn pri" type="submit">Kaydet ve dene</button> ${eb?.acik ? '<button type="button" class="btn" data-eposta-cek>Şimdi kontrol et</button>' : ''}</div>
+      </form><div id="epostaSonuc"></div></details>` : ''}
     <div class="card tbl-wrap"><table><thead><tr><th>Geldi</th><th>Kanal</th><th>Dosya</th><th>Satıcı</th><th class="r">Tutar</th><th>Durum</th><th>Not</th></tr></thead><tbody>
     ${b.length ? b.map(x => `<tr class="tikla" data-belge="${esc(x.id)}" tabindex="0"><td class="num">${tarih(x.geldi)}</td><td>${KANAL[x.kanal] ?? esc(x.kanal)}</td><td>${esc(x.dosyaAdi)}</td><td>${esc(x.unvan ?? '–')}</td><td class="r num">${x.toplam ? tl(x.toplam) : '–'}</td><td><span class="pill ${(DURUM[x.durum] ?? ['', 'p-ink'])[1]}">${(DURUM[x.durum] ?? [esc(x.durum)])[0]}</span></td><td class="sub">${esc(x.hata ?? x.uyarilar?.[0] ?? '')}</td></tr>`).join('') : '<tr><td colspan="7" class="empty">Belge yok.</td></tr>'}
     </tbody></table></div>`;
@@ -728,6 +739,15 @@ $('#sayfa').addEventListener('change', async e => {
   if (hatalar.length) $('#belgePanel').innerHTML = `<div class="err" style="margin-bottom:14px">${hatalar.map(esc).join('<br>')}</div>`;
 });
 $('#sayfa').addEventListener('click', async e => {
+  if (e.target.closest('[data-eposta-cek]')) {
+    const d = e.target.closest('[data-eposta-cek]'); d.disabled = true;
+    try {
+      const r = await api('/belge/eposta/cek', {});
+      await git('belgeler');
+      $('#epostaSonuc').innerHTML = `<p class="sub">${r.eposta} e-posta, ${r.belge} belge alındı.${r.atlanan.length ? ` Alınmayanlar: ${r.atlanan.map(esc).join(' · ')}` : ''}${r.hatalar.length ? ` <span class="down">${r.hatalar.map(esc).join(' · ')}</span>` : ''}</p>`;
+    } catch (er) { $('#epostaSonuc').innerHTML = `<div class="err">${esc(er.message)}</div>`; d.disabled = false; }
+    return;
+  }
   if (e.target.closest('[data-belge-kapat]')) { $('#belgePanel').innerHTML = ''; return; }
   const r = e.target.closest('[data-belge]'); if (r) { try { await belgeGoster(r.dataset.belge); } catch (er) { $('#belgePanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; } }
 });
@@ -1343,6 +1363,13 @@ $('#sayfa').addEventListener('submit', async e => {
     e.preventDefault(); const d = f.querySelector('button'); d.disabled = true;
     try { await api('/mesaj', { metin: v.metin.trim() }); await git('musavir'); }
     catch (er) { musavirHata('#mesajHata', er.message); d.disabled = false; }
+  }
+  if (f.id === 'epostaBaglanti') {
+    e.preventDefault(); const kutu = $('#epostaSonuc');
+    try {
+      const r = await api('/belge/eposta/baglanti', { sunucu: v.sunucu.trim(), port: Number(v.port || 993), kullanici: v.kullanici.trim(), ...(v.sifre ? { sifre: v.sifre } : {}), izinli: v.izinli });
+      if (r.basarili) await git('belgeler'); else kutu.innerHTML = `<div class="err">${esc(r.mesaj ?? 'Bağlanamadı')}</div>`;
+    } catch (er) { kutu.innerHTML = `<div class="err">${esc(er.message)}</div>`; }
   }
   if (f.id === 'ebyForm') {
     e.preventDefault(); const kutu = $('#ebySonuc');
