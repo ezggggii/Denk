@@ -49,6 +49,8 @@ Son güncelleme: 11 Aralık 2026. Bu dosya projenin ana takip listesidir. İşle
 | 11 Ara | Planlı ve tekrarlayan satış faturası (aylık kira, abonelik; günü gelince kesilir, istenirse gece kendiliğinden kesilip gönderilir); tahsilat hatırlatması e-posta ve WhatsApp'ta taslak olarak açılıyor; gece 00:00-03:00 arası program artık doğru günü gösteriyor |
 | 11 Ara | Bulut çalışanı tamamlandı (iş 31): bilgisayar kapalıyken planlı faturaları kendi fatura serisiyle (BLF/BLA) kesip gönderiyor; buluttaki kayıtlar ayrı numara aralığında tutulduğu için internetsiz bilgisayarla numara çakışmıyor; kapanan ayların e-Defter ön kontrolü bulutta yapılıp imza günü yaklaşınca hatırlatılıyor; çalışan da yedek anlık görüntü bırakıyor |
 | 11 Ara | Belge onayında masraf merkezi seçimi ve satıcı başına öğrenme; fişteki ödeme şekli (nakit/kart) okunuyor, kartla ödenen fiş kasadan düşülmüyor (tek firma kartı varsa ona, yoksa seçilen hesap öğreniliyor); son kullanma tarihi yaklaşan ya da geçen lot için uyarı |
+| 11 Ara | Trendyol bağlantısı: siparişler çekilip faturaya dönüşüyor (stoktan düşer, alacak Trendyol carisine geçer), iptal/iade uyarısı, ödeme başına satış-komisyon-kesinti-net ve bankaya gelen ödemenin kaydı; anahtarlar bilgisayarın kasasında. Gerçek hesapla denenmedi |
+| 11 Ara | Cariye göre otomatik tevkifat: cari kartında varsayılan iş türü ve belirlenmiş alıcı işareti; o cariye kesilen satış faturasında kaleme kendiliğinden gelir, kalemde değiştirilir ya da kaldırılır; fatura sınırı altında yine uygulanmaz |
 
 Rakamlarla bugün: 62 hizmet (61'i çalışan kodda, 1'i yalnız demoda), yaklaşık 170 otomatik test, yaklaşık 60 mevzuat kaydı, 31 araştırma maddesi (2'si kapandı, 4'ü sürüyor, 25'i açık).
 
@@ -92,7 +94,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 | R14 | MCP bağlantısı (Claude gibi yapay zekâ araçlarının programa bağlanması) | Mihsap | ✅ | Salt okunur MCP sunucusu: varsayılan kapalı, sahip KVKK onayıyla açar, her okuma denetim kaydında (iş 10). |
 | R15 | Z raporu ve yazar kasa (ÖKC) bağlantısı | Mihsap, Luca | 🟡 | Z raporu elle ya da kuyruktan giriliyor; cihaz bağlantısı yok (marka kararı sizde). |
 | R16 | TÜRMOB KPS / GİB'den vergi numarası sorgulama | Mihsap, Luca | 🟡 | Kontrol hanesi + entegratörden e-Fatura kaydı ve unvan (iş 10). e-Fatura'ya kayıtlı olmayanın unvanı için resmî açık servis yok (GİB ekranı robot doğrulaması istiyor; TÜRMOB KPS yalnız meslek mensubuna). |
-| R17 | Pazaryeri (Trendyol, Hepsiburada) ve e-ticaret bağlantısı | Paraşüt, BizimHesap | ⛔ | Yok; bağlantılar listesinde yer tutucu. |
+| R17 | Pazaryeri (Trendyol, Hepsiburada) ve e-ticaret bağlantısı | Paraşüt, BizimHesap | 🟡 | Trendyol yazıldı (11 Aralık): sipariş çekme, faturalama (alıcı carisi, stoktan düşme, alacağın Trendyol carisine aktarılması), iptal/iade uyarısı, hakediş (komisyon, kesinti, net ödeme) ve fatura bağlantısı bildirimi. Gerçek hesapla denenmedi; Hepsiburada sırada. |
 | R18 | Müşteriye ödeme linki / sanal POS ile tahsilat | Paraşüt, KolayBi' | ⛔ | Yok. |
 | R19 | Uygulama mağazalarından kurulum, otomatik güncelleme, imzalı kurulum dosyası | Mihsap, Paraşüt | 🟡 | Otomatik güncelleme (imzalı, kullanıcı onaylı) ve sürüm iş akışı yazıldı (iş 12); imza anahtarı, herkese açık güncelleme yeri, Apple ve Windows sertifikaları sizin kararınız (docs/DAGITIM.md). |
 | R20 | Fatura, Stok, Vergi ve Bordro **ekranları** | Hepsi | ✅ | Ekranlar açıldı (iş 19, 20); birlikte inceleme 21. maddede. |
@@ -129,7 +131,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 14. 👤 Belge kanalları: WhatsApp Business ve belge e-posta adresi için hesap ve alan adı açılsın mı (R2)?
 15. 👤 Z raporu / yazar kasa için hangi markalarla başlansın (R15)?
 16. 👤 Mobil ve web uygulama (R3): ne zaman? Önerim masaüstü bittikten sonra.
-17. 👤 Pazaryeri ve ödeme linki (R17, R18): kapsama alınsın mı? Önerim satış sonrası ikinci sürüm.
+17. 🟡 Pazaryeri ve ödeme linki (R17, R18). Karar (11 Aralık): pazaryeri şimdi, Trendyol ile; ödeme linki şirket kurulunca. Trendyol kodu yazıldı, test verisiyle sınandı; gerçek hesapla deneme ve Hepsiburada sırada.
 18. 👤 Geliştirici API'si internete açılsın mı?
 
 ### D. Arayüz (altyapı bitince derinlemesine)
