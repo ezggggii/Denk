@@ -469,7 +469,7 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Amaç:** Satılan cihazın seri numarasını, gıda ve ilacın parti ve son kullanma tarihini izlemek.
 - **Kim kullanır:** işletme sahibi, çalışan
 - **Ne için:** Garantide hangi cihazın kime satıldığını bulmak; Son kullanma tarihi yaklaşan partiyi önce satmak; Geri çağırmada partiyi bulmak
-- **Otomasyon:** Lotta son kullanma tarihi en yakın parti önce çıkar (FEFO); Aynı seri numarası iki kez stoğa giremez; Fatura iptali aynı seri numarasını geri koyar
+- **Otomasyon:** Lotta son kullanma tarihi en yakın parti önce çıkar (FEFO); Aynı seri numarası iki kez stoğa giremez; Fatura iptali aynı seri numarasını geri koyar; Son kullanma tarihine 30 gün kala uyarı, geçince kritik uyarı
 - **Kurallar:** Seri numarası yalnız adetli üründe, her numara bir birim
 - **Nasıl çalışır:** Lot/seri stok hareketine bağlı; eldeki lotlar hareketlerden hesaplanır, ayrı tablo tutulmaz.
 - **Yeri:** Stok > Seri ve lot · Faz 2 · çalışıyor

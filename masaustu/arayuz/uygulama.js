@@ -648,7 +648,10 @@ $('#sayfa').addEventListener('submit', async e => {
 // ── Belge onayı ve yükleme ──
 const BELGE_TURU = { 'alis-faturasi': 'Alış faturası', 'perakende-fis': 'Perakende fiş (gider)', 'z-raporu': 'Z raporu (satış)', dekont: 'Banka dekontu', diger: 'Diğer' };
 async function belgeGoster(id) {
-  const [b, nakit] = await Promise.all([api(`/belge?id=${encodeURIComponent(id)}`), api('/kasa-banka')]);
+  const b = await api(`/belge?id=${encodeURIComponent(id)}`);
+  const odeme = b.odemeHesaplari ?? [];
+  const karsiSecili = b.oneri?.karsiHesap;
+  const ODEME = { nakit: 'Nakit', kart: 'Kartla' };
   SECENEK ??= await api('/fatura-secenekleri');
   const o = b.okunan;
   const onaylanir = b.durum === 'okundu' && o && ['alis-faturasi', 'perakende-fis', 'z-raporu'].includes(o.tur);
@@ -661,6 +664,7 @@ async function belgeGoster(id) {
       ${o.kdvGruplari.map(x => `<div class="row"><div>KDV %${esc(x.oran)}</div><span class="num">${tl(x.matrah)} + ${tl(x.kdv)}</span></div>`).join('')}
       ${o.tevkifat && BigInt(o.tevkifat) ? `<div class="row"><div>Tevkifat</div><span class="num">${tl(o.tevkifat)}</span></div>` : ''}
       <div class="row"><div><b>Toplam</b></div><span class="num"><b>${tl(o.toplam)}</b></span></div>
+      ${o.odeme ? `<div class="row"><div>Ödeme</div><span>${esc(ODEME[o.odeme] ?? o.odeme)}</span></div>` : ''}
       <div class="row"><div>Okuma güveni</div><span class="pill ${o.guven >= 90 ? 'p-ok' : o.guven >= 80 ? 'p-ink' : 'p-warn'}">%${esc(o.guven)}</span></div>
     </div>` : `<div class="empty">${esc(b.hata ?? 'Belge okunamadı.')}</div>`}
     ${b.uyarilar.length ? `<div class="err" style="margin-top:8px">${b.uyarilar.map(esc).join('<br>')}</div>` : ''}
@@ -668,7 +672,8 @@ async function belgeGoster(id) {
     ${b.durum === 'onaylandi' ? `<p class="sub">Kaydedildi: yevmiye ${esc(b.yevmiyeNo)}, onaylayan ${esc(b.onaylayan)}.</p>` : ''}
     ${onaylanir ? `<form id="belgeOnayFormu" data-id="${esc(b.id)}" class="grid two" style="margin-top:10px">
       ${o.tur === 'z-raporu' ? '' : `<label>Gider ya da stok hesabı<select name="giderHesabi">${hesaplar.map(h => `<option value="${esc(h.kod)}" ${h.kod === b.oneri?.giderHesabi ? 'selected' : ''}>${esc(h.kod)} ${esc(h.ad)}</option>`).join('')}</select>${b.oneri ? `<small class="sub">Öneri: ${esc(b.oneri.neden)}</small>` : ''}</label>`}
-      ${o.tur === 'alis-faturasi' ? '' : `<label>${o.tur === 'z-raporu' ? 'Tahsil edilen hesap' : 'Ödendiği hesap'}<select name="karsiHesap">${nakit.map(h => `<option value="${esc(h.hesap)}">${esc(h.ad)} (${esc(h.hesap)})</option>`).join('')}</select></label>`}
+      ${o.tur === 'alis-faturasi' ? '' : `<label>${o.tur === 'z-raporu' ? 'Tahsil edilen hesap' : 'Ödendiği hesap'}<select name="karsiHesap" required>${karsiSecili || o.tur === 'z-raporu' || o.odeme !== 'kart' ? '' : '<option value="">Seçin (kartla ödenmiş)</option>'}${odeme.map(h => `<option value="${esc(h.hesap)}" ${h.hesap === karsiSecili ? 'selected' : ''}>${esc(h.ad)} (${esc(h.hesap)})</option>`).join('')}</select></label>`}
+      ${b.merkezler?.length ? `<label>Masraf merkezi<select name="merkez"><option value="">Yok</option>${b.merkezler.map(m => `<option value="${esc(m.kod)}" ${m.kod === b.oneri?.merkez ? 'selected' : ''}>${esc(m.kod)} ${esc(m.ad)}</option>`).join('')}</select></label>` : ''}
       <div><button class="btn pri" type="submit">Onayla ve deftere yaz</button></div></form>` : ''}
     <button type="button" class="btn sm" data-belge-kapat style="margin-top:8px">Kapat</button><div class="err" id="belgeHata" hidden></div></div>`;
 }

@@ -46,6 +46,7 @@ Son güncelleme: 11 Aralık 2026. Bu dosya projenin ana takip listesidir. İşle
 | 11 Ara | Bulut güvenliği: sunucu (ya da onu ele geçiren) firma anahtarını değiştiremez (anahtar zinciri, davet kodunda doğrulama etiketi); bilgisayar kurtarılınca kaybolan eski bilgisayarın erişimi kapanır ve yeni anahtara geçilir, onaylı müşavir çalışmaya devam eder |
 | 11 Ara | Geri alma yolları: yanlış onaylanan banka hareketi, çek/senedin yanlış adımı ve kasa/banka fişi ters kayıtla geri alınır (hiçbir fiş silinmez); başka biçimde indirilen ekstrede olası tekrar uyarısı; nakit akışında ödenmiş alış faturaları düşülüyor; büyük ayların e-Defteri parçalara bölünüyor; motor çökerse masaüstü program onu yeniden başlatıyor |
 | 11 Ara | Planlı ve tekrarlayan satış faturası (aylık kira, abonelik; günü gelince kesilir, istenirse gece kendiliğinden kesilip gönderilir); tahsilat hatırlatması e-posta ve WhatsApp'ta taslak olarak açılıyor; gece 00:00-03:00 arası program artık doğru günü gösteriyor |
+| 11 Ara | Belge onayında masraf merkezi seçimi ve satıcı başına öğrenme; fişteki ödeme şekli (nakit/kart) okunuyor, kartla ödenen fiş kasadan düşülmüyor (tek firma kartı varsa ona, yoksa seçilen hesap öğreniliyor); son kullanma tarihi yaklaşan ya da geçen lot için uyarı |
 
 Rakamlarla bugün: 62 hizmet (61'i çalışan kodda, 1'i yalnız demoda), yaklaşık 170 otomatik test, yaklaşık 60 mevzuat kaydı, 31 araştırma maddesi (2'si kapandı, 4'ü sürüyor, 25'i açık).
 

@@ -296,7 +296,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     kod: 'stok.lot', ad: 'Seri numarası ve lot (parti) takibi', alan: 'Stok', tur: 'temel',
     amac: 'Satılan cihazın seri numarasını, gıda ve ilacın parti ve son kullanma tarihini izlemek.',
     kimKullanir: [S, C], neIcinKullanilir: ['Garantide hangi cihazın kime satıldığını bulmak', 'Son kullanma tarihi yaklaşan partiyi önce satmak', 'Geri çağırmada partiyi bulmak'],
-    otomasyon: ['Lotta son kullanma tarihi en yakın parti önce çıkar (FEFO)', 'Aynı seri numarası iki kez stoğa giremez', 'Fatura iptali aynı seri numarasını geri koyar'],
+    otomasyon: ['Lotta son kullanma tarihi en yakın parti önce çıkar (FEFO)', 'Aynı seri numarası iki kez stoğa giremez', 'Fatura iptali aynı seri numarasını geri koyar', 'Son kullanma tarihine 30 gün kala uyarı, geçince kritik uyarı'],
     kurallar: ['Seri numarası yalnız adetli üründe, her numara bir birim'],
     mevzuat: [], strateji: 'Lot/seri stok hareketine bağlı; eldeki lotlar hareketlerden hesaplanır, ayrı tablo tutulmaz.',
     ekran: 'Stok > Seri ve lot', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['seri no', 'imei', 'lot', 'parti', 'son kullanma', 'skt'],

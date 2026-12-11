@@ -168,8 +168,22 @@ export function metindenOku(metin: string, ocrGuveni = 100): OkunanBelge {
   if (topKdvTutar && topKdv !== undefined) guven += 5;
   guven = Math.min(guven, 99, Math.max(0, Math.round(ocrGuveni)));
 
+  // Ödeme şekli (yalnız perakende fiş): tutarı sıfırdan büyük KART ya da NAKİT satırı; ikisi de varsa (parçalı ödeme) boş kalır.
+  let odeme: 'nakit' | 'kart' | undefined;
+  if (tur === 'perakende-fis') {
+    const odenen = (re: RegExp) => satirlar.some((x, i) => {
+      const S = buyuk(x);
+      if (!re.test(S)) return false;
+      const t = tutarlar(x).at(-1) ?? (satirlar[i + 1] && !/\p{L}{3}/u.test(satirlar[i + 1]!) ? tutarlar(satirlar[i + 1]!)[0] : undefined);
+      return t !== undefined && t > 0n;
+    });
+    const kart = odenen(/KRED[İI]\s*KART|BANKA\s*KART|K\.\s*KART|KART\s*[İI]LE|TEMASSIZ|(?<![A-ZÇĞİÖŞÜ])POS(?![A-Z])/);
+    const nakit = odenen(/NAK[İI]T(?!\s*(?:D[ÖO]N|[ÜU]ST|PARA\s*[ÜU]ST))/);
+    odeme = kart && !nakit ? 'kart' : nakit && !kart ? 'nakit' : undefined;
+  }
+
   return {
-    tur, kdvGruplari, toplam, guven,
+    tur, kdvGruplari, toplam, guven, ...(odeme ? { odeme } : {}),
     ...(vkn ? { vkn } : {}), ...(unvan ? { unvan } : {}), ...(no ? { no } : {}), ...(tarih ? { tarih } : {}), ...(ettn ? { ettn } : {}),
     ...(tevkifat ? { tevkifat } : {}),
   };
