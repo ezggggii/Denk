@@ -45,7 +45,13 @@ export const CALISAN_SIR_AMACI = 'calisan-sir';
 export interface CalisanSirri { baglanti?: Pick<Baglanti, 'tur' | 'acik' | 'ayarlar'>; anahtar?: string }
 
 /** Eşitlenen ayar kartı: hangi işlerin bulutta yapılacağı (sır içermez). */
-export interface CalisanAyari { etkin: boolean; cihazId: string; adres: string; gorevler: GorevKodu[]; acan: string; zaman: string }
+export interface CalisanAyari {
+  etkin: boolean; cihazId: string; adres: string; gorevler: GorevKodu[]; acan: string; zaman: string;
+  /** Bulut çalışanının kestiği faturaların serileri (e-Fatura ve e-Arşiv ayrı); entegratörde de tanımlı olmalı */
+  seriler?: { eFatura: string; eArsiv: string };
+}
+/** Bulut çalışanının varsayılan fatura serileri */
+export const CALISAN_SERILERI = { eFatura: 'BLF', eArsiv: 'BLA' } as const;
 export const CALISAN_KARTI = 'bulut-calisan', CALISAN_ANAHTARI = 'ayar';
 
 /** Ana anahtarla şifreli tek dosyada duran kasa (bulut çalışanı sunucusu). Yazma atomiktir (geçici dosya + yeniden adlandırma). */
@@ -131,6 +137,8 @@ export class BulutCalisani {
       if (!h) throw new DefterHatasi('ANAHTAR', 'Firma kopyasının anahtarı kasada yok');
       depo = new SqliteDepo(this.yol(yer), { anahtar: Buffer.from(h, 'hex') });
     }
+    // Fiş ve iç seri numaraları bulut bölgesinde: bilgisayarın internetsiz yazdıklarıyla çakışmaz (src/cekirdek/defter.ts).
+    depo.bulutBolgesi = true;
     const depoAl = () => (depo.db.open ? depo : undefined);
     const bulut = new BulutYoneticisi(depoAl, kasa, {
       yetkiliRoller: ['sistem'], aralikMs: this.s.esitlemeAraligiMs ?? 5 * 60_000, gecikmeMs: 1000,
@@ -140,6 +148,7 @@ export class BulutCalisani {
       depo: depoAl, kim: CALISAN, yer: 'bulut',
       gorevler: () => this.isler(depo),
       entegrator: () => this.entegrator(yer, depo),
+      seriler: () => (depo.db.open ? depo.kart<CalisanAyari>(CALISAN_KARTI, CALISAN_ANAHTARI)?.seriler ?? CALISAN_SERILERI : undefined),
       once: async () => { await bulut.esitle(); },
       sonra: async () => { await bulut.esitle(); },
       aralikMs: this.s.gorevAraligiMs ?? 60_000,

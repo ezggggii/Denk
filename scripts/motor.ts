@@ -155,7 +155,7 @@ async function calistir() {
   gece?.baslat();
   // Diğer zamanlanmış işler (e-Belge yeniden gönderimi, TCMB kuru, hatırlatmalar): bulut çalışanı yoksa ya da ulaşılamıyorsa burada.
   const plan = deneme || !calisan ? undefined : new GorevPlanlayici({
-    depo: depoAl, gorevler: () => ['ebelge-yeniden', 'kur', 'uyarilar'], yer: 'cihaz',
+    depo: depoAl, gorevler: () => ['ebelge-yeniden', 'kur', 'uyarilar', 'planli-fatura'], yer: 'cihaz',
     kim: { id: 'sistem-zamanlayici', ad: 'Zamanlanmış işler', rol: 'sistem' },
     entegrator: async () => { const d = depoAl(); return d ? entegrator(d) : undefined; },
     atla: kod => calisan.bulutta(kod),

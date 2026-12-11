@@ -15,6 +15,7 @@ import { arsivBelgeleri } from '../belge/arsiv.ts';
 import { dijitalDenetim } from '../rapor/denetim.ts';
 import { kvkkUyarilari } from '../guvenlik/kvkk.ts';
 import { gunAyYil } from '../genel/tarih.ts';
+import { planliFaturalar } from '../belge/planli.ts';
 
 /**
  * Süre ve mevzuat uyarıları (hizmet: asistan.mevzuat-uyari). Program her açılışta ve günde bir kez uyarilariUret'i çalıştırır;
@@ -67,6 +68,10 @@ export function uyarilariUret(depo: TamDepo, bugun: string): UyariOzeti {
     if (g >= 0 && g <= 30) ekle(`arsiv:${a.no}:${t.tarih}`, 'belge-tarihi', `${a.ad}: ${t.aciklama}`, `${t.tarih} (${g} gün kaldı)`, g <= 7 ? 'kritik' : 'uyari', 'belge.diger', t.tarih);
   }
   for (const b of dijitalDenetim(depo, bugun).filter(x => x.seviye === 'kritik')) ekle(`denetim:${b.kod}:${b.baslik}`, 'denetim', b.baslik, b.ayrinti, 'kritik', b.hizmet);
+  for (const p of planliFaturalar(depo).filter(x => x.durum === 'etkin' && x.sonraki < bugun)) {
+    const son = p.gecmis.at(-1);
+    ekle(`planli:${p.id}:${p.sonraki}`, 'planli-fatura', `${p.ad} faturası kesilmedi`, `Planlanan gün ${gunAyYil(p.sonraki)}${son?.hata ? `; son hata: ${son.hata}` : ''}. Program açılınca ya da bulut çalışanı çalışınca bugünün tarihiyle kesilecek.`, 'uyari', 'fatura.planli');
+  }
   const kvkk = kvkkUyarilari(depo, bugun);
   uretilen += kvkk; toplam += kvkk;
   return { uretilen, toplam };

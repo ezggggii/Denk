@@ -103,6 +103,15 @@ export const HIZMETLER: readonly Hizmet[] = [
     mevzuat: ['VUK-280', 'TCMB-KUR'], strateji: 'Kur bir kez alınır, değiştirilemez; fark değerleme fişiyle oluşur.',
     ekran: 'Faturalar > Yeni fatura > Para birimi', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['döviz', 'euro', 'dolar', 'kur'],
   },
+  {
+    kod: 'fatura.planli', ad: 'İleri tarihli ve tekrarlayan faturalar', alan: 'Faturalar', tur: 'temel',
+    amac: 'Her ay (hafta, üç ay, yıl) aynı kesilen faturaları ve belli bir güne bırakılan faturayı bir kez tanımlayıp gününde kendiliğinden kesmek ve göndermek.',
+    kimKullanir: [S, M], neIcinKullanilir: ['Kira, aidat, abonelik, bakım ve danışmanlık faturaları', 'Müşteriyle anlaşılan günde kesilecek fatura'],
+    otomasyon: ['Günü gelince faturayı keser, fişini yazar, istenirse e-Fatura/e-Arşiv olarak gönderir', 'Bilgisayar kapalıysa bulut çalışanı keser (kendi seri harfleriyle)', 'Ayın 29-31\'i kısa aylarda ayın son gününe kayar', 'Kesilemezse artan aralıkla yeniden dener ve hatırlatır'],
+    kurallar: ['Fatura ileri ya da geri tarihle kesilmez; kesildiği günün tarihini taşır', 'Kaçırılan gün ilk fırsatta bugünün tarihiyle kesilir, birikmiş aylar toplu kesilmez', 'Pasif cariye fatura kesilmez', 'Aynı plan bulutta ve bilgisayarda iki kez kesilmez (bulut çalışanı açıksa yalnız bulut keser)'],
+    mevzuat: ['VUK-229-232', 'VUK-231-5', 'VUK-GT-509'], strateji: 'Plan yalnız talimattır; fatura olağan satış faturası yoluyla kesilir, aynı kurallar ve denetimler geçerlidir.',
+    ekran: 'Faturalar > Planlı faturalar', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['tekrarlayan', 'ileri tarihli', 'abonelik', 'kira faturası', 'her ay', 'planlı'],
+  },
 
   // ───────────── Giderler ve Fişler ─────────────
   {

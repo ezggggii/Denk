@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 71 hizmet: 46 temel muhasebe işlevi, 25 Denk farkı.
+Toplam 72 hizmet: 47 temel muhasebe işlevi, 25 Denk farkı.
 
 ### Defter
 
@@ -209,6 +209,17 @@ Toplam 71 hizmet: 46 temel muhasebe işlevi, 25 Denk farkı.
 - **Mevzuat:** VUK 280, TCMB kuru
 - **Nasıl çalışır:** Kur bir kez alınır, değiştirilemez; fark değerleme fişiyle oluşur.
 - **Yeri:** Faturalar > Yeni fatura > Para birimi · Faz 2 · çalışıyor
+
+#### İleri tarihli ve tekrarlayan faturalar
+
+- **Amaç:** Her ay (hafta, üç ay, yıl) aynı kesilen faturaları ve belli bir güne bırakılan faturayı bir kez tanımlayıp gününde kendiliğinden kesmek ve göndermek.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Kira, aidat, abonelik, bakım ve danışmanlık faturaları; Müşteriyle anlaşılan günde kesilecek fatura
+- **Otomasyon:** Günü gelince faturayı keser, fişini yazar, istenirse e-Fatura/e-Arşiv olarak gönderir; Bilgisayar kapalıysa bulut çalışanı keser (kendi seri harfleriyle); Ayın 29-31'i kısa aylarda ayın son gününe kayar; Kesilemezse artan aralıkla yeniden dener ve hatırlatır
+- **Kurallar:** Fatura ileri ya da geri tarihle kesilmez; kesildiği günün tarihini taşır; Kaçırılan gün ilk fırsatta bugünün tarihiyle kesilir, birikmiş aylar toplu kesilmez; Pasif cariye fatura kesilmez; Aynı plan bulutta ve bilgisayarda iki kez kesilmez (bulut çalışanı açıksa yalnız bulut keser)
+- **Mevzuat:** VUK 229-232, VUK 231/5, VUK GT 509
+- **Nasıl çalışır:** Plan yalnız talimattır; fatura olağan satış faturası yoluyla kesilir, aynı kurallar ve denetimler geçerlidir.
+- **Yeri:** Faturalar > Planlı faturalar · Faz 2 · çalışıyor
 
 #### Serbest meslek makbuzu
 
