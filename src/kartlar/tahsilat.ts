@@ -19,14 +19,17 @@ export interface Yaslandirma { cariKodu: string; unvan: string; vadesiGelmemis: 
 
 const gun = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
-export function acikFaturalar(depo: TamDepo, cariKodu: string, bugun: string): AcikFatura[] {
+export function acikFaturalar(depo: TamDepo, cariKodu: string, bugun: string, taraf: 'alacak' | 'borc' = 'alacak'): AcikFatura[] {
   const c = cariOku(depo, cariKodu);
-  if (!c?.alacakHesabi) return [];
-  let kalan = cariBakiyesi(depo.fisler(), c, bugun).alacak;
+  // taraf 'borc': tedarikçiye ödenecek alış faturaları (320); bakiye ödemelerle aynı FIFO kuralıyla dağıtılır.
+  const hesap = taraf === 'alacak' ? c?.alacakHesabi : c?.borcHesabi;
+  if (!c || !hesap) return [];
+  let kalan = cariBakiyesi(depo.fisler(), c, bugun)[taraf];
   if (kalan <= 0n) return [];
-  const tum = faturalar(depo, 'satis').filter(f => f.cariKodu === cariKodu);
+  const tum = faturalar(depo, taraf === 'alacak' ? 'satis' : 'alis').filter(f => f.cariKodu === cariKodu);
+  const iptalAnahtari = (f: (typeof tum)[number]) => (taraf === 'alacak' ? f.no : `alis:${f.cariVergiNo ?? f.cariKodu}:${f.no}`);
   // İptal yalnız iptal tarihinden itibaren düşer; geçmiş tarihli raporda fatura açık görünmeye devam eder.
-  const fs = tum.filter(f => { const i = faturaIptali(depo, f.no); return f.tarih <= bugun && !(i && i.tarih <= bugun); }).sort((a, b) => b.tarih.localeCompare(a.tarih) || b.no.localeCompare(a.no));
+  const fs = tum.filter(f => { const i = faturaIptali(depo, iptalAnahtari(f)); return f.tarih <= bugun && !(i && i.tarih <= bugun); }).sort((a, b) => b.tarih.localeCompare(a.tarih) || b.no.localeCompare(a.no));
   const acik: AcikFatura[] = [];
   for (const f of fs) { // en yeniden geriye: ödemeler en eskiyi kapatmış sayılır
     if (kalan <= 0n) break;
@@ -39,7 +42,7 @@ export function acikFaturalar(depo: TamDepo, cariKodu: string, bugun: string): A
     // Faturayla eşleşmeyen bakiye (açılış/devir vb.): FIFO'ya göre açık kalan en eski fatura dışı borç kaydının tarihi vade sayılır.
     const faturaFisleri = new Set(tum.map(f => f.yevmiyeNo));
     const borclar = depo.fisler().filter(f => f.tarih <= bugun && !faturaFisleri.has(f.yevmiyeNo))
-      .flatMap(f => f.satirlar.filter(s => s.borc > 0n && hesabaDahil(s.hesap, c.alacakHesabi!)).map(s => ({ tarih: f.tarih, borc: s.borc })))
+      .flatMap(f => f.satirlar.filter(s => (taraf === 'alacak' ? s.borc : s.alacak) > 0n && hesabaDahil(s.hesap, hesap)).map(s => ({ tarih: f.tarih, borc: taraf === 'alacak' ? s.borc : s.alacak })))
       .sort((a, b) => b.tarih.localeCompare(a.tarih));
     let k = kalan, tarih = '';
     for (const b of borclar) { if (k <= 0n) break; tarih = b.tarih; k -= b.borc; }
@@ -71,6 +74,30 @@ export function hatirlatmaTaslagi(depo: TamDepo, cariKodu: string, bugun: string
   return [`Sayın ${c.unvan},`, '', `${firmaAdi} olarak kayıtlarımızda vadesi geçmiş ${gec.length} faturanız görünüyor:`,
     ...gec.map(f => `• ${f.no} (${f.tarih}, vade ${f.vade}): ${tlYaz(f.acik)} TL`), '', `Toplam: ${tlYaz(toplam)} TL`, '',
     'Ödemeyi yaptıysanız bu mesajı dikkate almayınız. Herhangi bir sorunuz olursa memnuniyetle yardımcı oluruz.', '', 'Saygılarımızla,', firmaAdi].join('\n');
+}
+
+/** Telefonu WhatsApp bağlantısının istediği uluslararası biçime çevirir (Türkiye: 0532… / 532… / +90532… → 90532…). */
+export function whatsappNumarasi(tel: string): string | undefined {
+  const r = tel.replace(/[^\d+]/g, '');
+  const d = r.startsWith('+') ? r.slice(1) : r.startsWith('00') ? r.slice(2) : r.startsWith('0') ? `90${r.slice(1)}` : r.length === 10 ? `90${r}` : r;
+  return /^\d{10,15}$/.test(d) ? d : undefined;
+}
+
+/**
+ * Hatırlatmayı kullanıcının kendi e-posta ya da WhatsApp uygulamasında açılacak hâle getirir: program hiçbir şeyi
+ * kendisi göndermez; bağlantı kullanıcının uygulamasında taslak olarak açılır, gönder tuşuna kullanıcı basar.
+ * (Kendiliğinden toplu gönderim 6563 sayılı Kanun ve KVKK izinleri gerektirir; o yol bilerek yok.)
+ */
+export function hatirlatmaKanallari(depo: TamDepo, cariKodu: string, bugun: string, firmaAdi: string): { metin: string; konu: string; eposta?: string; whatsapp?: string } {
+  const c = cariOku(depo, cariKodu)!;
+  const metin = hatirlatmaTaslagi(depo, cariKodu, bugun, firmaAdi);
+  const konu = `${firmaAdi}: vadesi geçmiş faturalar`;
+  const wa = c.telefon ? whatsappNumarasi(c.telefon) : undefined;
+  return {
+    metin, konu,
+    ...(c.eposta ? { eposta: `mailto:${encodeURIComponent(c.eposta)}?subject=${encodeURIComponent(konu)}&body=${encodeURIComponent(metin)}` } : {}),
+    ...(wa ? { whatsapp: `https://wa.me/${wa}?text=${encodeURIComponent(metin)}` } : {}),
+  };
 }
 
 /** Şüpheli alacak karşılığı fişi (VUK 323): 128 (B) / 120 (A) ve 654 (B) / 129 (A). Mali müşavir kaydeder. */

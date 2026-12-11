@@ -1,4 +1,5 @@
 import { DefterHatasi, dovizTL, type Defter, type DovizBilgisi, type Fis, type FisSatiri, type Kullanici } from '../cekirdek/defter.ts';
+import { turkiyeGunu } from '../genel/tarih.ts';
 import { anaHesap } from '../cekirdek/hesapPlani.ts';
 import { EBELGE_ESIKLERI, FATURA_SURESI, KDV_INDIRIM_SURESI, TEVKIFAT_ORANLARI, VUK_TUTARLARI, kdvOraniGecerliMi } from '../cekirdek/kurallar.ts';
 import { oranla, tlYaz, type Kurus } from '../cekirdek/para.ts';
@@ -287,7 +288,7 @@ function alisFisSatirlari(f: Fatura, cari: Cari): FisSatiri[] {
 function ortakKontrol(depo: TamDepo, g: FaturaGirdisi, kim: Kullanici, simdi: Date): { cari: Cari; uyarilar: string[] } {
   if (!YAZABILIR.has(kim.rol)) throw new DefterHatasi('YETKI', `${kim.rol} rolü fatura kaydedemez`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(g.tarih)) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${g.tarih}`);
-  if (g.tarih > simdi.toISOString().slice(0, 10)) throw new DefterHatasi('TARIH', 'İleri tarihli fatura kaydedilemez');
+  if (g.tarih > turkiyeGunu(simdi)) throw new DefterHatasi('TARIH', 'İleri tarihli fatura kaydedilemez');
   if (g.vadeTarihi && g.vadeTarihi < g.tarih) throw new DefterHatasi('TARIH', 'Vade fatura tarihinden önce olamaz');
   const paraBirimi = g.paraBirimi ?? 'TRY';
   if (!/^[A-Z]{3}$/.test(paraBirimi)) throw new DefterHatasi('DOVIZ', `Para birimi hatalı: ${paraBirimi}`);
@@ -307,7 +308,10 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
   if (belgeTuru === 'e-fatura' && !cari.vergiNo) throw new DefterHatasi('CARI', 'e-Fatura alıcısının vergi numarası zorunlu');
   if (!cari.vergiNo) uyarilar.push('Alıcının vergi ya da T.C. kimlik numarası yok; e-Arşivde nihai tüketici olarak gönderilecek');
   const ayar = faturaAyari(depo);
-  const seri = g.seri ?? (belgeTuru === 'e-fatura' ? ayar.eFaturaSeri : ayar.eArsivSeri);
+  // Bulut çalışanı (bilgisayar kapalıyken planlı fatura) her zaman kendi serisini kullanır: bilgisayar internetsizken aynı
+  // seriden fatura keserse aynı numara iki faturaya verilmesin (src/bulut/calisan.ts).
+  const bulut = (depo as { bulutSerileri?: { eFatura: string; eArsiv: string } }).bulutSerileri;
+  const seri = bulut ? (belgeTuru === 'e-fatura' ? bulut.eFatura : bulut.eArsiv) : g.seri ?? (belgeTuru === 'e-fatura' ? ayar.eFaturaSeri : ayar.eArsivSeri);
   if (!/^[A-Z0-9]{3}$/.test(seri)) throw new DefterHatasi('SERI', `Seri 3 büyük harf ya da rakam olmalı: ${seri}`);
   const yil = g.tarih.slice(0, 4);
 
@@ -405,7 +409,7 @@ export function faturaIptalEt(depo: TamDepo, defter: Defter, anahtar: string, ta
   // İptal ters kaydı faturadan önceki bir döneme ya da ileri tarihe düşmesin.
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tarih)) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${tarih}`);
   if (tarih < f.tarih) throw new DefterHatasi('TARIH', `İptal tarihi fatura tarihinden (${f.tarih}) önce olamaz`);
-  if (tarih > simdi.toISOString().slice(0, 10)) throw new DefterHatasi('TARIH', 'İleri tarihli iptal kaydedilemez');
+  if (tarih > turkiyeGunu(simdi)) throw new DefterHatasi('TARIH', 'İleri tarihli iptal kaydedilemez');
   // Stok hareketleri aynı maliyetle tersine çevrilir; alış iptalinde mal elde değilse iptal reddedilir.
   const stokTersi = (f.stokHareketleri ?? []).map(n => stokHareketiOku(depo, n)!);
   // İptal, hareketi aynı depo ve aynı lot/seri numaralarıyla geri alır.

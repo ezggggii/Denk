@@ -1,4 +1,5 @@
 import { DefterHatasi, type Defter, type Fis, type Kullanici } from '../cekirdek/defter.ts';
+import { turkiyeGunu } from '../genel/tarih.ts';
 import { STOPAJ_ORANLARI, kdvOraniGecerliMi } from '../cekirdek/kurallar.ts';
 import { oranla, type Kurus } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
@@ -62,7 +63,7 @@ export function smmNettenBrut(net: Kurus, kdvOrani: bigint, stopajVar: boolean, 
 export function smmDuzenle(depo: TamDepo, defter: Defter, g: SmmGirdisi, kim: Kullanici, simdi = new Date()): { smm: Smm; fis: Fis } {
   // Satış faturasındaki kurallar: geçerli biçim, ileri tarih yok (makbuz tahsilde düzenlenir).
   if (!/^\d{4}-\d{2}-\d{2}$/.test(g.tarih)) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${g.tarih}`);
-  if (g.tarih > simdi.toISOString().slice(0, 10)) throw new DefterHatasi('TARIH', 'İleri tarihli makbuz düzenlenemez');
+  if (g.tarih > turkiyeGunu(simdi)) throw new DefterHatasi('TARIH', 'İleri tarihli makbuz düzenlenemez');
   const cari = cariOku(depo, g.cariKodu);
   if (!cari) throw new DefterHatasi('BULUNAMADI', `Cari yok: ${g.cariKodu}`);
   if (!g.aciklama.trim()) throw new DefterHatasi('ACIKLAMA', 'Makbuzda yapılan işin açıklaması zorunlu');

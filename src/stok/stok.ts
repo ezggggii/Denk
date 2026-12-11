@@ -1,4 +1,5 @@
 import { DefterHatasi, type Defter, type Fis, type Kullanici } from '../cekirdek/defter.ts';
+import { turkiyeGunu } from '../genel/tarih.ts';
 import { anaHesap } from '../cekirdek/hesapPlani.ts';
 import { kdvOraniGecerliMi } from '../cekirdek/kurallar.ts';
 import { oranla, type Kurus } from '../cekirdek/para.ts';
@@ -111,7 +112,7 @@ export function stokKartiAc(depo: TamDepo, g: Omit<StokKarti, 'kod' | 'pasif' | 
   if (!/^[A-Z0-9]{2,3}$/.test(g.birim)) throw new DefterHatasi('STOK', `Birim kodu hatalı: ${g.birim}`);
   const stokHesabi = g.stokHesabi ?? '153';
   if (!['150', '151', '152', '153', '157'].includes(stokHesabi.slice(0, 3)) || !anaHesap(stokHesabi)) throw new DefterHatasi('HESAP', `Stok hesabı 15x grubundan olmalı: ${stokHesabi}`);
-  if (!kdvOraniGecerliMi(new Date().toISOString().slice(0, 10), g.kdvOrani)) throw new DefterHatasi('KDV_ORANI', `%${g.kdvOrani} geçerli KDV oranı değil`);
+  if (!kdvOraniGecerliMi(turkiyeGunu(new Date()), g.kdvOrani)) throw new DefterHatasi('KDV_ORANI', `%${g.kdvOrani} geçerli KDV oranı değil`);
   if (g.barkod && depo.kartlar<StokKarti>(KART).some(s => s.barkod === g.barkod)) throw new DefterHatasi('TEKRAR', `${g.barkod} barkodlu ürün zaten var`);
   if (g.takip === 'seri' && g.birim !== 'C62') throw new DefterHatasi('STOK', 'Seri numarası takibi yalnız adet (C62) birimli üründe olur');
   return depo.islemde(() => {

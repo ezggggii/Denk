@@ -1,4 +1,5 @@
 import { URUN } from '../urun.ts';
+import { turkiyeGunu } from '../genel/tarih.ts';
 import { smmOku } from '../belge/smm.ts';
 import { mustahsilOku } from '../belge/mustahsil.ts';
 import { createHash, randomUUID } from 'node:crypto';
@@ -189,20 +190,24 @@ export const edefterDosyaAdi = (vergiNo: string, donem: string, tur: 'Y' | 'K' |
  * İmza (ds:Signature, XAdES) mali mühür bağlayıcısında eklenir; imzasız belge şemanın imza kuralları dışındaki her kuralına uyar.
  * gibOnayli: GİB Uyumluluk Test Aracı'ndan geçene kadar false.
  */
-export function xbrlGlUret(depo: TamDepo, donem: string, tur: 'Y' | 'K', zaman = new Date(), uygulama: YazilimKimligi | undefined = EDEFTER_UYUMLULUK.yazilim): { xml: string; ozet: string; maddeSayisi: number; dosyaAdi: string; gibOnayli: false } {
+export function xbrlGlUret(depo: TamDepo, donem: string, tur: 'Y' | 'K', zaman = new Date(), uygulama: YazilimKimligi | undefined = EDEFTER_UYUMLULUK.yazilim, parca?: EDefterParcasi): { xml: string; ozet: string; maddeSayisi: number; dosyaAdi: string; gibOnayli: false } {
   const k = onKontrol(depo, donem);
   if (!k.gecti) throw new DefterHatasi('EDEFTER', k.hatalar.join('; '));
   if (!uygulama) throw new DefterHatasi('EDEFTER', 'Yazılım kimliği (üretici ve sürüm) tanımlı değil; uyumluluk başvurusunda belirlenir');
   const f = firmaOku(depo)!;
   const eksik = firmaEksikleri(f);
   if (eksik.length) throw new DefterHatasi('EDEFTER', eksik.join('; '));
-  const { bas, bit } = donemAraligi(donem);
+  const ay = donemAraligi(donem);
+  if (parca && (parca.bas < ay.bas || parca.bit > ay.bit || parca.bas > parca.bit)) throw new DefterHatasi('EDEFTER', `Parça tarihleri ${donem} dönemi içinde olmalı`);
+  const { bas, bit } = parca ?? ay;
   const yil = Number(donem.slice(0, 4));
   const madde = maddeNumaralari(depo, yil);
   const adlar = hesapAdlari(depo);
-  const satirlar = edefterSatirlari(depo, donem).filter(s => s.borc || s.alacak)
+  const ayinSatirlari = edefterSatirlari(depo, donem).filter(s => s.borc || s.alacak)
     .sort((a, b) => madde.get(a.yevmiyeNo)! - madde.get(b.yevmiyeNo)!);
-  // Satır numarası dosya boyunca müteselsil; kebirde aynı satırın yevmiyedeki numarası taşınır.
+  // Satır numarası dosya (parça) boyunca 1'den müteselsil; kebirde aynı satırın yevmiyedeki numarası taşınır.
+  // Madde numarası (entryNumberCounter) yıl boyunca sürer, parçalarda da kaldığı yerden devam eder.
+  const satirlar = parca ? ayinSatirlari.filter(s => s.tarih >= bas && s.tarih <= bit) : ayinSatirlari;
   const satirNo = new Map(satirlar.map((s, i) => [s, i + 1]));
   const ctx = tur === 'Y' ? 'journal_context' : 'ledger_context';
   const c = { contextRef: ctx };
@@ -241,12 +246,49 @@ export function xbrlGlUret(depo: TamDepo, donem: string, tur: 'Y' | 'K', zaman =
     });
   }
   const xml = cati(f, ctx, {
-    entriesType: tur === 'Y' ? 'journal' : 'ledger', uniqueID: `${tur === 'Y' ? 'YEV' : 'KEB'}${donem.replace('-', '')}000001`,
-    olusturma: zaman.toISOString().slice(0, 10) < bit ? bit : zaman.toISOString().slice(0, 10), bas, bit,
+    entriesType: tur === 'Y' ? 'journal' : 'ledger', uniqueID: `${tur === 'Y' ? 'YEV' : 'KEB'}${donem.replace('-', '')}${String(parca?.no || 1).padStart(6, '0')}`,
+    olusturma: turkiyeGunu(zaman) < bit ? bit : turkiyeGunu(zaman), bas, bit,
     aciklama: `${bas} - ${bit} arası ${f.unvan} ${tur === 'Y' ? 'yevmiye defteri' : 'büyük defter'}`, uygulama, olusturan: URUN.ad,
   }, basliklar, 'edefter:defter');
-  return { xml, ozet: createHash('sha256').update(xml).digest('hex'), maddeSayisi: fisler.length, dosyaAdi: edefterDosyaAdi(f.vergiNo, donem, tur), gibOnayli: false };
+  return { xml, ozet: createHash('sha256').update(xml).digest('hex'), maddeSayisi: fisler.length, dosyaAdi: edefterDosyaAdi(f.vergiNo, donem, tur, parca?.no ?? 0), gibOnayli: false };
 }
+
+/** Parça: dönemin bir gün aralığı. no 0 = bölünmemiş tek dosya; bölünmüşse 1, 2, 3… */
+export interface EDefterParcasi { no: number; bas: string; bit: string }
+
+/**
+ * Parça sınırı (bayt, imzasız XML): ticari yazılımların uyguladığı 200 MB (64 bit). GİB kılavuzundaki kesin sınır ve
+ * parça numaralandırması GİB e-Defter Paketi'nden doğrulanacak (docs/SORULACAKLAR.md: edefter-parca).
+ */
+export const EDEFTER_PARCA_SINIRI = 200 * 1024 * 1024;
+
+/**
+ * Ayın defterini boyut sınırına göre gün aralıklarına böler. Bir yevmiye maddesi ve bir gün iki parçaya bölünmez; her
+ * parça bir sonraki günden başlar, ilk parça ayın ilk günü, son parça ayın son günü biter (boş günler komşu parçaya katılır).
+ * Sınırı aşmayan ay tek parçadır (no 0, dosya adı -000000). Tek bir gün sınırı aşarsa açık hata verilir.
+ * Yevmiye ve büyük defterin parçaları aynı gün aralıklarını (dolayısıyla aynı maddeleri ve satır numaralarını) kapsar.
+ */
+export function edefterParcalari(depo: TamDepo, donem: string, zaman = new Date(), uygulama: YazilimKimligi | undefined = EDEFTER_UYUMLULUK.yazilim, sinir = EDEFTER_PARCA_SINIRI): EDefterParcasi[] {
+  const { bas, bit } = donemAraligi(donem);
+  const boyut = (p?: EDefterParcasi) => Math.max(...(['Y', 'K'] as const).map(t => Buffer.byteLength(xbrlGlUret(depo, donem, t, zaman, uygulama, p).xml, 'utf8')));
+  if (boyut() <= sinir) return [{ no: 0, bas, bit }];
+  const gunler = [...new Set(edefterSatirlari(depo, donem).filter(s => s.borc || s.alacak).map(s => s.tarih))].sort();
+  const parcalar: EDefterParcasi[] = [];
+  let i = 0;
+  while (i < gunler.length) {
+    // En az bir gün; sığdığı kadar gün eklenir (her deneme gerçek XML boyutuyla ölçülür, ikili arama).
+    let lo = i, hi = gunler.length - 1;
+    const pb = parcalar.length ? gunSonra(parcalar.at(-1)!.bit) : bas;
+    const sigar = (j: number) => boyut({ no: parcalar.length + 1, bas: pb, bit: j === gunler.length - 1 ? bit : gunler[j]! }) <= sinir;
+    if (!sigar(i)) throw new DefterHatasi('EDEFTER', `${gunler[i]} günü tek başına parça sınırını aşıyor; GİB'e sorulmalı`);
+    while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (sigar(m)) lo = m; else hi = m - 1; }
+    parcalar.push({ no: parcalar.length + 1, bas: pb, bit: lo === gunler.length - 1 ? bit : gunler[lo]! });
+    i = lo + 1;
+  }
+  return parcalar;
+}
+
+const gunSonra = (g: string) => new Date(Date.parse(`${g}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 /**
  * e-Envanter defteri (GİB paketi envanter_defter.sch, örnek 1234567808-202601-E-000000.xml): entriesType 'assets', uniqueID
@@ -286,7 +328,7 @@ export function envanterXml(depo: TamDepo, tarih: string, zaman = new Date(), uy
   const govde = [eleman('gl-cor:entryHeader', null, tl('gl-cor:enteredBy', URUN.ad), tl('gl-cor:enteredDate', tarih), tl('gl-cor:entryNumber', '0001'),
     tl('gl-cor:entryComment', `${tarih} envanteri`), metinEl('gl-cor:entryNumberCounter', '1', { ...c, decimals: 'INF', unitRef: 'countable' }), ...detaylar)];
   const donem = tarih.slice(0, 7);
-  const olusturma = zaman.toISOString().slice(0, 10) < tarih ? tarih : zaman.toISOString().slice(0, 10);
+  const olusturma = turkiyeGunu(zaman) < tarih ? tarih : turkiyeGunu(zaman);
   const xml = cati(f, ctx, { entriesType: 'assets', uniqueID: `ENV${donem.replace('-', '')}000001`, olusturma, bas: tarih, bit: tarih,
     aciklama: `${tarih.slice(0, 4)}-01-01 / ${tarih.slice(0, 4)}-12-31 hesap dönemi envanteri`, uygulama, olusturan: URUN.ad }, govde, 'envanter:defter');
   return { xml, ozet: createHash('sha256').update(xml).digest('hex'), dosyaAdi: edefterDosyaAdi(f.vergiNo, donem, 'E'), gibOnayli: false };
@@ -544,7 +586,12 @@ export function beratDogrula(xml: string, dosyaAdi?: string): string[] {
 }
 
 export type EDefterDurumu = 'olusturuldu' | 'imzalandi' | 'berat-alindi';
-export interface EDefterKaydi { donem: string; durum: EDefterDurumu; yevmiyeOzet: string; kebirOzet: string; olusturan: string; zaman: string; sonGun: string; berat?: { zaman: string; yevmiyeOzet: string; kebirOzet: string } }
+export interface EDefterKaydi {
+  donem: string; durum: EDefterDurumu; yevmiyeOzet: string; kebirOzet: string; olusturan: string; zaman: string; sonGun: string;
+  berat?: { zaman: string; yevmiyeOzet: string; kebirOzet: string };
+  /** Bölünmüş defterde her parçanın aralığı ve özetleri (ilk parçanınkiler yukarıda da durur) */
+  parcalar?: { no: number; bas: string; bit: string; yevmiyeOzet: string; kebirOzet: string; berat?: { yevmiyeOzet: string; kebirOzet: string } }[];
+}
 const KART = 'edefter';
 export const edefterKaydi = (depo: TamDepo, donem: string) => depo.kart<EDefterKaydi>(KART, donem);
 
@@ -587,7 +634,7 @@ export function envanterDefteri(depo: TamDepo, yil: number) {
  * beratlar imzalanır → GİB'e yüklenir → GİB'in onay mührü eklenmiş beratlar (GIB-...) döner ve saklanır.
  * dosyalar: yerelde saklanacak imzalı defterler, imzalı beratlarımız ve GİB beratları (edefterDizini altında, 10 yıl).
  */
-export async function edefterGonder(depo: TamDepo, donem: string, muhur: MaliMuhur, gonderici: EDefterGonderici, kim: Kullanici, zaman = new Date(), uyumluluk: { onayli: boolean; yazilim?: YazilimKimligi } = EDEFTER_UYUMLULUK): Promise<EDefterKaydi & { dosyalar: EDefterDosyasi[] }> {
+export async function edefterGonder(depo: TamDepo, donem: string, muhur: MaliMuhur, gonderici: EDefterGonderici, kim: Kullanici, zaman = new Date(), uyumluluk: { onayli: boolean; yazilim?: YazilimKimligi; /** yalnız deneme için: parça sınırı */ parcaSiniri?: number } = EDEFTER_UYUMLULUK): Promise<EDefterKaydi & { dosyalar: EDefterDosyasi[] }> {
   if (kim.rol !== 'mali-musavir' && kim.rol !== 'sahip') throw new DefterHatasi('YETKI', 'e-Defteri mali müşavir ya da işletme sahibi gönderir');
   if (!uyumluluk.onayli) throw new DefterHatasi('UYUMLULUK', 'GİB yazılım uyumluluk onayı alınmadan e-Defter gönderilemez');
   if (edefterKaydi(depo, donem)?.durum === 'berat-alindi') throw new DefterHatasi('TEKRAR', `${donem} beratı zaten alındı`);
@@ -597,14 +644,22 @@ export async function edefterGonder(depo: TamDepo, donem: string, muhur: MaliMuh
   const so = sertifikaOzeti({ kimlik: '', etiket: '', der: Buffer.from(muhur.sertifika).toString('hex') }, zaman);
   if (so.vergiNo && so.vergiNo !== f.vergiNo) throw new DefterHatasi('MUHUR', `Mali mühür sertifikası başka bir vergi numarasına ait (${so.vergiNo}); firma ${f.vergiNo}`);
   if (so.suresiGecmis) throw new DefterHatasi('MUHUR', `Mali mühür sertifikası imza zamanında geçerli değil (${so.gecerlilikBas.slice(0, 10)} - ${so.gecerlilikBit.slice(0, 10)})`);
-  const y = xbrlGlUret(depo, donem, 'Y', zaman, uyumluluk.yazilim), k = xbrlGlUret(depo, donem, 'K', zaman, uyumluluk.yazilim);
-  const hatalar = [...edefterDogrula(y.xml, 'Y', y.dosyaAdi), ...edefterDogrula(k.xml, 'K', k.dosyaAdi)];
+  const uretilen = edefterParcalari(depo, donem, zaman, uyumluluk.yazilim, uyumluluk.parcaSiniri).map(p => ({ p, y: xbrlGlUret(depo, donem, 'Y', zaman, uyumluluk.yazilim, p), k: xbrlGlUret(depo, donem, 'K', zaman, uyumluluk.yazilim, p) }));
+  const hatalar = uretilen.flatMap(({ y, k }) => [...edefterDogrula(y.xml, 'Y', y.dosyaAdi), ...edefterDogrula(k.xml, 'K', k.dosyaAdi)]);
   if (hatalar.length) throw new DefterHatasi('EDEFTER', `GİB kurallarına uymuyor: ${hatalar.join('; ')}`);
-  const kayit: EDefterKaydi = { donem, durum: 'olusturuldu', yevmiyeOzet: y.ozet, kebirOzet: k.ozet, olusturan: `${kim.ad} (${kim.rol})`, zaman: zaman.toISOString(), sonGun: beratSonGunu(f, donem) };
+  const bolunmus = uretilen.length > 1;
+  const kayit: EDefterKaydi = {
+    donem, durum: 'olusturuldu', yevmiyeOzet: uretilen[0]!.y.ozet, kebirOzet: uretilen[0]!.k.ozet, olusturan: `${kim.ad} (${kim.rol})`, zaman: zaman.toISOString(), sonGun: beratSonGunu(f, donem),
+    ...(bolunmus ? { parcalar: uretilen.map(({ p, y, k }) => ({ no: p.no, bas: p.bas, bit: p.bit, yevmiyeOzet: y.ozet, kebirOzet: k.ozet })) } : {}),
+  };
   depo.kartYaz(KART, donem, kayit);
-  const iy = await xadesImzala(y.xml, muhur, zaman), ik = await xadesImzala(k.xml, muhur, zaman);
-  const yb = beratUret(depo, iy, y.dosyaAdi, zaman), kb = beratUret(depo, ik, k.dosyaAdi, zaman);
-  const beratlar = [{ dosyaAdi: yb.dosyaAdi, xml: await xadesImzala(yb.xml, muhur, zaman) }, { dosyaAdi: kb.dosyaAdi, xml: await xadesImzala(kb.xml, muhur, zaman) }];
+  const imzali: EDefterDosyasi[] = [], beratlar: EDefterDosyasi[] = [];
+  for (const { y, k } of uretilen) {
+    const iy = await xadesImzala(y.xml, muhur, zaman), ik = await xadesImzala(k.xml, muhur, zaman);
+    imzali.push({ dosyaAdi: y.dosyaAdi, xml: iy }, { dosyaAdi: k.dosyaAdi, xml: ik });
+    const yb = beratUret(depo, iy, y.dosyaAdi, zaman), kb = beratUret(depo, ik, k.dosyaAdi, zaman);
+    beratlar.push({ dosyaAdi: yb.dosyaAdi, xml: await xadesImzala(yb.xml, muhur, zaman) }, { dosyaAdi: kb.dosyaAdi, xml: await xadesImzala(kb.xml, muhur, zaman) });
+  }
   const bh = beratlar.flatMap(b => beratDogrula(b.xml, b.dosyaAdi).map(x => `${b.dosyaAdi}: ${x}`));
   if (bh.length) throw new DefterHatasi('EDEFTER', `Berat GİB kurallarına uymuyor: ${bh.join('; ')}`);
   depo.kartYaz(KART, donem, { ...kayit, durum: 'imzalandi' });
@@ -617,11 +672,15 @@ export async function edefterGonder(depo: TamDepo, donem: string, muhur: MaliMuh
     return g;
   });
   const oz = (x: string) => createHash('sha256').update(x).digest('hex');
-  const son: EDefterKaydi = { ...kayit, durum: 'berat-alindi', berat: { zaman: b.zaman, yevmiyeOzet: oz(gib[0]!.xml), kebirOzet: oz(gib[1]!.xml) } };
+  const son: EDefterKaydi = {
+    ...kayit, durum: 'berat-alindi', berat: { zaman: b.zaman, yevmiyeOzet: oz(gib[0]!.xml), kebirOzet: oz(gib[1]!.xml) },
+    ...(kayit.parcalar ? { parcalar: kayit.parcalar.map((p, i) => ({ ...p, berat: { yevmiyeOzet: oz(gib[2 * i]!.xml), kebirOzet: oz(gib[2 * i + 1]!.xml) } })) } : {}),
+  };
+  const maddeSayisi = uretilen.reduce((a, u) => a + u.y.maddeSayisi, 0);
   depo.islemde(() => {
     depo.kartYaz(KART, donem, son);
-    depo.denetimEkle({ zaman: zaman.toISOString(), kim: son.olusturan, islem: 'e-Defter berat', ayrinti: `${donem} yevmiye ${y.maddeSayisi} madde` });
+    depo.denetimEkle({ zaman: zaman.toISOString(), kim: son.olusturan, islem: 'e-Defter berat', ayrinti: `${donem} yevmiye ${maddeSayisi} madde${bolunmus ? `, ${uretilen.length} parça` : ''}` });
   });
-  const dosyalar = [{ dosyaAdi: y.dosyaAdi, xml: iy }, { dosyaAdi: k.dosyaAdi, xml: ik }, ...beratlar, ...gib];
+  const dosyalar = [...imzali, ...beratlar, ...gib];
   return { ...son, dosyalar };
 }

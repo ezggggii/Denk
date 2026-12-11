@@ -73,6 +73,10 @@ function adaylariAc(liste: { anahtarNo: number; veri: Buffer }[], cift: AnahtarC
   return { dogru, reddedilen };
 }
 
+/** Eşitlenen onay kaydı: sahip bir cihazın parmak izini onayladığında yazılır (kart türü bulut-onay). */
+export interface BulutOnayi { parmakIzi: string; ad: string; rol: string; zaman: string }
+export const ONAY_KARTI = 'bulut-onay';
+
 export class Esitleyici {
   readonly depo: SqliteDepo;
   readonly istemci: BulutIstemci;
@@ -183,6 +187,7 @@ export class Esitleyici {
       ayarYaz(bosDepo.db, 'kurulum', 'bekliyor'); ayarYaz(bosDepo.db, 'anahtar_no', Math.max(...e.anahtarlar.keys()));
       ayarYaz(bosDepo.db, `onayli:${g.cihazId}`, parmakIziAcik(cift.acik));
       ayarYaz(bosDepo.db, 'kurtarma_acik', kurtarmaCifti.acik); // yeni kurtarma kaydı yazılana kadar eski kod geçerli
+      ayarYaz(bosDepo.db, 'sahip_devri', 'bekliyor'); // kaybolan eski sahip cihazı ilk eşitlemede kaldırılır
       for (const [no, k] of e.anahtarlar) ayarYaz(bosDepo.db, `anahtar:${no}`, anahtarOzeti(g.firmaId, no, k));
     });
     try {
@@ -191,7 +196,7 @@ export class Esitleyici {
     } catch (x) {
       // Görüntü yüklendiyse kurulum tamam: kalan paketler sonraki eşitlemede gelir. Yüklenmediyse baştan denenebilsin.
       if (ayarOku(bosDepo.db, 'kurulum') === 'bekliyor') {
-        bosDepo.islemde(() => kurulumuGeriAl(bosDepo.db, oncedenKurulu, ['firma', 'cihaz', 'rol', 'kurulum', 'anahtar_no', `onayli:${g.cihazId}`, 'kurtarma_acik', ...[...e.anahtarlar.keys()].map(n => `anahtar:${n}`)]));
+        bosDepo.islemde(() => kurulumuGeriAl(bosDepo.db, oncedenKurulu, ['firma', 'cihaz', 'rol', 'kurulum', 'anahtar_no', `onayli:${g.cihazId}`, 'kurtarma_acik', 'sahip_devri', ...[...e.anahtarlar.keys()].map(n => `anahtar:${n}`)]));
         throw x;
       }
     }
@@ -245,7 +250,11 @@ export class Esitleyici {
     if (parmakIziAcik(c.acikAnahtar) !== parmakIzi.toUpperCase().replace(/[^0-9A-F]/g, '').match(/.{4}/g)?.join(' ')) throw new DefterHatasi('BULUT', 'Parmak izi uymuyor; anahtar verilmedi. Cihazın ekranındaki parmak izini tekrar kontrol edin.');
     await this.anahtarlariYukle();
     for (const no of this.anahtarlar.keys()) await this.istemci.anahtarBirak(cihazId, { anahtarNo: no, veri: this.sar(no, c.acikAnahtar) });
-    ayarYaz(this.db, `onayli:${cihazId}`, parmakIziAcik(c.acikAnahtar));
+    this.depo.islemde(() => {
+      ayarYaz(this.db, `onayli:${cihazId}`, parmakIziAcik(c.acikAnahtar));
+      // Onay defterle birlikte (şifreli) eşitlenir: bilgisayar kaybolup kurtarılınca yeni bilgisayar kimi onayladığını bilir.
+      this.depo.kartYaz<BulutOnayi>(ONAY_KARTI, cihazId, { parmakIzi: parmakIziAcik(c.acikAnahtar), ad: c.ad, rol: c.rol, zaman: new Date().toISOString() });
+    });
     this.depo.denetimEkle({ zaman: new Date().toISOString(), kim: 'İşletme sahibi', islem: 'bulut erişimi verildi', ayrinti: `${c.ad} (${c.rol}) parmak izi ${parmakIzi}` });
   }
 
@@ -260,10 +269,27 @@ export class Esitleyici {
       // Önceki denemede iptal edilmiş ama yeni anahtar dağıtılamamışsa: anahtar yenilemeye devam edilir.
       if (!(x instanceof BulutHatasi && x.durum === 404 && (await this.istemci.cihazlar()).some(c => c.id === cihazId && c.iptal))) throw x;
     }
+    const no = await this.anahtarYenile();
+    if (this.depo.kart(ONAY_KARTI, cihazId)) this.depo.kartSil(ONAY_KARTI, cihazId);
+    this.depo.denetimEkle({ zaman: new Date().toISOString(), kim: 'İşletme sahibi', islem: 'bulut erişimi kaldırıldı', ayrinti: `cihaz ${cihazId}, yeni anahtar ${no}` });
+  }
+
+  /** Cihaz, parmak izi bu bilgisayarda ya da eşitlenen onay kaydında birebir aynıysa onaylıdır. */
+  onayliMi(cihazId: string, acikAnahtar: string): boolean {
+    const p = parmakIziAcik(acikAnahtar);
+    return this.ayar(`onayli:${cihazId}`) === p || this.depo.kart<BulutOnayi>(ONAY_KARTI, cihazId)?.parmakIzi === p;
+  }
+
+  /**
+   * Yeni firma anahtarına geçer: anahtar yalnız bu bilgisayara, onaylı ve kaldırılmamış cihazlara ve kurtarma kaydına
+   * verilir. Dağıtım yarıda kalırsa yeni anahtar kullanılmaz; yeniden denenince yine yeni bir anahtar üretilir.
+   */
+  private async anahtarYenile(): Promise<number> {
     await this.anahtarlariYukle();
     const no = Math.max(0, ...this.anahtarlar.keys()) + 1, yeni = randomBytes(32);
-    // Yeni anahtar yalnız bu bilgisayarda parmak izi onaylanmış ve hâlâ aynı açık anahtarı taşıyan cihazlara verilir.
-    const kalanlar = (await this.istemci.cihazlar()).filter(c => !c.iptal && this.ayar(`onayli:${c.id}`) === parmakIziAcik(c.acikAnahtar));
+    const ben = this.cihazId;
+    const kalanlar = (await this.istemci.cihazlar()).filter(c => !c.iptal && (c.id === ben || this.onayliMi(c.id, c.acikAnahtar)));
+    if (!kalanlar.some(c => c.id === ben)) kalanlar.push({ id: ben, acikAnahtar: this.sirlar.cift.acik } as (typeof kalanlar)[number]);
     this.anahtarlar.set(no, yeni);
     try {
       for (const c of kalanlar) await this.istemci.anahtarBirak(c.id, { anahtarNo: no, veri: this.sar(no, c.acikAnahtar) });
@@ -271,7 +297,27 @@ export class Esitleyici {
       if (kurtarmaAcik) await this.istemci.anahtarBirak('kurtarma', { anahtarNo: no, veri: this.sar(no, kurtarmaAcik) });
     } catch (x) { this.anahtarlar.delete(no); throw x; }
     this.depo.islemde(() => { ayarYaz(this.db, `anahtar:${no}`, anahtarOzeti(this.firmaId, no, yeni)); ayarYaz(this.db, 'anahtar_no', no); });
-    this.depo.denetimEkle({ zaman: new Date().toISOString(), kim: 'İşletme sahibi', islem: 'bulut erişimi kaldırıldı', ayrinti: `cihaz ${cihazId}, yeni anahtar ${no}` });
+    return no;
+  }
+
+  /**
+   * Kurtarmadan sonra: kaybolan (ya da çalınan) eski sahip cihazlarının buluttaki erişimi kaldırılır ve yeni anahtara
+   * geçilir. Müşavir ve diğer cihazlar onay kaydı eşitlenmişse yeni anahtarı alır; onayı bulunamayan cihaz "onay
+   * bekliyor" görünür, sahip parmak izini yeniden onaylar. Yarıda kalırsa sonraki eşitlemede tekrar denenir.
+   */
+  private async sahipDevri() {
+    const ben = this.cihazId;
+    const eskiler = (await this.istemci.cihazlar()).filter(c => c.rol === 'sahip' && c.id !== ben && !c.iptal);
+    for (const c of eskiler) {
+      try { await this.istemci.cihazIptal(c.id); }
+      catch (x) { if (!(x instanceof BulutHatasi && x.durum === 404)) throw x; }
+    }
+    const no = await this.anahtarYenile();
+    this.depo.islemde(() => {
+      for (const c of eskiler) if (this.depo.kart(ONAY_KARTI, c.id)) this.depo.kartSil(ONAY_KARTI, c.id);
+      this.db.prepare("DELETE FROM esitleme_ayar WHERE ad = 'sahip_devri'").run();
+      this.depo.denetimEkle({ zaman: new Date().toISOString(), kim: 'Sistem', islem: 'kurtarma: eski sahip cihazı kaldırıldı', ayrinti: `${eskiler.map(c => c.ad).join(', ') || 'kaldırılacak cihaz yok'}; yeni anahtar ${no}` });
+    });
   }
 
   /**
@@ -339,6 +385,7 @@ export class Esitleyici {
     if (this.ayar('kurulum') === 'bekliyor' && !(await this.kurulumuTamamla())) return { alinan: 0, gonderilen: 0, bekleyen: 0, durum: 'anahtar-bekleniyor' };
     await this.anahtarlariYukle();
     let alinan = 0, gonderilen = 0;
+    if (this.ayar('sahip_devri')) { alinan += await this.al(); await this.sahipDevri(); }
     for (let deneme = 0; deneme < 5; deneme++) {
       alinan += await this.al();
       const g = await this.gonder();
@@ -382,7 +429,14 @@ export class Esitleyici {
     if (sonKaynak && p.ilkSira !== sonKaynak + 1) throw new DefterHatasi('BULUT', `Bulutta eksik paket var (cihaz ${p.cihazId}, ${sonKaynak + 1}–${p.ilkSira - 1}); eşitleme durduruldu`);
     const k = await this.anahtar(p.anahtarNo);
     if (!k) throw new DefterHatasi('BULUT', `Paket ${p.sira} için anahtar yok (anahtar ${p.anahtarNo}); işletme sahibinin erişim vermesi gerekiyor`);
-    const degisiklikler = ac(k, p.veri, paketAad(this.firmaId, p.cihazId, p.ilkSira, p.sonSira));
+    let degisiklikler = ac(k, p.veri, paketAad(this.firmaId, p.cihazId, p.ilkSira, p.sonSira));
+    // Cihaz onayını yalnız sahip cihazı yazar: müşavirin (ya da başka bir cihazın) gönderdiği onay kaydı uygulanmaz,
+    // yoksa kaldırılan bir müşavir kendi seçtiği bir cihazı onaylatıp kurtarmadan sonra yeni anahtarı ona aldırabilirdi.
+    const onayMi = (d: Degisiklik) => d.t === 'kart' && d.v.tur === ONAY_KARTI;
+    if (degisiklikler.some(onayMi) && (await this.istemci.cihazlar()).find(c => c.id === p.cihazId)?.rol !== 'sahip') {
+      degisiklikler = degisiklikler.filter(d => !onayMi(d));
+      this.depo.denetimEkle({ zaman: new Date().toISOString(), kim: 'Sistem', islem: 'bulut onay kaydı yok sayıldı', ayrinti: `paket ${p.sira}, cihaz ${p.cihazId}: cihaz onayını yalnız işletme sahibi verir` });
+    }
     try {
       this.depo.islemde(() => {
         uygula(this.db, degisiklikler);
@@ -420,7 +474,7 @@ export class Esitleyici {
    * belirli bir sıranın birebir karşılığıdır. Yeni cihazlar eski paketleri tek tek almak yerine buradan başlar.
    */
   async goruntuGonder(): Promise<number> {
-    this.sahipMi();
+    if (this.ayar('rol') !== 'calisan') this.sahipMi(); // bulut çalışanı da bırakır (sahibin bilgisayarı kapalıyken)
     const s = await this.esitle();
     if (s.bekleyen) throw new DefterHatasi('BULUT', 'Gönderilmemiş değişiklik var; görüntü sonra alınacak');
     const no = this.sayi('anahtar_no') || 1, k = await this.anahtar(no);

@@ -1,4 +1,5 @@
 import { DefterHatasi, type Fis, type Kullanici } from '../cekirdek/defter.ts';
+import { turkiyeGunu } from '../genel/tarih.ts';
 import { hesapBakiyesi, hesapEkstresi, type Ekstre } from '../cekirdek/ekstre.ts';
 import type { Kurus } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
@@ -101,7 +102,7 @@ export function cariAc(depo: TamDepo, g: CariGirdisi, kim: Kullanici, zaman = ne
       ...(g.iban ? { iban: ibanDuzelt(g.iban) } : {}),
       ...(musteriMi(g.tur) ? { alacakHesabi: altHesapAc(depo, '120') } : {}),
       ...(tedarikciMi(g.tur) ? { borcHesabi: altHesapAc(depo, '320') } : {}),
-      kisiselVeri: kimlikTuru === 'tckn', pasif: false, acilis: zaman.toISOString().slice(0, 10),
+      kisiselVeri: kimlikTuru === 'tckn', pasif: false, acilis: turkiyeGunu(zaman),
     };
     depo.kartYaz(KART, kod, c);
     denetim(depo, kim, 'cari açılış', `${kod} ${c.unvan} · ${[c.alacakHesabi, c.borcHesabi].filter(Boolean).join(', ')}`, zaman);

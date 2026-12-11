@@ -25,6 +25,10 @@ import { satisFaturasiKes } from '../src/belge/fatura.ts';
 import { cariAc } from '../src/kartlar/cari.ts';
 import { ortam, mert, simdi as sabitAn } from './yardim/ortam.ts';
 import { hizmet } from '../src/bilgi/index.ts';
+import { Defter, BULUT_BOLGESI } from '../src/cekirdek/defter.ts';
+import { cariler } from '../src/kartlar/cari.ts';
+import { faturalar } from '../src/belge/fatura.ts';
+import { planEkle, planOku } from '../src/belge/planliFatura.ts';
 
 // Kullanıcı kararı (2026-12-10): bilgisayar kapalıyken de olabildiğince çok iş yapılsın. Bulut çalışanı firmaya davetle
 // katılan bir cihazdır; işletme sahibinin bilgisayarı kapalıyken gece e-Fatura çekimi, kur ve hatırlatmaları yapar.
@@ -92,6 +96,9 @@ ornek(['ayar.bulut-calisan'], 'bulut çalışanı: açma, entegratör anahtarı 
   await yonetici.ac(bulutAdresi, 'Dükkân', sahip);
   await ks.yaz('entegrator-nes-test', 'gizli-api-anahtari');
   baglantiKaydet(depo, { kod: 'entegrator', tur: 'entegrator', ad: 'NES Bilişim', acik: true, ayarlar: { saglayici: 'nes', ortam: 'test' }, gizliAnahtar: 'entegrator-nes-test' }, sahip);
+  // Her ay kesilen kira faturası; ilk gün bugün.
+  const ayse = cariler(depo).find(c => c.unvan === 'Ayşe Demir')!;
+  const plan = planEkle(depo, { ad: 'Depo kirası', siklik: 'aylik', otomatik: true, baslangic: '2026-11-30', cariKodu: ayse.kod, kalemler: [{ aciklama: 'Kira', miktar: '1', birim: 'C62', birimFiyat: 1_000_000n, kdvOrani: 20n }] }, sahip);
 
   // Bulut çalışanı (ayrı sunucu). Saat: Pazartesi 16:00 TR.
   const klasor = mkdtempSync(join(tmpdir(), 'denk-calisan-'));
@@ -114,7 +121,8 @@ ornek(['ayar.bulut-calisan'], 'bulut çalışanı: açma, entegratör anahtarı 
 
     const ayar = await baglanti.ac(sahip);
     assert.equal(ayar.etkin, true);
-    assert.deepEqual(ayar.gorevler, ['ebelge-gece', 'ebelge-yeniden', 'kur', 'uyarilar']);
+    assert.deepEqual(ayar.gorevler, ['ebelge-gece', 'ebelge-yeniden', 'kur', 'edefter-hazirlik', 'uyarilar']);
+    assert.deepEqual(ayar.seriler, { eFatura: 'BLF', eArsiv: 'BLA' });
     const cihaz = (await yonetici.cihazlar()).find(c => c.id === ayar.cihazId)!;
     assert.equal(cihaz.rol, 'calisan'); assert.ok(cihaz.onayli, 'parmak izi iki kanaldan karşılaştırılıp onaylandı');
     assert.ok(depo.denetimKayitlari().some((d: { islem: string }) => d.islem === 'bulut çalışanı açıldı'));
@@ -124,14 +132,18 @@ ornek(['ayar.bulut-calisan'], 'bulut çalışanı: açma, entegratör anahtarı 
     // Sahibin bilgisayarı "kapanır": artık hiçbir şey yapmıyor. Çalışan eşitleyip işleri yapar.
     yonetici.durdur();
     await yonetici.esitle(); // sahibin son değişiklikleri (ayar kartı) buluta gitsin
+    // Sahip internetsizken bir fiş daha yazar (henüz eşitlenmedi); bulut da aynı anda fatura kesecek: numaralar çakışmamalı.
+    const defter = new Defter(depo);
+    const yerelFis = defter.kaydet({ tarih: '2026-11-30', aciklama: 'Kasadan bankaya', satirlar: [{ hesap: '102', borc: 5000n, alacak: 0n }, { hesap: '100', borc: 0n, alacak: 5000n }] }, sahip);
     const [yer] = JSON.parse((await (calisan as any).s.kasa.oku('firmalar'))).map((k: { yer: string }) => k.yer);
     await calisan.esitle(yer);
     const yapilan = await calisan.tur(yer);
-    assert.deepEqual([...yapilan].sort(), ['ebelge-gece', 'kur', 'uyarilar']);
+    assert.deepEqual([...yapilan].sort(), ['ebelge-gece', 'edefter-hazirlik', 'kur', 'uyarilar']);
     assert.equal(gelenSir[0]!.anahtar, 'gizli-api-anahtari', 'entegratör anahtarı çalışana mühürlü ulaştı');
     assert.equal(gelenSir[0]!.baglanti!.ayarlar.saglayici, 'nes');
     const d = await calisan.durumSirli(yer);
     assert.equal(d.sirVar, true); assert.equal(d.bulut.durum, 'hazir');
+    assert.ok((calisan as any).acik.get(yer).depo.db.prepare("SELECT deger FROM esitleme_ayar WHERE ad = 'son_goruntu'").get(), 'bulut çalışanı anlık görüntü bıraktı');
     assert.equal(d.gorevler.kur!.hata, undefined); assert.equal(d.gorevler['ebelge-gece']!.yer, 'bulut');
 
     // Sahip bilgisayarını açınca sonuçlar gelmiş olur.
@@ -142,6 +154,18 @@ ornek(['ayar.bulut-calisan'], 'bulut çalışanı: açma, entegratör anahtarı 
     assert.ok(bildirimler(depo).length > 0, 'hatırlatmalar bildirim kutusunda');
     assert.equal(await baglanti.bulutta('ebelge-gece'), true, 'masaüstü gece işini atlar');
     assert.equal(await baglanti.bulutta('kur'), true);
+    // Planlı fatura bulutta, bulutun serisiyle kesildi; fişi bulut bölgesinde; bilgisayarın internetsiz fişiyle çakışmadı.
+    const kesilen = faturalar(depo, 'satis').find(f => f.no.startsWith('BLA2026'))!;
+    assert.ok(kesilen, 'bulut serisiyle e-Arşiv faturası');
+    assert.equal(kesilen.no, 'BLA2026000000001');
+    const p = planOku(depo, plan.kod)!;
+    assert.equal(p.sonraki, '2026-12-30'); assert.equal(p.kesilenler.at(-1)!.no, kesilen.no);
+    assert.ok(depo.fisler().some(f => f.yevmiyeNo > BULUT_BOLGESI), 'bulut fişi kendi bölgesinde');
+    assert.ok(depo.fisler().some(f => f.yevmiyeNo === yerelFis.yevmiyeNo && f.aciklama === 'Kasadan bankaya'));
+    assert.equal(yonetici.durum().durum, 'hazir', 'çakışma yok');
+    assert.equal(defter.dogrula(), null, 'iki bölgenin özet zinciri de sağlam');
+    // Bilgisayar sonra fiş yazınca kendi bölgesinde devam eder.
+    assert.equal(defter.kaydet({ tarih: '2026-11-30', aciklama: 'x', satirlar: [{ hesap: '102', borc: 1n, alacak: 0n }, { hesap: '100', borc: 0n, alacak: 1n }] }, sahip).yevmiyeNo, yerelFis.yevmiyeNo + 1);
 
     // Tur tekrarlanınca aynı işler yeniden yapılmaz.
     assert.deepEqual(await calisan.tur(yer), []);
@@ -173,4 +197,28 @@ test('çalışan kasası: dosya şifreli, yeniden açılır; yanlış anahtarla 
   assert.equal(await new DosyaKasasi(dosya, a).oku('yer:1:db'), undefined);
   assert.equal(await new DosyaKasasi(dosya, a).oku('yer:2:db'), 'def');
   assert.throws(() => new DosyaKasasi(dosya, randomBytes(32)));
+});
+
+
+test('e-Defter hazırlığı: kontrol sonucu karta yazılır (değişmediyse yeniden yazılmaz), hazır dönemin son günü yaklaşınca bildirim', async () => {
+  const { edefterHazirla, edefterHazirligi } = await import('../src/bulut/gorevler.ts');
+  const depo = new SqliteDepo(':memory:'); denemeVerisiKur(depo);
+  const an = new Date('2026-12-11T06:00:00Z');
+  const r = edefterHazirla(depo, an);
+  assert.equal(r.donem, 4);
+  const kasim = edefterHazirligi(depo, '2026-11')!;
+  assert.equal(kasim.gecti, false); assert.ok(kasim.hatalar.some(h => /kilitlenmeden/.test(h)));
+  assert.ok(kasim.sonGun);
+  edefterHazirla(depo, new Date('2026-12-12T06:00:00Z'));
+  assert.equal(edefterHazirligi(depo, '2026-11')!.zaman, kasim.zaman, 'sonuç aynıysa kart yeniden yazılmaz');
+  // Aylar kilitlenince imzaya hazır; son güne 10 günden az kalınca bildirim.
+  const defter = new Defter(depo);
+  const ilk = depo.fisler().map(f => f.tarih.slice(0, 7)).sort()[0]!;
+  const aylar: string[] = [];
+  for (let m = Number(ilk.slice(5, 7)); m <= 11; m++) aylar.push(`2026-${String(m).padStart(2, '0')}`);
+  for (const ay of aylar) defter.donemKilitle(ay, { id: 'm', ad: 'Müşavir', rol: 'mali-musavir' }, 'ay sonu');
+  const yakin = new Date(Date.parse(`${kasim.sonGun}T06:00:00Z`) - 5 * 86_400_000);
+  edefterHazirla(depo, yakin);
+  assert.equal(edefterHazirligi(depo, '2026-11')!.gecti, true, JSON.stringify(edefterHazirligi(depo, '2026-11')!.hatalar));
+  assert.ok(bildirimler(depo).some(b => b.anahtar === 'edefter:2026-11:imza'));
 });

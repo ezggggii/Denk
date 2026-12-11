@@ -1,7 +1,7 @@
 import { DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { baglantilar } from '../genel/baglanti.ts';
-import { CALISAN_ANAHTARI, CALISAN_KARTI, CALISAN_SIR_AMACI, type CalisanAyari, type CalisanDurumu, type CalisanSirri } from './calisan.ts';
+import { CALISAN_ANAHTARI, CALISAN_KARTI, CALISAN_SERILERI, CALISAN_SIR_AMACI, type CalisanAyari, type CalisanDurumu, type CalisanSirri } from './calisan.ts';
 import { GOREVLER, type GorevKodu } from './gorevler.ts';
 import { parmakIziAcik, sirSarAcik } from './sifre.ts';
 import type { BulutYoneticisi, SirKasasi } from './yonetici.ts';
@@ -88,7 +88,7 @@ export class BulutCalisaniBaglantisi {
     await this.s.bulut.anahtarVer(r.cihazId, parmakIziAcik(r.acikAnahtar), kim);
     await this.sirGonder();
     const depo = this.depo();
-    const ayar: CalisanAyari = { etkin: true, cihazId: r.cihazId, adres: this.s.adres!, gorevler: isler, acan: kim.ad, zaman: this.simdi.toISOString() };
+    const ayar: CalisanAyari = { etkin: true, cihazId: r.cihazId, adres: this.s.adres!, gorevler: isler, acan: kim.ad, zaman: this.simdi.toISOString(), seriler: this.ayar()?.seriler ?? { ...CALISAN_SERILERI } };
     depo.kartYaz(CALISAN_KARTI, CALISAN_ANAHTARI, ayar);
     depo.denetimEkle({ zaman: ayar.zaman, kim: `${kim.ad} (${kim.rol})`, islem: 'bulut çalışanı açıldı', ayrinti: `${isler.join(', ')} · parmak izi ${r.parmakIzi}` });
     this.onbellek = undefined;

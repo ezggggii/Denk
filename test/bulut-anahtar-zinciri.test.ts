@@ -8,7 +8,7 @@ import { anahtarSar, kurtarmaAnahtariUret, veriAnahtariUret } from '../src/guven
 import { BellekBulut } from '../src/bulut/depo.ts';
 import { bulutServisi } from '../src/bulut/servis.ts';
 import { BulutIstemci } from '../src/bulut/istemci.ts';
-import { davetKoduAyir, Esitleyici } from '../src/bulut/esitleme.ts';
+import { davetKoduAyir, Esitleyici, ONAY_KARTI } from '../src/bulut/esitleme.ts';
 import { ayarOku } from '../src/bulut/gunluk.ts';
 import { anahtarSarAcik, davetEtiketi, zarfla, zincirEtiketi, zinciriDogrula } from '../src/bulut/sifre.ts';
 
@@ -145,7 +145,7 @@ test('bulut: kurtarma kaydına sunucunun bıraktığı anahtar kullanılmaz; ger
     const r = new SqliteDepo(':memory:');
     const { esitleyici: er } = await Esitleyici.kurtar(r, o.istemci(), VKN, kod, 'Yeni');
     assert.equal(er.durum().durum, 'hazir');
-    assert.equal(ayarOku(r.db, 'anahtar_no'), '2');
+    assert.equal(ayarOku(r.db, 'anahtar_no'), '3', 'kurtarmadan sonra yeni anahtar (sunucunun uydurduğu 3 yerine gerçek 3)');
     assert.deepEqual(r.fisler(), a.fisler());
 
     // Kurtarma kaydındaki bütün anahtarlar uydurmaysa kurtarma başlamaz
@@ -157,5 +157,43 @@ test('bulut: kurtarma kaydına sunucunun bıraktığı anahtar kullanılmaz; ger
       await o2.depo.anahtarBirak(ea2.firmaId, 'kurtarma', { anahtarNo: 1, veri: zarfla({ sarili: anahtarSarAcik(randomBytes(32), ayarOku(a2.db, 'kurtarma_acik')!) }) });
       await assert.rejects(Esitleyici.kurtar(new SqliteDepo(':memory:'), o2.istemci(), VKN, kod, 'Yeni'), /kurtarma kaydı doğrulanamadı/);
     } finally { await o2.kapat(); }
+  } finally { await o.kapat(); }
+});
+
+test('bulut: kurtarmadan sonra eski sahip cihazı kaldırılır, yeni anahtara geçilir; onaylı müşavir sürer, müşavirin yazdığı onay sayılmaz', async () => {
+  const o = await ortam();
+  try {
+    const a = new SqliteDepo(':memory:');
+    a.kartYaz('firma', 'firma', { vergiNo: VKN, unvan: 'Lezzet' });
+    fis(a, 500n);
+    const veriAnahtari = veriAnahtariUret(), kod = kurtarmaAnahtariUret();
+    const { esitleyici: ea } = await Esitleyici.firmaAc(a, o.istemci(), 'Eski', { vkn: VKN, anahtarDosyasi: anahtarSar(veriAnahtari, kod), veriAnahtari });
+    const b = new SqliteDepo(':memory:');
+    const { esitleyici: eb } = await Esitleyici.davetleKatil(b, o.istemci(), (await ea.davetOlustur('musavir')).kod, 'Selin ofis');
+    await ea.anahtarVer(eb.cihazId, eb.parmakIzi);
+    await ea.esitle();
+    await eb.esitle();
+
+    // Müşavir kendi seçtiği bir cihazı "onaylı" yazmaya çalışır: sahip bunu uygulamaz
+    const sahteCihaz = '00000000-0000-4000-8000-000000000000';
+    b.kartYaz(ONAY_KARTI, sahteCihaz, { parmakIzi: 'AAAA AAAA AAAA AAAA AAAA', ad: 'Sahte', rol: 'cihaz', zaman: '2026-12-07' });
+    await eb.esitle(); await ea.esitle();
+    assert.equal(a.kart(ONAY_KARTI, sahteCihaz), undefined);
+    assert.ok(a.denetimKayitlari().some(k => k.islem === 'bulut onay kaydı yok sayıldı'));
+
+    const r = new SqliteDepo(':memory:');
+    const { esitleyici: er } = await Esitleyici.kurtar(r, o.istemci(), VKN, kod, 'Yeni');
+    assert.equal(ayarOku(r.db, 'sahip_devri'), undefined, 'devir tamamlandı');
+    assert.ok(r.denetimKayitlari().some(k => k.islem === 'kurtarma: eski sahip cihazı kaldırıldı' && k.ayrinti.includes('Eski')));
+    const cihazlar = await o.depo.cihazlar(er.firmaId);
+    assert.ok(cihazlar.find(c => c.ad === 'Eski')!.iptal, 'eski sahip cihazının erişimi kaldırıldı');
+    await assert.rejects(ea.esitle(), /erişimi yok ya da kaldırılmış/);
+
+    // Müşavir onay kaydı sayesinde yeni anahtarı alır; yazdığı kayıt kurtarılan bilgisayara gelir
+    fis(b, 40n);
+    await eb.esitle();
+    assert.equal(ayarOku(b.db, 'anahtar_no'), '2');
+    await er.esitle();
+    assert.deepEqual(r.fisler(), b.fisler());
   } finally { await o.kapat(); }
 });

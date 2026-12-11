@@ -21,7 +21,8 @@ export interface MerkezKurali { id: string; hesapOneki: string; icerir?: string;
 
 const MM = 'masraf-merkezi', ETIKET = 'mm-etiket', KURAL = 'mm-kural', BUTCE = 'butce';
 export const DAGITILMAMIS = '(dağıtılmamış)';
-const YAZABILIR = new Set(['sahip', 'calisan', 'mali-musavir']);
+/** 'sistem': belge kuyruğunun otomatik onayı öğrenilmiş merkezi yazar. */
+const YAZABILIR = new Set(['sahip', 'calisan', 'mali-musavir', 'sistem']);
 const yetki = (kim: Kullanici) => { if (!YAZABILIR.has(kim.rol)) throw new DefterHatasi('YETKI', `${kim.rol} rolü masraf merkezi işlemi yapamaz`); };
 
 export const merkezOku = (depo: TamDepo, kod: string) => depo.kart<MasrafMerkezi>(MM, kod);

@@ -173,7 +173,8 @@ export function bulutServisi(depo: BulutDeposu, ayar: ServisAyarlari = {}) {
       return { paketler: (await depo.paketler(k.firmaId, sonra, adet)).map(p => ({ ...p, veri: p.veri.toString('base64') })) };
     }
     if (y === 'PUT' && yol === '/v1/goruntu') {
-      sahip(k);
+      // Bulut çalışanı da bırakır: sahibin bilgisayarı uzun süre kapalıyken yeni cihaz güncel görüntüden başlasın.
+      if (k.rol !== 'sahip' && k.rol !== 'calisan') throw new IstekHatasi(403, 'Anlık görüntüyü işletme sahibinin cihazı ya da bulut çalışanı bırakır');
       const g = await govdeOku(r);
       await depo.goruntuYaz(k.firmaId, { sira: tamsayi(g.sira, 'sıra'), anahtarNo: anahtarNo(g.anahtarNo), veri: b64(g.veri, 'görüntü'), zaman: saat().toISOString() });
       return { tamam: true };
