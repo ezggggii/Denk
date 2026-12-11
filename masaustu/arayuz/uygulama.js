@@ -399,7 +399,7 @@ const SAYFALAR = {
   },
 
   async belgeler() {
-    const [b, ep] = await Promise.all([api('/belgeler'), api('/belge/eposta').catch(() => null)]);
+    const [b, ep, wa] = await Promise.all([api('/belgeler'), api('/belge/eposta').catch(() => null), api('/bulut/whatsapp').catch(() => null)]);
     const eb = ep?.baglanti;
     const DURUM = { okundu: ['Onay bekliyor', 'p-warn'], okunamadi: ['Okunamadı', 'p-bad'], mukerrer: ['Mükerrer', 'p-bad'], onaylandi: ['Kaydedildi', 'p-ok'] };
     const KANAL = { yukleme: 'Yükleme', eposta: 'E-posta', whatsapp: 'WhatsApp', klasor: 'Klasör', qr: 'QR', 'e-fatura': 'e-Fatura', mobil: 'Mobil', api: 'API' };
@@ -416,6 +416,10 @@ const SAYFALAR = {
         <label style="grid-column:1/-1">Yalnız bu adreslerden kabul et (boşsa herkesten)<input name="izinli" value="${esc(eb?.izinli ?? '')}" placeholder="muhasebe@tedarikci.com, ayse@ornek.com"></label>
         <div><button class="btn pri" type="submit">Kaydet ve dene</button> ${eb?.acik ? '<button type="button" class="btn" data-eposta-cek>Şimdi kontrol et</button>' : ''}</div>
       </form><div id="epostaSonuc"></div></details>` : ''}
+    ${wa ? `<details class="card" style="margin-bottom:14px" ${wa.numaralar.length ? '' : 'open'}><summary><b>WhatsApp'tan belge</b> · ${wa.numaralar.length ? `${wa.numaralar.length} numara` : 'numara yok'}</summary>
+      <p class="sub">Bu numaralardan Denk'in WhatsApp hattına gönderilen fiş, fatura fotoğrafı ve PDF'ler buraya düşer. Belge WhatsApp (Meta) üzerinden gelir; sunucumuzda yalnız sizin bilgisayarlarınızın açabileceği şifreli halde, alınana kadar durur. Numaralar sunucuda açık yazılmaz.</p>
+      <form id="whatsappNumaralar"><label>Telefon numaraları (her satıra bir tane, en çok 20)<textarea name="numaralar" rows="3" placeholder="0532 123 45 67">${esc(wa.numaralar.join('\n'))}</textarea></label>
+        <button class="btn pri" type="submit">Kaydet</button></form><div id="whatsappSonuc"></div></details>` : ''}
     <div class="card tbl-wrap"><table><thead><tr><th>Geldi</th><th>Kanal</th><th>Dosya</th><th>Satıcı</th><th class="r">Tutar</th><th>Durum</th><th>Not</th></tr></thead><tbody>
     ${b.length ? b.map(x => `<tr class="tikla" data-belge="${esc(x.id)}" tabindex="0"><td class="num">${tarih(x.geldi)}</td><td>${KANAL[x.kanal] ?? esc(x.kanal)}</td><td>${esc(x.dosyaAdi)}</td><td>${esc(x.unvan ?? '–')}</td><td class="r num">${x.toplam ? tl(x.toplam) : '–'}</td><td><span class="pill ${(DURUM[x.durum] ?? ['', 'p-ink'])[1]}">${(DURUM[x.durum] ?? [esc(x.durum)])[0]}</span></td><td class="sub">${esc(x.hata ?? x.uyarilar?.[0] ?? '')}</td></tr>`).join('') : '<tr><td colspan="7" class="empty">Belge yok.</td></tr>'}
     </tbody></table></div>`;
@@ -1367,6 +1371,13 @@ $('#sayfa').addEventListener('submit', async e => {
     e.preventDefault(); const d = f.querySelector('button'); d.disabled = true;
     try { await api('/mesaj', { metin: v.metin.trim() }); await git('musavir'); }
     catch (er) { musavirHata('#mesajHata', er.message); d.disabled = false; }
+  }
+  if (f.id === 'whatsappNumaralar') {
+    e.preventDefault(); const kutu = $('#whatsappSonuc');
+    try {
+      const r = await api('/bulut/whatsapp', { numaralar: v.numaralar.split(/\n/).map(x => x.trim()).filter(Boolean) });
+      kutu.innerHTML = `<p class="sub">${r.kayitli.length} numara kaydedildi.${r.cakisan.length ? ` Şu numaralar başka bir işletmeye kayıtlı olduğu için eklenmedi: ${r.cakisan.map(esc).join(', ')}` : ''}</p>`;
+    } catch (er) { kutu.innerHTML = `<div class="err">${esc(er.message)}</div>`; }
   }
   if (f.id === 'epostaBaglanti') {
     e.preventDefault(); const kutu = $('#epostaSonuc');

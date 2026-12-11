@@ -136,6 +136,11 @@ export class BulutYoneticisi {
       this.sonHata = undefined;
       this.sonEsitleme = this.saat().toISOString();
       const d = this.depo();
+      // WhatsApp gelen kutusu: sunucuda kanal kapalıysa (404) sessizce geçilir; başka hata eşitlemeyi bozmaz, durumda görünür.
+      if (s.durum === 'hazir') {
+        try { await e.whatsappAl(this.saat()); }
+        catch (x) { if (!(x instanceof BulutHatasi && x.durum === 404)) this.sonHata = `WhatsApp belgeleri alınamadı: ${(x as Error).message}`; }
+      }
       if (s.durum === 'hazir' && ayarOku(d.db, 'rol') === 'sahip') {
         const son = Date.parse(ayarOku(d.db, 'son_goruntu') ?? '1970-01-01T00:00:00Z');
         if (this.saat().getTime() - son >= (this.ayar.goruntuAraligiMs ?? 86_400_000)) {
@@ -213,5 +218,14 @@ export class BulutYoneticisi {
     return (await e.cihazlar()).map(c => ({ ...c, onayli: e.onayliMi(c.id, c.acikAnahtar) }));
   }
   async anahtarVer(cihazId: string, parmakIzi: string, kim: Kullanici) { this.sahip(kim); await this.bagli().anahtarVer(cihazId, parmakIzi); this.degisti(); }
+  /** İşletme sahibi, belge gönderebilecek WhatsApp numaralarını belirler (en çok 20). */
+  async whatsappNumaralari(numaralar: readonly string[], kim: Kullanici) {
+    this.sahip(kim);
+    if (numaralar.length > 20) throw new DefterHatasi('ALAN', 'En çok 20 numara kaydedilir');
+    const r = await this.bagli().whatsappNumaralari(numaralar);
+    ayarYaz(this.depo().db, 'whatsapp_numaralar', JSON.stringify(r.kayitli));
+    return r;
+  }
+  whatsappNumaralariOku(): string[] { const d = this.depoAl(); const v = d && ayarOku(d.db, 'whatsapp_numaralar'); return v ? JSON.parse(v) as string[] : []; }
   async cihazKaldir(cihazId: string, kim: Kullanici) { this.sahip(kim); await this.bagli().cihazKaldir(cihazId); this.degisti(); }
 }

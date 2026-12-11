@@ -1,5 +1,7 @@
-import { createHmac, createHash, timingSafeEqual } from 'node:crypto';
+import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { DefterHatasi } from '../cekirdek/defter.ts';
+import type { Gelen, YeniGelen } from '../bulut/depo.ts';
+import { anahtarAcAcik, anahtarSarAcik, coz, sifrele, type AnahtarCifti } from '../bulut/sifre.ts';
 
 /**
  * WhatsApp'tan belge alma (hizmet: belge.kanallar). Meta WhatsApp Cloud API: kullanıcı Denk'in WhatsApp numarasına
@@ -106,4 +108,36 @@ export function numaraBicimle(s: string): string {
   if (/^5\d{9}$/.test(d)) return `90${d}`;
   if (/^\d{8,15}$/.test(d)) return d;
   throw new DefterHatasi('GIRDI', `Telefon numarası tanınmadı: ${s}`);
+}
+
+// ───────────── Gelen kutusu: sunucu belgeyi cihaz anahtarlarına mühürler, cihaz açar ─────────────
+
+export interface GelenBilgisi { mesajId: string; dosyaAdi: string; tur: string; zaman: string; aciklama?: string; /** Gönderen numaranın son 4 hanesi (numara açık saklanmaz) */ gonderenSon4: string }
+const gelenAad = (firmaId: string) => `denk-wa-gelen-1|${firmaId}`;
+
+/**
+ * Belgeyi rastgele bir içerik anahtarıyla şifreler; anahtarı firmanın her etkin cihazının açık anahtarına ayrı ayrı sarar.
+ * Sunucu bundan sonra belgeyi açamaz (içerik anahtarı bellekten atılır). Hiç cihaz yoksa belge alınmaz.
+ */
+export function gelenMuhurle(firmaId: string, b: WhatsappBelgesi, veri: Buffer, cihazlar: readonly { id: string; acikAnahtar: string }[]): YeniGelen {
+  if (!cihazlar.length) throw new DefterHatasi('WHATSAPP', 'Firmanın etkin cihazı yok');
+  const bilgi: GelenBilgisi = { mesajId: b.mesajId, dosyaAdi: b.dosyaAdi, tur: b.tur, zaman: b.zaman, gonderenSon4: b.gonderen.slice(-4), ...(b.aciklama ? { aciklama: b.aciklama } : {}) };
+  const bas = Buffer.from(JSON.stringify(bilgi), 'utf8');
+  const uzunluk = Buffer.alloc(4); uzunluk.writeUInt32BE(bas.length);
+  const anahtar = randomBytes(32);
+  try {
+    return {
+      mesajId: b.mesajId, zaman: b.zaman,
+      veri: sifrele(anahtar, Buffer.concat([uzunluk, bas, veri]), gelenAad(firmaId)),
+      zarflar: cihazlar.map(c => ({ cihazId: c.id, veri: anahtarSarAcik(anahtar, c.acikAnahtar) })),
+    };
+  } finally { anahtar.fill(0); }
+}
+
+/** Cihaz tarafı: kendi zarfını gizli anahtarıyla açar, belgeyi çözer. */
+export function gelenAc(firmaId: string, g: Pick<Gelen, 'veri' | 'zarf'>, cift: AnahtarCifti): { bilgi: GelenBilgisi; veri: Buffer } {
+  const anahtar = anahtarAcAcik(g.zarf, cift);
+  const acik = coz(anahtar, g.veri, gelenAad(firmaId));
+  const n = acik.readUInt32BE(0);
+  return { bilgi: JSON.parse(acik.subarray(4, 4 + n).toString('utf8')) as GelenBilgisi, veri: acik.subarray(4 + n) };
 }

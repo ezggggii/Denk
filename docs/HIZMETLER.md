@@ -273,7 +273,7 @@ Toplam 71 hizmet: 46 temel muhasebe işlevi, 25 Denk farkı.
 - **Amaç:** Belgenin işletmeden programa hangi yoldan olursa olsun kaybolmadan gelmesi.
 - **Kim kullanır:** işletme sahibi, çalışan
 - **Ne için:** Telefondan QR ile yüklemek; Belgeyi özel e-posta adresine iletmek; WhatsApp'tan atmak; Bilgisayardaki bir klasörü izletmek
-- **Otomasyon:** Her kanaldan gelen belgeyi aynı onay kuyruğuna düşürür; Gece gelen e-Faturaları çeker; Firmanın belge posta kutusunu (IMAP) okur, PDF, fotoğraf ve XML eklerini kuyruğa alır; aynı e-postayı iki kez almaz, istenirse yalnız izinli gönderenlerden kabul eder; WhatsApp'tan gelen fiş ve fatura fotoğrafını ya da PDF'ini Meta imzasını doğrulayıp indirir (sunucu ve gelen kutusu bağlantısı bulut sunucusu açılınca)
+- **Otomasyon:** Her kanaldan gelen belgeyi aynı onay kuyruğuna düşürür; Gece gelen e-Faturaları çeker; Firmanın belge posta kutusunu (IMAP) okur, PDF, fotoğraf ve XML eklerini kuyruğa alır; aynı e-postayı iki kez almaz, istenirse yalnız izinli gönderenlerden kabul eder; WhatsApp'tan gelen fiş ve fatura fotoğrafını ya da PDF'ini Meta imzasını doğrulayıp indirir; yalnız işletme sahibinin kaydettiği numaralardan kabul eder (numara sunucuda özetle durur), belgeyi firmanın cihaz anahtarlarına mühürleyip şifreli gelen kutusuna koyar; bilgisayar ya da bulut çalışanı açıp onay kuyruğuna alır, sunucudan siler
 - **Kurallar:** Belge orijinaliyle saklanır; E-postayla gelen belge onaysız deftere yazılmaz; posta kutusu şifresi bilgisayarın kasasında durur
 - **Mevzuat:** VUK 253, KVKK
 - **Nasıl çalışır:** Kanallar yalnızca giriş kapısı; işleme tek merkezde yapılır.

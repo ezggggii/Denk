@@ -621,6 +621,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         if (!b) throw new DefterHatasi('BULUT', 'Bu kurulumda bulut kullanılamıyor');
         const adres = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : a.bulutAdresi) ?? (() => { throw new DefterHatasi('GIRDI', 'Bulut adresi eksik'); })();
         if (req.method === 'GET' && yol === '/bulut/cihazlar') return gonder(200, await b.cihazlar());
+        if (req.method === 'GET' && yol === '/bulut/whatsapp') return gonder(200, { numaralar: b.whatsappNumaralariOku() });
         if (req.method === 'POST') {
           const x = await girdi();
           if (yol === '/bulut/ac') return gonder(200, await b.ac(adres(x.adres), metin(x.cihazAdi, 'Bilgisayarın adı'), kim));
@@ -629,6 +630,10 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
           if (yol === '/bulut/esitle') return gonder(200, await b.esitle());
           if (yol === '/bulut/davet') return gonder(200, await b.davetOlustur(x.rol === 'cihaz' ? 'cihaz' : 'musavir', kim));
           if (yol === '/bulut/anahtar-ver') { await b.anahtarVer(metin(x.cihazId, 'Cihaz'), metin(x.parmakIzi, 'Parmak izi'), kim); return gonder(200, { tamam: true }); }
+          if (yol === '/bulut/whatsapp') {
+            const n = Array.isArray(x.numaralar) ? x.numaralar : typeof x.numaralar === 'string' ? x.numaralar.split(/[,;\n]/) : [];
+            return gonder(200, await b.whatsappNumaralari(n.map(String).map(s => s.trim()).filter(Boolean), kim));
+          }
           if (yol === '/bulut/cihaz-kaldir') { await b.cihazKaldir(metin(x.cihazId, 'Cihaz'), kim); return gonder(200, { tamam: true }); }
         }
         return gonder(404, { hata: 'Uç nokta yok' });

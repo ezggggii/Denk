@@ -1,3 +1,5 @@
+import { whatsappGelenAl } from '../belge/whatsappGelen.ts';
+import { numaraBicimle, numaraOzeti } from '../belge/whatsapp.ts';
 import { URUN } from '../urun.ts';
 import { randomBytes } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -234,6 +236,22 @@ export class Esitleyici {
   }
 
   /** Cihazlar ve parmak izleri; anahtarı olmayanlar "onay bekliyor" görünür. */
+  /**
+   * WhatsApp'tan belge gönderebilecek numaraları sunucuya kaydeder (yalnız özetleri; numara sunucuda açık durmaz).
+   * Başka firmaya kayıtlı numara alınmaz, "cakisan" listesinde döner.
+   */
+  async whatsappNumaralari(numaralar: readonly string[]): Promise<{ kayitli: string[]; cakisan: string[] }> {
+    const bicimli = [...new Set(numaralar.map(numaraBicimle))];
+    const { biber } = await this.istemci.waAyar();
+    const ozetler = new Map(bicimli.map(n => [numaraOzeti(n, biber), n]));
+    const { cakisan } = await this.istemci.waNumaraYaz([...ozetler.keys()]);
+    const c = cakisan.map(o => ozetler.get(o)!);
+    return { kayitli: bicimli.filter(n => !c.includes(n)), cakisan: c };
+  }
+  /** Gelen kutusundaki WhatsApp belgelerini onay kuyruğuna alır. */
+  whatsappAl(zaman = new Date()) {
+    return whatsappGelenAl(this.depo, this.istemci, this.firmaId, this.sirlar.cift, { id: 'whatsapp', ad: 'WhatsApp kanalı', rol: 'sistem' }, zaman);
+  }
   async cihazlar() {
     const l = await this.istemci.cihazlar();
     return l.map(c => ({ ...c, parmakIzi: parmakIziAcik(c.acikAnahtar) }));

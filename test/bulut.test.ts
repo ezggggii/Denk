@@ -192,7 +192,7 @@ senaryo('PostgreSQL', async () => {
   const url = process.env.DENK_PG_TEST;
   if (!url) return undefined;
   const pg = new PostgresBulut(url);
-  await pg.havuz.query('DROP TABLE IF EXISTS bulut_kurtarma, bulut_goruntu, bulut_paket, bulut_anahtar, bulut_davet, bulut_cihaz, bulut_firma, bulut_sema CASCADE');
+  await pg.havuz.query('DROP TABLE IF EXISTS bulut_wa_zarf, bulut_wa_gelen, bulut_wa_numara, bulut_kurtarma, bulut_goruntu, bulut_paket, bulut_anahtar, bulut_davet, bulut_cihaz, bulut_firma, bulut_sema CASCADE');
   await pg.kur();
   await pg.kur(); // tekrar kurulum zarar vermez
   return pg;
