@@ -14,6 +14,8 @@ import { GOREVLER, GorevPlanlayici, type GorevKaydi, type GorevKodu } from './go
 import { coz, ozet, parmakIziAcik, sifrele, sirAcAcik, type AnahtarCifti } from './sifre.ts';
 import { esitMi } from './depo.ts';
 import { BulutHatasi } from './istemci.ts';
+import { hesapGuncelle, hesaplar, hesapOzeti, kullaniciEkle } from '../guvenlik/kullanicilar.ts';
+import { WEB_YURURLUK, YURURLUKTE_DEGIL } from '../web/yururluk.ts';
 
 /**
  * Bulut çalışanı (hizmet: ayar.bulut-calisan): kullanıcının bilgisayarı kapalıyken Denk'in işlerini yapan sunucu.
@@ -40,6 +42,20 @@ import { BulutHatasi } from './istemci.ts';
 
 export const CALISAN: Kullanici = { id: 'bulut-calisani', ad: 'Bulut çalışanı', rol: 'sistem' };
 export const CALISAN_SIR_AMACI = 'calisan-sir';
+/** Web ve mobil hesap işlemleri sahibin bilgisayarından bu amaçla mühürlenip gelir (parola eşitleme sunucusundan geçmez). */
+export const CALISAN_WEB_AMACI = 'calisan-web-hesap';
+/** Web hesabı işlemini yapan: sahibin masaüstü programı (çalışan bunu yalnız sahibin jetonuyla gelen mühürlü istekte kullanır). */
+const MASAUSTU_SAHIBI: Kullanici = { id: 'masaustu-sahip', ad: 'İşletme sahibi (masaüstü)', rol: 'sahip' };
+/** Sahibin bilgisayarından gelen web hesabı işlemi */
+export type WebHesapIslemi =
+  | { islem: 'ekle'; ad: string; rol: 'sahip' | 'calisan' | 'mali-musavir' | 'salt-okunur'; parola: string; eposta?: string }
+  | { islem: 'guncelle'; id: string; rol?: 'sahip' | 'calisan' | 'mali-musavir' | 'salt-okunur'; aktif?: boolean };
+/** Web kapısının bir firmayı açması için gereken her şey (src/web/kapi.ts) */
+export interface WebFirmasi { yer: string; kod: string; depo: SqliteDepo; entegrator: () => Promise<Entegrator | undefined>; bulut: BulutYoneticisi }
+/** Firma kodu: karışan harfler (0/O, 1/I/L) yok; 10 hane, ortada tire. Gizli değildir; güvenlik parolada ve hız sınırında. */
+const KOD_HARFLERI = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const kodUret = () => { const b = randomBytes(10); let s = ''; for (const x of b) s += KOD_HARFLERI[x % KOD_HARFLERI.length]; return `${s.slice(0, 5)}-${s.slice(5)}`; };
+export const kodDuzelt = (k: string) => { const t = k.toUpperCase().replace(/[^A-Z0-9]/g, ''); return t.length === 10 ? `${t.slice(0, 5)}-${t.slice(5)}` : t; };
 
 /** Sahibin programının bulut çalışanına mühürleyerek verdiği sırlar. */
 export interface CalisanSirri { baglanti?: Pick<Baglanti, 'tur' | 'acik' | 'ayarlar'>; anahtar?: string }
@@ -93,11 +109,14 @@ export interface CalisanSecenegi {
   gorevAraligiMs?: number;
   /** Yalnız test: veritabanları şifresiz */
   sifresiz?: boolean;
+  /** Web ve mobil yürürlükte mi (varsayılan src/web/yururluk.ts); testler seçenekle verir */
+  webYururlukte?: boolean;
   /** Yalnız test: mühürlü sırdan entegratör kurulumu (varsayılan entegratorKur) */
   entegratorUret?: (s: CalisanSirri, depo: SqliteDepo) => Entegrator | undefined;
 }
 
-interface Kayit { yer: string; adres: string; jetonOzeti: string; eklenme: string }
+interface Kayit { yer: string; adres: string; jetonOzeti: string; eklenme: string; web?: { kod: string; acik: boolean; zaman: string } }
+export interface WebDurumu { acik: boolean; kod?: string; hesaplar: ReturnType<typeof hesapOzeti>[] }
 interface Acik { depo: SqliteDepo; bulut: BulutYoneticisi; plan: GorevPlanlayici }
 export interface CalisanDurumu { bulut: BulutDurumu; gorevler: Record<string, GorevKaydi>; sirVar: boolean; isler: GorevKodu[] }
 
@@ -244,6 +263,70 @@ export class BulutCalisani {
     return { ...this.durum(yer), sirVar: !!(await this.firmaKasasi(yer).oku('sir')) };
   }
 
+  // ── Web ve mobil erişim (hizmet: ayar.web-mobil) ──
+  // Web ve mobil uygulama ayrı bir program değildir: masaüstündeki motorun (src/arayuz/motor.ts) aynısı bu çalışanın
+  // firma kopyası üzerinde çalışır (src/web/kapi.ts). Hesaplar firma kopyasında, cihaza özel kart olarak durur
+  // (eşitlenmez); yalnız sahibin bilgisayarı yönetir.
+
+  private kopya(yer: string) { const x = this.acik.get(yer); if (!x || !x.depo.db.open) throw new DefterHatasi('BULUT', 'Firma kopyası açık değil'); return x; }
+  private async kayitGuncelle(yer: string, f: (k: Kayit) => Kayit) {
+    const l = await this.kayitlar();
+    if (!l.some(k => k.yer === yer)) throw new DefterHatasi('BULUT', 'Firma bulunamadı');
+    await this.kayitlarYaz(l.map(k => (k.yer === yer ? f(k) : k)));
+  }
+
+  /** Web erişimini açar; firma kodunu döndürür (yeniden açılınca aynı kod). Yürürlükte değilse açılmaz. */
+  async webAc(yer: string): Promise<WebDurumu> {
+    if (!(this.s.webYururlukte ?? WEB_YURURLUK.yururlukte)) throw new DefterHatasi('YURURLUK', YURURLUKTE_DEGIL);
+    this.kopya(yer);
+    const l = await this.kayitlar();
+    let kod = l.find(k => k.yer === yer)?.web?.kod;
+    while (!kod || l.some(k => k.yer !== yer && k.web?.kod === kod)) kod = kodUret();
+    await this.kayitGuncelle(yer, k => ({ ...k, web: { kod: kod!, acik: true, zaman: this.simdi().toISOString() } }));
+    return this.webDurum(yer);
+  }
+
+  /** Web erişimini kapatır: kod geçersiz olur, açık oturumlar bir sonraki istekte düşer. Hesaplar silinmez. */
+  async webKapat(yer: string): Promise<WebDurumu> {
+    await this.kayitGuncelle(yer, k => (k.web ? { ...k, web: { ...k.web, acik: false, zaman: this.simdi().toISOString() } } : k));
+    return this.webDurum(yer);
+  }
+
+  async webDurum(yer: string): Promise<WebDurumu> {
+    const k = (await this.kayitlar()).find(x => x.yer === yer);
+    const x = this.acik.get(yer);
+    return { acik: !!k?.web?.acik, ...(k?.web?.acik ? { kod: k.web.kod } : {}), hesaplar: x?.depo.db.open ? hesaplar(x.depo).map(hesapOzeti) : [] };
+  }
+
+  /** Sahibin bilgisayarından mühürlü gelen hesap işlemi (ekle, rol/etkinlik değiştir). İlk hesap işletme sahibi olmalı. */
+  async webHesap(yer: string, muhurlu: string) {
+    let g: WebHesapIslemi;
+    try { g = JSON.parse(sirAcAcik(Buffer.from(muhurlu, 'base64'), await this.cift(yer), CALISAN_WEB_AMACI).toString('utf8')) as WebHesapIslemi; }
+    catch { throw new DefterHatasi('BULUT', 'Gelen hesap işlemi bu çalışan için mühürlenmemiş'); }
+    const { depo } = this.kopya(yer);
+    const an = this.simdi();
+    const ROLLER = ['sahip', 'calisan', 'mali-musavir', 'salt-okunur'];
+    if (g.islem === 'ekle') {
+      if (!ROLLER.includes(g.rol)) throw new DefterHatasi('GIRDI', 'Rol geçersiz');
+      return hesapOzeti(kullaniciEkle(depo, { ad: g.ad, rol: g.rol, parola: g.parola, ...(g.eposta ? { eposta: g.eposta } : {}) }, hesaplar(depo).length ? MASAUSTU_SAHIBI : null, an));
+    }
+    if (g.islem === 'guncelle') {
+      if (g.rol && !ROLLER.includes(g.rol)) throw new DefterHatasi('GIRDI', 'Rol geçersiz');
+      return hesapOzeti(hesapGuncelle(depo, g.id, { ...(g.rol ? { rol: g.rol } : {}), ...(g.aktif !== undefined ? { aktif: g.aktif } : {}) }, MASAUSTU_SAHIBI, an));
+    }
+    throw new DefterHatasi('GIRDI', 'Bilinmeyen hesap işlemi');
+  }
+
+  /** Web kapısı için: firma kodu açık bir firmanınsa o firmanın kopyası. Yürürlükte değilse hiçbir firma açılmaz. */
+  async webFirmasi(kod: string): Promise<WebFirmasi | undefined> {
+    if (!(this.s.webYururlukte ?? WEB_YURURLUK.yururlukte)) return undefined;
+    const d = kodDuzelt(kod);
+    const k = (await this.kayitlar()).find(x => x.web?.acik && esitMi(Buffer.from(x.web.kod), Buffer.from(d)));
+    const x = k && this.acik.get(k.yer);
+    if (!k || !x || !x.depo.db.open) return undefined;
+    return { yer: k.yer, kod: k.web!.kod, depo: x.depo, entegrator: () => this.entegrator(k.yer, x.depo), bulut: x.bulut };
+  }
+
   /** Hemen eşitler (test ve yönetim; olağan durumda kendi aralığıyla eşitler). */
   async esitle(yer: string) { return this.acik.get(yer)?.bulut.esitle(); }
 
@@ -275,6 +358,9 @@ class IstekHatasi extends Error { readonly durum: number; constructor(d: number,
  *   PUT  /v1/calisan/sir     {muhurlu}  Bearer jeton → {tamam}
  *   GET  /v1/calisan/durum              Bearer jeton → CalisanDurumu
  *   POST /v1/calisan/birak              Bearer jeton → {tamam}
+ *   GET  /v1/calisan/web                Bearer jeton → WebDurumu (web ve mobil erişim: açık mı, firma kodu, hesaplar)
+ *   POST /v1/calisan/web/ac | /kapat    Bearer jeton → WebDurumu
+ *   PUT  /v1/calisan/web/hesap {muhurlu} Bearer jeton → hesap özeti (parola sahibin bilgisayarından mühürlü gelir)
  * Kimliksiz uç IP başına dakikada sınırlıdır.
  */
 export function calisanServisi(c: BulutCalisani, ayar: { dakikadaSinir?: number; saat?: () => Date } = {}) {
@@ -307,6 +393,11 @@ export function calisanServisi(c: BulutCalisani, ayar: { dakikadaSinir?: number;
     if (y === 'PUT' && yol === '/v1/calisan/sir') { await c.sirYaz(yer, metin((await govde(r)).muhurlu, 'sır', 100_000)); return { tamam: true }; }
     if (y === 'GET' && yol === '/v1/calisan/durum') return c.durumSirli(yer);
     if (y === 'POST' && yol === '/v1/calisan/birak') { await c.birak(yer); return { tamam: true }; }
+    // Web ve mobil erişim (yalnız sahibin programı; hesap işlemi mühürlü gelir)
+    if (y === 'GET' && yol === '/v1/calisan/web') return c.webDurum(yer);
+    if (y === 'POST' && yol === '/v1/calisan/web/ac') return c.webAc(yer);
+    if (y === 'POST' && yol === '/v1/calisan/web/kapat') return c.webKapat(yer);
+    if (y === 'PUT' && yol === '/v1/calisan/web/hesap') return c.webHesap(yer, metin((await govde(r)).muhurlu, 'hesap işlemi', 100_000));
     throw new IstekHatasi(404, 'Böyle bir uç yok');
   }
 

@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 82 hizmet: 46 temel muhasebe işlevi, 36 Denk farkı.
+Toplam 83 hizmet: 47 temel muhasebe işlevi, 36 Denk farkı.
 
 ### Defter
 
@@ -882,12 +882,23 @@ Toplam 82 hizmet: 46 temel muhasebe işlevi, 36 Denk farkı.
 - **Nasıl çalışır:** Bulut çalışanı, müşavir bilgisayarıyla aynı davet ve şifreleme yolunu kullanan bir cihazdır; ayrı bir güven modeli yoktur. İş listesi ve cihazda kalanlar tek dosyada (gorevler.ts).
 - **Yeri:** Ayarlar > Bulut ve cihazlar · Faz 2 · çalışıyor
 
+#### Web ve mobil uygulama
+
+- **Amaç:** İşletme sahibinin, çalışanının ve mali müşavirinin bilgisayar başında olmadan telefondan ve tarayıcıdan aynı defterle çalışabilmesi.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Yoldayken fatura kesmek, tahsilat girmek; Fişin fotoğrafını çekip belge kuyruğuna göndermek; Kasa, banka, alacak ve KDV durumuna telefondan bakmak; Muhasebecinin ofis dışından mükellefin defterine bakması
+- **Otomasyon:** Masaüstündeki motor ve arayüzün aynısı çalışır; masaüstünde düzeltilen her kural web ve mobilde de aynı anda geçerli olur; Webde yazılan kayıt bulut bölgesinde numaralanır ve eşitlemeyle masaüstüne kendiliğinden gelir; Telefona uygulama olarak kurulur (ana ekrana ekle); mağaza paketleri aynı kabuğu sarar; Belge fotoğrafı Türkiye'deki sunucuda yerel okuyucuyla okunur; Web erişimi kapatılınca firma kodu geçersiz olur, açık oturumlar düşer
+- **Kurallar:** Kullanıcı "yürürlüğe geçir" diyene kadar hiçbir gerçek firmaya açılmaz (src/web/yururluk.ts); Yalnız işletme sahibi açar; önce "bilgisayarım kapalıyken de çalışsın" açık olmalı (veri o sunucudaki kopyadan gelir); Web hesapları masaüstündeki hesaplardan ayrıdır; sahibin bilgisayarından mühürlenerek açılır, parola eşitleme sunucusundan geçmez; Kurulum, kurtarma anahtarı, bulut ve cihaz yönetimi, kullanıcı yönetimi, API anahtarları, mali mühür ve ofis kipi masaüstünde kalır; Muhasebe verisi telefonda ve tarayıcıda saklanmaz; yalnız uygulama kabuğu önbelleğe alınır; Firma kodu ve giriş denemeleri hız sınırlı; 5 yanlış parolada hesap kilitlenir; Sunucu Türkiye'de (Huawei Cloud İstanbul)
+- **Mevzuat:** KVKK
+- **Nasıl çalışır:** Web ve mobil ayrı bir program değil, kapıdır (src/web/kapi.ts): bulut çalışanındaki firma kopyası üzerinde masaüstündeki motoru (src/arayuz/motor.ts) açar, tarayıcıya ortak arayüzü (masaustu/arayuz) verir. Kopya iş mantığı yoktur. Telefona özel ekranlar arayüz çalışmasında tasarlanacak.
+- **Yeri:** Ayarlar > Bulut ve cihazlar > Web ve mobil · Faz 2 · çalışıyor
+
 #### Bağlantılar ve uygulamalar (fark)
 
 - **Amaç:** Programı entegratör, banka, muhasebe programı ve diğer araçlarla bağlamak; her cihazdan erişmek.
 - **Kim kullanır:** işletme sahibi, mali müşavir
 - **Ne için:** Entegratör bağlamak; Banka bağlamak; API anahtarı almak; Telefona uygulamayı kurmak
-- **Otomasyon:** Bağlantı koptuğunda veya entegratör / program şifresi hatalı olduğunda uyarır, şifre güncelleme ekranı açar; Masaüstü çevrimdışı çalışır, bağlanınca eşitler; Masaüstü Windows, Mac ve Linux için imzalı kurulum paketiyle dağıtılır; yeni sürüm imzası doğrulanarak kullanıcı onayıyla kurulur; Mobil iOS, Android ve Huawei AppGallery için dağıtılır (planlı); Web uygulaması güncel tarayıcılarda çalışır
+- **Otomasyon:** Bağlantı koptuğunda veya entegratör / program şifresi hatalı olduğunda uyarır, şifre güncelleme ekranı açar; Masaüstü çevrimdışı çalışır, bağlanınca eşitler; Masaüstü Windows, Mac ve Linux için imzalı kurulum paketiyle dağıtılır; yeni sürüm imzası doğrulanarak kullanıcı onayıyla kurulur; Web ve mobil uygulama ayrı hizmette (ayar.web-mobil)
 - **Kurallar:** Belge numarası ve yevmiye sırası bulutta kesinleşir
 - **Mevzuat:** Özel entegratör, KVKK
 - **Nasıl çalışır:** Masaüstü ana ürün (yerel veritabanı), bulut eşitleme; mobil ve web ek kanal.
@@ -1149,9 +1160,9 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Mihsap | Hesap planı çakışma kontrolü | Muhasebe programına aktarım, Tekdüzen hesap planı |
 | Mihsap | Sınırsız mükellef | Müşavir paneli ve mükellefler |
 | Mihsap | Sınırsız kullanıcı | Kullanıcılar ve roller |
-| Mihsap | Mükellefe özel mobil ve web uygulama | Bağlantılar ve uygulamalar |
+| Mihsap | Mükellefe özel mobil ve web uygulama | Web ve mobil uygulama |
 | Mihsap | Mükellef bildirimleri | Bildirimler, Mali Müşavirim |
-| Mihsap | Mobil, tablet ve masaüstü erişimi | Bağlantılar ve uygulamalar |
+| Mihsap | Mobil, tablet ve masaüstü erişimi | Web ve mobil uygulama |
 | Mihsap | Dijital evrak arşivi (10 yıl) | Diğer belgeler arşivi, Güvenlik, yedek ve KVKK |
 | Mihsap | Toplu mükellef ekleme ve senkronizasyon | Müşavir paneli ve mükellefler |
 | Mihsap | Mükellefe özel varsayılan hesap ve stok tanımları | Tekdüzen hesap planı, Stok takibi |
@@ -1172,7 +1183,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Mihsap (Fiyat karşılaştırma tablosu) | Fiş, fatura, Z raporu otomatik muhasebeleştirme (OCR/IDP) | Belge yükleme ve okuma, Onay bekleyen belgeler |
 | Mihsap (Fiyat karşılaştırma tablosu) | GİB e-Arşiv / satış entegrasyonu | e-Fatura, e-Arşiv ve diğer e-belgeler |
 | Mihsap (Fiyat karşılaştırma tablosu) | e-Fatura / e-Arşiv entegrasyonu | e-Fatura, e-Arşiv ve diğer e-belgeler |
-| Mihsap (Fiyat karşılaştırma tablosu) | Mükellefe özel mobil ve web uygulama | Bağlantılar ve uygulamalar |
+| Mihsap (Fiyat karşılaştırma tablosu) | Mükellefe özel mobil ve web uygulama | Web ve mobil uygulama |
 | Mihsap (Fiyat karşılaştırma tablosu) | Mükellef bildirim özelliği | Bildirimler |
 | Mihsap (Fiyat karşılaştırma tablosu) | Mali müşavir yazılımları entegrasyonu | Muhasebe programına aktarım |
 | Mihsap (Fiyat karşılaştırma tablosu) | Sınırsız mükellef ekleme | Müşavir paneli ve mükellefler |
@@ -1206,7 +1217,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Mihsap (Ana sayfa) | Web sitesinde canlı demo (belge okutma) | Ücretsiz deneme ve canlı demo |
 | Mihsap (Entegrasyonlar sayfası) | Mevcut muhasebe programını değiştirmeden otomasyon | Muhasebe programına aktarım |
 | Mihsap (Entegrasyonlar sayfası) | Masaüstü uygulamasıyla programa doğrudan veri aktarımı | Muhasebe programına aktarım, Bağlantılar ve uygulamalar |
-| Mihsap (Entegrasyonlar sayfası) | Mobil uygulama (App Store, Google Play, AppGallery) | Bağlantılar ve uygulamalar |
+| Mihsap (Entegrasyonlar sayfası) | Mobil uygulama (App Store, Google Play, AppGallery) | Web ve mobil uygulama |
 | Mihsap (Entegrasyonlar sayfası) | Masaüstü uygulama (Mac App Store, Microsoft Store) | Bağlantılar ve uygulamalar |
 | Mihsap (Entegrasyonlar sayfası) | 3 gün ücretsiz deneme | Ücretsiz deneme ve canlı demo |
 | Mihsap (Defter-Beyan Sistemi sayfası) | Tüm entegratörlerden ve mobil / web kanalından faturaları tek yerde toplama | e-Fatura, e-Arşiv ve diğer e-belgeler, Belge gönderme kanalları |
