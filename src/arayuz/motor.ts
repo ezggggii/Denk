@@ -12,7 +12,8 @@ import { hesapBakiyesi } from '../cekirdek/ekstre.ts';
 import { firmaOku, firmaKaydet, type Firma } from '../kartlar/firma.ts';
 import { cariler, cariBakiyesi, cariOku } from '../kartlar/cari.ts';
 import { nakitHesaplar, nakitBakiyesi, nakitHesapAc, nakitHesapOku, nakitHareketiKaydet } from '../kartlar/nakit.ts';
-import { hareketler, hareketOnayla, hareketYokSay, oneriler, topluOnayla } from '../banka/hareket.ts';
+import { nakitFisiGeriAl } from '../banka/geriAl.ts';
+import { hareketGeriAl, hareketler, hareketOnayla, hareketYokSay, oneriler, topluOnayla } from '../banka/hareket.ts';
 import { virmanYap } from '../banka/virman.ts';
 import { hesapEkstresi } from '../cekirdek/ekstre.ts';
 import { yaslandirma } from '../kartlar/tahsilat.ts';
@@ -757,6 +758,8 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
             const f = nakitHareketiKaydet(depo, defter, { hesapKodu: metin(b.hesapKodu, 'Hesap'), tarih: metin(b.tarih, 'Tarih'), yon: b.yon === 'cikis' ? 'cikis' : 'giris', karsiHesap: metin(b.karsiHesap, 'Karşı hesap'), tutar: sayi(b.tutar, 'Tutar'), aciklama: metin(b.aciklama, 'Açıklama') }, kim); return { yevmiyeNo: f.yevmiyeNo, belge: f.kaynakBelge }; }
           if (yol === '/kasa-banka/virman') { const f = virmanYap(depo, defter, { cikisHesabi: metin(b.cikisHesabi, 'Çıkan hesap'), girisHesabi: metin(b.girisHesabi, 'Giren hesap'), tarih: metin(b.tarih, 'Tarih'), aciklama: typeof b.aciklama === 'string' && b.aciklama.trim() ? b.aciklama.trim() : 'Virman', cikisTutari: sayi(b.tutar, 'Tutar') }, kim); return { yevmiyeNo: f.yevmiyeNo }; }
           if (yol === '/banka/hareket/onayla') { const f = hareketOnayla(depo, defter, metin(b.id, 'Hareket'), { karsiHesap: metin(b.karsiHesap, 'Karşı hesap') }, kim); return { yevmiyeNo: f.yevmiyeNo }; }
+          if (yol === '/kasa-banka/geri-al') { const r = nakitFisiGeriAl(depo, defter, Number(b.yevmiyeNo), metin(b.tarih, 'Tarih'), metin(b.gerekce, 'Gerekçe'), kim); return { tur: r.tur, ...(r.fis ? { tersNo: r.fis.yevmiyeNo } : {}) }; }
+          if (yol === '/banka/hareket/geri-al') { const f = hareketGeriAl(depo, defter, metin(b.id, 'Hareket'), metin(b.tarih, 'Tarih'), metin(b.gerekce, 'Gerekçe'), kim); return { tamam: true, ...(f ? { tersNo: f.yevmiyeNo } : {}) }; }
           if (yol === '/banka/hareket/yok-say') { hareketYokSay(depo, metin(b.id, 'Hareket'), metin(b.gerekce, 'Gerekçe'), kim, simdi); return { tamam: true }; }
           if (yol === '/banka/hareket/toplu') return topluOnayla(depo, defter, Array.isArray(b.idler) ? b.idler.map(String) : [], kim);
           if (yol.startsWith('/ofis/')) {

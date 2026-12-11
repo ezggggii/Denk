@@ -12,16 +12,20 @@ import { nakitHesapOku, tlNakitDenetle } from '../kartlar/nakit.ts';
  * Alacak senedi: portföyde (121) → tahsil (100/102) | ciro (320) | protestolu (128 önerisi)
  * Borç senedi:   verildi (321) → ödendi (100/102)
  * Her durum değişikliği bir fiş yazar ve geçmişe eklenir. Çek geri dönülemez bir durumdan (tahsil, ödendi) çıkamaz.
+ * Yanlış girilen son adım geri alınabilir (evrakGeriAl): fişi ters kayıtla iptal edilir, evrak önceki durumuna döner;
+ * yalnız giriş adımı kalmışsa evrak "iptal" olur. Hiçbir fiş silinmez.
  * Karekodlu çekte karekod bilgisi saklanır (5941 sayılı Kanun ve TCMB karekod düzenlemesi).
  */
 export type EvrakTuru = 'alinan-cek' | 'verilen-cek' | 'alacak-senedi' | 'borc-senedi';
-export type EvrakDurumu = 'portfoy' | 'tahsilde' | 'tahsil-edildi' | 'ciro-edildi' | 'karsiliksiz' | 'verildi' | 'odendi' | 'protestolu';
+export type EvrakDurumu = 'portfoy' | 'tahsilde' | 'tahsil-edildi' | 'ciro-edildi' | 'karsiliksiz' | 'verildi' | 'odendi' | 'protestolu' | 'iptal';
 
 export interface Evrak {
   no: string; tur: EvrakTuru; seriNo: string; cariKodu: string; tutar: Kurus; vade: string; duzenlemeTarihi: string;
   banka?: string; sube?: string; hesapNo?: string; karekod?: string; borclu?: string;
   durum: EvrakDurumu; hesap: string;
   gecmis: { tarih: string; durum: EvrakDurumu; yevmiyeNo: number; aciklama?: string }[];
+  /** Geri alınan adımlar: hangi fiş, hangi ters kayıtla, neden */
+  geriAlinan?: { tarih: string; durum: EvrakDurumu; yevmiyeNo: number; tersNo: number; gerekce: string }[];
 }
 
 const KART = 'evrak';
@@ -38,7 +42,7 @@ export function evrakGir(depo: TamDepo, defter: Defter, g: EvrakGirdisi, kim: Ku
   if (g.tutar <= 0n) throw new DefterHatasi('TUTAR', 'Tutar pozitif olmalı');
   if (!g.seriNo.trim()) throw new DefterHatasi('EVRAK', 'Seri/çek numarası zorunlu');
   if (g.vade < g.tarih) throw new DefterHatasi('TARIH', 'Vade düzenleme tarihinden önce olamaz');
-  if (evraklar(depo, g.tur).some(e => e.seriNo === g.seriNo && e.banka === g.banka)) throw new DefterHatasi('TEKRAR', `${g.seriNo} numaralı evrak zaten kayıtlı`);
+  if (evraklar(depo, g.tur).some(e => e.seriNo === g.seriNo && e.banka === g.banka && e.durum !== 'iptal')) throw new DefterHatasi('TEKRAR', `${g.seriNo} numaralı evrak zaten kayıtlı`);
   const alinan = g.tur === 'alinan-cek' || g.tur === 'alacak-senedi';
   const cariHesap = alinan ? c.alacakHesabi : c.borcHesabi;
   if (!cariHesap) throw new DefterHatasi('CARI_TUR', `${c.kod} ${alinan ? 'müşteri' : 'tedarikçi'} değil`);
@@ -61,8 +65,14 @@ const GECIS: Record<EvrakDurumu, EvrakDurumu[]> = {
   portfoy: ['tahsilde', 'tahsil-edildi', 'ciro-edildi', 'karsiliksiz', 'protestolu'],
   tahsilde: ['tahsil-edildi', 'karsiliksiz', 'portfoy'],
   verildi: ['odendi'],
-  'tahsil-edildi': [], 'ciro-edildi': [], karsiliksiz: [], odendi: [], protestolu: [],
+  'tahsil-edildi': [], 'ciro-edildi': [], karsiliksiz: [], odendi: [], protestolu: [], iptal: [],
 };
+
+/** Evrakın bir durumdayken durduğu hesap (geri almada önceki duruma dönerken). */
+function durumHesabi(tur: EvrakTuru, durum: EvrakDurumu): string {
+  if (durum === 'tahsilde') return tur === 'alacak-senedi' ? '121.02' : '101.02';
+  return HESAP[tur];
+}
 
 export interface DurumGirdisi {
   durum: EvrakDurumu; tarih: string;
@@ -121,6 +131,32 @@ export function evrakDurumu(depo: TamDepo, defter: Defter, no: string, g: DurumG
   return depo.islemde(() => {
     const fis = defter.kaydet({ tarih: g.tarih, aciklama: `${e.seriNo} · ${g.durum}${g.aciklama ? ` · ${g.aciklama}` : ''}`, kaynakBelge: e.no, satirlar }, kim);
     const yeni: Evrak = { ...e, durum: g.durum, hesap: yeniHesap, gecmis: [...e.gecmis, { tarih: g.tarih, durum: g.durum, yevmiyeNo: fis.yevmiyeNo, ...(g.aciklama ? { aciklama: g.aciklama } : {}) }] };
+    depo.kartYaz(KART, e.no, yeni);
+    return { evrak: yeni, fis };
+  });
+}
+
+/**
+ * Evrakın son adımını geri alır (yanlış tahsil, yanlış ciro, yanlış giriş): son adımın fişi ters kayıtla iptal edilir
+ * ve evrak önceki durumuna döner. Yalnız giriş adımı varsa evrak "iptal" olur (aynı numara yeniden girilebilir).
+ * Geri alma tarihi son adımın tarihinden önce olamaz.
+ */
+export function evrakGeriAl(depo: TamDepo, defter: Defter, no: string, tarih: string, gerekce: string, kim: Kullanici): { evrak: Evrak; fis: Fis } {
+  const e = evrakOku(depo, no);
+  if (!e) throw new DefterHatasi('BULUNAMADI', `Evrak yok: ${no}`);
+  if (e.durum === 'iptal') throw new DefterHatasi('DURUM', 'Evrak zaten iptal');
+  if (!gerekce.trim()) throw new DefterHatasi('GEREKCE', 'Geri almak için gerekçe zorunlu');
+  const son = e.gecmis.at(-1)!;
+  if (tarih < son.tarih) throw new DefterHatasi('TARIH', 'Geri alma tarihi son adımın tarihinden önce olamaz');
+  return depo.islemde(() => {
+    const fis = defter.tersKayit(son.yevmiyeNo, tarih, `${e.seriNo} ${son.durum} geri alındı: ${gerekce}`, kim);
+    const kalan = e.gecmis.slice(0, -1);
+    const onceki = kalan.at(-1);
+    const yeni: Evrak = {
+      ...e, gecmis: kalan.length ? kalan : e.gecmis,
+      durum: onceki ? onceki.durum : 'iptal', hesap: onceki ? durumHesabi(e.tur, onceki.durum) : e.hesap,
+      geriAlinan: [...(e.geriAlinan ?? []), { tarih, durum: son.durum, yevmiyeNo: son.yevmiyeNo, tersNo: fis.yevmiyeNo, gerekce }],
+    };
     depo.kartYaz(KART, e.no, yeni);
     return { evrak: yeni, fis };
   });

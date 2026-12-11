@@ -95,8 +95,12 @@ CREATE TRIGGER IF NOT EXISTS belge_silinemez BEFORE DELETE ON kart WHEN OLD.tur 
 BEGIN SELECT RAISE(ABORT, 'Kesinleşmiş belge silinemez'); END;
 
 -- Onaylanmış (eşleşmiş) banka hareketi değiştirilemez ve silinemez; geri almak için fişi ters kayıtla iptal edilir.
-CREATE TRIGGER IF NOT EXISTS banka_hareketi_degismez BEFORE UPDATE ON kart
+-- Tek istisna: fişi iptal edilmiş hareket yeniden "bekliyor" olur (yanlış hesapla onaylanan hareketin geri alınması).
+DROP TRIGGER IF EXISTS banka_hareketi_degismez;
+CREATE TRIGGER IF NOT EXISTS banka_hareketi_degismez_2 BEFORE UPDATE ON kart
 WHEN OLD.tur = 'banka-hareket' AND json_extract(OLD.veri, '$.durum') = 'eslesti'
+  AND NOT (json_extract(NEW.veri, '$.durum') = 'bekliyor'
+    AND EXISTS (SELECT 1 FROM fis WHERE yevmiye_no = json_extract(OLD.veri, '$.yevmiyeNo') AND iptal_eden_fis IS NOT NULL))
 BEGIN SELECT RAISE(ABORT, 'Onaylanmış banka hareketi değiştirilemez'); END;
 CREATE TRIGGER IF NOT EXISTS banka_hareketi_silinemez BEFORE DELETE ON kart WHEN OLD.tur = 'banka-hareket'
 BEGIN SELECT RAISE(ABORT, 'Banka hareketi silinemez'); END;
