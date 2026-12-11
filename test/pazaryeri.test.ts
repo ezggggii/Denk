@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { ortam, mert, calisan, simdi, hata } from './yardim/ortam.ts';
 import { TrendyolIstemci, kurusa, type TrendyolPaketi } from '../src/pazaryeri/trendyol.ts';
@@ -64,7 +65,7 @@ test('istemci: kimlik, User-Agent, 2 haftalık parçalar, sayfalama, 429 bekleme
   assert.throws(() => new TrendyolIstemci({ saticiId: 'abc', apiAnahtari: 'k', apiSirri: 's' }), /sayı/);
 });
 
-test('sipariş → fatura: satıcı indirimi düşülür, stok düşer, alacak Trendyol carisine geçer, ikinci kez kesilmez', async () => {
+ornek(['satis.pazaryeri', 'fatura.satis'], 'sipariş → fatura: satıcı indirimi düşülür, stok düşer, alacak Trendyol carisine geçer, ikinci kez kesilmez', async () => {
   const { depo, defter } = ortam();
   const kahve = stokKartiAc(depo, { ad: 'Filtre kahve', birim: 'C62', kdvOrani: 1n, barkod: '8690000000017' }, mert);
   stokHareketiYaz(depo, { stokKodu: kahve.kod, tarih: '2026-11-01', tur: 'giris', miktar: miktarOku('10'), tutar: 50_000n, belge: 'A1' }, mert, defter);
@@ -132,7 +133,7 @@ test('kurumsal alıcı vergi numarasıyla, iptal paket faturalanmaz, otomatik fa
   assert.equal(kurum.vergiDairesi, 'Maltepe');
 });
 
-test('hakediş: ödeme talimatı başına brüt, komisyon, kesinti, net; banka tutmazsa kaydedilmez', async () => {
+ornek(['satis.pazaryeri', 'banka.hareket'], 'hakediş: ödeme talimatı başına brüt, komisyon, kesinti, net; banka tutmazsa kaydedilmez', async () => {
   const { depo, defter } = ortam();
   const banka = nakitHesapAc(depo, { tur: 'banka', ad: 'İş Bankası', paraBirimi: 'TRY', iban: 'TR330006100519786457841326' } as any, mert);
   const d = { paketler: [paket(1)], istekler: [] as Request[], finans: {

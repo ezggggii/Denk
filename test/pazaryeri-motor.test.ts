@@ -1,4 +1,5 @@
 import { test, after } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import { SqliteDepo } from '../src/depo/sqlite.ts';
@@ -30,7 +31,7 @@ function iste(yol: string, govde?: unknown): Promise<{ kod: number; v: any }> {
   });
 }
 
-test('Trendyol: bağlanmadan çekim yok, yanlış anahtar denemede görünür, anahtar veritabanına yazılmaz, çekim ve fatura', async () => {
+ornek(['satis.pazaryeri', 'ayar.baglanti'], 'Trendyol: bağlanmadan çekim yok, yanlış anahtar denemede görünür, anahtar veritabanına yazılmaz, çekim ve fatura', async () => {
   assert.equal((await iste('/api/pazaryeri')).v.baglanti, null);
   assert.equal((await iste('/api/pazaryeri/cek', {})).kod, 400);
   const yanlis = (await iste('/api/pazaryeri/trendyol/baglanti', { saticiId: '4321', apiAnahtari: 'ANAHTAR-77x', apiSirri: 'yanlis' })).v;

@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 71 hizmet: 46 temel muhasebe işlevi, 25 Denk farkı.
+Toplam 72 hizmet: 46 temel muhasebe işlevi, 26 Denk farkı.
 
 ### Defter
 

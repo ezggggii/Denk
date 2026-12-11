@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { ortam, mert, simdi, hata } from './yardim/ortam.ts';
 import { cariAc, cariGuncelle, cariOku } from '../src/kartlar/cari.ts';
@@ -7,7 +8,7 @@ import { satisFaturasiKes } from '../src/belge/fatura.ts';
 // Cariye bağlı varsayılan kısmi tevkifat (hizmet: fatura.tevkifat). Tutarlar elle hesaplandı; 2026 fatura sınırı 12.000 TL (VUK GT 588).
 const kalem = (birimFiyat: bigint, ek: Record<string, unknown> = {}) => ({ aciklama: 'Ofis temizliği', miktar: '1', birim: 'C62', birimFiyat, kdvOrani: 20n, ...ek });
 
-test('varsayılan temizlik (9/10) kaleme kendiliğinden gelir: 20.000 TL + %20 KDV 4.000 → tevkifat 3.600, ödenecek 20.400', () => {
+ornek(['fatura.tevkifat', 'tevkifat', 'TEVKIFAT_ORANLARI', 'KDVK-9'], 'varsayılan temizlik (9/10) kaleme kendiliğinden gelir: 20.000 TL + %20 KDV 4.000 → tevkifat 3.600, ödenecek 20.400', () => {
   const { depo, defter } = ortam();
   const c = cariAc(depo, { tur: 'musteri', unvan: 'Plaza Yönetimi A.Ş.', vergiNo: '9876543217', tevkifatIsTuru: 'temizlik' }, mert, simdi);
   const r = satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-11-30', kalemler: [kalem(2_000_000n)] }, mert, simdi);
@@ -33,7 +34,7 @@ test('kalemde değiştirilebilir ve kaldırılabilir; KDV %0 kaleme gelmez', () 
   assert.deepEqual([k.fatura.toplam.tevkifat, k.fatura.toplam.odenecek], [360_000n, 2_140_000n]);
 });
 
-test('fatura sınırı altı kuralı aynen geçerli: KDV dahil 12.000 TL ve altında tevkifat yok', () => {
+ornek(['fatura.tevkifat', 'VUK_TUTARLARI', 'fatura-siniri'], 'fatura sınırı altı kuralı aynen geçerli: KDV dahil 12.000 TL ve altında tevkifat yok', () => {
   const { depo, defter } = ortam();
   const c = cariAc(depo, { tur: 'musteri', unvan: 'Plaza Yönetimi A.Ş.', vergiNo: '9876543217', tevkifatIsTuru: 'temizlik' }, mert, simdi);
   // 10.000 + 2.000 KDV = 12.000,00 → sınırı aşmıyor (eşit), tevkifat 0, ödenecek 12.000
