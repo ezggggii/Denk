@@ -1,3 +1,4 @@
+import { TICARI_FATURA_YANIT } from '../cekirdek/kurallar.ts';
 import { randomUUID } from 'node:crypto';
 import { DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
@@ -117,7 +118,7 @@ export function ebelgeHazirla(depo: TamDepo, faturaNo: string, kim: Kullanici, z
   if (f.belgeTuru === 'e-fatura' && !firma.eFatura) throw new DefterHatasi('FIRMA', 'Firma e-Fatura mükellefi olarak tanımlı değil');
   const alici = cariOku(depo, f.cariKodu)!;
   const ettn = randomUUID();
-  const kayit: EBelgeKaydi = { faturaNo, ettn, belgeTuru: f.belgeTuru, durum: 'hazir', xml: ublUret(f, firma, alici, { ettn, saat: turkiyeSaati(zaman) }), gecmis: [{ zaman: zaman.toISOString(), durum: 'hazir' }] };
+  const kayit: EBelgeKaydi = { faturaNo, ettn, belgeTuru: f.belgeTuru, durum: 'hazir', xml: ublUret(f, firma, alici, { ettn, saat: turkiyeSaati(zaman), ...(f.senaryo ? { senaryo: f.senaryo } : {}) }), gecmis: [{ zaman: zaman.toISOString(), durum: 'hazir' }] };
   depo.kartYaz(KART, faturaNo, kayit);
   depo.denetimEkle({ zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'e-belge hazırlandı', ayrinti: `${faturaNo} · ETTN ${ettn}` });
   return kayit;
@@ -170,6 +171,17 @@ export async function ebelgeGonder(depo: TamDepo, ent: Entegrator, faturaNo: str
     if (f.belgeTuru === 'e-fatura' && f.cariVergiNo) {
       const ku = await ent.kayitliKullanici(f.cariVergiNo);
       if (!ku.kayitli) return hataYaz(depo, k, zaman, 'Alıcı e-Fatura kayıtlı kullanıcısı değil; cari kartı e-Arşiv olarak düzeltilip yeni fatura kesilmeli', false);
+    }
+    // e-Fatura kullanıcısına e-Arşiv kesilirse fatura düzenlenmemiş sayılır ve iki tarafa özel usulsüzlük cezası doğar (VUK 353/1).
+    // Alıcı faturayı kestikten sonra e-Fatura'ya geçmiş olabilir: göndermeden hemen önce yeniden sorulur (hizmet: ebelge.tur-kontrolu).
+    if (f.belgeTuru === 'e-arsiv' && f.cariVergiNo) {
+      let kayitli = false;
+      try { kayitli = (await ent.kayitliKullanici(f.cariVergiNo)).kayitli; } catch { /* sorgu yapılamazsa gönderim cari kartındaki bilgiyle sürer */ }
+      if (kayitli) {
+        const c = cariOku(depo, f.cariKodu);
+        if (c && !c.eFatura) depo.kartYaz('cari', c.kod, { ...c, eFatura: true });
+        return hataYaz(depo, k, zaman, 'Alıcı artık e-Fatura kayıtlı kullanıcısı: e-Arşiv gönderilmedi (gönderilseydi fatura düzenlenmemiş sayılır, iki tarafa ceza). Cari kartı e-Fatura olarak güncellendi; bu faturayı iptal edip yeniden kesin.', false);
+      }
     }
     let r;
     try { r = await ent.gonder(k.xml, k.ettn, k.belgeTuru); }
@@ -241,9 +253,11 @@ export async function gelenleriCek(depo: TamDepo, ent: Entegrator, sonra?: strin
   return { yeni, hatali, xmller, indirilemeyen };
 }
 
-/** Ticari faturaya kabul/red yanıtı (süre: kural tablosu; varsayılan 8 gün, doğrulanacak). */
-export async function ticariYanit(depo: TamDepo, ent: Entegrator, ettn: string, kabul: boolean, gerekce: string | undefined, kim: Kullanici, zaman = new Date(), sureGun = 8) {
-  const g = depo.kart<{ ettn: string; geldi: string; okunan?: OkunanFatura }>(GELEN, ettn);
+/** Ticari faturaya kabul/red yanıtı (süre TICARI_FATURA_YANIT tablosundan: 8 gün, TTK 21/2). */
+export async function ticariYanit(depo: TamDepo, ent: Entegrator, ettn: string, kabul: boolean, gerekce: string | undefined, kim: Kullanici, zaman = new Date(), sureGun?: number) {
+  const g = depo.kart<{ ettn: string; geldi: string; okunan?: OkunanFatura; yanit?: string }>(GELEN, ettn);
+  if (g?.yanit) throw new DefterHatasi('YANITLANDI', `Bu faturaya zaten yanıt verildi (${g.yanit})`);
+  sureGun ??= TICARI_FATURA_YANIT.gecerli(g ? g.geldi.slice(0, 10) : zaman.toISOString().slice(0, 10)).deger.gun;
   if (!g) throw new DefterHatasi('BULUNAMADI', `Gelen belge yok: ${ettn}`);
   if (!g.okunan) throw new DefterHatasi('OKUNAMADI', 'Belgenin XML\'i okunamadı; yanıtı entegratörün ekranından verin');
   if (g.okunan.senaryo !== 'TICARIFATURA') throw new DefterHatasi('SENARYO', 'Yalnız ticari faturaya kabul/red yanıtı verilir');
@@ -251,5 +265,6 @@ export async function ticariYanit(depo: TamDepo, ent: Entegrator, ettn: string, 
   const gecen = (zaman.getTime() - Date.parse(g.geldi)) / 86_400_000;
   if (gecen > sureGun) throw new DefterHatasi('SURE', `${sureGun} günlük yanıt süresi geçti; fatura kabul edilmiş sayılır`);
   await ent.yanit(ettn, kabul, gerekce);
+  depo.kartYaz(GELEN, ettn, { ...g, yanit: kabul ? 'kabul' : 'red' });
   depo.denetimEkle({ zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: kabul ? 'e-fatura kabul' : 'e-fatura red', ayrinti: `${g.okunan.no} · ${gerekce ?? ''}` });
 }
