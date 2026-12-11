@@ -53,10 +53,12 @@ export const mustahsiller = (depo: TamDepo) => depo.kartlar<Mustahsil>(KART);
 
 const OLCEK = 10_000n;
 function kalemTutari(k: MustahsilKalemi): Kurus {
-  if (!/^\d+(\.\d{1,4})?$/.test(k.miktar) || k.miktar === '0') throw new DefterHatasi('MIKTAR', `Miktar hatalı: ${k.miktar}`);
+  if (!/^\d+(\.\d{1,4})?$/.test(k.miktar)) throw new DefterHatasi('MIKTAR', `Miktar hatalı: ${k.miktar}`);
   if (k.birimFiyat <= 0n) throw new DefterHatasi('TUTAR', 'Birim fiyat pozitif olmalı');
   const [t, kes = ''] = k.miktar.split('.');
   const m = BigInt(t!) * OLCEK + BigInt((kes + '0000').slice(0, 4));
+  // "00", "0.0" gibi yazımlar da sıfırdır; sıfır tutarlı kalem oluşmasın.
+  if (m === 0n) throw new DefterHatasi('MIKTAR', `Miktar hatalı: ${k.miktar}`);
   return (m * k.birimFiyat + OLCEK / 2n) / OLCEK;
 }
 
@@ -77,7 +79,10 @@ export function mustahsilHesapla(g: Pick<MustahsilGirdisi, 'kalemler' | 'tur' | 
   return { kalemler, brut, stopajOrani, stopaj, meraFonu, borsaTescilUcreti, sgkPrim, net };
 }
 
-export function mustahsilDuzenle(depo: TamDepo, defter: Defter, g: MustahsilGirdisi, kim: Kullanici): { makbuz: Mustahsil; fis: Fis } {
+export function mustahsilDuzenle(depo: TamDepo, defter: Defter, g: MustahsilGirdisi, kim: Kullanici, simdi = new Date()): { makbuz: Mustahsil; fis: Fis } {
+  // Satış faturasındaki kurallar: geçerli biçim, ileri tarih yok.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(g.tarih)) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${g.tarih}`);
+  if (g.tarih > simdi.toISOString().slice(0, 10)) throw new DefterHatasi('TARIH', 'İleri tarihli makbuz düzenlenemez');
   const cari = cariOku(depo, g.cariKodu);
   if (!cari) throw new DefterHatasi('BULUNAMADI', `Cari yok: ${g.cariKodu}`);
   if (!cari.vergiNo || cari.vergiNo.length !== 11) throw new DefterHatasi('KIMLIK', 'Müstahsil makbuzu gerçek kişi çiftçiye düzenlenir; T.C. kimlik numarası zorunlu');
@@ -96,6 +101,9 @@ export function mustahsilDuzenle(depo: TamDepo, defter: Defter, g: MustahsilGird
   const seri = g.seri ?? 'MMK';
   if (!/^[A-Z0-9]{3}$/.test(seri)) throw new DefterHatasi('SERI', 'Seri 3 büyük harf ya da rakam olmalı');
   const yil = g.tarih.slice(0, 4);
+  // Tarih sırası: sonraki numaralı makbuz önceki tarihi taşıyamaz.
+  const son = mustahsiller(depo).filter(m => m.no.startsWith(seri + yil)).sort((a, b) => a.no.localeCompare(b.no)).at(-1);
+  if (son && g.tarih < son.tarih) throw new DefterHatasi('TARIH_SIRASI', `${seri} serisinin son makbuzu ${son.no} ${son.tarih} tarihli; daha önceki tarihe makbuz düzenlenemez`);
   return depo.islemde(() => {
     const no = `${seri}${yil}${String(depo.seriSonraki(`mustahsil-${seri}-${yil}`)).padStart(9, '0')}`;
     const satirlar = [

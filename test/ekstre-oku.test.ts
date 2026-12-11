@@ -75,6 +75,11 @@ test('MT940: iptal kayıtları (RC/RD), yapılandırılmış :86: alanı, borç 
   assert.deepEqual(r.hareketler.map(h => [h.tarih, h.tutar, h.aciklama]), [['2026-11-01', 5000n, 'GELEN ALI VELI'], ['2026-11-02', -1050n, '']]);
 });
 
+test('MT940: kayıt tarihi valörden önce gelir; yıl dönümünde yıl doğru çıkar', () => {
+  const r = mt940Oku([':20:X', ':25:12345', ':60F:C261230TRY0,', ':61:2701021231C1500,00NTRF', ':61:2612310102D10,NTRF', ':61:261230C5,NTRF', ':62F:C270102TRY1495,', '-'].join('\n'));
+  assert.deepEqual(r.hareketler.map(h => h.tarih), ['2026-12-31', '2027-01-02', '2026-12-30']);
+});
+
 test('xlsx okuyucu: tarih hücresi, toplam satırı, zip', () => {
   const t = xlsxOku(dosya('isbank.xlsx'));
   assert.equal(t[0]![0], 'TÜRKİYE İŞ BANKASI A.Ş.');
@@ -108,4 +113,11 @@ test('motor: /banka/ekstre-dosyasi', async () => {
     const v = await r.json() as { eklenen: unknown[]; ekstre: { banka: string; bakiyeTutarli: boolean } };
     assert.equal(r.status, 200); assert.equal(v.eklenen.length, 14); assert.equal(v.ekstre.banka, 'İş Bankası'); assert.equal(v.ekstre.bakiyeTutarli, true);
   } finally { m.sunucu.close(); }
+});
+
+test('ekstre: açıklamadaki karşı taraf IBAN\'ı hesabın IBAN\'ı sanılmaz', async () => {
+  const csv = new TextEncoder().encode(['Tarih;Açıklama;Tutar;Bakiye', '01.11.2026;GELEN EFT TR33 0006 1005 1978 6457 8413 26 ACME;100,00;1.100,00'].join('\n'));
+  const e = await ekstreDosyasiOku(csv, 'ekstre.csv');
+  assert.equal(e.iban, undefined, 'başlık üstünde IBAN yok');
+  assert.deepEqual(e.ibanlar, ['TR330006100519786457841326']);
 });

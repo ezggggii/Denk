@@ -58,6 +58,18 @@ ornek(['stok.lot'], 'lot: girişte lot zorunlu, çıkışta son kullanma tarihi 
   assert.throws(() => stokHareketiYaz(depo, { stokKodu: k.kod, tarih: '2026-11-03', tur: 'cikis', miktar: m('1'), belge: 'S2', lotlar: [{ no: 'L-ERKEN', miktar: m('1') }] }, mert), hata('STOK_EKSI'));
 });
 
+test('lot: geriye tarihli çıkış sonradan o lottan yapılmış çıkışı eksiye düşürmez (FEFO ve elle seçim)', () => {
+  const { depo } = ortam();
+  const k = stokKartiAc(depo, { ad: 'Yoğurt', birim: 'KGM', kdvOrani: 1n, takip: 'lot' }, mert);
+  stokHareketiYaz(depo, { stokKodu: k.kod, tarih: '2026-11-01', tur: 'giris', miktar: m('20'), tutar: 2000n, belge: 'A1', lotlar: [{ no: 'LA', miktar: m('10'), skt: '2026-11-10' }, { no: 'LB', miktar: m('10'), skt: '2026-11-20' }] }, mert);
+  stokHareketiYaz(depo, { stokKodu: k.kod, tarih: '2026-11-05', tur: 'cikis', miktar: m('10'), belge: 'S1', lotlar: [{ no: 'LA', miktar: m('10') }] }, mert);
+  const c = stokHareketiYaz(depo, { stokKodu: k.kod, tarih: '2026-11-03', tur: 'cikis', miktar: m('10'), belge: 'S0' }, mert);
+  assert.deepEqual(c.hareket.lotlar!.map(l => [l.no, l.miktar]), [['LB', m('10')]], 'LA 5 Kasım\'da zaten çıkmış');
+  assert.deepEqual(lotDurumu(depo, k.kod), []);
+  stokHareketiYaz(depo, { stokKodu: k.kod, tarih: '2026-11-06', tur: 'giris', miktar: m('5'), tutar: 500n, belge: 'A2', lotlar: [{ no: 'LA', miktar: m('5') }] }, mert);
+  assert.throws(() => stokHareketiYaz(depo, { stokKodu: k.kod, tarih: '2026-11-02', tur: 'cikis', miktar: m('1'), belge: 'S9', lotlar: [{ no: 'LA', miktar: m('1') }] }, mert), hata('STOK_EKSI'));
+});
+
 test('seri numarası: adet birimi, her numara bir birim ve tek, çıkışta seçim zorunlu; fatura seriyle satar', () => {
   const { depo, defter } = ortam();
   assert.throws(() => stokKartiAc(depo, { ad: 'Kablo', birim: 'MTR', kdvOrani: 20n, takip: 'seri' }, mert), hata('STOK'));
@@ -116,6 +128,13 @@ ornek(['rapor.masraf-merkezi', 'rapor.butce'], 'masraf merkezi: etiketle dağıt
     { hesap: '770', merkez: 'MAGAZA', aylar: Array(12).fill(500_000n) }, { hesap: '600', aylar: Array(12).fill(400_000n) }] }, mert);
   const b = butceKarsilastir(depo, 2026, 'ANA', 11);
   assert.deepEqual(b.map(x => [x.hesap, x.plan, x.gerceklesen, x.asim]), [['770', 5_500_000n, 600_001n, false], ['600', 4_400_000n, 300_000n, true]]);
+  // İade (610) bütçede gider gibi izlenir: 400 TL plan, 100 TL iade → aşım yok
+  defter.kaydet({ tarih: '2026-11-09', aciklama: 'İade', satirlar: [{ hesap: '610', borc: 10_000n, alacak: 0n }, { hesap: '100', borc: 0n, alacak: 10_000n }] }, mert);
+  butceKaydet(depo, { kod: 'IADE', ad: 'iade', yil: 2026, satirlar: [{ hesap: '610', aylar: [...Array(10).fill(0n), 40_000n, 0n] }] }, mert);
+  assert.deepEqual(butceKarsilastir(depo, 2026, 'IADE', 11).map(x => [x.gerceklesen, x.asim, x.gelir]), [[10_000n, false, false]]);
+  // Kapanış fişi rapora girmez
+  defter.kaydet({ tarih: '2026-11-30', aciklama: 'Kapanış', kaynakBelge: 'KAPANIS-2026', satirlar: [{ hesap: '600', borc: 300_000n, alacak: 0n }, { hesap: '690', borc: 0n, alacak: 300_000n }] }, mert);
+  assert.equal(merkezRaporu(depo, '2026-11-01', '2026-11-30').find(x => x.merkez === 'MAGAZA')!.gelir, 300_000n);
   assert.throws(() => butceKaydet(depo, { kod: 'X', ad: 'x', yil: 2026, satirlar: [] }, mert), hata('BUTCE'));
   assert.throws(() => butceKaydet(depo, { kod: 'XX', ad: 'x', yil: 2026, satirlar: [{ hesap: '100', aylar: Array(12).fill(0n) }] }, mert), hata('HESAP'));
 });

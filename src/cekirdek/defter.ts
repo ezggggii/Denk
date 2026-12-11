@@ -98,6 +98,10 @@ export class DefterHatasi extends Error {
 
 const BASLANGIC_OZETI = '0'.repeat(64);
 const donemi = (tarih: string) => tarih.slice(0, 7);
+// Date.parse 2026-02-30'u 2026-03-02'ye kaydırır; takvimde olmayan gün de reddedilsin diye geri yazıp karşılaştırılır.
+const gecerliTarih = (t: string) => /^\d{4}-\d{2}-\d{2}$/.test(t) && !Number.isNaN(Date.parse(t)) && new Date(`${t}T00:00:00Z`).toISOString().slice(0, 10) === t;
+/** e-Defter kayıtlarının kart türü (src/edefter/edefter.ts KART ile aynı; döngüsel içe aktarmayı önlemek için burada yazılı). */
+const EDEFTER_KARTI = 'edefter';
 
 function ozetle(onceki: string, f: Omit<Fis, 'ozet' | 'iptalEdenFis'>): string {
   const govde = JSON.stringify({
@@ -133,13 +137,14 @@ export class Defter {
     this.depo.denetimEkle({ zaman: this.saat().toISOString(), kim: `${kim.ad} (${kim.rol})`, islem, ayrinti });
   }
 
-  private dogrula_(g: FisGirdisi) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(g.tarih) || Number.isNaN(Date.parse(g.tarih))) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${g.tarih}`);
+  /** `eskiHesaplar`: ters kayıtta asıl fişin hesapları (plandan sonradan çıkan bir hesaptaki eski kayıt da iptal edilebilsin). */
+  private dogrula_(g: FisGirdisi, eskiHesaplar?: ReadonlySet<string>) {
+    if (!gecerliTarih(g.tarih)) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${g.tarih}`);
     if (!g.aciklama.trim()) throw new DefterHatasi('ACIKLAMA', 'Fiş açıklaması boş olamaz');
     if (g.satirlar.length < 2) throw new DefterHatasi('SATIR', 'Fişte en az iki satır olmalı');
     let borc = 0n, alacak = 0n;
     for (const s of g.satirlar) {
-      if (!anaHesap(s.hesap)) throw new DefterHatasi('HESAP', `Hesap planında yok: ${s.hesap}`);
+      if (!anaHesap(s.hesap) && !eskiHesaplar?.has(s.hesap)) throw new DefterHatasi('HESAP', `Hesap planında yok: ${s.hesap}`);
       if (s.borc < 0n || s.alacak < 0n) throw new DefterHatasi('NEGATIF', `Negatif tutar: ${s.hesap}`);
       if ((s.borc === 0n) === (s.alacak === 0n)) throw new DefterHatasi('TARAF', `Satır ya borç ya alacak olmalı: ${s.hesap}`);
       if (s.doviz) {
@@ -197,7 +202,9 @@ export class Defter {
       tarih, aciklama: `İptal: #${yevmiyeNo} · ${gerekce}`, kaynakBelge: asil.kaynakBelge,
       satirlar: asil.satirlar.map(s => ({ hesap: s.hesap, borc: s.alacak, alacak: s.borc, ...(s.aciklama !== undefined ? { aciklama: s.aciklama } : {}), ...(s.doviz ? { doviz: { ...s.doviz } } : {}), ...(s.kdvMatrahi !== undefined ? { kdvMatrahi: s.kdvMatrahi } : {}) })),
     };
-    this.dogrula_(g);
+    this.dogrula_(g, new Set(asil.satirlar.map(s => s.hesap)));
+    // İptal, iptal ettiği fişten önceki bir güne yazılamaz (yevmiye sırası ve dönem bakiyeleri bozulur).
+    if (tarih < asil.tarih) throw new DefterHatasi('TARIH', `Ters kayıt tarihi (${tarih}) asıl fişin tarihinden (${asil.tarih}) önce olamaz`);
     return this.islemde(() => {
       const f = this.yaz(g, kim, yevmiyeNo);
       this.depo.fisIsaretle(yevmiyeNo, f.yevmiyeNo);
@@ -207,7 +214,7 @@ export class Defter {
   }
 
   donemKilitle(donem: string, kim: Kullanici, gerekce: string) {
-    if (!/^\d{4}-\d{2}$/.test(donem)) throw new DefterHatasi('DONEM', `Geçersiz dönem: ${donem}`);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(donem)) throw new DefterHatasi('DONEM', `Geçersiz dönem: ${donem}`);
     if (kim.rol !== 'mali-musavir' && kim.rol !== 'sistem') throw new DefterHatasi('YETKI', 'Dönemi yalnız mali müşavir veya sistem kilitler');
     this.depo.donemKilitle(donem);
     this.denetim(kim, 'dönem kilidi', `${donem} · ${gerekce}`);
@@ -216,6 +223,10 @@ export class Defter {
   donemAc(donem: string, kim: Kullanici, gerekce: string) {
     if (kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Kilitli dönemi yalnız mali müşavir açabilir');
     if (!gerekce.trim()) throw new DefterHatasi('GEREKCE', 'Dönem açmak için gerekçe zorunlu');
+    // Beratı alınmış ayın yevmiye numaraları GİB'e gitti; dönem açılıp fiş eklenirse defter beratla tutmaz.
+    const kartlar = this.depo as Depo & { kart?: <T>(tur: string, anahtar: string) => T | undefined };
+    if (typeof kartlar.kart === 'function' && kartlar.kart<{ durum?: string }>(EDEFTER_KARTI, donem)?.durum === 'berat-alindi')
+      throw new DefterHatasi('BERAT', `${donem} döneminin e-Defter beratı alındı; dönem açılamaz, düzeltme sonraki aya kayıtla yapılır`);
     this.depo.donemAc(donem);
     this.denetim(kim, 'dönem açma', `${donem} · ${gerekce}`);
   }

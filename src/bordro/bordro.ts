@@ -102,10 +102,16 @@ export function bordroOnizle(depo: TamDepo, donem: string, ekler: Record<string,
   const sonGun = `${donem}-${String(new Date(Date.UTC(y!, a!, 0)).getUTCDate()).padStart(2, '0')}`;
   const aktif = personeller(depo).filter(p => p.giris <= sonGun && (!p.cikis || p.cikis >= `${donem}-01`));
   const onceki = bordrolar(depo).filter(b => b.donem.startsWith(`${y}-`) && b.donem < donem);
+  const ilkGun = `${donem}-01`, ayGun = Number(sonGun.slice(8));
   const satirlar = aktif.map(p => {
     const kum = onceki.flatMap(b => b.satirlar).filter(x => x.personel === p.kod);
     const son = kum.at(-1)?.s;
-    const s = bordroHesapla({ brut: p.brut, tarih: sonGun, ...(p.imalat ? { imalat: true } : {}), ...(son ? { kumulatifMatrah: son.yeniKumulatifMatrah, kumulatifAsgariMatrah: son.yeniKumulatifAsgariMatrah } : {}), ...ekler[p.kod] });
+    // Ay içinde giren/çıkan: tam ay 30 gün (SGK), kısmi ayda fiilen çalışılan takvim günü (en çok 30); ekler gun verirse o geçerli
+    const bas = p.giris > ilkGun ? p.giris : ilkGun, bit = p.cikis && p.cikis < sonGun ? p.cikis : sonGun;
+    const fiili = Math.round((Date.parse(bit) - Date.parse(bas)) / 86_400_000) + 1;
+    const varsayilanGun = fiili >= ayGun ? 30 : Math.min(fiili, 30);
+    const e = ekler[p.kod] ?? {};
+    const s = bordroHesapla({ brut: p.brut, tarih: sonGun, ...(p.imalat ? { imalat: true } : {}), ...(son ? { kumulatifMatrah: son.yeniKumulatifMatrah, kumulatifAsgariMatrah: son.yeniKumulatifAsgariMatrah } : {}), ...e, gun: e.gun ?? varsayilanGun });
     return { personel: p.kod, ad: p.ad, s };
   });
   return { sonGun, aktif, satirlar };
@@ -117,17 +123,20 @@ export function bordroKaydet(depo: TamDepo, defter: Defter, donem: string, kim: 
   if (depo.kart(BORDRO_KART, donem)) throw new DefterHatasi('TEKRAR', `${donem} bordrosu zaten var`);
   const { sonGun, aktif, satirlar } = bordroOnizle(depo, donem, ekler);
   if (!aktif.length) throw new DefterHatasi('PERSONEL', 'Bu ayda çalışan personel yok');
+  // Bütün ay ücretsiz izinli (gün 0) personelin ödemesi yok: fişe ve muhtasara girmez, bordroda kümülatif için kalır
+  const odenen = satirlar.filter(r => r.s.brut > 0n);
+  if (!odenen.length) throw new DefterHatasi('PERSONEL', 'Bu ay ödenecek ücret yok');
   const top = (f: (s: BordroSatiri) => Kurus) => satirlar.reduce((x, r) => x + f(r.s), 0n);
   const brut = top(s => s.brut), isveren = top(s => s.sgkIsveren + s.issizlikIsveren - s.hazineIndirimi);
   const sgk = top(s => s.sgkIsci + s.issizlikIsci) + isveren, vergi = top(s => s.gv + s.damga), net = top(s => s.net);
   return depo.islemde(() => {
-    const fis = defter.kaydet({ tarih: sonGun, aciklama: `${donem} ücret tahakkuku (${satirlar.length} kişi)`, kaynakBelge: `BORDRO-${donem}`, satirlar: [
+    const fis = defter.kaydet({ tarih: sonGun, aciklama: `${donem} ücret tahakkuku (${odenen.length} kişi)`, kaynakBelge: `BORDRO-${donem}`, satirlar: [
       { hesap: '770', borc: brut + isveren, alacak: 0n, aciklama: 'Ücret ve işveren SGK payı' },
       { hesap: '335', borc: 0n, alacak: net, aciklama: 'Net ücretler' },
       ...(vergi ? [{ hesap: '360', borc: 0n, alacak: vergi, aciklama: 'Ücret gelir ve damga vergisi' }] : []),
       { hesap: '361', borc: 0n, alacak: sgk, aciklama: 'SGK primleri' },
     ] }, kim);
-    for (const r of satirlar) { const p = aktif.find(x => x.kod === r.personel)!; stopajKaydet(depo, { tarih: sonGun, tur: 'ucret', aliciAd: p.ad, aliciVkn: p.tckn, brut: r.s.brut, stopaj: r.s.gv, damga: r.s.damga, yevmiyeNo: fis.yevmiyeNo }); }
+    for (const r of odenen) { const p = aktif.find(x => x.kod === r.personel)!; stopajKaydet(depo, { tarih: sonGun, tur: 'ucret', aliciAd: p.ad, aliciVkn: p.tckn, brut: r.s.brut, stopaj: r.s.gv, damga: r.s.damga, yevmiyeNo: fis.yevmiyeNo }); }
     const b: AylikBordro = { donem, satirlar, yevmiyeNo: fis.yevmiyeNo };
     depo.kartYaz(BORDRO_KART, donem, b);
     return { bordro: b, fis };

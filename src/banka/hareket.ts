@@ -48,27 +48,50 @@ const ISLEYEBILIR = new Set(['sahip', 'calisan', 'mali-musavir', 'sistem']);
 /** Türkçe harfleri sadeleştirip küçültür: banka açıklamaları çoğu zaman Türkçe harfsizdir. */
 export const sadelestir = (s: string) => s.toLocaleLowerCase('tr').replace(/[çğıöşüâî]/g, h => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i' })[h]!).replace(/[^a-z0-9]+/g, ' ').trim();
 
-/** Ayırıcısı ; ya da , olan, tırnak destekli CSV okur. */
+/**
+ * Ayırıcısı ; ya da , olan, tırnak destekli CSV okur. Tırnaklı alan satır sonu içerebilir (metin tek geçişte okunur).
+ * Ayırıcı ilk satıra göre değil, ilk 20 satırda en tutarlı sütun sayısını verene göre seçilir: bankalar çoğu zaman
+ * başa ayırıcısı farklı bir başlık satırı koyar.
+ */
 export function csvOku(metin: string): string[][] {
-  const satirlar = metin.replace(/^﻿/, '').split(/\r?\n/).filter(s => s.trim());
-  if (!satirlar.length) return [];
-  const ayirici = (satirlar[0]!.match(/;/g)?.length ?? 0) >= (satirlar[0]!.match(/,/g)?.length ?? 0) ? ';' : ',';
-  return satirlar.map(satir => {
-    const alanlar: string[] = [];
-    let alan = '', tirnak = false;
-    for (let i = 0; i < satir.length; i++) {
-      const c = satir[i]!;
-      if (tirnak) {
-        if (c === '"' && satir[i + 1] === '"') { alan += '"'; i++; }
-        else if (c === '"') tirnak = false;
-        else alan += c;
-      } else if (c === '"') tirnak = true;
-      else if (c === ayirici) { alanlar.push(alan.trim()); alan = ''; }
-      else alan += c;
-    }
+  const temiz = metin.replace(/^\uFEFF/, '');
+  const ayirici = csvAyirici(temiz);
+  const kayitlar: string[][] = [];
+  let alanlar: string[] = [], alan = '', tirnak = false, bos = true;
+  const kayitBitir = () => {
     alanlar.push(alan.trim());
-    return alanlar;
-  });
+    // Yalnız boşluktan oluşan satırlar eskisi gibi atlanır
+    if (!bos || alanlar.length > 1 || alanlar[0]) kayitlar.push(alanlar);
+    alanlar = []; alan = ''; bos = true;
+  };
+  for (let i = 0; i < temiz.length; i++) {
+    const c = temiz[i]!;
+    if (tirnak) {
+      if (c === '"' && temiz[i + 1] === '"') { alan += '"'; i++; }
+      else if (c === '"') tirnak = false;
+      else alan += c;
+    } else if (c === '"') { tirnak = true; bos = false; }
+    else if (c === ayirici) { alanlar.push(alan.trim()); alan = ''; bos = false; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && temiz[i + 1] === '\n') i++; kayitBitir(); }
+    else alan += c;
+  }
+  if (alan || alanlar.length || !bos) kayitBitir();
+  return kayitlar;
+}
+
+/** İlk 20 dolu satırda (tırnak dışında) her adayın sayısı; en çok satırda aynı (sıfır olmayan) sayıyı veren seçilir. Eşitlikte ';'. */
+function csvAyirici(metin: string): ';' | ',' {
+  const satirlar = metin.split(/\r?\n/).filter(s => s.trim()).slice(0, 20);
+  const puan = (a: string) => {
+    const sayilar = new Map<number, number>();
+    for (const satir of satirlar) {
+      let n = 0, tirnak = false;
+      for (const c of satir) { if (c === '"') tirnak = !tirnak; else if (c === a && !tirnak) n++; }
+      if (n) sayilar.set(n, (sayilar.get(n) ?? 0) + 1);
+    }
+    return Math.max(0, ...sayilar.values());
+  };
+  return puan(',') > puan(';') ? ',' : ';';
 }
 
 /** 31.12.2026, 31/12/2026 ya da 2026-12-31 → 2026-12-31 */

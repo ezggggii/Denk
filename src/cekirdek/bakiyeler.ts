@@ -19,14 +19,16 @@ export interface HesapBakiyeleri {
 
 /**
  * Hesap bakiyeleri listesi. Ters kayıtlar dahil tüm fişler toplanır, böylece iptal edilen fiş ile iptali birbirini sıfırlar.
- * @param duzey 3 = ana hesap, 6 = "770.01" gibi alt hesap düzeyi (nokta dahil karakter sayısı)
+ * @param duzey 3 = ana hesap, 6 = "770.01" gibi alt hesap düzeyi (nokta dahil karakter sayısı).
+ *   Kesim bölüm ortasına düşerse bölümün sonuna uzatılır: 120.0001 ile 120.0002 "120.000" altında birleşmesin.
  */
 export function bakiyeleriCikar(fisler: readonly Fis[], bas: string, bit: string, duzey = 3): HesapBakiyeleri {
   const m = new Map<string, { borc: Kurus; alacak: Kurus }>();
   for (const f of fisler) {
     if (f.tarih < bas || f.tarih > bit) continue;
     for (const s of f.satirlar) {
-      const k = s.hesap.slice(0, duzey);
+      const nokta = s.hesap.indexOf('.', duzey);
+      const k = duzey >= s.hesap.length || s.hesap[duzey] === '.' ? s.hesap.slice(0, duzey) : s.hesap.slice(0, nokta < 0 ? undefined : nokta);
       const t = m.get(k) ?? { borc: 0n, alacak: 0n };
       t.borc += s.borc; t.alacak += s.alacak;
       m.set(k, t);

@@ -37,6 +37,13 @@ jobs:
       WINDOWS_IMZA: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
     steps:
       - uses: actions/checkout@v4
+      # Etiket (v1.2.3) ile tauri.conf.json sürümü aynı olmalı: yoksa güncelleme bildirimi bir sürümü, paket başka
+      # sürümü söyler ve programlar güncellemeyi sonsuza dek yeniden ister.
+      - if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          SURUM=$(node -p "require('./masaustu/src-tauri/tauri.conf.json').version")
+          [ "v$SURUM" = "$GITHUB_REF_NAME" ] || { echo "::error::Etiket $GITHUB_REF_NAME ama tauri.conf.json sürümü $SURUM"; exit 1; }
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libdbus-1-dev libayatana-appindicator3-dev pkg-config
       - uses: dtolnay/rust-toolchain@stable
@@ -81,7 +88,11 @@ jobs:
         run: |
           EK='{}'
           # Güncelleme paketleri ve imzaları yalnız anahtar varsa üretilir.
-          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then EK='{"bundle":{"createUpdaterArtifacts":true}}'; fi
+          # tauri build imzaladıktan sonra imzayı tauri.conf.json'daki açık anahtarla doğrular; boş anahtarla derleme durur.
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            [ -n "$DENK_GUNCELLEME_ANAHTARI" ] || { echo "::error::TAURI_SIGNING_PRIVATE_KEY var ama DENK_GUNCELLEME_ANAHTARI (açık anahtar) boş"; exit 1; }
+            EK=$(node -e 'console.log(JSON.stringify({bundle:{createUpdaterArtifacts:true},plugins:{updater:{pubkey:process.argv[1]}}}))' "$DENK_GUNCELLEME_ANAHTARI")
+          fi
           if [ -n "$WINDOWS_PARMAK_IZI" ]; then
             EK=$(node -e 'const e=JSON.parse(process.argv[1]);e.bundle={...e.bundle,windows:{certificateThumbprint:process.argv[2],digestAlgorithm:"sha256",timestampUrl:"http://timestamp.digicert.com"}};console.log(JSON.stringify(e))' "$EK" "$WINDOWS_PARMAK_IZI")
           fi

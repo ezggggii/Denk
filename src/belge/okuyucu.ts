@@ -130,7 +130,7 @@ export function metindenOku(metin: string, ocrGuveni = 100): OkunanBelge {
 
   // KDV grupları: "KDV %20 *18,33", "Hesaplanan KDV (%20) 18,33"; bir satırda birden çok olabilir.
   const gruplar = new Map<bigint, KdvGrubu>();
-  const kdvRe = new RegExp(`KDV\\s*\\(?\\s*${YUZDE}\\s*(\\d{1,2})\\s*\\)?\\s*[:=]?\\s*[—-]?\\s*\\*?\\s*(\\d{1,3}(?:[.,]\\d{3})*[.,]\\d{2}|\\d+[.,]\\d{2})`, 'g');
+  const kdvRe = new RegExp(`KDV\\s*\\(?\\s*${YUZDE}\\s*(\\d{1,2})(?![.,]?\\d)\\s*\\)?\\s*[:=]?\\s*[—-]?\\s*\\*?\\s*(\\d{1,3}(?:[.,]\\d{3})*[.,]\\d{2}|\\d+[.,]\\d{2})`, 'g');
   // OCR bir satırı ikiye bölebilir ("KDV %20" / "*18,33"): tutarı olmayan KDV satırı sonraki satırla birleştirilir.
   const kdvSatirlari: string[] = [];
   for (let i = 0; i < satirlar.length; i++) {

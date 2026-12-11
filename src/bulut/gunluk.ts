@@ -14,7 +14,7 @@ import { DefterHatasi } from '../cekirdek/defter.ts';
  * Buluta gitmeyen yerel bilgiler: bu bilgisayarın kullanıcı hesapları (parola özeti, iki adımlı giriş sırrı), güvenlik
  * kartı, API anahtarları ve bağlantı ayarları. Bunlar cihaza özeldir.
  */
-export const YEREL_KART_TURLERI = ['guvenlik', 'kullanici', 'api-anahtar', 'baglanti', 'mcp-erisim'] as const;
+export const YEREL_KART_TURLERI = ['guvenlik', 'kullanici', 'api-anahtar', 'baglanti', 'mcp-erisim', 'motor-istek'] as const;
 
 interface TabloTanimi { sutunlar: string[]; buyuk: string[] }
 /** Eşitlenen tablolar. `buyuk`: kuruş tutarları; JSON'da metin olarak taşınır, 64 bit hassasiyet kaybolmaz. */
@@ -65,6 +65,11 @@ export function gunlukKur(db: Database.Database) {
   db.exec('DROP TRIGGER IF EXISTS esitle_kart_ekle; DROP TRIGGER IF EXISTS esitle_kart_guncelle; DROP TRIGGER IF EXISTS esitle_kart_sil;');
   db.exec(SEMA);
 }
+/** Günlüğü tümüyle kaldırır: yarım kalan bulut açma/kurtarma geri alınırken veritabanı eski hâline döner. */
+export function gunlukKaldir(db: Database.Database) {
+  for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'esitle\\_%' ESCAPE '\\'").all() as { name: string }[]) db.exec(`DROP TRIGGER IF EXISTS "${t.name}"`);
+  db.exec('DROP TABLE IF EXISTS esitleme_degisiklik; DROP TABLE IF EXISTS esitleme_ayar; DROP TABLE IF EXISTS esitleme_uygulama;');
+}
 export const gunlukKurulu = (db: Database.Database) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'esitleme_degisiklik'").get();
 
 export function ayarOku(db: Database.Database, ad: string): string | undefined {
@@ -102,7 +107,10 @@ function birUygula(db: Database.Database, d: Degisiklik) {
   if (!tanim) throw new DefterHatasi('BULUT', `Tanınmayan tablo: ${d.t}`);
   const v = d.v;
   if (d.t === 'kart' && (YEREL_KART_TURLERI as readonly string[]).includes(v.tur as string)) return; // cihaza özel bilgi uygulanmaz
-  if (d.o === 'ekle' && d.t !== 'kart') {
+  if (d.o === 'ekle' && d.t === 'kilitli_donem') {
+    // İki cihaz aynı ayı kilitleyebilir; kilit zaten varsa sonuç aynıdır, çakışma sayılmaz.
+    db.prepare('INSERT INTO kilitli_donem (donem) VALUES (?) ON CONFLICT(donem) DO NOTHING').run(v.donem as string);
+  } else if (d.o === 'ekle' && d.t !== 'kart') {
     const s = tanim.sutunlar.filter(x => x in v);
     db.prepare(`INSERT INTO ${d.t} (${s.join(', ')}) VALUES (${s.map(() => '?').join(', ')})`).run(...s.map(x => deger(d.t, x, v[x])) as any[]);
   } else if (d.t === 'kart' && d.o !== 'sil') {

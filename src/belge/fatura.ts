@@ -356,10 +356,13 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
 export function alisFaturasiKaydet(depo: TamDepo, defter: Defter, g: AlisFaturasiGirdisi, kim: Kullanici, simdi = new Date()): FaturaSonucu {
   const { cari, uyarilar } = ortakKontrol(depo, g, kim, simdi);
   if (!cari.borcHesabi) throw new DefterHatasi('CARI_TUR', `${cari.kod} tedarikçi değil; alış faturası için tedarikçi olarak tanımlanmalı`);
-  const no = g.no.trim();
-  if (!/^[A-Za-z0-9\-/]{1,30}$/.test(no)) throw new DefterHatasi('NO', `Fatura numarası hatalı: ${g.no}`);
+  // Numara büyük harfe çevrilir: aynı fatura "abc…" ve "ABC…" yazımıyla iki kez kaydedilmesin (GİB numaraları büyük harflidir).
+  const no = g.no.trim().toUpperCase();
+  if (!/^[A-Z0-9\-/]{1,30}$/.test(no)) throw new DefterHatasi('NO', `Fatura numarası hatalı: ${g.no}`);
   const anahtar = `alis:${cari.vergiNo ?? cari.kod}:${no}`;
-  if (faturaOku(depo, anahtar)) throw new DefterHatasi('MUKERRER', `${cari.unvan} firmasının ${no} numaralı faturası zaten kayıtlı`);
+  // Eski sürümde küçük harfle kaydedilmiş faturalar anahtarla bulunamaz; aynı carinin listesi de taranır.
+  const kayitli = faturaOku(depo, anahtar) ?? faturalar(depo, 'alis').find(f => (f.cariVergiNo ?? f.cariKodu) === (cari.vergiNo ?? cari.kod) && f.no.toUpperCase() === no);
+  if (kayitli) throw new DefterHatasi('MUKERRER', `${cari.unvan} firmasının ${no} numaralı faturası zaten kayıtlı`);
 
   // KDV indirim süresi (KDVK 29/3)
   const izleyen = KDV_INDIRIM_SURESI.gecerli(g.tarih).deger.izleyenYil;
@@ -394,11 +397,15 @@ export function alisFaturasiKaydet(depo: TamDepo, defter: Defter, g: AlisFaturas
  * e-Fatura ve e-Arşiv iptalinin GİB tarafındaki süre ve yöntemi araştırma kuyruğu madde 3'tedir.
  * @param anahtar satışta fatura no, alışta faturalar() listesindeki kayıt anahtarı (alis:VKN:no)
  */
-export function faturaIptalEt(depo: TamDepo, defter: Defter, anahtar: string, tarih: string, gerekce: string, kim: Kullanici) {
+export function faturaIptalEt(depo: TamDepo, defter: Defter, anahtar: string, tarih: string, gerekce: string, kim: Kullanici, simdi = new Date()) {
   if (!IPTAL_EDEBILIR.has(kim.rol)) throw new DefterHatasi('YETKI', 'Faturayı yalnız işletme sahibi veya mali müşavir iptal eder');
   const f = faturaOku(depo, anahtar);
   if (!f) throw new DefterHatasi('BULUNAMADI', `Fatura yok: ${anahtar}`);
   if (faturaIptali(depo, anahtar)) throw new DefterHatasi('ZATEN_IPTAL', `${f.no} zaten iptal edildi`);
+  // İptal ters kaydı faturadan önceki bir döneme ya da ileri tarihe düşmesin.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tarih)) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${tarih}`);
+  if (tarih < f.tarih) throw new DefterHatasi('TARIH', `İptal tarihi fatura tarihinden (${f.tarih}) önce olamaz`);
+  if (tarih > simdi.toISOString().slice(0, 10)) throw new DefterHatasi('TARIH', 'İleri tarihli iptal kaydedilemez');
   // Stok hareketleri aynı maliyetle tersine çevrilir; alış iptalinde mal elde değilse iptal reddedilir.
   const stokTersi = (f.stokHareketleri ?? []).map(n => stokHareketiOku(depo, n)!);
   // İptal, hareketi aynı depo ve aynı lot/seri numaralarıyla geri alır.

@@ -14,12 +14,11 @@ import { muhtasarListesi } from './muhtasar.ts';
  *
  * KDV-1: kdvBeyani + satış ve indirilecek KDV listeleri. Muhtasar: stopaj kayıtları. Geçici vergi: yılbaşından çeyrek sonuna
  * kümülatif kâr + kanunen kabul edilmeyen giderler (689), oran GECICI_VERGI tablosundan; önceki çeyreklerde hesaplanan geçici
- * vergi ve dönemde kesilen peşin vergiler (193) mahsup edilir. Yıllık: kâr + KKEG − istisna − geçmiş yıl zararı; kurumda asgari
+ * vergi (ödenecek çıkan) ve yılbaşından kesilen peşin vergiler (193.02) mahsup edilir. Yıllık: kâr + KKEG − istisna − geçmiş yıl zararı; kurumda asgari
  * kurumlar vergisi (KVK 32/C) ile karşılaştırılır. İstisna ve zarar tutarları defterden çıkmaz, mali müşavir girer.
  */
 export interface GeciciVergiTaslagi {
   donem: string; donemKari: Kurus; kkeg: Kurus; matrah: Kurus; oran: number; hesaplanan: Kurus;
-  /** Önceki çeyreklerde beyan edilip ödenecek olarak tahakkuk eden geçici vergi toplamı. */
   oncekiGeciciVergi: Kurus; pesinOdenenVergi: Kurus; odenecek: Kurus; notlar: string[];
 }
 
@@ -72,12 +71,11 @@ export function geciciVergiTaslagi(depo: TamDepo, yil: number, ceyrek: 1 | 2 | 3
   const t = GECICI_VERGI.gecerli(bit).deger;
   const oran = kurum ? t.kurum : t.gercekKisi;
   const hesaplanan = oranla(matrah, BigInt(oran), 100n);
-  // Önceki çeyreklerde beyan edilip ödenen geçici vergi düşülür, hesaplanan değil: stopaj (193.02) kümülatif düşüldüğü için
-  // önceki hesaplanan düşülürse önceki çeyreklerin stopajı ikinci kez mahsup edilir (2026-12-11 elle hesaplanmış örnekle bulundu).
+  // Kaydedilen 'hesaplanan' zaten yılbaşından kümülatif; önceki çeyreklerde ödenecek çıkan tutarlar düşülür (stopaj da kümülatif, bir kez).
   const onceki = depo.kartlar<GeciciKaydi>(KART).filter(x => x.donem.startsWith(`${yil}-Ç`) && Number(x.donem.slice(-1)) < ceyrek).reduce((a, x) => a + x.odenen, 0n);
   const { kesinti: pesin, belirsiz } = pesinVergi(depo, bas, bit);
   const net = hesaplanan - onceki - (pesin > 0n ? pesin : 0n);
-  const notlar = ['Kümülatif matrah; önceki çeyreklerde beyan edilen (ödenen) geçici vergi ve yılbaşından bu yana kesilen stopaj mahsup edildi.'];
+  const notlar = ['Kümülatif matrah; önceki çeyreklerde ödenecek çıkan geçici vergi ve yılbaşından kesilen stopaj mahsup edildi.'];
   if (belirsiz) notlar.push(belirsizNot(belirsiz));
   if (donemKari < 0n) notlar.push('Dönem zararı: geçici vergi çıkmaz; zarar yıllık beyanda dikkate alınır.');
   if (!kurum) notlar.push('Gerçek kişide matraha diğer kazanç unsurları eklenmez; yalnız ticari/mesleki kazanç.');
@@ -156,7 +154,7 @@ export function yillikBeyanTaslagi(depo: TamDepo, yil: number, g: { istisnalar?:
     notlar.push('Yalnız bu işletmenin kazancı; ücret, kira, menkul sermaye gibi diğer gelirler beyannameye ayrıca eklenir.');
   }
   const tahakkukEden = asgari !== undefined && asgari > hesaplanan ? asgari : hesaplanan;
-  // Yıllık beyanda mahsup edilen geçici vergi, beyan edilip ödenen tutardır; stopaj ayrıca düşüldüğü için hesaplanan kullanılmaz.
+  // Kümülatif 'hesaplanan' toplanırsa çift sayılır; beyanlarda ödenecek çıkan geçici vergi mahsup edilir.
   const gecici = depo.kartlar<GeciciKaydi>(KART).filter(x => x.donem.startsWith(`${yil}-Ç`)).reduce((a, x) => a + x.odenen, 0n);
   const { kesinti: pesin, belirsiz } = pesinVergi(depo, bas, bit);
   const p = pesin > 0n ? pesin : 0n;

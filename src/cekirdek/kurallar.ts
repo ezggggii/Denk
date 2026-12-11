@@ -1,3 +1,5 @@
+import { DefterHatasi } from './defter.ts';
+
 /**
  * Yürürlük tarihli kural tablosu. Hiçbir oran veya sınır koda gömülmez;
  * bir kural her zaman "hangi tarihte geçerliydi?" sorusuyla okunur.
@@ -42,7 +44,8 @@ export class KuralTablosu<T> {
   /** Verilen tarihte geçerli kuralı döndürür; yoksa hata verir (sessizce varsayılan kullanılmaz). */
   gecerli(tarih: string): Kural<T> {
     const k = this.kurallar.find(r => r.baslangic <= tarih && (!r.bitis || tarih <= r.bitis));
-    if (!k) throw new Error(`${this.ad}: ${tarih} için geçerli kural yok`);
+    // DefterHatasi: HTTP katmanı bunu 500 değil kullanıcı hatası olarak döndürsün.
+    if (!k) throw new DefterHatasi('KURAL', `${this.ad}: ${tarih} için geçerli kural yok`);
     return k;
   }
 }

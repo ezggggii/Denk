@@ -12,8 +12,13 @@ function tl(kurus) {
 const tarih = t => (t ? t.slice(0, 10).split('-').reverse().join('.') : '');
 /** Ekrana yazılan "1.234,56" → kuruş metni ("123456"). Hesap değil, yalnız okuma; geçersizse null. */
 function kurusOku(s) {
-  const t = String(s ?? '').trim().replace(/\s|₺/g, '').replace(/\./g, '').replace(',', '.');
-  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+  const h = String(s ?? '').trim().replace(/\s|₺/g, '');
+  let t;
+  // Türkçe biçim: "1.250,50" ya da "1250,50". Nokta yalnız üçlü gruplarda binlik ayırıcıdır.
+  if (/^\d{1,3}(\.\d{3})*(,\d{1,2})?$/.test(h) || /^\d+(,\d{1,2})?$/.test(h)) t = h.replace(/\./g, '').replace(',', '.');
+  // Virgülsüz, sonda tek nokta ve 1-2 hane ("12.50", "1250.5"): ondalık nokta sayılır; "12.50" 1.250 TL olmasın.
+  else if (/^\d+\.\d{1,2}$/.test(h)) t = h;
+  else return null;
   const [l, k = ''] = t.split('.');
   return (BigInt(l) * 100n + BigInt((k + '00').slice(0, 2))).toString();
 }
@@ -63,7 +68,7 @@ async function kurtarmaEkrani() {
   let { kod } = await api('/kurtarma-anahtari');
   if (!kod) {
     $('#sayfa').innerHTML = kart(`<h1>Kurtarma anahtarı</h1>
-      <p class="sub">Kurtarma anahtarınız henüz onaylanmadı. Yeni bir anahtar üretmek için parolanızı girin; eski anahtar geçersiz olur.</p>
+      <p class="sub">Kurtarma anahtarınız henüz onaylanmadı. Yeni bir anahtar üretmek için parolanızı girin. Yenisini onaylayınca eski anahtar bu veritabanını açmaz; eski yedekler yine eski anahtarla açılır.</p>
       <form id="girisFormu"><label>Parolanız<input name="parola" type="password" autocomplete="current-password" required></label>
       <button class="btn pri" type="submit">Yeni anahtar üret</button><div class="err" id="girisHata" hidden></div></form>`);
     await formBekle(async f => { kod = (await api('/kurtarma-anahtari/yenile', f)).kod; });
@@ -1002,7 +1007,7 @@ const AYAR_BOLUM = {
     let k;
     try { k = await api('/kurtarma-anahtari'); } catch { return '<div class="card"><h2>Kurtarma anahtarı</h2><div class="empty">Bu kurulumda veritabanı şifrelemesi yok (deneme verisi).</div></div>'; }
     return `<div class="card"><h2>Kurtarma anahtarı</h2><p class="sub">Bilgisayar bozulur ya da kaybolursa şifreli kayıtlarınızı yalnız bu anahtarla açabilirsiniz. Kâğıda yazıp güvenli bir yerde saklayın; kimseyle paylaşmayın.</p>
-      ${k.kod ? `<div class="list"><div class="row"><div>Anahtar<small>Kaydettiğinizi onaylayınca bir daha gösterilmez</small></div><span class="num">${esc(k.kod)}</span></div></div><button class="btn pri" data-kurtarma="onayla">Kâğıda yazdım</button>` : '<p class="sub">Anahtarı kaydettiğinizi onayladınız. Kaybettiyseniz yenisini üretin; eski anahtar geçersiz olur.</p><button class="btn" data-kurtarma="yenile">Yeni anahtar üret</button>'}</div>`;
+      ${k.kod ? `<div class="list"><div class="row"><div>Anahtar<small>Kaydettiğinizi onaylayınca bir daha gösterilmez</small></div><span class="num">${esc(k.kod)}</span></div></div><button class="btn pri" data-kurtarma="onayla">Kâğıda yazdım</button>` : '<p class="sub">Anahtarı kaydettiğinizi onayladınız. Kaybettiyseniz yenisini üretin. Yenisini onaylayınca eski anahtar bu veritabanını açmaz; eski yedekler yine eski anahtarla açılır.</p><form id="kurtarmaYenileFormu"><label>Parolanız<input name="parola" type="password" autocomplete="current-password" required></label><label>İki adımlı kod (açıksa)<input name="kod" inputmode="numeric" autocomplete="one-time-code"></label><button class="btn">Yeni anahtar üret</button></form>'}</div>`;
   },
 };
 $('#sayfa').addEventListener('click', async e => {
@@ -1015,7 +1020,7 @@ $('#sayfa').addEventListener('click', async e => {
   if (e.target.closest('[data-entegrator-kapat]')) { try { await api('/ebelge/baglanti/kapat', {}); await git('ayarlar'); } catch (er) { ayarHata(er.message); } return; }
   const m = e.target.closest('[data-mcp]'); if (m) { try { await api('/mcp/kapat', {}); AYAR.mcpAnahtar = ''; await git('ayarlar'); } catch (er) { ayarHata(er.message); } return; }
   const k = e.target.closest('[data-kurtarma]');
-  if (k) { try { if (k.dataset.kurtarma === 'onayla') await api('/kurtarma-anahtari/onayla', {}); else await api('/kurtarma-anahtari/yenile', {}); await git('ayarlar'); } catch (er) { ayarHata(er.message); } }
+  if (k) { try { await api('/kurtarma-anahtari/onayla', {}); await git('ayarlar'); } catch (er) { ayarHata(er.message); } }
 });
 $('#sayfa').addEventListener('change', async e => {
   const r = e.target.closest('[data-kul-rol]'); if (!r) return;
@@ -1031,7 +1036,7 @@ $('#sayfa').addEventListener('submit', async e => {
     catch (er) { $('#muhurSonuc').textContent = er.message; }
     f.pin.value = ''; d.disabled = false; return;
   }
-  if (!['firmaFormu', 'kullaniciFormu', 'mcpFormu', 'entegratorFormu'].includes(f.id)) return;
+  if (!['firmaFormu', 'kullaniciFormu', 'mcpFormu', 'entegratorFormu', 'kurtarmaYenileFormu'].includes(f.id)) return;
   e.preventDefault();
   const v = Object.fromEntries(new FormData(f)), d = f.querySelector('button'); if (d) d.disabled = true;
   try {
@@ -1043,6 +1048,8 @@ $('#sayfa').addEventListener('submit', async e => {
     }
     if (f.id === 'kullaniciFormu') { await api('/kullanici', { ad: v.ad.trim(), rol: v.rol, parola: v.parola, ...(v.eposta ? { eposta: v.eposta } : {}) }); await git('ayarlar'); return; }
     if (f.id === 'entegratorFormu') { await api('/ebelge/baglanti', v); await git('ayarlar'); return; }
+    // Yenileme parola (ve açıksa iki adımlı kod) ister; motor girisYap ile doğrular.
+    if (f.id === 'kurtarmaYenileFormu') { await api('/kurtarma-anahtari/yenile', { parola: v.parola, ...(v.kod ? { kod: v.kod.trim() } : {}) }); await git('ayarlar'); return; }
     if (f.id === 'mcpFormu') { const r = await api('/mcp/ac', { kvkkOnayi: v.kvkk === 'on' }); AYAR.mcpAnahtar = r.anahtar; await git('ayarlar'); }
   } catch (er) { ayarHata(er.message); if (d) d.disabled = false; }
 });
@@ -1220,7 +1227,7 @@ $('#sayfa').addEventListener('submit', async e => {
     Object.assign(AKTARIM, { hedef: v.hedef, bas: v.bas, bit: v.bit, gunluk: v.gunluk === 'on' });
     try {
       const p = await api(`/musavir/aktarim?hedef=${encodeURIComponent(v.hedef)}&bas=${v.bas}&bit=${v.bit}&gunluk=${AKTARIM.gunluk ? 1 : 0}`);
-      AKTARIM.son = { hedef: p.hedef, bas: p.bas, bit: p.bit, gunluk: AKTARIM.gunluk };
+      AKTARIM.son = { hedef: p.hedef, bas: p.bas, bit: p.bit, nolar: p.nolar }; // yalnız dosyaya giren fişler işaretlenir
       const url = p.fisler ? URL.createObjectURL(new Blob([p.dosya], { type: 'text/csv;charset=utf-8' })) : '';
       $('#aktarimSonuc').innerHTML = `<div class="list"><div class="row"><div>${p.fisler} fiş aktarılacak<small>${p.atlanan ? `${p.atlanan} fiş daha önce aktarıldığı için dosyaya alınmadı · ` : ''}${p.uyarilar.map(esc).join(' · ')}</small></div></div></div>
         ${p.fisler ? `<a class="btn" href="${url}" download="${esc(p.dosyaAdi)}">Dosyayı indir</a> <button type="button" class="btn pri" data-aktarim-isaretle>Programa aktarıldı, işaretle</button>` : '<p class="sub">Bu aralıkta aktarılacak yeni fiş yok.</p>'}`;

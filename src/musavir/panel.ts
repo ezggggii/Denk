@@ -30,7 +30,15 @@ export function mukellefEkle(ofis: TamDepo, g: { vkn: string; unvan: string; dos
   yetkili(kim);
   const vkn = g.vkn.replace(/\s/g, '');
   if (!vergiKimligi(vkn)) throw new DefterHatasi('VKN', `Vergi numarası geçersiz: ${g.vkn}`);
-  if (ofis.kart(MUK, vkn)) throw new DefterHatasi('MUKERRER', `${vkn} zaten kayıtlı`);
+  const eski = ofis.kart<Mukellef>(MUK, vkn);
+  if (eski && !eski.pasif) throw new DefterHatasi('MUKERRER', `${vkn} zaten kayıtlı`);
+  if (eski) {
+    // Bırakılan (pasif) mükellef yeniden eklenir: kayıt geri açılır, atamalar korunur, bırakma notu düşer.
+    const { not: _not, ...kalan } = eski;
+    const m: Mukellef = { ...kalan, pasif: false, ...(g.unvan.trim() ? { unvan: g.unvan.trim() } : {}), ...(g.dosya.trim() ? { dosya: g.dosya.trim() } : {}) };
+    ofis.kartYaz(MUK, vkn, m);
+    return m;
+  }
   if (!g.unvan.trim()) throw new DefterHatasi('UNVAN', 'Unvan boş olamaz');
   const m: Mukellef = { vkn, unvan: g.unvan.trim(), dosya: g.dosya, atananlar: [], eklenme: zaman.toISOString(), pasif: false };
   ofis.kartYaz(MUK, vkn, m);

@@ -75,11 +75,12 @@ ornek(['vergi.edefter', 'E-DEFTER', 'e-defter-uyumluluk', 'VUK-186'], 'e-Defter:
   // GİB yazılım uyumluluk onayı yokken gönderim reddedilir
   await assert.rejects(edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi), hata('UYUMLULUK'));
   const onay = { onayli: true, yazilim: yaz };
-  const r = await edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi, onay);
+  // Test mührü 2026-12-09'dan geçerli: imza zamanı sertifika geçerliliği içinde olmalı
+  const r = await edefterGonder(depo, '2026-10', muhur, gonderici, mm, new Date('2026-12-10T09:00:00Z'), onay);
   assert.equal(r.durum, 'berat-alindi');
   assert.deepEqual(r.dosyalar.map(d => d.dosyaAdi.replace(/\d{10,11}-/, '')), ['202610-Y-000000.xml', '202610-K-000000.xml', '202610-YB-000000.xml', '202610-KB-000000.xml', 'GIB-202610-YB-000000.xml', 'GIB-202610-KB-000000.xml']);
   for (const d of r.dosyalar) assert.ok(imzaDogrula(d.xml).gecerli, d.dosyaAdi);
-  assert.equal(edefterKaydi(depo, '2026-10')!.yevmiyeOzet, y.ozet);
+  assert.equal(edefterKaydi(depo, '2026-10')!.yevmiyeOzet, xbrlGlUret(depo, '2026-10', 'Y', new Date('2026-12-10T09:00:00Z'), yaz).ozet);
   await assert.rejects(edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi, onay), hata('TEKRAR'));
   const env = envanterDefteri(depo, 2026);
   assert.ok(env.bilanco.dengede);
@@ -159,7 +160,7 @@ test('enflasyon düzeltmesi: hesap ve şart; ertelenen yılda kayıt reddedilir,
   assert.equal(bakiyeleriCikar(defter.fisler(), '2024-01-01', '2024-12-31').dengede, true);
   assert.throws(() => enflasyonDuzeltmesiKaydet(depo, defter, '2026-06-30', endeks, mm), hata('ENFLASYON'));
   assert.match(enflasyonDuzeltmesiHesapla(defter.fisler(), '2026-06-30', endeks).notlar[0]!, /7571/);
-  assert.throws(() => enflasyonDuzeltmesiHesapla(defter.fisler(), '2024-12-31', new Map([['2024-12', '1']])), hata('ENDEKS'));
+  assert.throws(() => enflasyonDuzeltmesiHesapla(defter.fisler(), '2025-12-31', new Map([['2025-12', '1']])), hata('ENDEKS')); // kayıtlı 2024 düzeltmesinden sonra taban ay 2024-12
 });
 
 ornek(['musavir.aktarim'], 'aktarım: Luca dosyası, aktarılan tekrar gelmez, eksik hesap raporu, günlük birleştirme, geri alma', () => {
