@@ -30,6 +30,11 @@ export interface BankaHareketi {
   yevmiyeNo?: number;
   yokSaymaGerekcesi?: string;
   yuklenme: string;
+  /**
+   * Bu hesapta aynı gün aynı tutarlı ama açıklaması farklı bir hareket zaten vardı (başka biçimde indirilmiş ekstre
+   * olabilir: PDF ve Excel açıklamaları farklı yazar). Toplu onayda atlanır, kullanıcı kontrol eder.
+   */
+  olasiTekrar?: string;
   /** Yanlış eşleşip geri alınan fişler: asıl fiş ve onu iptal eden ters kayıt */
   geriAlinan?: { yevmiyeNo: number; tersNo: number; gerekce: string }[];
 }
@@ -106,7 +111,7 @@ export function tarihOku(s: string): string {
 
 const tutarOku = (s: string) => { try { return tlOku(s); } catch { throw new DefterHatasi('EKSTRE', `Tutar okunamadı: ${s}`); } };
 
-export interface YuklemeSonucu { eklenen: BankaHareketi[]; tekrar: number; hatalar: string[] }
+export interface YuklemeSonucu { eklenen: BankaHareketi[]; tekrar: number; hatalar: string[]; /** Olası tekrar uyarıları (eklendi ama kontrol edilmeli) */ uyarilar: string[] }
 
 /**
  * Ekstre satırlarını yükler. Başlık satırı ve okunamayan satırlar atlanır ve listelenir; hiçbir satır sessizce kaybolmaz.
@@ -117,8 +122,14 @@ export function ekstreYukle(depo: TamDepo, hesapKodu: string, satirlar: string[]
   const h = nakitHesapOku(depo, hesapKodu);
   if (!h || h.tur !== 'banka') throw new DefterHatasi('BULUNAMADI', `Banka hesabı yok: ${hesapKodu}`);
   if (s.tutar === undefined && (s.giris === undefined || s.cikis === undefined)) throw new DefterHatasi('EKSTRE', 'Tutar sütunu ya da giriş ve çıkış sütunları belirtilmeli');
-  const sonuc: YuklemeSonucu = { eklenen: [], tekrar: 0, hatalar: [] };
+  const sonuc: YuklemeSonucu = { eklenen: [], tekrar: 0, hatalar: [], uyarilar: [] };
   const gorulen = new Map<string, number>();
+  // Bakiye sütunu yoksa birebir tekrar ancak açıklama aynıysa yakalanır. Aynı gün + aynı tutar eşleşen eski hareketler,
+  // bu yüklemede birebir eşleşmeyenlerden birer birer "olası tekrar" diye işaretlenir.
+  const eskiler = new Map<string, string[]>();
+  for (const x of hareketler(depo, hesapKodu)) { const k = `${x.tarih}|${x.tutar}`; eskiler.set(k, [...(eskiler.get(k) ?? []), x.id]); }
+  const sahiplen = (k: string, id: string) => { const l = eskiler.get(k); const i = l?.indexOf(id) ?? -1; if (i >= 0) l!.splice(i, 1); return i >= 0; };
+  const yeniler: BankaHareketi[] = [];
   return depo.islemde(() => {
     satirlar.forEach((r, i) => {
       if (baslikVar && i === 0) return;
@@ -138,15 +149,24 @@ export function ekstreYukle(depo: TamDepo, hesapKodu: string, satirlar: string[]
         const tekrarNo = (gorulen.get(temel) ?? 0) + 1;
         gorulen.set(temel, tekrarNo);
         const id = createHash('sha256').update(`${temel}|${tekrarNo}`).digest('hex').slice(0, 20);
-        if (depo.kart(KART, id)) { sonuc.tekrar++; return; }
-        const hareket: BankaHareketi = { id, hesapKodu, tarih, aciklama, tutar, ...(bakiye !== undefined ? { bakiye } : {}), durum: 'bekliyor', yuklenme: zaman.toISOString() };
-        depo.kartYaz(KART, id, hareket);
-        sonuc.eklenen.push(hareket);
+        if (depo.kart(KART, id)) { sahiplen(`${tarih}|${tutar}`, id); sonuc.tekrar++; return; }
+        yeniler.push({ id, hesapKodu, tarih, aciklama, tutar, ...(bakiye !== undefined ? { bakiye } : {}), durum: 'bekliyor', yuklenme: zaman.toISOString() });
       } catch (e) {
         sonuc.hatalar.push(`Satır ${i + 1}: ${(e as Error).message}`);
       }
     });
-    depo.denetimEkle({ zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'ekstre yükleme', ayrinti: `${hesapKodu} · ${sonuc.eklenen.length} yeni, ${sonuc.tekrar} tekrar, ${sonuc.hatalar.length} okunamadı` });
+    for (const h of yeniler) {
+      const k = `${h.tarih}|${h.tutar}`, aday = eskiler.get(k)?.[0];
+      const hareket: BankaHareketi = aday ? { ...h, olasiTekrar: aday } : h;
+      if (aday) {
+        sahiplen(k, aday);
+        const eski = hareketOku(depo, aday)!;
+        sonuc.uyarilar.push(`${h.tarih} ${h.aciklama || '(açıklamasız)'}: aynı gün aynı tutarda "${eski.aciklama}" zaten var; tekrar olabilir, kontrol edin`);
+      }
+      depo.kartYaz(KART, h.id, hareket);
+      sonuc.eklenen.push(hareket);
+    }
+    depo.denetimEkle({ zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'ekstre yükleme', ayrinti: `${hesapKodu} · ${sonuc.eklenen.length} yeni, ${sonuc.tekrar} tekrar, ${sonuc.uyarilar.length} olası tekrar, ${sonuc.hatalar.length} okunamadı` });
     return sonuc;
   });
 }
@@ -273,6 +293,7 @@ export function topluOnayla(depo: TamDepo, defter: Defter, idler: string[], kim:
     try {
       const h = hareketOku(depo, id);
       if (!h) throw new Error('hareket yok');
+      if (h.olasiTekrar) throw new Error('olası tekrar: önce elle kontrol edin');
       const o = oneriler(depo, h)[0];
       if (!o || o.guven < enAzGuven) throw new Error(`güvenilir öneri yok (en az %${enAzGuven} gerekir)`);
       hareketOnayla(depo, defter, id, { karsiHesap: o.hesap }, kim);

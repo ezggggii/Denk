@@ -19,14 +19,17 @@ export interface Yaslandirma { cariKodu: string; unvan: string; vadesiGelmemis: 
 
 const gun = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
-export function acikFaturalar(depo: TamDepo, cariKodu: string, bugun: string): AcikFatura[] {
+export function acikFaturalar(depo: TamDepo, cariKodu: string, bugun: string, taraf: 'alacak' | 'borc' = 'alacak'): AcikFatura[] {
   const c = cariOku(depo, cariKodu);
-  if (!c?.alacakHesabi) return [];
-  let kalan = cariBakiyesi(depo.fisler(), c, bugun).alacak;
+  // taraf 'borc': tedarikçiye ödenecek alış faturaları (320); bakiye ödemelerle aynı FIFO kuralıyla dağıtılır.
+  const hesap = taraf === 'alacak' ? c?.alacakHesabi : c?.borcHesabi;
+  if (!c || !hesap) return [];
+  let kalan = cariBakiyesi(depo.fisler(), c, bugun)[taraf];
   if (kalan <= 0n) return [];
-  const tum = faturalar(depo, 'satis').filter(f => f.cariKodu === cariKodu);
+  const tum = faturalar(depo, taraf === 'alacak' ? 'satis' : 'alis').filter(f => f.cariKodu === cariKodu);
+  const iptalAnahtari = (f: (typeof tum)[number]) => (taraf === 'alacak' ? f.no : `alis:${f.cariVergiNo ?? f.cariKodu}:${f.no}`);
   // İptal yalnız iptal tarihinden itibaren düşer; geçmiş tarihli raporda fatura açık görünmeye devam eder.
-  const fs = tum.filter(f => { const i = faturaIptali(depo, f.no); return f.tarih <= bugun && !(i && i.tarih <= bugun); }).sort((a, b) => b.tarih.localeCompare(a.tarih) || b.no.localeCompare(a.no));
+  const fs = tum.filter(f => { const i = faturaIptali(depo, iptalAnahtari(f)); return f.tarih <= bugun && !(i && i.tarih <= bugun); }).sort((a, b) => b.tarih.localeCompare(a.tarih) || b.no.localeCompare(a.no));
   const acik: AcikFatura[] = [];
   for (const f of fs) { // en yeniden geriye: ödemeler en eskiyi kapatmış sayılır
     if (kalan <= 0n) break;
@@ -39,7 +42,7 @@ export function acikFaturalar(depo: TamDepo, cariKodu: string, bugun: string): A
     // Faturayla eşleşmeyen bakiye (açılış/devir vb.): FIFO'ya göre açık kalan en eski fatura dışı borç kaydının tarihi vade sayılır.
     const faturaFisleri = new Set(tum.map(f => f.yevmiyeNo));
     const borclar = depo.fisler().filter(f => f.tarih <= bugun && !faturaFisleri.has(f.yevmiyeNo))
-      .flatMap(f => f.satirlar.filter(s => s.borc > 0n && hesabaDahil(s.hesap, c.alacakHesabi!)).map(s => ({ tarih: f.tarih, borc: s.borc })))
+      .flatMap(f => f.satirlar.filter(s => (taraf === 'alacak' ? s.borc : s.alacak) > 0n && hesabaDahil(s.hesap, hesap)).map(s => ({ tarih: f.tarih, borc: taraf === 'alacak' ? s.borc : s.alacak })))
       .sort((a, b) => b.tarih.localeCompare(a.tarih));
     let k = kalan, tarih = '';
     for (const b of borclar) { if (k <= 0n) break; tarih = b.tarih; k -= b.borc; }

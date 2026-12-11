@@ -811,7 +811,7 @@ async function kasaGoster(kod) {
     <div class="err" id="kasaHata" hidden></div><div id="ekstreSonuc"></div>
     ${r.bekleyen.length ? `<h2 style="margin-top:14px">Onay bekleyen banka hareketleri (${r.bekleyen.length})</h2>
       <div class="tbl-wrap"><table><thead><tr><th>Tarih</th><th>Açıklama</th><th class="r">Tutar</th><th>Karşı hesap</th><th></th></tr></thead><tbody>
-      ${r.bekleyen.map(x => `<tr><td class="num">${tarih(x.tarih)}</td><td>${esc(x.aciklama)}${x.oneriler[0] ? `<small class="sub" style="display:block">Öneri: ${esc(x.oneriler[0].gerekce)} (%${x.oneriler[0].guven})</small>` : ''}</td>
+      ${r.bekleyen.map(x => `<tr><td class="num">${tarih(x.tarih)}</td><td>${esc(x.aciklama)}${x.olasiTekrar ? '<small class="down" style="display:block">Aynı gün aynı tutarda başka hareket var: tekrar olabilir, kontrol edin (gerekirse yok sayın)</small>' : ''}${x.oneriler[0] ? `<small class="sub" style="display:block">Öneri: ${esc(x.oneriler[0].gerekce)} (%${x.oneriler[0].guven})</small>` : ''}</td>
         <td class="r num ${BigInt(x.tutar) < 0n ? 'down' : ''}">${tl(x.tutar)}</td><td><select data-hareket-hesap="${esc(x.id)}">${x.oneriler[0] ? '' : '<option value="">Seçin</option>'}${secenek(x.oneriler[0]?.hesap)}</select></td>
         <td><button class="btn sm pri" data-hareket-onayla="${esc(x.id)}">Onayla</button> <button class="btn sm" data-hareket-yoksay="${esc(x.id)}">Yok say</button></td></tr>`).join('')}
       </tbody></table></div>
@@ -881,7 +881,7 @@ $('#sayfa').addEventListener('change', async e => {
   try {
     const r = await api('/banka/ekstre-dosyasi', { hesapKodu: KASA.kod, dosyaAdi: f.name, veri: await dosyaBase64(f) });
     await kasaYenile();
-    const uy = [...(r.ekstre.uyarilar ?? []), ...r.hatalar];
+    const uy = [...(r.ekstre.uyarilar ?? []), ...(r.uyarilar ?? []), ...r.hatalar];
     $('#ekstreSonuc').innerHTML = `<div class="list" style="margin-top:8px"><div class="row"><div>${r.eklenen.length} yeni hareket eklendi${r.tekrar ? `, ${r.tekrar} hareket daha önce yüklendiği için atlandı` : ''}<small>${esc(r.ekstre.banka ?? '')} ${esc(r.ekstre.bicim ?? '')}</small></div></div></div>${uy.length ? `<div class="err">${uy.map(esc).join('<br>')}</div>` : ''}`;
   } catch (er) { $('#ekstreSonuc').innerHTML = ''; kasaHata(er.message); }
 });
