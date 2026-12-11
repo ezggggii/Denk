@@ -30,6 +30,8 @@ export interface BankaHareketi {
   yevmiyeNo?: number;
   yokSaymaGerekcesi?: string;
   yuklenme: string;
+  /** Yanlış eşleşip geri alınan fişler: asıl fiş ve onu iptal eden ters kayıt */
+  geriAlinan?: { yevmiyeNo: number; tersNo: number; gerekce: string }[];
 }
 
 export interface EkstreSutunlari {
@@ -299,6 +301,27 @@ export function yokSaymayiGeriAl(depo: TamDepo, id: string, kim: Kullanici) {
   if (h?.durum !== 'yok-sayildi') throw new DefterHatasi('DURUM', 'Hareket yok sayılmış değil');
   const { yokSaymaGerekcesi: _, ...geri } = h;
   depo.kartYaz(KART, id, { ...geri, durum: 'bekliyor' });
+}
+
+/**
+ * Yanlış hesapla onaylanmış hareketi geri alır: fişi ters kayıtla iptal eder (silmez) ve hareketi yeniden "bekliyor"
+ * yapar; doğru hesapla tekrar onaylanabilir. Ters kayıt ve hareket tek işlemde. Fiş başka yoldan iptal edilmişse
+ * yalnız hareket bekleyene döner.
+ */
+export function hareketGeriAl(depo: TamDepo, defter: Defter, id: string, tarih: string, gerekce: string, kim: Kullanici): Fis | undefined {
+  if (!ISLEYEBILIR.has(kim.rol)) throw new DefterHatasi('YETKI', `${kim.rol} rolü bu işlemi yapamaz`);
+  const h = hareketOku(depo, id);
+  if (!h) throw new DefterHatasi('BULUNAMADI', `Hareket yok: ${id}`);
+  if (h.durum !== 'eslesti' || h.yevmiyeNo === undefined) throw new DefterHatasi('DURUM', 'Yalnız onaylanmış (eşleşmiş) hareket geri alınır');
+  if (!gerekce.trim()) throw new DefterHatasi('GEREKCE', 'Geri almak için gerekçe zorunlu');
+  const no = h.yevmiyeNo;
+  return depo.islemde(() => {
+    const asil = depo.fisler().find(f => f.yevmiyeNo === no);
+    const ters = asil?.iptalEdenFis ? undefined : defter.tersKayit(no, tarih, `banka hareketi geri alındı: ${gerekce}`, kim);
+    const { yevmiyeNo: _, ...geri } = h;
+    depo.kartYaz(KART, id, { ...geri, durum: 'bekliyor', geriAlinan: [...(h.geriAlinan ?? []), { yevmiyeNo: no, tersNo: ters?.yevmiyeNo ?? asil?.iptalEdenFis ?? 0, gerekce }] });
+    return ters;
+  });
 }
 
 // ───────────────────────── Mutabakat ─────────────────────────
