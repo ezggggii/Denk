@@ -179,7 +179,7 @@ export function cariListesi(depo: TamDepo, bugun: string) {
   const y = new Map(yaslandirma(depo, bugun).map(x => [x.cariKodu, x]));
   return cariler(depo).map(c => {
     const b = cariBakiyesi(fisler, c, bugun), g = y.get(c.kod);
-    return { kod: c.kod, unvan: c.unvan, tur: c.tur, vergiNo: c.kisiselVeri ? undefined : c.vergiNo, kisiselVeri: c.kisiselVeri, eFatura: !!c.eFatura, alacak: b.alacak, borc: b.borc, net: b.net, vadesiGecen: g ? g.g1_30 + g.g31_60 + g.g61_90 + g.g90 : 0n };
+    return { kod: c.kod, unvan: c.unvan, tur: c.tur, vergiNo: c.kisiselVeri ? undefined : c.vergiNo, kisiselVeri: c.kisiselVeri, eFatura: !!c.eFatura, ...(c.tevkifatIsTuru ? { tevkifatIsTuru: c.tevkifatIsTuru } : {}), alacak: b.alacak, borc: b.borc, net: b.net, vadesiGecen: g ? g.g1_30 + g.g31_60 + g.g61_90 + g.g90 : 0n };
   });
 }
 

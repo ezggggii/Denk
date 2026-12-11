@@ -192,7 +192,7 @@ Toplam 71 hizmet: 46 temel muhasebe işlevi, 25 Denk farkı.
 - **Amaç:** Tevkifata tabi işlerde KDV'nin doğru kısmını ayırmak ve sorumlu sıfatıyla beyanını sağlamak.
 - **Kim kullanır:** işletme sahibi, mali müşavir
 - **Ne için:** Tevkifatlı satış faturası kesmek; Tevkifatlı alışı 2 No.lu KDV'ye yansıtmak
-- **Otomasyon:** İş türüne göre tevkifat oranını tablodan bulur; Satışta 120 ve 391'i, alışta 320 ve 360'ı tevkifata göre ayırır; Fatura sınırının altındaki işlemde tevkifatı uygulamaz ve söyler
+- **Otomasyon:** İş türüne göre tevkifat oranını tablodan bulur; Satışta 120 ve 391'i, alışta 320 ve 360'ı tevkifata göre ayırır; Fatura sınırının altındaki işlemde tevkifatı uygulamaz ve söyler; Cari kartındaki varsayılan iş türünü o cariye kesilen satış faturasının kalemlerine getirir (kalemde değiştirilebilir ya da kaldırılabilir); Belirlenmiş alıcı dışındaki yapım işinde 5 milyon TL sınırını, vergi numarasız alıcıda kapsamı hatırlatır
 - **Yapay zekâ:** Fatura içeriğinden tevkifata tabi olabilecek işi fark eder ve uyarır.
 - **Kurallar:** Oran iş türüne göre KDV GUT tablosundan; Tevkifat sınırının altındaki işlemde uygulanmaz
 - **Mevzuat:** KDVK 9, KDV GUT

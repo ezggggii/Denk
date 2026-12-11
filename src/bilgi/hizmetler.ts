@@ -88,7 +88,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     kod: 'fatura.tevkifat', ad: 'KDV tevkifatı', alan: 'Faturalar', tur: 'temel',
     amac: 'Tevkifata tabi işlerde KDV\'nin doğru kısmını ayırmak ve sorumlu sıfatıyla beyanını sağlamak.',
     kimKullanir: [S, M], neIcinKullanilir: ['Tevkifatlı satış faturası kesmek', 'Tevkifatlı alışı 2 No.lu KDV\'ye yansıtmak'],
-    otomasyon: ['İş türüne göre tevkifat oranını tablodan bulur', 'Satışta 120 ve 391\'i, alışta 320 ve 360\'ı tevkifata göre ayırır', 'Fatura sınırının altındaki işlemde tevkifatı uygulamaz ve söyler'],
+    otomasyon: ['İş türüne göre tevkifat oranını tablodan bulur', 'Satışta 120 ve 391\'i, alışta 320 ve 360\'ı tevkifata göre ayırır', 'Fatura sınırının altındaki işlemde tevkifatı uygulamaz ve söyler', 'Cari kartındaki varsayılan iş türünü o cariye kesilen satış faturasının kalemlerine getirir (kalemde değiştirilebilir ya da kaldırılabilir)', 'Belirlenmiş alıcı dışındaki yapım işinde 5 milyon TL sınırını, vergi numarasız alıcıda kapsamı hatırlatır'],
     asistan: 'Fatura içeriğinden tevkifata tabi olabilecek işi fark eder ve uyarır.',
     kurallar: ['Oran iş türüne göre KDV GUT tablosundan', 'Tevkifat sınırının altındaki işlemde uygulanmaz'],
     mevzuat: ['KDVK-9', 'KDV-GUT'], strateji: 'Tevkifat tablosu kural motorunda; iş türü kodu faturada saklanır.',

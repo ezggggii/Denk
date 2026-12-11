@@ -539,12 +539,14 @@ const faturaHata = (m) => { const h = $('#faturaHata'); if (h) { h.hidden = !m; 
 
 function kalemSatiri() {
   const s = SECENEK;
+  // Seçili carinin varsayılan tevkifatı yeni kaleme de gelir.
+  const vt = FATURA.tur === 'satis' ? (FATURA.cariler ?? []).find(c => c.kod === $('#faturaFormu')?.cariKodu?.value)?.tevkifatIsTuru ?? '' : '';
   return `<tr class="kalem"><td><input name="aciklama" required placeholder="Mal ya da hizmet"></td>
     <td><input name="miktar" value="1" inputmode="decimal" size="5" required></td>
     <td><select name="birim">${s.birimler.map(b => `<option value="${b.kod}">${esc(b.ad)}</option>`).join('')}</select></td>
     <td><input name="birimFiyat" inputmode="decimal" placeholder="0,00" size="10" required></td>
     <td><select name="kdvOrani">${s.kdvOranlari.map(o => `<option value="${o}">%${o}</option>`).join('')}</select></td>
-    <td><select name="tevkifatIsTuru"><option value="">Yok</option>${s.tevkifat.map(t => `<option value="${t.kod}">${esc(TEVKIFAT_ADI[t.kod] ?? t.kod)} (${t.oran}/10)</option>`).join('')}</select></td>
+    <td><select name="tevkifatIsTuru"><option value="">Yok</option>${s.tevkifat.map(t => `<option value="${t.kod}" ${t.kod === vt ? 'selected' : ''}>${esc(TEVKIFAT_ADI[t.kod] ?? t.kod)} (${t.oran}/10)</option>`).join('')}</select></td>
     ${FATURA.tur === 'alis' ? `<td><select name="hesap">${s.alisHesaplari.map(h => `<option value="${h.kod}">${h.kod} ${esc(h.ad)}</option>`).join('')}</select></td>` : ''}
     <td><input name="istisnaKodu" size="4" placeholder="KDV 0 ise" title="KDV %0 ise GİB istisna kodu (örn. 301 ihracat)"></td>
     <td><button type="button" class="x" data-kalem-sil aria-label="Kalemi sil">×</button></td></tr>`;
@@ -553,6 +555,7 @@ function kalemSatiri() {
 async function faturaFormu() {
   SECENEK ??= await api('/fatura-secenekleri');
   const cariler = (await api('/cariler')).filter(c => FATURA.tur === 'satis' ? c.tur !== 'tedarikci' : c.tur !== 'musteri');
+  FATURA.cariler = cariler;
   const satis = FATURA.tur === 'satis';
   $('#faturaPanel').innerHTML = `<form class="card" id="faturaFormu" style="margin-bottom:14px"><h2>${satis ? 'Yeni satış faturası' : 'Alış faturası'}</h2>
     <div class="grid two">
@@ -604,7 +607,8 @@ $('#sayfa').addEventListener('submit', async e => {
       const birimFiyat = kurusOku(k.birimFiyat);
       if (!birimFiyat) return faturaHata(`${i + 1}. kalemin birim fiyatı okunamadı (örnek: 1.250,00)`);
       kalemler.push({ aciklama: k.aciklama, miktar: k.miktar.replace(',', '.'), birim: k.birim, birimFiyat, kdvOrani: Number(k.kdvOrani),
-        ...(k.tevkifatIsTuru ? { tevkifatIsTuru: k.tevkifatIsTuru } : {}), ...(k.istisnaKodu ? { istisnaKodu: k.istisnaKodu } : {}), ...(k.hesap ? { hesap: k.hesap } : {}) });
+        // Satışta "Yok" da gönderilir: carinin varsayılan tevkifatı ekranda kaldırıldıysa motor yeniden eklemesin.
+        ...(k.tevkifatIsTuru || FATURA.tur === 'satis' ? { tevkifatIsTuru: k.tevkifatIsTuru ?? '' } : {}), ...(k.istisnaKodu ? { istisnaKodu: k.istisnaKodu } : {}), ...(k.hesap ? { hesap: k.hesap } : {}) });
     }
     const g = { cariKodu: v.cariKodu, tarih: v.tarih, kalemler };
     for (const a of ['no', 'teslimTarihi', 'vadeTarihi', 'not']) if (v[a]) g[a] = v[a];
@@ -733,6 +737,14 @@ $('#sayfa').addEventListener('submit', async e => {
   } catch (er) { const h = $('#belgeHata'); h.hidden = false; h.textContent = er.message; d.disabled = false; }
 });
 
+// Satış faturasında müşteri seçilince carinin varsayılan tevkifatı kalemlere gelir (kalemde değiştirilebilir).
+$('#sayfa').addEventListener('change', e => {
+  if (e.target.name !== 'cariKodu' || e.target.form?.id !== 'faturaFormu' || FATURA.tur !== 'satis') return;
+  const vt = (FATURA.cariler ?? []).find(c => c.kod === e.target.value)?.tevkifatIsTuru ?? '';
+  for (const s of e.target.form.querySelectorAll('select[name=tevkifatIsTuru]')) s.value = vt;
+  if (vt) faturaHata(null);
+});
+
 // ── Pazaryeri ──
 const pyHata = m => { $('#pyPanel').innerHTML = `<div class="err" style="margin-bottom:14px">${esc(m)}</div>`; };
 $('#sayfa').addEventListener('submit', async e => {
@@ -821,7 +833,7 @@ async function cariGoster(kod) {
   const satir = (ad, d) => (d ? `<div class="row"><div>${ad}</div><span>${d}</span></div>` : '');
   $('#cariPanel').innerHTML = `<div class="card" style="margin-bottom:14px"><h2>${esc(c.kod)} · ${esc(c.unvan)}</h2><div class="list">
     ${satir('Tür', esc(CARI_TUR[c.tur] ?? c.tur))}${satir(c.kisiselVeri ? 'T.C. kimlik no' : 'Vergi no', c.vergiNo ? `<span class="num">${esc(c.vergiNo)}</span>` : '')}${satir('Vergi dairesi', esc(c.vergiDairesi ?? ''))}
-    ${satir('Adres', esc([c.adres, c.ilce, c.il].filter(Boolean).join(', ')))}${satir('E-posta', esc(c.eposta ?? ''))}${satir('Telefon', esc(c.telefon ?? ''))}${satir('Vade', c.vadeGun ? `${esc(c.vadeGun)} gün` : '')}
+    ${satir('Adres', esc([c.adres, c.ilce, c.il].filter(Boolean).join(', ')))}${satir('E-posta', esc(c.eposta ?? ''))}${satir('Telefon', esc(c.telefon ?? ''))}${satir('Vade', c.vadeGun ? `${esc(c.vadeGun)} gün` : '')}${satir('Varsayılan tevkifat', c.tevkifatIsTuru ? esc(TEVKIFAT_ADI[c.tevkifatIsTuru] ?? c.tevkifatIsTuru) : '')}${satir('Belirlenmiş alıcı', c.belirlenmisAlici ? 'Evet' : '')}
     ${satir('Bakiye', `<span class="num">${tl(c.bakiye.net)}</span> <small>(alacak ${tl(c.bakiye.alacak)} · borç ${tl(c.bakiye.borc)})</small>`)}
     ${satir('Fatura türü', c.eFatura ? '<span class="pill p-ok">e-Fatura</span>' : '<span class="pill p-ink">e-Arşiv</span>')}
     ${c.eFatura ? satir('e-Fatura posta kutusu', c.ebelgeEtiketi ? `<span class="num">${esc(c.ebelgeEtiketi)}</span>` : '<small>Seçilmedi (tek kutu varsa o kullanılır)</small>') : ''}
@@ -833,13 +845,16 @@ const cariHata = m => { const h = $('#cariHata'); if (h) { h.hidden = !m; h.text
 $('#sayfa').addEventListener('click', async e => {
   if (e.target.closest('[data-cari-kapat]')) { $('#cariPanel').innerHTML = ''; return; }
   if (e.target.closest('[data-cari-yeni]')) {
+    SECENEK ??= await api('/fatura-secenekleri');
     $('#cariPanel').innerHTML = `<form class="card" id="cariFormu" style="margin-bottom:14px"><h2>Yeni cari</h2><div class="grid two">
       <label>Tür<select name="tur"><option value="musteri">Müşteri</option><option value="tedarikci">Tedarikçi</option><option value="musteri-tedarikci">Müşteri ve tedarikçi</option></select></label>
       <label>Vergi no ya da T.C. kimlik no<span class="row"><input name="vergiNo" inputmode="numeric" maxlength="11"> <button type="button" class="btn sm" data-vkn-sorgu>Sorgula</button></span><small id="vknSonuc" class="sub"></small></label>
       <label>Unvan ya da ad soyad<input name="unvan" required></label><label>Vergi dairesi<input name="vergiDairesi"></label>
       <label>İl<input name="il"></label><label>Adres<input name="adres"></label>
       <label>E-posta<input name="eposta" type="email"></label><label>Telefon<input name="telefon" inputmode="tel"></label>
-      <label>Vade (gün)<input name="vadeGun" inputmode="numeric"></label><label><span><input type="checkbox" name="eFatura"> GİB e-Fatura kayıtlı kullanıcısı</span></label></div>
+      <label>Vade (gün)<input name="vadeGun" inputmode="numeric"></label><label><span><input type="checkbox" name="eFatura"> GİB e-Fatura kayıtlı kullanıcısı</span></label>
+      <label>Satışlarda varsayılan tevkifat<select name="tevkifatIsTuru"><option value="">Yok</option>${SECENEK.tevkifat.map(t => `<option value="${t.kod}">${esc(TEVKIFAT_ADI[t.kod] ?? t.kod)} (${t.oran}/10)</option>`).join('')}</select><small class="sub">Bu cariye kesilen faturada kaleme kendiliğinden gelir, kalemde değiştirilebilir.</small></label>
+      <label><span><input type="checkbox" name="belirlenmisAlici"> Belirlenmiş alıcı (kamu kurumu, belediye, banka…)</span></label></div>
       <button class="btn pri" type="submit">Kaydet</button> <button type="button" class="btn" data-cari-kapat>Vazgeç</button><div class="err" id="cariHata" hidden></div></form>`;
     return;
   }
@@ -872,7 +887,7 @@ $('#sayfa').addEventListener('submit', async e => {
   if (e.target.id === 'cariFormu') {
     e.preventDefault();
     const f = e.target, v = Object.fromEntries([...new FormData(f)].map(([k, x]) => [k, String(x).trim()]).filter(([, x]) => x !== ''));
-    const g = { ...v, eFatura: v.eFatura === 'on' };
+    const g = { ...v, eFatura: v.eFatura === 'on', belirlenmisAlici: v.belirlenmisAlici === 'on' };
     if (v.vadeGun) g.vadeGun = Number(v.vadeGun);
     const d = f.querySelector('[type=submit]'); d.disabled = true;
     try { const c = await api('/cari', g); await git('cariler'); await cariGoster(c.kod); }

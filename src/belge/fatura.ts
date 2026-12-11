@@ -326,6 +326,17 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
   // Kâğıt fatura istisnası bitince bile kesim e-belgedir; eşik yalnız bilgi amaçlı denetlenir.
   EBELGE_ESIKLERI.gecerli(g.tarih);
 
+  // Carinin varsayılan tevkifatı: kalemde iş türü verilmemişse (undefined) gelir; boş metin "tevkifat yok" demektir.
+  g = { ...g, kalemler: g.kalemler.map(k => {
+    if (k.tevkifatIsTuru === undefined && cari.tevkifatIsTuru && k.kdvOrani > 0n) return { ...k, tevkifatIsTuru: cari.tevkifatIsTuru };
+    if (k.tevkifatIsTuru === '') { const { tevkifatIsTuru: _, ...x } = k; return x; }
+    return k;
+  }) };
+  if (g.kalemler.some(k => k.tevkifatIsTuru)) {
+    if (!cari.vergiNo) uyarilar.push('Kısmi tevkifat KDV mükellefi ya da belirlenmiş alıcıya yapılan işte uygulanır; alıcının vergi numarası yok, kontrol edin');
+    if (g.kalemler.some(k => k.tevkifatIsTuru === 'yapim') && !cari.belirlenmisAlici) uyarilar.push('Yapım işinde belirlenmiş alıcı dışındaki alıcılar için tevkifat yalnız KDV dahil 5 milyon TL ve üzeri sözleşmelerde uygulanır; sözleşme tutarını kontrol edin');
+    if (g.kalemler.some(k => k.tevkifatIsTuru && k.tevkifatIsTuru === cari.tevkifatIsTuru)) uyarilar.push(`Carinin varsayılan tevkifatı uygulandı (${cari.tevkifatIsTuru})`);
+  }
   const h = kalemleriHesapla(g, 'satis');
   uyarilar.push(...h.uyarilar);
   const firma = firmaOku(depo);
