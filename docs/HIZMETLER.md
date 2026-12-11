@@ -623,8 +623,8 @@ Toplam 71 hizmet: 46 temel muhasebe işlevi, 25 Denk farkı.
 - **Amaç:** KDV, muhtasar ve prim hizmet, geçici vergi, yıllık gelir ve kurumlar vergisi, damga vergisi, ÖTV (IV sayılı liste) ve GEKAP beyannamelerini hazırlayıp mali müşavirin onayıyla gönderime hazır hale getirmek.
 - **Kim kullanır:** mali müşavir
 - **Ne için:** Beyannameyi defterden doldurmak; e-Beyanname dosyası almak; Defter Beyan Sistemi üzerinden beyan
-- **Otomasyon:** Beyanname alanlarını defterden doldurur; Tutarsızlığı göndermeden önce gösterir
-- **Kurallar:** Beyanname mali müşavir onayı olmadan gönderilmez
+- **Otomasyon:** Beyanname alanlarını defterden doldurur; Tutarsızlığı göndermeden önce gösterir; KDV1 e-Beyanname XML dosyasını ve yükleme paketini (ZIP) GİB şemasına (KDV1_45) uygun üretir: vergi dairesi kodu, kısmi tevkifat kodları (601-627) ve fatura bazında tevkifat eki dahil
+- **Kurallar:** Beyanname mali müşavir onayı olmadan gönderilmez; e-Beyanname dosyası ISO-8859-9, tutarlar noktalı ve eksisiz, tarih GGAAYYYY (GİB Uygulama Hazırlama Kılavuzu)
 - **Mevzuat:** KDVK, MUHSGK, VUK, GVK, KVK, DVK, ÖTVK, GEKAP, DBS
 - **Nasıl çalışır:** Önce dosya üretimi, doğrudan gönderim sonraki aşamada (Luca'da tek tıkla gönderim var).
 - **Yeri:** Raporlar > Vergi > Beyanname hazırlığı · Faz 4 · çalışıyor
