@@ -14,6 +14,15 @@ import { KURAL_TABLOLARI } from '../src/cekirdek/kurallar.ts';
 /** KURAL_TABLOLARI dışında duran, yine de testle bağlanması gereken tablolar. */
 const EK_TABLOLAR = ['RESMI_TATILLER'] as const;
 
+/**
+ * Programda henüz hesabı olmayan mevzuat: yalnız beyanname listesinde adı geçer. Hesabı yazıldığında testi de yazılır ve
+ * buradan çıkarılır; çıkarılmazsa aşağıdaki denetim "artık gereksiz" diye uyarır. Gerekçe zorunlu.
+ */
+const KODSUZ_MEVZUAT: Readonly<Record<string, string>> = {
+  OTV: 'ÖTV beyannamesi hesabı yok; vergi.beyanname yalnız listeliyor (ÖTV mükellefi müşteri gelince yazılacak)',
+  GEKAP: 'Geri kazanım katılım payı hesabı yok; vergi.beyanname yalnız listeliyor',
+};
+
 const dizin = import.meta.dirname;
 const dosyalar = readdirSync(dizin).filter(d => d.endsWith('.test.ts') && d !== 'kapsama.test.ts');
 
@@ -60,8 +69,10 @@ test('kapsama: her mevzuat kaydı doğrudan ya da bağlı olduğu test edilen y�
   const dolayli = new Set<string>();
   for (const y of YUKUMLULUKLER) if (kapsam.has(y.kimlik)) y.mevzuat.forEach(m => dolayli.add(m));
   for (const [ad, t] of Object.entries(KURAL_TABLOLARI)) if (kapsam.has(ad)) t.tumu().forEach(k => k.mevzuat && dolayli.add(k.mevzuat));
-  const eksik = [...mevzuatKodlari].filter(m => !kapsam.has(m) && !dolayli.has(m));
+  const eksik = [...mevzuatKodlari].filter(m => !kapsam.has(m) && !dolayli.has(m) && !KODSUZ_MEVZUAT[m]);
   assert.deepEqual(eksik, []);
+  // İstisna listesi eskimesin: teste bağlanan ya da silinen mevzuat listeden çıkarılmalı
+  assert.deepEqual(Object.keys(KODSUZ_MEVZUAT).filter(m => !mevzuatKodlari.has(m) || kapsam.has(m) || dolayli.has(m)), []);
 });
 
 test('kapsama: kapsam denetiminin kendisi çalışıyor (en az bir ornek testi bulundu)', () => {

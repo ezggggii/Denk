@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { ortam, mert, mm, simdi, hata } from './yardim/ortam.ts';
 import { nakitHesapAc, nakitHareketiKaydet, nakitBakiyesi } from '../src/kartlar/nakit.ts';
@@ -11,7 +12,7 @@ import { bakiyeleriCikar } from '../src/cekirdek/bakiyeler.ts';
 
 const IBAN1 = 'TR330006100519786457841326', IBAN2 = 'TR320010009999901234567890';
 
-test('virman: TL, döviz bozdurma kur farkıyla, kasa eksiye düşmez', () => {
+ornek(['banka.virman', 'kasa-alacak-bakiye'], 'virman: TL, döviz bozdurma kur farkıyla, kasa eksiye düşmez', () => {
   const { depo, defter } = ortam();
   const kasa = nakitHesapAc(depo, { tur: 'kasa', ad: 'Merkez kasa' }, mert, simdi);
   const tl = nakitHesapAc(depo, { tur: 'banka', ad: 'TL hesap', iban: IBAN1 }, mert, simdi);
@@ -38,7 +39,7 @@ test('virman: TL, döviz bozdurma kur farkıyla, kasa eksiye düşmez', () => {
   assert.equal(bakiyeleriCikar(defter.fisler(), '2026-01-01', '2026-12-31').dengede, true);
 });
 
-test('çek ve senet: portföy, tahsile verme, tahsil, ciro, karşılıksız, verilen çek ödemesi', () => {
+ornek(['banka.cek-senet', 'CEK-KANUNU', 'TTK-KIYMETLI-EVRAK'], 'çek ve senet: portföy, tahsile verme, tahsil, ciro, karşılıksız, verilen çek ödemesi', () => {
   const { depo, defter } = ortam();
   const b = nakitHesapAc(depo, { tur: 'banka', ad: 'TL', iban: IBAN1 }, mert, simdi);
   nakitHareketiKaydet(depo, defter, { hesapKodu: b.kod, tarih: '2026-01-02', yon: 'giris', karsiHesap: '500', tutar: 10_000_000n, aciklama: 'Sermaye' }, mert);
@@ -63,7 +64,7 @@ test('çek ve senet: portföy, tahsile verme, tahsil, ciro, karşılıksız, ver
   assert.equal(bakiyeleriCikar(defter.fisler(), '2026-01-01', '2026-12-31').dengede, true);
 });
 
-test('POS ve firma kredi kartı: tahsilat, komisyonla hesaba geçiş, harcama ve ekstre ödemesi', () => {
+ornek(['banka.kredi-karti', 'ILK-IS-ODEME'], 'POS ve firma kredi kartı: tahsilat, komisyonla hesaba geçiş, harcama ve ekstre ödemesi', () => {
   const { depo, defter } = ortam();
   const b = nakitHesapAc(depo, { tur: 'banka', ad: 'TL', iban: IBAN1 }, mert, simdi);
   const m = cariAc(depo, { tur: 'musteri', unvan: 'Müşteri', vergiNo: '9876543217' }, mert, simdi);

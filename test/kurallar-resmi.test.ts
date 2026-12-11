@@ -1,9 +1,10 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { GECIKME_ZAMMI, GELIR_VERGISI_TARIFESI, BINEK_OTO, VUK_TUTARLARI, BILANCO_SINIRLARI, CEZALAR, KDV_ORANLARI, EBELGE_ESIKLERI, BORDRO, TEVKIFAT_ORANLARI, BA_BS_SINIRI, KURAL_TABLOLARI } from '../src/cekirdek/kurallar.ts';
 
 // Resmî Gazete metniyle karşılaştırılan değerler (2026-12-10). Bu test, sonradan yanlışlıkla değiştirilmelerini yakalar.
-test('resmî metinle karşılaştırılan kural değerleri korunuyor', () => {
+ornek(['CEZALAR', 'EBELGE_ESIKLERI', 'VUK-353', 'VUK-GT-588'], 'resmî metinle karşılaştırılan kural değerleri korunuyor', () => {
   assert.deepEqual(GECIKME_ZAMMI.tumu().map(k => [k.baslangic, k.deger.aylik]), [['2023-11-14', '3.5'], ['2024-05-21', '4.5'], ['2025-11-13', '3.7'], ['2026-11-27', '3.2']]);
   const t = GELIR_VERGISI_TARIFESI.gecerli('2026-06-01').deger;
   assert.deepEqual(t.ucretDisi.map(d => d.sinir), [19_000_000n, 40_000_000n, 100_000_000n, 530_000_000n, null]);

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { ornekSetiCalistir, yayinSarti, type OrnekSet } from '../src/dogrulama/ornekSet.ts';
@@ -15,7 +16,7 @@ for (const [dosya, set] of setler) {
   });
 }
 
-test('tek kuruş fark ve hatalı işlem yakalanır; onaysız set yayın şartını karşılamaz', () => {
+ornek(['kayit-dogrulama'], 'tek kuruş fark ve hatalı işlem yakalanır; onaysız set yayın şartını karşılamaz', () => {
   const set = structuredClone(setler[0]![1]);
   set.beklenen.kdv![0]!.odenecek = '118,01';
   set.beklenen.bakiyeler!.hesaplar['600'] = '1.180,00 B';

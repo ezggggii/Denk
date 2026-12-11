@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { ortam, mert, mm, asistan, simdi, hata } from './yardim/ortam.ts';
 import { cariAc } from '../src/kartlar/cari.ts';
@@ -9,7 +10,7 @@ import { TestEntegratoru, ebelgeHazirla, ebelgeGonder, gelenleriCek, durumlariGu
 import { belgeEkle, belgeOnayla, belgeSil, copuGeriAl, copuTemizle, kuyrukDurumu, otomatikOnayAyarla, otomatikOnayla, belgeDuzelt } from '../src/belge/kuyruk.ts';
 import { bakiyeleriCikar } from '../src/cekirdek/bakiyeler.ts';
 
-test('UBL: satış faturası üretilir ve geri okunduğunda tutarlar kuruşu kuruşuna aynı', () => {
+ornek(['ubl-tr', 'UBL-TR'], 'UBL: satış faturası üretilir ve geri okunduğunda tutarlar kuruşu kuruşuna aynı', () => {
   const { depo, defter } = ortam();
   const c = cariAc(depo, { tur: 'musteri', unvan: 'Yıldız Kafe Ltd. & Ort.', vergiNo: '9876543217', eFatura: true, il: 'İzmir' }, mert, simdi);
   const f = satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-11-02', kalemler: [
@@ -29,7 +30,7 @@ test('UBL: satış faturası üretilir ve geri okunduğunda tutarlar kuruşu kur
   assert.throws(() => xmlOku('<a><b></a>'));
 });
 
-test('e-belge: gönderim, e-Fatura kayıtlı değilse hata, iptal edilen gönderilmez, durum güncelleme', async () => {
+ornek(['ebelge-zorunlulugu', 'ebelge.gonder-al', 'VUK-GT-509'], 'e-belge: gönderim, e-Fatura kayıtlı değilse hata, iptal edilen gönderilmez, durum güncelleme', async () => {
   const { depo, defter } = ortam();
   const ent = new TestEntegratoru();
   const c = cariAc(depo, { tur: 'musteri', unvan: 'Yıldız', vergiNo: '9876543217', eFatura: true }, mert, simdi);
@@ -49,7 +50,7 @@ test('e-belge: gönderim, e-Fatura kayıtlı değilse hata, iptal edilen gönder
   assert.throws(() => ebelgeHazirla(depo, f3.no, mert, simdi), hata('IPTAL'));
 });
 
-test('kuyruk: gelen e-Fatura okunur, onaylanınca alış faturası olur, ikinci kez gelirse mükerrer; öğrenme ve otomatik onay', async () => {
+ornek(['belge.onay', 'ebelge.gonder-al', 'mukerrer-belge', 'musavir.ai-onay'], 'kuyruk: gelen e-Fatura okunur, onaylanınca alış faturası olur, ikinci kez gelirse mükerrer; öğrenme ve otomatik onay', async () => {
   // Satıcı tarafında fatura üret, alıcı tarafında oku
   const satici = ortam({ vergiNo: '9876543217', unvan: 'Toptancı A.Ş.' } as any);
   const alici = cariAc(satici.depo, { tur: 'musteri', unvan: 'Lezzet Durağı', vergiNo: '1234567890', eFatura: true }, mert, simdi);
@@ -86,7 +87,7 @@ test('kuyruk: gelen e-Fatura okunur, onaylanınca alış faturası olur, ikinci 
   assert.deepEqual(karekodCoz(qr).kdvler.get(10n), 1000n);
 });
 
-test('kuyruk: okunamayan belge, düzeltme, Z raporu, çöp kutusu ve durum sayıları', () => {
+ornek(['belge.cop', 'belge.durum'], 'kuyruk: okunamayan belge, düzeltme, Z raporu, çöp kutusu ve durum sayıları', () => {
   const { depo, defter } = ortam();
   const b = belgeEkle(depo, { kanal: 'mobil', dosyaAdi: 'bulanik.jpg', gonderen: 'Ali' }, simdi);
   assert.equal(b.durum, 'okunamadi');
@@ -103,7 +104,7 @@ test('kuyruk: okunamayan belge, düzeltme, Z raporu, çöp kutusu ve durum sayı
   assert.equal(d.kanal.mobil, 1);
 });
 
-test('e-belge çift gönderim koruması: bağlantı kopunca belirsiz, entegratöre sorulur, aynı ETTN, geçici hatada artan aralıkla deneme', async () => {
+ornek(['ozel-entegrator', 'OZEL-ENTEGRATOR'], 'e-belge çift gönderim koruması: bağlantı kopunca belirsiz, entegratöre sorulur, aynı ETTN, geçici hatada artan aralıkla deneme', async () => {
   const { TestEntegratoru: E, ebelgeGonder: gonder, yenidenDene, ebelgeOku: oku, YENIDEN_DENEME_DAKIKA } = await import('../src/ebelge/entegrator.ts');
   const { depo, defter } = ortam();
   const ent = new E();

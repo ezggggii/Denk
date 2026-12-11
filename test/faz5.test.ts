@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { ortam, mert, mm, calisan, simdi, hata } from './yardim/ortam.ts';
 import { SqliteDepo } from '../src/depo/sqlite.ts';
@@ -50,7 +51,7 @@ test('bordro kaydı: tahakkuk fişi dengede, muhtasara ücret stopajı, kümüla
   assert.equal(s2.yeniKumulatifMatrah, 8_500_000n);
 });
 
-test('yerel API: anahtarsız 401, kapsam dışı 403, belge kuyruğa düşer, iptal edilen anahtar çalışmaz, sınır', async () => {
+ornek(['genel.api'], 'yerel API: anahtarsız 401, kapsam dışı 403, belge kuyruğa düşer, iptal edilen anahtar çalışmaz, sınır', async () => {
   const { depo } = ortam();
   const oku = apiAnahtariOlustur(depo, 'Rapor', ['oku'], mert, simdi);
   const belge = apiAnahtariOlustur(depo, 'Entegrasyon', ['belge'], mert, simdi);
@@ -74,7 +75,7 @@ test('yerel API: anahtarsız 401, kapsam dışı 403, belge kuyruğa düşer, ip
   } finally { s.close(); }
 });
 
-test('deneme verisi: dolu ve tutarlı örnek işletme, yalnız boş veritabanına; abonelik iskeleti fiyatsız', () => {
+ornek(['genel.deneme', 'ayar.abonelik'], 'deneme verisi: dolu ve tutarlı örnek işletme, yalnız boş veritabanına; abonelik iskeleti fiyatsız', () => {
   const depo = new SqliteDepo(':memory:');
   const r = denemeVerisiKur(depo);
   assert.equal(r.faturalar, 9);

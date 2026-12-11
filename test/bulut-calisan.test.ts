@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
@@ -80,7 +81,7 @@ test('masaüstü planlayıcı: iş bulutta yapılıyorsa atlar, bulut çalışan
   assert.deepEqual(await p.tur(), [], 'aynı gün ikinci kez yapılmaz');
 });
 
-test('bulut çalışanı: açma, entegratör anahtarı mühürlü gider, bilgisayar kapalıyken gece çekimi + kur + hatırlatma, sonuç sahibe döner, kapatma', async () => {
+ornek(['ayar.bulut-calisan'], 'bulut çalışanı: açma, entegratör anahtarı mühürlü gider, bilgisayar kapalıyken gece çekimi + kur + hatırlatma, sonuç sahibe döner, kapatma', async () => {
   const servis = bulutServisi(new BellekBulut()).sunucu();
   const bulutAdresi = await dinle(servis);
 

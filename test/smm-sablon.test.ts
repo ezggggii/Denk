@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { Defter, DefterHatasi, type Kullanici } from '../src/cekirdek/defter.ts';
 import { SqliteDepo } from '../src/depo/sqlite.ts';
@@ -13,7 +14,7 @@ const simdi = new Date('2026-11-30T09:00:00Z');
 const hata = (kod: string) => (e: unknown) => e instanceof DefterHatasi && e.kod === kod;
 const ortam = () => { const depo = new SqliteDepo(':memory:'); return { depo, defter: new Defter(depo, () => simdi) }; };
 
-test('SMM: %20 stopaj, KDV brütten, 193 peşin vergi, netten brüte', () => {
+ornek(['belge.smm', 'E-SMM', 'GVK-67-68', 'STOPAJ_ORANLARI'], 'SMM: %20 stopaj, KDV brütten, 193 peşin vergi, netten brüte', () => {
   const { depo, defter } = ortam();
   const sirket = cariAc(depo, { tur: 'musteri', unvan: 'Yıldız Ltd.', vergiNo: '9876543217' }, mert, simdi);
   const kisi = cariAc(depo, { tur: 'musteri', unvan: 'Ayşe Demir', vergiNo: '10000000146' }, mert, simdi);
@@ -27,7 +28,7 @@ test('SMM: %20 stopaj, KDV brütten, 193 peşin vergi, netten brüte', () => {
   assert.equal(smmHesapla(brut, 20n, true, '2026-05-01').netTahsil, 1_234_567n);
 });
 
-test('şablon: binek oto %70 kuralı ve KKEG, kira sınırı, kira stopajı, özel şablon', () => {
+ornek(['belge.sablon', 'BINEK_OTO', 'stopaj'], 'şablon: binek oto %70 kuralı ve KKEG, kira sınırı, kira stopajı, özel şablon', () => {
   const { depo, defter } = ortam();
   const yakit = sablonUygula(depo, { sablon: 'AKARYAKIT', tarih: '2026-03-01', tutar: 120_000n, karsiHesap: '100', belgeNo: 'F1' });
   // 1.200 TL dahil: matrah 1.000, KDV 200; gider 700, KDV 140 indirilir; KKEG 300 + 60
