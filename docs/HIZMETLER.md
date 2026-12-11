@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
+Toplam 71 hizmet: 46 temel muhasebe işlevi, 25 Denk farkı.
 
 ### Defter
 
@@ -242,6 +242,17 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Mevzuat:** VUK 231/5, VUK GT 509, UBL-TR
 - **Nasıl çalışır:** Belgeler aynı satırları taşır, dönüşümde yeniden giriş yok (Logo'daki döngü).
 - **Yeri:** Faturalar > Teklif, Sipariş, İrsaliye · Faz 2 · çalışıyor
+
+#### Pazaryeri bağlantısı (Trendyol) (fark)
+
+- **Amaç:** Pazaryerindeki siparişleri elle girmeden faturaya, stoğa ve hakediş kaydına çevirmek.
+- **Kim kullanır:** işletme sahibi, çalışan
+- **Ne için:** Trendyol siparişlerini faturalamak; Satılan ürünü stoktan düşmek; Trendyol ödemesini komisyon ve kesintileriyle bankaya eşlemek
+- **Otomasyon:** Siparişleri belirli aralıklarla çeker, aynı paketi iki kez yazmaz; İstenirse hazırlanan paketin faturasını kendiliğinden keser (yalnız sahip açar); Alacağı alıcıdan pazaryeri carisine aktarır; İptal ve iade gelen faturalı paketi dikkat listesine alır; Ödeme talimatı başına brüt, komisyon, kesinti ve net hesaplar
+- **Kurallar:** Fatura tutarı: brüt − satıcı indirimi (pazaryerinin karşıladığı indirim düşülmez; SMMM onayı bekliyor); Banka tutarı ekstre netiyle tutmazsa ödeme kaydedilmez; Anahtarlar veritabanına yazılmaz, bilgisayarın kasasında durur
+- **Mevzuat:** VUK 231/5, UBL-TR
+- **Nasıl çalışır:** Trendyol satıcı API (Basic kimlik, User-Agent zorunlu, 2 haftalık sipariş, 15 günlük ekstre aralığı); paket kartı pazaryeri-paket.
+- **Yeri:** Faturalar > Pazaryeri · Faz 2 · çalışıyor
 
 ### Giderler ve Fişler
 
