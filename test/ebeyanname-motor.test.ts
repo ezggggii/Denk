@@ -30,3 +30,15 @@ test('motor: KDV1 paketi iner, içindeki XML ISO-8859-9 ve kredi kartı tutarı 
   assert.match(xml, /<krediKarti>1234.50<\/krediKarti>/);
   assert.equal((await iste('/api/vergi/ebeyanname')).kod, 400);
 });
+
+test('motor: geçici vergi paketi (deneme firması, kurum) iner; yıl ve dönem denetlenir', async () => {
+  const r = await iste('/api/vergi/ebeyanname?tur=gecici&yil=2026&ceyrek=3');
+  assert.equal(r.kod, 200, JSON.stringify(r.v));
+  assert.equal(r.v.paketAdi, 'KGECICI_1234567890_202609.zip');
+  const xml = iso88599Oku(zipAc(Buffer.from(r.v.paket, 'base64')).get('KGECICI_1234567890_202609.xml')!);
+  assert.match(xml, /kodVer="KGECICI_39"/);
+  assert.match(xml, /<donem><tip>3aylik<\/tip><yil>2026<\/yil><ay>9<\/ay><\/donem>/);
+  assert.match(xml, /<tdhpAktifSatiri><kod>1122<\/kod>/);
+  assert.equal((await iste('/api/vergi/ebeyanname?tur=gecici&yil=2026&ceyrek=4')).kod, 400);
+  assert.equal((await iste('/api/vergi/ebeyanname?tur=yillik&yil=2026&ceyrek=1')).kod, 400);
+});

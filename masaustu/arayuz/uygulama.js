@@ -252,6 +252,10 @@ const SAYFALAR = {
       <p class="sub">Bu ayın KDV beyannamesini GİB'in e-Beyanname sistemine yüklenecek dosya olarak hazırlar. Dosyayı mali müşaviriniz yükler, kontrol eder ve onaylar. İstanbul'da KDV yeni e-Beyan sisteminde verildiği için bu dosya orada kullanılmaz.</p>
       <form id="ebyForm" class="row" style="gap:8px;align-items:end"><label>Kredi kartıyla tahsil edilen satışlar (TL) <input name="krediKarti" placeholder="0,00" inputmode="decimal"></label><button class="btn pri">Dosyayı hazırla</button></form>
       <div id="ebySonuc"></div></div>
+    <div class="card" style="margin-top:14px"><h2>e-Beyanname dosyası (geçici vergi)</h2>
+      <p class="sub">Yılbaşından dönem sonuna kadar olan kârla geçici vergi beyannamesini, ayrıntılı bilanço ve gelir tablosu ekleriyle hazırlar. Şimdilik bilanço esasında defter tutan firmalar için. Dosyayı mali müşaviriniz yükler ve onaylar.</p>
+      <form id="ebyGeciciForm" class="row" style="gap:8px;align-items:end"><label>Yıl <input name="yil" inputmode="numeric" value="${esc(v.donem.slice(0, 4))}" style="width:6em"></label><label>Dönem <select name="ceyrek"><option value="1">1. dönem (Ocak-Mart)</option><option value="2">2. dönem (Nisan-Haziran)</option><option value="3">3. dönem (Temmuz-Eylül)</option></select></label><button class="btn pri">Dosyayı hazırla</button></form>
+      <div id="ebyGeciciSonuc"></div></div>
     <div class="card" style="margin-top:14px"><h2>${v.donem.slice(0, 4)} vergi takvimi</h2><div class="list">
       ${v.takvim.sort((a, b) => a.sonGun.localeCompare(b.sonGun)).map(t => `<div class="row" style="${t.sonGun < v.bugun ? 'opacity:.5' : ''}"><div>${esc(t.ad)}<small>${esc(t.donem)} · ${esc(t.mevzuat)}${t.uzatildi ? ` · süre uzatıldı (${esc(t.uzatildi)})` : t.sonGun !== t.asilSonGun ? ' · tatil nedeniyle kaydı' : ''}</small></div><span class="pill ${t.sonGun < v.bugun ? 'p-ink' : t.sonGun.slice(0, 7) === v.bugun.slice(0, 7) ? 'p-warn' : 'p-ink'}">${tarih(t.sonGun)}</span></div>`).join('')}
     </div></div>`;
@@ -1385,6 +1389,24 @@ $('#sayfa').addEventListener('submit', async e => {
         <div class="row"><div>Hesaplanan KDV</div><span class="num">${tl(o.hesaplananKdv)}</span></div>
         <div class="row"><div>İndirimler (önceki aydan devreden dahil)</div><span class="num">${tl(o.indirimler)}</span></div>
         <div class="row"><div><b>${BigInt(o.odenecek) ? 'Ödenecek KDV' : 'Sonraki aya devreden'}</b></div><span class="num"><b>${tl(BigInt(o.odenecek) ? o.odenecek : o.sonrakiDevreden)}</b></span></div></div>
+        ${p.uyarilar.length ? `<p class="sub">${p.uyarilar.map(esc).join('<br>')}</p>` : ''}
+        <a class="btn" href="${url}" download="${esc(p.paketAdi)}">Paketi indir (${esc(p.paketAdi)})</a>`;
+    } catch (er) { kutu.innerHTML = `<div class="err">${esc(er.message)}</div>`; }
+  }
+  if (f.id === 'ebyGeciciForm') {
+    e.preventDefault(); const kutu = $('#ebyGeciciSonuc');
+    try {
+      const p = await api(`/vergi/ebeyanname?tur=gecici&yil=${encodeURIComponent(v.yil.trim())}&ceyrek=${encodeURIComponent(v.ceyrek)}`);
+      const bayt = Uint8Array.from(atob(p.paket), c => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bayt], { type: 'application/zip' }));
+      const o = p.ozet;
+      kutu.innerHTML = `<div class="list">
+        <div class="row"><div>Geçici vergi matrahı (yılbaşından)</div><span class="num">${tl(o.matrah)}</span></div>
+        <div class="row"><div>Hesaplanan vergi</div><span class="num">${tl(o.hesaplanan)}</span></div>
+        <div class="row"><div>Önceki dönemlerde hesaplanan</div><span class="num">${tl(o.oncekiDonemdeHesaplanan)}</span></div>
+        <div class="row"><div>Mahsup edilen stopaj</div><span class="num">${tl(o.mahsupTevkifat)}</span></div>
+        <div class="row"><div><b>Ödenecek geçici vergi</b></div><span class="num"><b>${tl(o.odenecek)}</b></span></div>
+        <div class="row"><div>Damga vergisi (ayrıca)</div><span class="num">${tl(o.damgaVergisi)}</span></div></div>
         ${p.uyarilar.length ? `<p class="sub">${p.uyarilar.map(esc).join('<br>')}</p>` : ''}
         <a class="btn" href="${url}" download="${esc(p.paketAdi)}">Paketi indir (${esc(p.paketAdi)})</a>`;
     } catch (er) { kutu.innerHTML = `<div class="err">${esc(er.message)}</div>`; }

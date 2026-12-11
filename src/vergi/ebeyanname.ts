@@ -5,6 +5,10 @@ import type { TamDepo } from '../depo/sqlite.ts';
 import { faturalar, faturaIptali } from '../belge/fatura.ts';
 import { firmaOku, type Firma } from '../kartlar/firma.ts';
 import { kdvBeyani } from './kdv.ts';
+import { GECICI_VERGI_DAMGA } from '../cekirdek/kurallar.ts';
+import { bilanco } from '../rapor/maliTablolar.ts';
+import { asgariKurumlarVergisi, geciciVergiTaslagi, oncekiGeciciBeyanlar } from './beyanname.ts';
+import { gibBilanco, gibGelirTablosu } from './gibTablolari.ts';
 import { VERGI_DAIRELERI } from './vergiDaireleri.ts';
 
 /**
@@ -129,7 +133,7 @@ const kok = (kodVer: string, govde: string) =>
   `<?xml version="1.0" encoding="ISO-8859-9"?>\n<beyanname kodVer="${kodVer}" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="${kodVer}.xsd" paraBirimi="TRY">${govde}</beyanname>\n`;
 
 export interface EBeyanname {
-  tur: 'KDV1';
+  tur: 'KDV1' | 'GGECICI' | 'KGECICI';
   donem: string;
   kodVer: string;
   /** Paket içindeki dosya adı (yalnız ASCII). */
@@ -137,7 +141,7 @@ export interface EBeyanname {
   /** XML metni (önizleme); dosyaya yazılacak hali `bayt` (ISO-8859-9). */
   xml: string;
   bayt: Uint8Array;
-  ozet: { toplamMatrah: Kurus; hesaplananKdv: Kurus; indirimler: Kurus; odenecek: Kurus; sonrakiDevreden: Kurus };
+  ozet: Record<string, Kurus>;
   uyarilar: string[];
 }
 
@@ -250,6 +254,156 @@ export function kdv1Hazirla(depo: TamDepo, donem: string, s: Kdv1Secenegi = {}):
   return {
     tur: 'KDV1', donem, kodVer: KDV1_SURUM, dosyaAdi: `KDV1_${f.vergiNo}_${yil}${ay}.xml`, xml, bayt,
     ozet: { toplamMatrah, hesaplananKdv: hesaplanan, indirimler: indirimToplami, odenecek, sonrakiDevreden: devreden }, uyarilar,
+  };
+}
+
+// ───────────────────────── Geçici vergi (GGECICI / KGECICI) ─────────────────────────
+
+const tutarYazPoz = (k: Kurus) => tutarYaz(k);
+export const GGECICI_SURUM = 'GGECICI_25', KGECICI_SURUM = 'KGECICI_39';
+const CEYREK_BIT = ['03-31', '06-30', '09-30'] as const;
+/** Beyanname, dönemi izleyen ikinci ayın 17'sine kadar verilir (GVK 120); damga vergisi bu yılın tutarıdır. */
+const BEYAN_TARIHI = ['05-17', '08-17', '11-17'] as const;
+
+export interface GeciciSecenegi extends MukellefSecenegi {
+  /**
+   * Kurumlar: gerçek faydalanıcı bilgisi (529 Sıra No.lu VUK GT) daha önce verilen beyanda bildirildi ve değişmedi mi?
+   * Verilmezse "evet" sayılır ve uyarılır; ilk kez bildirilecekse mali müşavir ortak listesini BDP'de girer.
+   */
+  gercekFaydalaniciOncekiGecerli?: boolean;
+}
+
+/**
+ * Geçici vergi beyannamesi XML'i: gerçek kişi (GGECICI_25) ya da kurum (KGECICI_39), bilanço esası.
+ * Rakamlar geciciVergiTaslagi'nden (kümülatif dönem kârı + KKEG) gelir; ekte ayrıntılı bilanço ve gelir tablosu GİB kodlarıyla.
+ * Hesap BDP formülleriyle aynı: ödenmesi gereken = hesaplanan − önceki dönemlerde hesaplanan; ödenecek = hesaplanan − (önceki + mahsup
+ * edilecek stopaj); devreden stopaj = stopaj − ödenmesi gereken. Kurumda hesaplanan, kurumlar oranıyla bulunan ile yurt içi asgari
+ * geçici verginin (KVK 32/C, %10) büyüğüdür.
+ */
+export function geciciVergiHazirla(depo: TamDepo, yil: number, ceyrek: 1 | 2 | 3, s: GeciciSecenegi = {}): EBeyanname {
+  const f = firmaOku(depo);
+  if (!f) throw new DefterHatasi('FIRMA', 'Firma kartı yok');
+  if (f.defterTuru !== 'bilanco') throw new DefterHatasi('ALAN', 'Geçici vergi dosyası şimdilik yalnız bilanço esasında hazırlanıyor; işletme ve serbest meslek defterinde beyanname BDP\'de doldurulur.');
+  if (f.hukukiYapi === 'adi-ortaklik') throw new DefterHatasi('ALAN', 'Adi ortaklıkta geçici vergiyi her ortak kendi payıyla ayrı beyan eder; ortak dosyası henüz yok.');
+  const kurum = !['sahis', 'serbest-meslek'].includes(f.hukukiYapi);
+  const t = geciciVergiTaslagi(depo, yil, ceyrek);
+  const uyarilar: string[] = [];
+  const bit = `${yil}-${CEYREK_BIT[ceyrek - 1]}`;
+  const fisler = depo.fisler();
+  const gt = gibGelirTablosu(fisler, `${yil}-01-01`, bit);
+  const bl = gibBilanco(bilanco(fisler, bit), kurum);
+  uyarilar.push(...gt.uyarilar, ...bl.aktif.uyarilar, ...bl.pasif.uyarilar);
+  if ((gt.satirlar.get('5050') ?? 0n) !== t.donemKari) uyarilar.push(`Gelir tablosundaki dönem kârı (${tlYaz(gt.satirlar.get('5050') ?? 0n)} TL) beyandaki ticari kârdan (${tlYaz(t.donemKari)} TL) farklı; fişleri kontrol edin.`);
+  const at = bl.aktif.satirlar.get('1122') ?? 0n, pt = bl.pasif.satirlar.get('3111') ?? 0n;
+  if (at !== pt) uyarilar.push(`Bilanço dengede değil: aktif ${tlYaz(at)} TL, pasif ${tlYaz(pt)} TL.`);
+  if (at <= 0n) uyarilar.push('Aktif toplamı sıfır; GİB bilanço ekinde aktif toplamının sıfırdan büyük olmasını ister.');
+
+  // Matrah bildirimi
+  const genel = genelBolum(f, [e('tip', '3aylik'), e('yil', String(yil)), e('ay', String(ceyrek * 3))], s, uyarilar);
+  const kazanc = kurum ? t.donemKari : t.donemKari + t.kkeg;
+  const ticariKar = kazanc > 0n ? kazanc : 0n, ticariZarar = kazanc < 0n ? -kazanc : 0n;
+  const ilave = kurum ? (ticariKar + t.kkeg > 0n ? ticariKar + t.kkeg : 0n) : ticariKar;
+  const kar = ilave > ticariZarar ? ilave - ticariZarar : 0n, zarar = ticariZarar > ilave ? ticariZarar - ilave : 0n;
+  if (kar !== t.matrah) uyarilar.push(`Matrah (${tlYaz(kar)} TL) taslaktaki matrahtan (${tlYaz(t.matrah)} TL) farklı.`);
+
+  // Vergi
+  const onceki = oncekiGeciciBeyanlar(depo, yil, ceyrek);
+  for (const c of onceki.eksik) uyarilar.push(`${yil} ${c}. dönem geçici vergi beyanı programa kaydedilmemiş; önceki dönemlerde hesaplanan vergi eksik çıkabilir.`);
+  let hesaplanan = t.hesaplanan, agv = 0n, agvMatrah = 0n, ucYil = false;
+  if (kurum) {
+    const a = asgariKurumlarVergisi(depo, yil, t.donemKari + t.kkeg, []);
+    ucYil = !!a.kapsamDisi; agv = a.vergi; agvMatrah = a.matrah;
+    if (a.kapsamDisi) uyarilar.push(a.kapsamDisi);
+    if (agv > hesaplanan) { uyarilar.push(`Yurt içi asgari geçici vergi (${tlYaz(agv)} TL) hesaplanandan yüksek; o ödenir.`); hesaplanan = agv; }
+  }
+  const odenmesiGereken = hesaplanan > onceki.hesaplanan ? hesaplanan - onceki.hesaplanan : 0n;
+  const kullanilan = onceki.hesaplanan - onceki.odenen;
+  const tevkifat = t.pesinOdenenVergi > kullanilan ? t.pesinOdenenVergi - kullanilan : 0n;
+  const mahsupToplam = onceki.hesaplanan + tevkifat;
+  const odenecek = hesaplanan > mahsupToplam ? hesaplanan - mahsupToplam : 0n;
+  const devreden = tevkifat > odenmesiGereken ? tevkifat - odenmesiGereken : 0n;
+  const devredenHesaplanan = hesaplanan > onceki.hesaplanan ? hesaplanan : onceki.hesaplanan;
+  if (hesaplanan === t.hesaplanan && odenecek !== t.odenecek) uyarilar.push(`Ödenecek (${tlYaz(odenecek)} TL) taslaktan (${tlYaz(t.odenecek)} TL) farklı; önceki dönem kayıtlarını kontrol edin.`);
+  for (const n of t.notlar) if (/Alt hesabı belirtilmemiş/.test(n)) uyarilar.push(n);
+
+  // Damga vergisi: beyanname + gelir tablosu + bilanço
+  const tarih = `${yil}-${BEYAN_TARIHI[ceyrek - 1]}`;
+  let dv;
+  try { dv = GECICI_VERGI_DAMGA.gecerli(tarih).deger; }
+  catch { const son = GECICI_VERGI_DAMGA.tumu().at(-1)!; dv = son.deger; uyarilar.push(`${tarih.slice(0, 4)} yılı damga vergisi tutarları programda yok; ${son.baslangic.slice(0, 4)} tutarları yazıldı. GİB kılavuzu güncellenince düzeltilmeli.`); }
+  const damga = dv.beyanname + dv.gelirTablosu + dv.bilanco;
+
+  const unvan = f.unvan.replace(/\s+/g, ' ').trim().slice(0, 60);
+  const sat = (m: Map<string, Kurus>) => [...m];
+  // Ek tablolarda ara toplam satırı (ör. zarar yılında 3108, 5052) eksi olabilir; BDP de toplamı işaretiyle yazar (SORULACAKLAR ebeyan-gecici-eksi).
+  const tutarYaz = (k: Kurus) => (k < 0n ? `-${tutarYazPoz(-k)}` : tutarYazPoz(k));
+  let ozel: string;
+  if (!kurum) {
+    ozel = e('ozel', [
+      e('matrahBildirimi', [
+        ticariZarar > 0n ? e('ticariKazancZarar', tutarYaz(ticariZarar)) : '', ticariKar > 0n ? e('ticariKazancKar', tutarYaz(ticariKar)) : '',
+        ticariKar > 0n ? e('kalanTicariKazanc', tutarYaz(ticariKar)) : '',
+        e('karToplami', tutarYaz(ticariKar)), e('zararToplami', tutarYaz(ticariZarar)),
+        e('zarar', tutarYaz(zarar)), e('kar', tutarYaz(kar)), e('indirimeEsasTutar', tutarYaz(kar)),
+        e('donemZarari', tutarYaz(zarar)), e('genelOranaTabiMatrah', tutarYaz(kar)),
+      ]),
+      e('vergiBildirimi', [
+        e('matrah', tutarYaz(kar)), e('hesaplanan', tutarYaz(hesaplanan)), e('oncekiDonemdeHesaplanan', tutarYaz(onceki.hesaplanan)),
+        e('odenmesiGereken', tutarYaz(odenmesiGereken)), e('mahsupTevkifatTutari', tutarYaz(tevkifat)), e('mahsupTevkifatToplami', tutarYaz(mahsupToplam)),
+        e('odenecek', tutarYaz(odenecek)), e('devreden', tutarYaz(devreden)), e('devredenHesaplanGV', tutarYaz(devredenHesaplanan)),
+        e('damgaVergisi', tutarYaz(damga)),
+        e('tutulanDefterTurleri', [e('tutulanDefterTuru', [e('ortakVkn', f.vergiNo), e('unvan', unvan), e('defterTuru', '2'), e('payOrani', '100')])]),
+      ]),
+      e('ekler', [
+        e('ayrintiliBilancoGelirTablosu', [e('ayrintiliBilanco', [
+          ...sat(bl.aktif.satirlar).map(([kod, v]) => e('ABsatiri', [e('unvani', unvan), e('vkn', f.vergiNo), e('tip', '1'), e('kod', kod), e('cd', tutarYaz(v))])),
+          ...sat(bl.pasif.satirlar).map(([kod, v]) => e('ABsatiri', [e('unvani', unvan), e('vkn', f.vergiNo), e('tip', '2'), e('kod', kod), e('cd', tutarYaz(v))])),
+        ])]),
+        e('ayrintiliGelirTablosu', sat(gt.satirlar).map(([kod, v]) => e('AGTsatiri', [e('unvani', unvan), e('vkn', f.vergiNo), e('kod', kod), e('cd', tutarYaz(v))]))),
+      ]),
+    ]);
+  } else {
+    const gf = s.gercekFaydalaniciOncekiGecerli ?? true;
+    if (s.gercekFaydalaniciOncekiGecerli === undefined) uyarilar.push('Gerçek faydalanıcı bilgisinin daha önce bildirildiği ve değişmediği varsayıldı; ilk bildirimse ortak listesini mali müşavir girmeli.');
+    if (!gf) throw new DefterHatasi('ALAN', 'Gerçek faydalanıcı listesi programda yok; ilk bildirim BDP\'de yapılır.');
+    ozel = e('ozel', [
+      e('matrahBildirimi', [
+        ticariZarar > 0n ? e('ticariKazancZarar', tutarYaz(ticariZarar)) : '', ticariKar > 0n ? e('ticariKazancKar', tutarYaz(ticariKar)) : '',
+        e('kanunenKabulEdilmeyenGiderler', tutarYaz(t.kkeg)),
+        e('karVeIlavelerToplami', tutarYaz(ilave)), e('zararVeIndirimlerToplami', tutarYaz(ticariZarar)),
+        e('zarar', tutarYaz(zarar)), e('kar', tutarYaz(kar)), e('indirimeEsasTutar', tutarYaz(kar)),
+        e('donemZarari', tutarYaz(zarar)), e('genelOranaTabiMatrah', tutarYaz(kar)), e('kvkM13MatrahinaTabiMi', tutarYaz(0n)),
+      ]),
+      e('vergiBildirimi', [
+        e('vBDoganmatrah', tutarYaz(kar)), e('matrah', tutarYaz(kar)), e('safiHesaplanan', tutarYaz(t.hesaplanan)),
+        e('hesaplananYurtIciAGV', tutarYaz(agv)), e('hesaplanan', tutarYaz(hesaplanan)),
+        e('oncekiDonemdeHesaplanan', tutarYaz(onceki.hesaplanan)), e('odenmesiGereken', tutarYaz(odenmesiGereken)),
+        e('mahsupTevkifatTutari', tutarYaz(tevkifat)), e('mahsupTevkifatToplami', tutarYaz(mahsupToplam)),
+        e('odenecek', tutarYaz(odenecek)), e('tevsiksizVergi', tutarYaz(0n)), e('devreden', tutarYaz(devreden)),
+        e('devredenHesaplanGV', tutarYaz(devredenHesaplanan)), e('damgaVergisi', tutarYaz(damga)),
+      ]),
+      e('yurtIciAsgariGeciciVergi', [
+        e('yurtIciAsgariGeciciVergiUcHesapMukellefiMi', ucYil ? '1' : '0'),
+        e('kurumGeciciVergiMatrahiAGV', tutarYaz(agvMatrah)), e('indirimOncesiAGV', tutarYaz(agv)), e('yurtIciAGV', tutarYaz(agv)),
+      ]),
+      e('kazancinTespitYontemi', '1'), e('bilancoTip', '703'),
+      e('ekler', [
+        e('tdhpGelirTablosu', sat(gt.satirlar).map(([kod, v]) => e('tdhpGelirTablosuSatiri', [e('kod', kod), e('cd', tutarYaz(v))]))),
+        e('tdhpAktif', sat(bl.aktif.satirlar).map(([kod, v]) => e('tdhpAktifSatiri', [e('kod', kod), e('cd', tutarYaz(v))]))),
+        e('tdhpPasif', sat(bl.pasif.satirlar).map(([kod, v]) => e('tdhpPasifSatiri', [e('kod', kod), e('cd', tutarYaz(v))]))),
+        e('gercekFaydalaniciBilgiler', [e('oncekiniKapsar', '1')]),
+      ]),
+    ]);
+  }
+  const surum = kurum ? KGECICI_SURUM : GGECICI_SURUM;
+  const xml = kok(surum, genel + ozel);
+  const { bayt, eksik } = iso88599(xml);
+  if (eksik.length) uyarilar.push(`Şu karakterler ISO-8859-9'da yok, "?" yazıldı: ${eksik.join(' ')}`);
+  const tur = kurum ? 'KGECICI' : 'GGECICI';
+  return {
+    tur, donem: `${yil}-Ç${ceyrek}`, kodVer: surum, dosyaAdi: `${tur}_${f.vergiNo}_${yil}${String(ceyrek * 3).padStart(2, '0')}.xml`, xml, bayt,
+    ozet: { matrah: kar, hesaplanan, oncekiDonemdeHesaplanan: onceki.hesaplanan, mahsupTevkifat: tevkifat, odenecek, devredenTevkifat: devreden, damgaVergisi: damga, yurtIciAsgari: agv },
+    uyarilar,
   };
 }
 
