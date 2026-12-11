@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { ortam, mert, simdi, hata } from './yardim/ortam.ts';
 import { cariAc } from '../src/kartlar/cari.ts';
@@ -21,7 +22,7 @@ test('sıklık: aylıkta ayın günü korunur (31 → ay sonu), haftalık 7 gün
   assert.equal(sonrakiDonem({ siklik: 'aylik', baslangic: '2026-10-15', bitis: '2026-11-30' }, '2026-11-15'), undefined);
 });
 
-test('planlı fatura: günü gelmeden kesilmez, kaçırılan dönemler tek tek kesilir, aynı dönem iki kez kesilmez', () => {
+ornek(['fatura.satis', 'belge-numarasi'], 'planlı fatura: günü gelmeden kesilmez, kaçırılan dönemler tek tek kesilir, aynı dönem iki kez kesilmez', () => {
   const { depo, defter } = ortam();
   const m = cariAc(depo, { tur: 'musteri', unvan: 'Kafe Ltd.', vergiNo: '9876543217', eFatura: true }, mert, simdi);
   assert.throws(() => planEkle(depo, { ad: 'Bakım', cariKodu: m.kod, kalemler: [kira], siklik: 'aylik', baslangic: '2026-09-10', otomatik: true }, calisan), hata('YETKI'));

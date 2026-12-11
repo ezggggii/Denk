@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { Defter, DefterHatasi, type Kullanici } from '../src/cekirdek/defter.ts';
 import { SqliteDepo } from '../src/depo/sqlite.ts';
@@ -7,7 +8,7 @@ import { stokKartiAc, stokHareketiYaz, stokDurumu, miktarOku, miktarYaz, envante
 const mert: Kullanici = { id: 'u1', ad: 'Mert Aydın', rol: 'sahip' };
 const hata = (kod: string) => (e: unknown) => e instanceof DefterHatasi && e.kod === kod;
 
-test('stok: ondalık miktar, ağırlıklı ortalama maliyet, eksi stok yok, kritik seviye', () => {
+ornek(['stok.kart', 'VUK-274-275'], 'stok: ondalık miktar, ağırlıklı ortalama maliyet, eksi stok yok, kritik seviye', () => {
   const depo = new SqliteDepo(':memory:');
   assert.equal(miktarOku('2.5'), 25_000n);
   assert.equal(miktarYaz(25_000n), '2.5');

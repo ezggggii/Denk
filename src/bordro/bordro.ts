@@ -47,13 +47,16 @@ export function bordroHesapla(g: BordroGirdisi): BordroSatiri {
   const gun = g.gun ?? 30;
   if (gun < 0 || gun > 30) throw new DefterHatasi('GUN', 'Gün 0-30 arası olmalı');
   const notlar: string[] = [];
-  const yemekIstisna = BigInt(gun) * p.yemekGunluk;
-  const yemekFazla = (g.yemekNakit ?? 0n) > yemekIstisna ? (g.yemekNakit ?? 0n) - yemekIstisna : 0n;
-  if (yemekFazla) notlar.push('Nakit yemek bedelinin istisnayı aşan kısmı ücrete eklendi');
-  const brut = oranla(g.brut, BigInt(gun), 30n) + (g.ek ?? 0n) + yemekFazla;
+  // Nakit yemek bedeli: gelir vergisi (GVK 23/8) ve SGK (5510 md. 80) istisnaları ayrı tutarlarla hesaplanır.
+  const asan = (gunluk: Kurus) => { const ist = BigInt(gun) * gunluk, y = g.yemekNakit ?? 0n; return y > ist ? y - ist : 0n; };
+  const yemekFazla = asan(p.yemekGunluk), sgkYemekFazla = asan(p.sgkYemekGunluk);
+  if (yemekFazla) notlar.push('Nakit yemek bedelinin gelir vergisi istisnasını aşan kısmı ücrete eklendi');
+  if (sgkYemekFazla) notlar.push('Nakit yemek bedelinin SGK istisnasını aşan kısmı prime esas kazanca eklendi');
+  const esas = oranla(g.brut, BigInt(gun), 30n) + (g.ek ?? 0n);
+  const brut = esas + yemekFazla, sgkBrut = esas + sgkYemekFazla;
   const tavan = oranla(p.asgariBrut * BigInt(p.tavanKat), BigInt(gun), 30n);
-  const sgkMatrahi = brut < tavan ? brut : tavan;
-  if (brut > tavan) notlar.push('SGK prime esas kazanç tavanı uygulandı');
+  const sgkMatrahi = sgkBrut < tavan ? sgkBrut : tavan;
+  if (sgkBrut > tavan) notlar.push('SGK prime esas kazanç tavanı uygulandı');
   const sgkIsci = yuzde(sgkMatrahi, p.sgkIsci), issizlikIsci = yuzde(sgkMatrahi, p.issizlikIsci);
   const gvMatrahi = brut - sgkIsci - issizlikIsci;
   const kum = g.kumulatifMatrah ?? 0n;

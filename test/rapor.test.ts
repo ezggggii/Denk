@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -46,7 +47,7 @@ test('sabit kıymet: gider/aktif sınırı, normal ve azalan amortisman, binek k
   assert.throws(() => sabitKiymetSat(depo, defter, pc.kod, { tarih: '2027-02-01', bedel: 1n, kdvOrani: 20n, karsiHesap: '100' }, mert), hata('DURUM'));
 });
 
-test('mali tablolar: gelir tablosu kademeleri ve bilanço dengesi, aylık özet', () => {
+ornek(['rapor.mali-tablolar', 'TTK-64'], 'mali tablolar: gelir tablosu kademeleri ve bilanço dengesi, aylık özet', () => {
   const { depo, defter } = ortam();
   const musteri = cariAc(depo, { tur: 'musteri', unvan: 'Yıldız Ltd.', vergiNo: '9876543217', eFatura: true }, mert, simdi);
   defter.kaydet({ tarih: '2026-01-02', aciklama: 'Sermaye', satirlar: [{ hesap: '102', borc: 10_000_000n, alacak: 0n }, { hesap: '500', borc: 0n, alacak: 10_000_000n }] }, mert);
@@ -66,7 +67,7 @@ test('mali tablolar: gelir tablosu kademeleri ve bilanço dengesi, aylık özet'
   assert.equal(oz.find(x => x.ay === '2026-02')!.fark, 4_000_000n);
 });
 
-test('tahsilat: açık faturalar FIFO, yaşlandırma dilimleri, hatırlatma taslağı, şüpheli alacak', () => {
+ornek(['cari.tahsilat', 'supheli-alacak', 'VUK-323', 'VUK_TUTARLARI'], 'tahsilat: açık faturalar FIFO, yaşlandırma dilimleri, hatırlatma taslağı, şüpheli alacak', () => {
   const { depo, defter } = ortam();
   const c = cariAc(depo, { tur: 'musteri', unvan: 'Yıldız Ltd.', vergiNo: '9876543217', eFatura: true }, mert, simdi);
   satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-08-01', vadeTarihi: '2026-08-15', kalemler: [kalem(1_000_000n)] }, mert, simdi);
@@ -85,7 +86,7 @@ test('tahsilat: açık faturalar FIFO, yaşlandırma dilimleri, hatırlatma tasl
   assert.equal(hesapBakiyesi(defter.fisler(), '129', '2026-11-30'), -800_000n);
 });
 
-test('nakit akışı: bugünkü nakit ve vadeye göre beklenen giriş', () => {
+ornek(['rapor.ozet'], 'nakit akışı: bugünkü nakit ve vadeye göre beklenen giriş', () => {
   const { depo, defter } = ortam();
   const banka = nakitHesapAc(depo, { tur: 'banka', ad: 'Banka', iban: 'TR330006100519786457841326' }, mert, simdi);
   const c = cariAc(depo, { tur: 'musteri', unvan: 'Yıldız Ltd.', vergiNo: '9876543217', eFatura: true }, mert, simdi);
@@ -97,7 +98,7 @@ test('nakit akışı: bugünkü nakit ve vadeye göre beklenen giriş', () => {
   assert.equal(n.gunluk.find(x => x.tarih === '2026-12-10')!.bakiye, 1_120_000n);
 });
 
-test('dijital denetim: temiz defterde kritik bulgu yok, ortaklardan alacak ve kasa eksisi yakalanır', () => {
+ornek(['rapor.dijital-denetim'], 'dijital denetim: temiz defterde kritik bulgu yok, ortaklardan alacak ve kasa eksisi yakalanır', () => {
   const { depo, defter } = ortam();
   assert.equal(dijitalDenetim(depo, '2026-11-30').filter(b => b.seviye === 'kritik').length, 0);
   const kasa = nakitHesapAc(depo, { tur: 'kasa', ad: 'Merkez' }, mert, simdi);
