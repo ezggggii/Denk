@@ -1,6 +1,6 @@
 # Denk: Yol haritası ve ana iş listesi
 
-Son güncelleme: 10 Aralık 2026. Bu dosya projenin ana takip listesidir. İşler buradaki numara sırasıyla ilerler; biten iş işaretlenir, yeni iş doğru yere eklenir.
+Son güncelleme: 11 Aralık 2026. Bu dosya projenin ana takip listesidir. İşler buradaki numara sırasıyla ilerler; biten iş işaretlenir, yeni iş doğru yere eklenir.
 
 İşaretler: ✅ bitti · 🟡 kısmen var · ⛔ yok · 👤 sizin yapmanız ya da karar vermeniz gereken iş · 🤖 benim (Claude) yapacağım iş
 
@@ -43,6 +43,8 @@ Son güncelleme: 10 Aralık 2026. Bu dosya projenin ana takip listesidir. İşle
 | 10 Ara | Ekranlar gözden geçirildi (iş 20): menü alışılmış gruplamaya göre düzenlendi; Kasa & Banka'dan tahsilat, ödeme, virman, banka ekstresi yükleme ve hareket onayı; Hesap Bakiyeleri'nde alt hesaplar ve hesap hareketleri; Ayarlar'da firma bilgileri, kullanıcılar ve e-Belge entegratör bağlantısı |
 | 10 Ara | Mali müşavir ofisi gerçek kullanıma hazır: mükellefin defteri davet koduyla ve mükellefin onayıyla müşavirin bilgisayarına şifreli gelir, tablodan deftere geçilir, müşavirin kaydı mükellefe döner (iş 19 kalanı) |
 | 10 Ara | Mali mühür kartı bağlantısı: masaüstü program karttaki sertifikayı görür, PIN'le kartta imza attırır ve imzayı doğrular; e-Defter imzası bunu kullanır (iş 2 kalanı) |
+| 11 Ara | Bulut güvenliği: sunucu (ya da onu ele geçiren) firma anahtarını değiştiremez (anahtar zinciri, davet kodunda doğrulama etiketi); bilgisayar kurtarılınca kaybolan eski bilgisayarın erişimi kapanır ve yeni anahtara geçilir, onaylı müşavir çalışmaya devam eder |
+| 11 Ara | Geri alma yolları: yanlış onaylanan banka hareketi, çek/senedin yanlış adımı ve kasa/banka fişi ters kayıtla geri alınır (hiçbir fiş silinmez); başka biçimde indirilen ekstrede olası tekrar uyarısı; nakit akışında ödenmiş alış faturaları düşülüyor; büyük ayların e-Defteri parçalara bölünüyor; motor çökerse masaüstü program onu yeniden başlatıyor |
 
 Rakamlarla bugün: 62 hizmet (61'i çalışan kodda, 1'i yalnız demoda), yaklaşık 170 otomatik test, yaklaşık 60 mevzuat kaydı, 31 araştırma maddesi (2'si kapandı, 4'ü sürüyor, 25'i açık).
 
