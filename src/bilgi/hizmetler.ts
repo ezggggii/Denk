@@ -119,7 +119,7 @@ export const HIZMETLER: readonly Hizmet[] = [
     kod: 'belge.kanallar', ad: 'Belge gönderme kanalları', alan: 'Giderler ve Fişler', tur: 'fark',
     amac: 'Belgenin işletmeden programa hangi yoldan olursa olsun kaybolmadan gelmesi.',
     kimKullanir: [S, C], neIcinKullanilir: ['Telefondan QR ile yüklemek', 'Belgeyi özel e-posta adresine iletmek', 'WhatsApp\'tan atmak', 'Bilgisayardaki bir klasörü izletmek'],
-    otomasyon: ['Her kanaldan gelen belgeyi aynı onay kuyruğuna düşürür', 'Gece gelen e-Faturaları çeker', 'Firmanın belge posta kutusunu (IMAP) okur, PDF, fotoğraf ve XML eklerini kuyruğa alır; aynı e-postayı iki kez almaz, istenirse yalnız izinli gönderenlerden kabul eder'],
+    otomasyon: ['Her kanaldan gelen belgeyi aynı onay kuyruğuna düşürür', 'Gece gelen e-Faturaları çeker', 'Firmanın belge posta kutusunu (IMAP) okur, PDF, fotoğraf ve XML eklerini kuyruğa alır; aynı e-postayı iki kez almaz, istenirse yalnız izinli gönderenlerden kabul eder', 'WhatsApp\'tan gelen fiş ve fatura fotoğrafını ya da PDF\'ini Meta imzasını doğrulayıp indirir (sunucu ve gelen kutusu bağlantısı bulut sunucusu açılınca)'],
     kurallar: ['Belge orijinaliyle saklanır', 'E-postayla gelen belge onaysız deftere yazılmaz; posta kutusu şifresi bilgisayarın kasasında durur'],
     mevzuat: ['VUK-253', 'KVKK'], strateji: 'Kanallar yalnızca giriş kapısı; işleme tek merkezde yapılır.',
     ekran: 'Giderler ve Fişler > Belge yükle', faz: 2, durum: 'demoda', anahtarKelimeler: ['whatsapp', 'qr', 'e-posta', 'klasör', 'telefon'],
