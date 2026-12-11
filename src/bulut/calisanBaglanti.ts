@@ -165,9 +165,6 @@ export class BulutCalisaniBaglantisi {
   async bulutta(kod: GorevKodu): Promise<boolean> {
     const a = this.ayar();
     if (!a?.etkin || !a.gorevler.includes(kod)) return false;
-    // Fatura kesmede yedeklik yok: bulut çalışanına o an ulaşılamasa da kesmiş olabilir, iki kez fatura kesilmesin.
-    // Geciken plan hatırlatmalarda görünür (asistan/uyarilar.ts).
-    if (kod === 'planli-fatura') return true;
     // Çalışanı bu bilgisayar yönetmiyorsa (ikinci bilgisayar) kart esas alınır; yedek görevi sahibin bilgisayarındadır.
     if (!(await this.baglanti())) return true;
     const o = await this.canli();

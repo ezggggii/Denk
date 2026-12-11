@@ -1,6 +1,7 @@
-import { DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
+import { Defter, DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
-import { gelenleriCek, durumlariGuncelle, type Entegrator } from './entegrator.ts';
+import { ebelgeGonder, gelenleriCek, durumlariGuncelle, type Entegrator } from './entegrator.ts';
+import { kesilecekler, planliKes } from '../belge/planliFatura.ts';
 import { ekBelgeleriIsle, type EkBelgeEntegratoru } from './ekbelge.ts';
 import { belgeEkle } from '../belge/kuyruk.ts';
 
@@ -11,7 +12,8 @@ import { belgeEkle } from '../belge/kuyruk.ts';
  *  1. gelen e-Faturalar çekilir (son başarılı çekimden 2 saat geriden başlanır; aynı ETTN ikinci kez yazılmaz) ve
  *     onay için belge kuyruğuna "e-fatura" kanalıyla düşer (deftere kendiliğinden yazılmaz; kullanıcı onaylar),
  *  2. gönderilmiş e-Fatura/e-Arşiv belgelerinin durumu güncellenir,
- *  3. e-İrsaliye, e-SMM, e-MM gönderim ve durumları işlenir.
+ *  3. e-İrsaliye, e-SMM, e-MM gönderim ve durumları işlenir,
+ *  4. kendiliğinden kesilmesi açık planlı faturaların günü gelenleri kesilip gönderilir (src/belge/planliFatura.ts).
  * Program o saatte kapalıysa (bilgisayar kapalı) açıldıktan kısa süre sonra kaçırılan çekim yapılır. Hata olursa
  * 30 dk, 1 sa, 2 sa, 4 sa arayla yeniden denenir; ertesi gecenin saati gelince olağan sıraya dönülür.
  * Durum `ebelge-gece` kartında saklanır, her çalışma denetim izine yazılır.
@@ -33,6 +35,8 @@ export interface GeceSonucu {
   hataliGelen: { ettn: string; hata: string }[];
   durumGuncellenen: number;
   ekBelgeGuncellenen: number;
+  /** Kesilen planlı faturalar */
+  planli?: { plan: string; no: string; gonderildi: boolean }[];
   hata?: string;
 }
 
@@ -83,6 +87,25 @@ export async function geceIsiCalistir(depo: TamDepo, ent: Entegrator, zaman = ne
     }
   });
   await adim('Gönderilen belge durumları', async () => { sonuc.durumGuncellenen = await durumlariGuncelle(depo, ent, zaman); });
+  await adim('Planlı faturalar', async () => {
+    const bugun = new Date(zaman.getTime() + TR_FARK_MS).toISOString().slice(0, 10);
+    const defter = new Defter(depo, () => zaman);
+    const kesilen: NonNullable<GeceSonucu['planli']> = [];
+    const hata: string[] = [];
+    for (const { plan, donemler } of kesilecekler(depo, bugun).filter(k => k.plan.otomatik)) {
+      for (let i = 0; i < donemler.length; i++) {
+        let no: string;
+        try { no = planliKes(depo, defter, plan.kod, bugun, SISTEM, zaman).fatura.no; }
+        catch (e) { hata.push(`${plan.kod}: ${e instanceof Error ? e.message : String(e)}`); break; }
+        // Kesilen fatura gönderilemezse kesim geri alınmaz; e-Belge yeniden deneme kuyruğunda kalır.
+        let gonderildi = true;
+        try { await ebelgeGonder(depo, ent, no, SISTEM, zaman); } catch (e) { gonderildi = false; hata.push(`${no} gönderilemedi: ${e instanceof Error ? e.message : String(e)}`); }
+        kesilen.push({ plan: plan.kod, no, gonderildi });
+      }
+    }
+    if (kesilen.length) sonuc.planli = kesilen;
+    if (hata.length) throw new Error(hata.join('; '));
+  });
   if (ekVarMi(ent)) await adim('e-İrsaliye ve diğer belgeler', async () => { sonuc.ekBelgeGuncellenen = (await ekBelgeleriIsle(depo, ent, SISTEM, zaman)).guncellenen; });
   if (hatalar.length) sonuc.hata = hatalar.join(' · ');
   sonuc.bitti = bitis().toISOString();
@@ -92,7 +115,7 @@ export async function geceIsiCalistir(depo: TamDepo, ent: Entegrator, zaman = ne
   depo.kartYaz(KART, ANAHTAR, yeni);
   depo.denetimEkle({
     zaman: sonuc.bitti, kim: `${SISTEM.ad} (sistem)`, islem: sonuc.hata ? 'gece e-belge hatası' : 'gece e-belge',
-    ayrinti: (sonuc.hata ? `${sonuc.hata}; ` : '') + `${sonuc.gelen} gelen fatura, ${sonuc.hataliGelen.length} okunamayan${sonuc.hataliGelen.length ? ` (${sonuc.hataliGelen.map(h => h.ettn).join(', ')})` : ''}, ${sonuc.durumGuncellenen} durum, ${sonuc.ekBelgeGuncellenen} ek belge`,
+    ayrinti: (sonuc.hata ? `${sonuc.hata}; ` : '') + `${sonuc.gelen} gelen fatura, ${sonuc.hataliGelen.length} okunamayan${sonuc.hataliGelen.length ? ` (${sonuc.hataliGelen.map(h => h.ettn).join(', ')})` : ''}, ${sonuc.durumGuncellenen} durum, ${sonuc.ekBelgeGuncellenen} ek belge${sonuc.planli?.length ? `, ${sonuc.planli.length} planlı fatura (${sonuc.planli.map(p => p.no).join(', ')})` : ''}`,
   });
   return sonuc;
 }

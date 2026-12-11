@@ -321,6 +321,8 @@ export class SqliteDepo implements Depo, KartDepo {
    * çalışanı kendi seri harfleriyle keser.
    */
   bulutBolgesi = false;
+  /** Bulut çalışanında: satış faturası bu serilerle kesilir (bilgisayarın serisiyle aynı numara çıkmasın). */
+  bulutSerileri: { eFatura: string; eArsiv: string } | undefined;
   private seriAdi(ad: string) { return this.bulutBolgesi && !YASAL_SERI.test(ad) ? `bulut:${ad}` : ad; }
   private seriOfseti(ad: string) { return this.bulutBolgesi && !YASAL_SERI.test(ad) ? BULUT_SERI_OFSETI : 0; }
   seriSonraki(ad0: string): number {

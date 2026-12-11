@@ -1,4 +1,5 @@
 import { DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
+import { turkiyeGunu } from '../genel/tarih.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { bildir } from '../genel/bildirim.ts';
 
@@ -29,7 +30,7 @@ export function talepAc(depo: TamDepo, g: { tur: TalepTuru; baslik: string; ayri
   const t: Talep = { ...g, no: depo.seriSonraki('talep'), acan: kimYaz(kim), acilis: zaman.toISOString(), durum: 'acik', yanitlar: [] };
   depo.islemde(() => {
     depo.kartYaz(TALEP, anahtar(t.no), t);
-    bildir(depo, { anahtar: `talep:${t.no}`, tur: 'musavir-talebi', baslik: `Mali müşavirinizden: ${t.baslik}`, metin: t.ayrinti, onem: t.tur === 'eksik-belge' ? 'uyari' : 'bilgi', tarih: zaman.toISOString().slice(0, 10), hizmet: 'musavir.isletme-tarafi', ...(t.sonTarih ? { sonTarih: t.sonTarih } : {}) });
+    bildir(depo, { anahtar: `talep:${t.no}`, tur: 'musavir-talebi', baslik: `Mali müşavirinizden: ${t.baslik}`, metin: t.ayrinti, onem: t.tur === 'eksik-belge' ? 'uyari' : 'bilgi', tarih: turkiyeGunu(zaman), hizmet: 'musavir.isletme-tarafi', ...(t.sonTarih ? { sonTarih: t.sonTarih } : {}) });
   });
   return t;
 }

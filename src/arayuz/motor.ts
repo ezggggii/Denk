@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { turkiyeGunu } from '../genel/tarih.ts';
 import { readFile } from 'node:fs/promises';
 import { writeFileSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
@@ -13,10 +14,11 @@ import { firmaOku, firmaKaydet, type Firma } from '../kartlar/firma.ts';
 import { cariler, cariBakiyesi, cariOku } from '../kartlar/cari.ts';
 import { nakitHesaplar, nakitBakiyesi, nakitHesapAc, nakitHesapOku, nakitHareketiKaydet } from '../kartlar/nakit.ts';
 import { nakitFisiGeriAl } from '../banka/geriAl.ts';
+import { kesilecekler, planDurumu, planEkle, planlar, planliKes, type Siklik } from '../belge/planliFatura.ts';
 import { hareketGeriAl, hareketler, hareketOnayla, hareketYokSay, oneriler, topluOnayla } from '../banka/hareket.ts';
 import { virmanYap } from '../banka/virman.ts';
 import { hesapEkstresi } from '../cekirdek/ekstre.ts';
-import { yaslandirma } from '../kartlar/tahsilat.ts';
+import { hatirlatmaKanallari, yaslandirma } from '../kartlar/tahsilat.ts';
 import { kuyruk, kuyrukOku } from '../belge/kuyruk.ts';
 import { kdvBeyani } from '../vergi/kdv.ts';
 import { vergiTakvimi, yaklasanlar } from '../vergi/takvim.ts';
@@ -48,7 +50,6 @@ import type { BulutYoneticisi } from '../bulut/yonetici.ts';
 import type { GeceZamanlayici } from '../ebelge/gece.ts';
 import type { BulutCalisaniBaglantisi } from '../bulut/calisanBaglanti.ts';
 import type { GorevKodu } from '../bulut/gorevler.ts';
-import { planliFaturaDurdur, planliFaturaEkle, planliFaturalar, type Tekrar } from '../belge/planli.ts';
 import type { Entegrator } from '../ebelge/entegrator.ts';
 import { ENTEGRATORLER, entegratorKur, postaKutulari, postaKutusuSec } from '../ebelge/entegratorler.ts';
 import { baglantilar, baglantiKaydet } from '../genel/baglanti.ts';
@@ -419,7 +420,7 @@ function kalemler(v: unknown): FaturaKalemi[] {
 export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari): Promise<Motor> {
   const belirtec = a.belirtec ?? randomBytes(24).toString('base64url');
   const saat = a.saat ?? (() => new Date());
-  const bugun = a.bugun ?? (() => saat().toISOString().slice(0, 10));
+  const bugun = a.bugun ?? (() => turkiyeGunu(saat()));
   const vt = kaynak instanceof GuvenliVeritabani ? kaynak : undefined;
   const defterler = new WeakMap<object, Defter>();
   const defterAl = (d: TamDepo) => { if (a.defter) return a.defter; let x = defterler.get(d); if (!x) defterler.set(d, (x = new Defter(d, saat))); return x; };
@@ -543,8 +544,9 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (req.method === 'GET' && yol === '/musavir') return gonder(200, musavirOzeti(depo, kim));
       if (req.method === 'GET' && yol === '/musavir/aktarim') { const q = url.searchParams; return gonder(200, aktarimOnizle(depo, q.get('hedef'), q.get('bas') ?? `${g.slice(0, 4)}-01-01`, q.get('bit') ?? g, q.get('gunluk') === '1')); }
       if (req.method === 'GET' && yol === '/raporlar') return gonder(200, raporlar(depo, url.searchParams.get('bas') ?? `${g.slice(0, 4)}-01-01`, url.searchParams.get('bit') ?? g, g));
+      if (req.method === 'GET' && yol === '/tahsilat/hatirlatma') return gonder(200, hatirlatmaKanallari(depo, metin(url.searchParams.get('cari'), 'Cari'), g, firmaOku(depo)?.unvan ?? 'Firmamız'));
+      if (req.method === 'GET' && yol === '/fatura/planlar') return gonder(200, { planlar: planlar(depo), kesilecek: kesilecekler(depo, g).map(k => ({ kod: k.plan.kod, ad: k.plan.ad, donemler: k.donemler })) });
       if (req.method === 'GET' && yol === '/faturalar') return gonder(200, faturaListesi(depo, url.searchParams.get('tur') === 'alis' ? 'alis' : 'satis'));
-      if (req.method === 'GET' && yol === '/planli-faturalar') return gonder(200, planliFaturalar(depo));
       if (req.method === 'GET' && yol === '/fatura') return gonder(200, faturaAyrintisi(depo, metin(url.searchParams.get('anahtar'), 'Fatura')));
       if (req.method === 'GET' && yol === '/vkn-sorgu') return gonder(200, await vknSorgula(depo, metin(url.searchParams.get('no'), 'Vergi numarası'), await entegratorAl?.(depo)));
       if (req.method === 'GET' && yol === '/mcp') { const e = mcpErisimi(depo); return gonder(200, { acik: e.acik, ...(e.acilis ? { acilis: e.acilis } : {}) }); }
@@ -740,12 +742,9 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
           if (yol === '/cari/posta-kutusu') return postaKutusuSec(depo, metin(b.kod, 'Cari'), metin(b.etiket, 'Posta kutusu'), kim, b.tur === 'e-irsaliye' ? 'e-irsaliye' : 'e-fatura');
           if (yol === '/fatura/satis') return satisFaturasiKes(depo, defter, { cariKodu: metin(b.cariKodu, 'Müşteri'), tarih: metin(b.tarih, 'Tarih'), kalemler: kalemler(b.kalemler), ...(typeof b.teslimTarihi === 'string' ? { teslimTarihi: b.teslimTarihi } : {}), ...(typeof b.vadeTarihi === 'string' ? { vadeTarihi: b.vadeTarihi } : {}), ...(typeof b.not === 'string' ? { not: b.not } : {}) }, kim, simdi);
           if (yol === '/fatura/alis') { const r = alisFaturasiKaydet(depo, defter, { cariKodu: metin(b.cariKodu, 'Tedarikçi'), no: metin(b.no, 'Fatura numarası'), tarih: metin(b.tarih, 'Tarih'), kalemler: kalemler(b.kalemler), ...(typeof b.vadeTarihi === 'string' ? { vadeTarihi: b.vadeTarihi } : {}) }, kim, simdi); return { ...r, anahtar: alisAnahtari(r.fatura) }; }
-          if (yol === '/planli-fatura') return planliFaturaEkle(depo, {
-            ad: metin(b.ad, 'Plan adı'), ilkTarih: metin(b.ilkTarih, 'İlk kesim günü'), tekrar: metin(b.tekrar, 'Tekrar') as Tekrar, gonder: b.gonder === true,
-            girdi: { cariKodu: metin(b.cariKodu, 'Müşteri'), kalemler: kalemler(b.kalemler), ...(typeof b.not === 'string' ? { not: b.not } : {}) },
-            ...(typeof b.bitis === 'string' && b.bitis ? { bitis: b.bitis } : {}), ...(typeof b.vadeGun === 'number' ? { vadeGun: b.vadeGun } : {}),
-          }, kim, g, simdi);
-          if (yol === '/planli-fatura/durdur' || yol === '/planli-fatura/devam') return planliFaturaDurdur(depo, metin(b.id, 'Plan'), kim, simdi, yol.endsWith('devam'));
+          if (yol === '/fatura/plan') return planEkle(depo, { ad: metin(b.ad, 'Plan adı'), cariKodu: metin(b.cariKodu, 'Müşteri'), kalemler: kalemler(b.kalemler), siklik: metin(b.siklik, 'Sıklık') as Siklik, baslangic: metin(b.baslangic, 'Başlangıç'), ...(typeof b.bitis === 'string' && b.bitis ? { bitis: b.bitis } : {}), ...(typeof b.vadeGun === 'number' ? { vadeGun: b.vadeGun } : {}), ...(typeof b.not === 'string' && b.not ? { not: b.not } : {}), otomatik: b.otomatik === true }, kim, simdi);
+          if (yol === '/fatura/plan/durum') return planDurumu(depo, metin(b.kod, 'Plan'), b.aktif === true, kim, simdi);
+          if (yol === '/fatura/plan/kes') return planliKes(depo, defter, metin(b.kod, 'Plan'), bugun(), kim, simdi);
           if (yol === '/fatura/iptal') return faturaIptalEt(depo, defter, metin(b.no, 'Fatura'), metin(b.tarih, 'Tarih'), metin(b.gerekce, 'Gerekçe'), kim, simdi);
           if (yol === '/mcp/ac') return mcpAc(depo, kim, b.kvkkOnayi === true, simdi);
           if (yol === '/mcp/kapat') { mcpKapat(depo, kim, simdi); return { tamam: true }; }

@@ -1,4 +1,5 @@
 import { DefterHatasi, type Defter, type Fis, type Kullanici } from '../cekirdek/defter.ts';
+import { turkiyeGunu } from '../genel/tarih.ts';
 import { MUSTAHSIL_STOPAJ, type MustahsilKalemTuru } from '../cekirdek/kurallar.ts';
 import { oranla, type Kurus } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
@@ -82,7 +83,7 @@ export function mustahsilHesapla(g: Pick<MustahsilGirdisi, 'kalemler' | 'tur' | 
 export function mustahsilDuzenle(depo: TamDepo, defter: Defter, g: MustahsilGirdisi, kim: Kullanici, simdi = new Date()): { makbuz: Mustahsil; fis: Fis } {
   // Satış faturasındaki kurallar: geçerli biçim, ileri tarih yok.
   if (!/^\d{4}-\d{2}-\d{2}$/.test(g.tarih)) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${g.tarih}`);
-  if (g.tarih > simdi.toISOString().slice(0, 10)) throw new DefterHatasi('TARIH', 'İleri tarihli makbuz düzenlenemez');
+  if (g.tarih > turkiyeGunu(simdi)) throw new DefterHatasi('TARIH', 'İleri tarihli makbuz düzenlenemez');
   const cari = cariOku(depo, g.cariKodu);
   if (!cari) throw new DefterHatasi('BULUNAMADI', `Cari yok: ${g.cariKodu}`);
   if (!cari.vergiNo || cari.vergiNo.length !== 11) throw new DefterHatasi('KIMLIK', 'Müstahsil makbuzu gerçek kişi çiftçiye düzenlenir; T.C. kimlik numarası zorunlu');

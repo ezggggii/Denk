@@ -139,6 +139,7 @@ export class BulutCalisani {
     }
     // Fiş ve iç seri numaraları bulut bölgesinde: bilgisayarın internetsiz yazdıklarıyla çakışmaz (src/cekirdek/defter.ts).
     depo.bulutBolgesi = true;
+    depo.bulutSerileri = { ...CALISAN_SERILERI };
     const depoAl = () => (depo.db.open ? depo : undefined);
     const bulut = new BulutYoneticisi(depoAl, kasa, {
       yetkiliRoller: ['sistem'], aralikMs: this.s.esitlemeAraligiMs ?? 5 * 60_000, gecikmeMs: 1000,
@@ -148,8 +149,11 @@ export class BulutCalisani {
       depo: depoAl, kim: CALISAN, yer: 'bulut',
       gorevler: () => this.isler(depo),
       entegrator: () => this.entegrator(yer, depo),
-      seriler: () => (depo.db.open ? depo.kart<CalisanAyari>(CALISAN_KARTI, CALISAN_ANAHTARI)?.seriler ?? CALISAN_SERILERI : undefined),
-      once: async () => { await bulut.esitle(); },
+      once: async () => {
+        await bulut.esitle();
+        // Bulutta kesilen her satış faturası (planlı fatura) bulut çalışanının serisini alır (src/belge/fatura.ts).
+        if (depo.db.open) depo.bulutSerileri = depo.kart<CalisanAyari>(CALISAN_KARTI, CALISAN_ANAHTARI)?.seriler ?? { ...CALISAN_SERILERI };
+      },
       sonra: async () => { await bulut.esitle(); },
       aralikMs: this.s.gorevAraligiMs ?? 60_000,
       ...(this.s.saat ? { saat: this.s.saat } : {}), ...(this.s.getir ? { getir: this.s.getir } : {}),

@@ -46,6 +46,7 @@ Son güncelleme: 11 Aralık 2026. Bu dosya projenin ana takip listesidir. İşle
 | 10 Ara | Bilgisayar kapalıyken çalışma (iş 31): isteğe bağlı "bulut çalışanı" firmaya müşavir bilgisayarı gibi davetle katılır ve gelen e-Fatura gece çekimini, gönderilemeyen e-Belgelerin yeniden gönderimini, TCMB kurunu ve süre hatırlatmalarını yapar; sonuçlar eşitlemeyle bilgisayara gelir. Entegratör API anahtarı yalnız çalışanın açabileceği biçimde mühürlenip gider. Bilgisayar açıkken aynı işleri yapmaz, çalışana ulaşılamazsa yedek olarak yapar. Cihazda kalması zorunlu işler listelendi |
 | 11 Ara | Bulut güvenliği: sunucu (ya da onu ele geçiren) firma anahtarını değiştiremez (anahtar zinciri, davet kodunda doğrulama etiketi); bilgisayar kurtarılınca kaybolan eski bilgisayarın erişimi kapanır ve yeni anahtara geçilir, onaylı müşavir çalışmaya devam eder |
 | 11 Ara | Geri alma yolları: yanlış onaylanan banka hareketi, çek/senedin yanlış adımı ve kasa/banka fişi ters kayıtla geri alınır (hiçbir fiş silinmez); başka biçimde indirilen ekstrede olası tekrar uyarısı; nakit akışında ödenmiş alış faturaları düşülüyor; büyük ayların e-Defteri parçalara bölünüyor; motor çökerse masaüstü program onu yeniden başlatıyor |
+| 11 Ara | Planlı ve tekrarlayan satış faturası (aylık kira, abonelik; günü gelince kesilir, istenirse gece kendiliğinden kesilip gönderilir); tahsilat hatırlatması e-posta ve WhatsApp'ta taslak olarak açılıyor; gece 00:00-03:00 arası program artık doğru günü gösteriyor |
 
 Rakamlarla bugün: 62 hizmet (61'i çalışan kodda, 1'i yalnız demoda), yaklaşık 170 otomatik test, yaklaşık 60 mevzuat kaydı, 31 araştırma maddesi (2'si kapandı, 4'ü sürüyor, 25'i açık).
 
@@ -122,7 +123,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 
 ### C. Sizin kararınızı bekleyen altyapı işleri (karar gelince yaparım)
 
-13. 👤 Bordro kapsamı: SGK e-Bildirge ve teşvikler eklensin mi (R10)?
+13. 👤 Bordro kapsamı: SGK e-Bildirge ve teşvikler eklensin mi (R10)? Not (11 Aralık): SGK e-Bildirge sitesi bulut ortamından açılmıyor; dosya biçimi resmî kaynaktan okunmadan yazılmayacak. Karar "evet" olursa biçim bilgisayarınızdaki tarayıcıyla okunur.
 14. 👤 Belge kanalları: WhatsApp Business ve belge e-posta adresi için hesap ve alan adı açılsın mı (R2)?
 15. 👤 Z raporu / yazar kasa için hangi markalarla başlansın (R15)?
 16. 👤 Mobil ve web uygulama (R3): ne zaman? Önerim masaüstü bittikten sonra.

@@ -4,8 +4,6 @@ import { ebelgeler, yenidenDene, type Entegrator } from '../ebelge/entegrator.ts
 import { geceDurumu, geceIsiCalistir, sonrakiCalisma, VARSAYILAN_GECE, type GeceAyari } from '../ebelge/gece.ts';
 import { KurServisi, istanbulTarihi, internettenGetir, type Getirici } from '../kur/tcmb.ts';
 import { uyarilariUret } from '../asistan/uyarilar.ts';
-import { Defter } from '../cekirdek/defter.ts';
-import { kesilecekVar, planliFaturalariKes } from '../belge/planli.ts';
 
 /**
  * Zamanlanmış işler ve nerede çalıştıkları (hizmet: ayar.bulut-calisan).
@@ -24,14 +22,13 @@ export interface GorevTanimi {
   hizmet: string;
 }
 
-export type GorevKodu = 'ebelge-gece' | 'ebelge-yeniden' | 'kur' | 'uyarilar' | 'planli-fatura';
+export type GorevKodu = 'ebelge-gece' | 'ebelge-yeniden' | 'kur' | 'uyarilar';
 
 /** Bilgisayar kapalıyken bulutta yapılabilen, programda kodu olan işler. */
 export const GOREVLER: readonly GorevTanimi[] = [
-  { kod: 'ebelge-gece', ad: 'Gelen e-Faturaların gece çekimi', hizmet: 'ebelge.gonder-al', aciklama: 'Her gece 02:30 (Türkiye saati) gelen e-Faturalar entegratörden çekilir ve onay kuyruğuna düşer; gönderilmiş e-Fatura, e-Arşiv, e-İrsaliye, e-SMM ve e-MM durumları güncellenir. Hata olursa 30 dk - 4 sa arayla tekrar denenir.' },
+  { kod: 'ebelge-gece', ad: 'Gelen e-Faturaların gece çekimi', hizmet: 'ebelge.gonder-al', aciklama: 'Her gece 02:30 (Türkiye saati) gelen e-Faturalar entegratörden çekilir ve onay kuyruğuna düşer; gönderilmiş e-Fatura, e-Arşiv, e-İrsaliye, e-SMM ve e-MM durumları güncellenir; "kendiliğinden kesilsin" açık planlı faturaların (kira, abonelik...) günü gelenleri kesilip gönderilir. Bulutta kesilen fatura bulut çalışanının kendi serisini alır ve fişi bulut bölgesinde numaralanır; bilgisayarın internetsiz yazdıklarıyla çakışmaz. Hata olursa 30 dk - 4 sa arayla tekrar denenir.' },
   { kod: 'ebelge-yeniden', ad: 'Gönderilemeyen e-Belgelerin yeniden gönderimi', hizmet: 'ebelge.gonder-al', aciklama: 'Gönderim sonucu belirsiz kalan ya da entegratörün geçici hatayla geri çevirdiği belgeler 5 dakikada bir kontrol edilir; zamanı gelen yeniden gönderilir (aynı ETTN ile, çift gönderim olmaz).' },
   { kod: 'kur', ad: 'TCMB döviz kurlarının çekimi', hizmet: 'fatura.dovizli', aciklama: 'Hafta içi 15:35\'ten sonra günün TCMB bülteni çekilir ve saklanır (alınamazsa yarım saatte bir tekrar). Bilgisayar açıldığında kur hazırdır.' },
-  { kod: 'planli-fatura', ad: 'İleri tarihli ve tekrarlayan faturalar', hizmet: 'fatura.planli', aciklama: 'Günü gelen planlı faturalar (kira, abonelik, aidat...) sabah 08:00\'den sonra kesilir ve istenirse e-Fatura/e-Arşiv olarak gönderilir. Bulutta bulut çalışanının kendi seri harfleriyle kesilir; fiş numaraları bilgisayarınkilerle çakışmaz.' },
   { kod: 'uyarilar', ad: 'Süre ve mevzuat hatırlatmaları', hizmet: 'asistan.mevzuat-uyari', aciklama: 'Her sabah 06:00\'dan sonra vergi günleri, çek-senet vadeleri, faturalanmamış irsaliyeler, kritik stok, e-Belge hataları, sözleşme tarihleri ve KVKK süreleri bildirim kutusuna yazılır.' },
 ];
 
@@ -64,8 +61,6 @@ export interface GorevBaglami {
   simdi: Date;
   getir?: Getirici;
   gece?: GeceAyari;
-  /** Planlı faturada kullanılacak seriler (bulut çalışanı); verilmezse firmanın olağan serisi */
-  seriler?: { eFatura: string; eArsiv: string };
 }
 export interface GorevKaydi { sonDeneme?: string; sonBasari?: string; ozet?: string; hata?: string; yer?: 'bulut' | 'cihaz' }
 
@@ -92,8 +87,6 @@ export function zamaniGeldi(kod: GorevKodu, depo: TamDepo, k: GorevKaydi, simdi:
       if (!trHaftaIci(simdi) || trSaat(simdi) < 15 * 60 + 35) return false;
       if (depo.kart('kur-bulteni', istanbulTarihi(simdi))) return false;
       return gecti(k, 30 * DAKIKA, simdi);
-    case 'planli-fatura':
-      return trSaat(simdi) >= 8 * 60 && gecti(k, 15 * DAKIKA, simdi) && kesilecekVar(depo, istanbulTarihi(simdi), simdi);
     case 'uyarilar':
       return trSaat(simdi) >= 6 * 60 && (!k.sonBasari || istanbulTarihi(new Date(k.sonBasari)) !== istanbulTarihi(simdi));
   }
@@ -120,11 +113,6 @@ export async function gorevCalistir(kod: GorevKodu, b: GorevBaglami): Promise<st
       if (!r.canli) throw new Error('TCMB\'ye ulaşılamadı');
       return `${r.bulten.tarih} bülteni (${r.bulten.bultenNo})`;
     }
-    case 'planli-fatura': {
-      const r = await planliFaturalariKes(b.depo, new Defter(b.depo, () => b.simdi), b.kim, istanbulTarihi(b.simdi), await b.entegrator(), b.seriler, b.simdi);
-      if (r.hatali && !r.kesilen) throw new Error(`${r.hatali} planlı fatura kesilemedi`);
-      return `${r.kesilen} fatura kesildi, ${r.gonderilen} gönderildi${r.hatali ? `, ${r.hatali} hatalı` : ''}`;
-    }
     case 'uyarilar': {
       const r = uyarilariUret(b.depo, istanbulTarihi(b.simdi));
       return `${r.uretilen} yeni bildirim`;
@@ -148,7 +136,6 @@ export interface PlanlayiciSecenegi {
   saat?: () => Date;
   getir?: Getirici;
   gece?: GeceAyari;
-  seriler?: () => { eFatura: string; eArsiv: string } | undefined;
   /** Tur aralığı (varsayılan 60 sn) */
   aralikMs?: number;
 }
@@ -205,7 +192,6 @@ export class GorevPlanlayici {
         k.ozet = await gorevCalistir(kod, {
           depo, entegrator: this.s.entegrator, kim: this.s.kim, simdi,
           ...(this.s.getir ? { getir: this.s.getir } : {}), ...(this.s.gece ? { gece: this.s.gece } : {}),
-          ...(this.s.seriler?.() ? { seriler: this.s.seriler()! } : {}),
         });
         k.sonBasari = simdi.toISOString(); delete k.hata;
       } catch (e) { k.hata = e instanceof Error ? e.message : String(e); }
