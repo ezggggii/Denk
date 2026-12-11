@@ -425,7 +425,7 @@ const SAYFALAR = {
         <form class="card" data-bulut="ac"><h2>Bu firma için bulutu aç</h2>${adresAlani}${cihazAlani}<button>Bulutu aç</button></form>
         <form class="card" data-bulut="katil"><h2>Davet koduyla katıl</h2><p class="sub">Mali müşavir ya da işletmenin ikinci bilgisayarı için. Bu bilgisayarda henüz kayıt olmamalı.</p>${adresAlani}<label>Davet kodu<input name="kod" autocomplete="off" required></label>${cihazAlani}<button>Katıl</button></form>
       </div>
-      <form class="card" data-bulut="kurtar" style="margin-top:14px"><h2>Kaybolan bilgisayarın verisini geri getir</h2>${adresAlani}<label>Vergi numarası<input name="vkn" inputmode="numeric" required></label><label>Kurtarma anahtarı<input name="kurtarma" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" required></label>${cihazAlani}<button>Geri getir</button></form>
+      <form class="card" data-bulut="kurtar" style="margin-top:14px"><h2>Kaybolan bilgisayarın verisini geri getir</h2><p class="sub">Geri getirince eski bilgisayarın bulut erişimi kapanır ve yeni şifreleme anahtarına geçilir. Onayladığınız müşavir ve cihazlar çalışmaya devam eder; listede "onay bekliyor" görünen olursa parmak izini yeniden onaylayın.</p>${adresAlani}<label>Vergi numarası<input name="vkn" inputmode="numeric" required></label><label>Kurtarma anahtarı<input name="kurtarma" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" required></label>${cihazAlani}<button>Geri getir</button></form>
       <div class="err" id="bulutHata" hidden></div>`;
     const [ad, sinif] = DURUM[b.durum] ?? [esc(b.durum), 'p-ink'];
     const sahip = b.rol === 'sahip';

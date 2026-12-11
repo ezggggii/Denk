@@ -209,8 +209,8 @@ export class BulutYoneticisi {
   private bagli(): Esitleyici { if (!this.e) throw new DefterHatasi('BULUT', 'Bulut eşitlemesi açık değil'); return this.e; }
   async davetOlustur(rol: 'musavir' | 'cihaz', kim: Kullanici) { this.sahip(kim); return this.bagli().davetOlustur(rol); }
   async cihazlar() {
-    const d = this.depo();
-    return (await this.bagli().cihazlar()).map(c => ({ ...c, onayli: ayarOku(d.db, `onayli:${c.id}`) === c.parmakIzi }));
+    const e = this.bagli();
+    return (await e.cihazlar()).map(c => ({ ...c, onayli: e.onayliMi(c.id, c.acikAnahtar) }));
   }
   async anahtarVer(cihazId: string, parmakIzi: string, kim: Kullanici) { this.sahip(kim); await this.bagli().anahtarVer(cihazId, parmakIzi); this.degisti(); }
   async cihazKaldir(cihazId: string, kim: Kullanici) { this.sahip(kim); await this.bagli().cihazKaldir(cihazId); this.degisti(); }
