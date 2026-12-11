@@ -138,7 +138,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 - [ ] R1: belge okuma doğruluğunun gerçek belgelerle ölçülmesi.
 - [ ] R4: gerçek banka ekstreleriyle deneme; bankalardan otomatik hareket çekme (açık bankacılık, şirket sonrası, iş 34).
 - [ ] R6: muhtasar ve geçici vergi e-Beyanname dosyaları; GİB'e doğrudan gönderim (şirket ve GİB onayı gerekiyor).
-- [ ] R7: Defter Beyan Sistemi toplu yükleme biçiminin araştırılması (araştırma 18).
+- [ ] R7: Defter Beyan Sistemi toplu yükleme (araştırma 18). 11 Aralık: GİB kılavuzu okundu; yükleme Excel ile (gider belgeleri, perakende fiş, basit usul gün sonu hasılatı), örnek Excel yalnız DBS'ye girince iniyor (Mükellef > Muhasebe Bilgileri > Toplu Gider Belgesi Ekle). Sütunların tamamı kılavuzda yok; örnek dosya bir DBS girişiyle (müşavir ya da sizin) alınınca yazılacak.
 - [ ] R8: mali mühürün gerçek kartla denenmesi ve GİB'e deneme yüklemesi.
 - [ ] R9: e-Müstahsil SMS sağlayıcı kodu (NES'e soruldu, zorunluluk 30.06.2027'ye ertelendi) ve SMS hizmeti seçimi.
 - [ ] R19: imza anahtarı, güncelleme yeri, Apple ve Windows sertifikaları (şirketle birlikte).
@@ -147,7 +147,7 @@ Bilgi katmanında (`src/bilgi/rakipler.ts`) rakiplerin 200'den fazla özelliğin
 
 13. 🤖 SGK e-Bildirge ve teşvikler (R10). KARAR (11 Aralık 22:46): eklensin, gereken her şey onaylı. Dosya biçimi SGK sitesinden bilgisayarınızdaki tarayıcıyla okunacak (bulut ortamından açılmıyor); muhtasar e-Beyanname dosyası (MUHSGK) da buna bağlı.
 14. 👤🤖 Belge kanalları (R2). KARAR (11 Aralık): hesap ve alan adı şimdi kurulacak, kanal çalışır hale getirilecek. Hesapları siz açıyorsunuz (adımlar konuşmada), bağlantıyı ben yazıyorum.
-15. 🤖 Z raporu / yazar kasa (R15). KARAR (11 Aralık): marka araştırması yapılsın, bize en uygun olan seçilsin.
+15. 🤖 Z raporu / yazar kasa (R15). KARAR (11 Aralık): marka araştırması yapılsın, bize en uygun olan seçilsin. Araştırma sonucu (11 Aralık gece): Z raporunun elektronik paylaşımı için ortak resmî yol yok (GİB YN ÖKC fiş ve e-Belge formatları kılavuzu, 1.7.2026; Z raporu yazdırılan rapor, günlük/aylık satış raporları yalnız GİB'e gidiyor). Öneri: 1) şimdi markadan bağımsız yol: Z raporu fotoğrafı/PDF'i okunup satış fişine dönüşür, bankanın POS ekstresiyle eşleşir; 1.1.2027'den YN ÖKC'den kesilen e-Arşiv faturalar e-belge olarak gelir. 2) Cihaz bağlantısı için ilk markalar Hugin (Cloud Link) ve Pavo (bulut/REST): internet üzerinden bağlanıyor, bilgisayarsız ve bulut çalışanıyla uyumlu. Ingenico, Beko ve PAX çoğunlukla kablolu GMP3 (kasadaki bilgisayara bağlı satış programı işi). Marka geliştirici anlaşmaları şirket sonrası. Pazar payı verisi açık kaynakta bulunamadı.
 16. 🤖 Mobil ve web uygulama (R3). KARAR (11 Aralık): şimdi başlanıyor. Altyapı ortak (masaüstündeki her düzeltme mobil ve webde de geçerli); arayüz ayrıca ayrıntılı konuşulacak ve siz "yürürlüğe geçir" deyince açılacak.
 17. 🟡 Pazaryeri ve ödeme linki (R17, R18). Karar (11 Aralık): pazaryeri şimdi, Trendyol ile; ödeme linki şirket kurulunca. Trendyol, Hepsiburada, n11 ve Amazon kodu yazıldı, test verisiyle sınandı. Kalan: Hepsiburada ve n11 resmî belgesiyle karşılaştırma (belge siteleri yalnız tarayıcıda açılıyor), gerçek hesaplarla deneme, hakediş Trendyol dışında, ikas/Shopify (iş ortaklığı ister).
 18. 👤 Geliştirici API'si internete açılsın mı?
