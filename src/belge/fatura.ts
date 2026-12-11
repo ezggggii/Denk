@@ -1,4 +1,5 @@
 import { DefterHatasi, dovizTL, type Defter, type DovizBilgisi, type Fis, type FisSatiri, type Kullanici } from '../cekirdek/defter.ts';
+import { turkiyeGunu } from '../genel/tarih.ts';
 import { anaHesap } from '../cekirdek/hesapPlani.ts';
 import { EBELGE_ESIKLERI, FATURA_SURESI, KDV_INDIRIM_SURESI, TEVKIFAT_ORANLARI, VUK_TUTARLARI, kdvOraniGecerliMi } from '../cekirdek/kurallar.ts';
 import { oranla, tlYaz, type Kurus } from '../cekirdek/para.ts';
@@ -284,13 +285,10 @@ function alisFisSatirlari(f: Fatura, cari: Cari): FisSatiri[] {
   return satirlar;
 }
 
-/** Türkiye takvim günü (sabit UTC+3): gece yarısından sonra 03:00'e kadar UTC günü bir gün geride kalır. */
-const trGunu = (an: Date) => new Date(an.getTime() + 3 * 3_600_000).toISOString().slice(0, 10);
-
 function ortakKontrol(depo: TamDepo, g: FaturaGirdisi, kim: Kullanici, simdi: Date): { cari: Cari; uyarilar: string[] } {
   if (!YAZABILIR.has(kim.rol)) throw new DefterHatasi('YETKI', `${kim.rol} rolü fatura kaydedemez`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(g.tarih)) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${g.tarih}`);
-  if (g.tarih > trGunu(simdi)) throw new DefterHatasi('TARIH', 'İleri tarihli fatura kaydedilemez');
+  if (g.tarih > turkiyeGunu(simdi)) throw new DefterHatasi('TARIH', 'İleri tarihli fatura kaydedilemez');
   if (g.vadeTarihi && g.vadeTarihi < g.tarih) throw new DefterHatasi('TARIH', 'Vade fatura tarihinden önce olamaz');
   const paraBirimi = g.paraBirimi ?? 'TRY';
   if (!/^[A-Z]{3}$/.test(paraBirimi)) throw new DefterHatasi('DOVIZ', `Para birimi hatalı: ${paraBirimi}`);
@@ -408,7 +406,7 @@ export function faturaIptalEt(depo: TamDepo, defter: Defter, anahtar: string, ta
   // İptal ters kaydı faturadan önceki bir döneme ya da ileri tarihe düşmesin.
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tarih)) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${tarih}`);
   if (tarih < f.tarih) throw new DefterHatasi('TARIH', `İptal tarihi fatura tarihinden (${f.tarih}) önce olamaz`);
-  if (tarih > trGunu(simdi)) throw new DefterHatasi('TARIH', 'İleri tarihli iptal kaydedilemez');
+  if (tarih > turkiyeGunu(simdi)) throw new DefterHatasi('TARIH', 'İleri tarihli iptal kaydedilemez');
   // Stok hareketleri aynı maliyetle tersine çevrilir; alış iptalinde mal elde değilse iptal reddedilir.
   const stokTersi = (f.stokHareketleri ?? []).map(n => stokHareketiOku(depo, n)!);
   // İptal, hareketi aynı depo ve aynı lot/seri numaralarıyla geri alır.

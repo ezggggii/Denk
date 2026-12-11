@@ -74,3 +74,15 @@ test('gece işi: kendiliğinden kesilen planlı fatura Türkiye gününe tarihle
   assert.equal(s2.planli, undefined);
   assert.equal(faturalar(depo, 'satis').length, 1);
 });
+
+test('Türkiye günü: gece 00:00-03:00 arası kesilen belge ileri tarihli sayılmaz', async () => {
+  const { turkiyeGunu } = await import('../src/genel/tarih.ts');
+  const { satisFaturasiKes } = await import('../src/belge/fatura.ts');
+  assert.equal(turkiyeGunu(new Date('2026-12-10T21:30:00Z')), '2026-12-11');
+  assert.equal(turkiyeGunu(new Date('2026-12-10T20:59:59Z')), '2026-12-10');
+  const { depo, defter } = ortam();
+  const m = cariAc(depo, { tur: 'musteri', unvan: 'Kafe Ltd.', vergiNo: '9876543217', eFatura: true }, mert, simdi);
+  const gece = new Date('2026-12-10T22:15:00Z'); // 01:15 Türkiye, 11 Aralık
+  assert.equal(satisFaturasiKes(depo, defter, { cariKodu: m.kod, tarih: '2026-12-11', kalemler: [kira] }, mert, gece).fatura.tarih, '2026-12-11');
+  assert.throws(() => satisFaturasiKes(depo, defter, { cariKodu: m.kod, tarih: '2026-12-12', kalemler: [kira] }, mert, gece), hata('TARIH'));
+});

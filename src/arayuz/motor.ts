@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { turkiyeGunu } from '../genel/tarih.ts';
 import { readFile } from 'node:fs/promises';
 import { writeFileSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
@@ -415,7 +416,7 @@ function kalemler(v: unknown): FaturaKalemi[] {
 export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari): Promise<Motor> {
   const belirtec = a.belirtec ?? randomBytes(24).toString('base64url');
   const saat = a.saat ?? (() => new Date());
-  const bugun = a.bugun ?? (() => saat().toISOString().slice(0, 10));
+  const bugun = a.bugun ?? (() => turkiyeGunu(saat()));
   const vt = kaynak instanceof GuvenliVeritabani ? kaynak : undefined;
   const defterler = new WeakMap<object, Defter>();
   const defterAl = (d: TamDepo) => { if (a.defter) return a.defter; let x = defterler.get(d); if (!x) defterler.set(d, (x = new Defter(d, saat))); return x; };

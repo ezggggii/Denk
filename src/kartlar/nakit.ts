@@ -1,4 +1,5 @@
 import { DefterHatasi, type Defter, type DovizBilgisi, type Fis, type Kullanici } from '../cekirdek/defter.ts';
+import { turkiyeGunu } from '../genel/tarih.ts';
 import { hesabaDahil, hesapBakiyesi, hesapEkstresi } from '../cekirdek/ekstre.ts';
 import type { Kurus } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
@@ -68,7 +69,7 @@ export function nakitHesapAc(depo: TamDepo, g: NakitGirdisi, kim: Kullanici, zam
       kod, tur: g.tur, ad: g.ad.trim(), paraBirimi, hesap: `${ana}.${String(n).padStart(2, '0')}`,
       ...(g.iban ? { iban: ibanDuzelt(g.iban), ...(ibanBankaKodu(g.iban) ? { bankaKodu: ibanBankaKodu(g.iban)! } : {}) } : {}),
       ...(g.banka ? { banka: g.banka } : {}), ...(g.sube ? { sube: g.sube } : {}),
-      pasif: false, acilis: zaman.toISOString().slice(0, 10),
+      pasif: false, acilis: turkiyeGunu(zaman),
     };
     depo.kartYaz(KART, kod, hesap);
     depo.denetimEkle({ zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'nakit hesap açılış', ayrinti: `${kod} ${hesap.ad} · ${hesap.hesap} · ${paraBirimi}` });

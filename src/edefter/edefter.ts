@@ -1,4 +1,5 @@
 import { URUN } from '../urun.ts';
+import { turkiyeGunu } from '../genel/tarih.ts';
 import { smmOku } from '../belge/smm.ts';
 import { mustahsilOku } from '../belge/mustahsil.ts';
 import { createHash, randomUUID } from 'node:crypto';
@@ -246,7 +247,7 @@ export function xbrlGlUret(depo: TamDepo, donem: string, tur: 'Y' | 'K', zaman =
   }
   const xml = cati(f, ctx, {
     entriesType: tur === 'Y' ? 'journal' : 'ledger', uniqueID: `${tur === 'Y' ? 'YEV' : 'KEB'}${donem.replace('-', '')}${String(parca?.no || 1).padStart(6, '0')}`,
-    olusturma: zaman.toISOString().slice(0, 10) < bit ? bit : zaman.toISOString().slice(0, 10), bas, bit,
+    olusturma: turkiyeGunu(zaman) < bit ? bit : turkiyeGunu(zaman), bas, bit,
     aciklama: `${bas} - ${bit} arası ${f.unvan} ${tur === 'Y' ? 'yevmiye defteri' : 'büyük defter'}`, uygulama, olusturan: URUN.ad,
   }, basliklar, 'edefter:defter');
   return { xml, ozet: createHash('sha256').update(xml).digest('hex'), maddeSayisi: fisler.length, dosyaAdi: edefterDosyaAdi(f.vergiNo, donem, tur, parca?.no ?? 0), gibOnayli: false };
@@ -327,7 +328,7 @@ export function envanterXml(depo: TamDepo, tarih: string, zaman = new Date(), uy
   const govde = [eleman('gl-cor:entryHeader', null, tl('gl-cor:enteredBy', URUN.ad), tl('gl-cor:enteredDate', tarih), tl('gl-cor:entryNumber', '0001'),
     tl('gl-cor:entryComment', `${tarih} envanteri`), metinEl('gl-cor:entryNumberCounter', '1', { ...c, decimals: 'INF', unitRef: 'countable' }), ...detaylar)];
   const donem = tarih.slice(0, 7);
-  const olusturma = zaman.toISOString().slice(0, 10) < tarih ? tarih : zaman.toISOString().slice(0, 10);
+  const olusturma = turkiyeGunu(zaman) < tarih ? tarih : turkiyeGunu(zaman);
   const xml = cati(f, ctx, { entriesType: 'assets', uniqueID: `ENV${donem.replace('-', '')}000001`, olusturma, bas: tarih, bit: tarih,
     aciklama: `${tarih.slice(0, 4)}-01-01 / ${tarih.slice(0, 4)}-12-31 hesap dönemi envanteri`, uygulama, olusturan: URUN.ad }, govde, 'envanter:defter');
   return { xml, ozet: createHash('sha256').update(xml).digest('hex'), dosyaAdi: edefterDosyaAdi(f.vergiNo, donem, 'E'), gibOnayli: false };
