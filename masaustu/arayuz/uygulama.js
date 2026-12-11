@@ -30,15 +30,36 @@ async function oturum() {
   const invoke = window.__TAURI__?.core?.invoke;
   if (!invoke) throw new Error('Motor bilgisi yok');
   const m = await invoke('motor_bilgisi');
+  if (m.hata) throw new Error(m.hata);
   return { adres: `http://127.0.0.1:${m.port}`, belirtec: m.belirtec };
 }
 let OT, OTURUM = '';
+// Motor çöküp kabuk tarafından yeniden başlatıldıysa adresi değişir: oturum yeniden açılır (sayfa yenilenir, giriş istenir).
+async function motorYenidenMi() {
+  if (window.__DENK__ || !window.__TAURI__?.core?.invoke) return false;
+  for (let i = 0; i < 20; i++) {
+    let m; try { m = await window.__TAURI__.core.invoke('motor_bilgisi'); } catch { return false; }
+    if (m.hata) throw new Error(m.hata);
+    if (`http://127.0.0.1:${m.port}` !== OT?.adres || m.belirtec !== OT?.belirtec) {
+      $('#sayfa').innerHTML = kart('<h1>Program yeniden başlatıldı</h1><p class="sub">Program motoru beklenmedik biçimde kapandı ve yeniden açıldı. Kaydedilmiş bilgileriniz yerinde; son yaptığınız işlem tamamlanmadıysa tekrar yapın. Lütfen yeniden giriş yapın.</p>');
+      setTimeout(() => location.reload(), 2500);
+      return true;
+    }
+    await new Promise(r => setTimeout(r, 500)); // yeniden başlatma sürüyor olabilir
+  }
+  return false;
+}
 async function api(yol, govde) {
   OT ??= await oturum();
   const h = { 'x-denk-belirtec': OT.belirtec, ...(OTURUM ? { 'x-denk-oturum': OTURUM } : {}) };
   // Kayıt yazan her isteğe yeni kimlik: çift tıklamada motor işlemi ikinci kez yapmaz.
   if (govde) Object.assign(h, { 'content-type': 'application/json', 'x-denk-istek': crypto.randomUUID().replace(/-/g, '') });
-  const r = await fetch(`${OT.adres}/api${yol}`, govde ? { method: 'POST', headers: h, body: JSON.stringify(govde) } : { headers: h });
+  let r;
+  try { r = await fetch(`${OT.adres}/api${yol}`, govde ? { method: 'POST', headers: h, body: JSON.stringify(govde) } : { headers: h }); }
+  catch (e) {
+    if (await motorYenidenMi()) throw new Error('Program yeniden başlatıldı; tekrar giriş yapın');
+    throw new Error('Program motoruna ulaşılamadı. Programı kapatıp açın.');
+  }
   const v = await r.json();
   if (!r.ok) { const e = new Error(v.hata ?? `Hata ${r.status}`); e.kod = v.kod; throw e; }
   return v;
