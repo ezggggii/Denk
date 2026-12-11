@@ -43,6 +43,7 @@ import { fiyatBul } from '../stok/fiyat.ts';
 import { mcpAc, mcpAnahtariGecerli, mcpErisimi, mcpKapat, MCP_KULLANICISI } from '../mcp/sunucu.ts';
 import { vknSorgula } from '../kartlar/vknSorgu.ts';
 import { miktarOku, miktarYaz, stoklar, stokDurumu, stokHareketleri, stokKartiAc, envanterYontemi } from '../stok/stok.ts';
+import { firmaKartlari } from '../banka/krediKarti.ts';
 import { butceKarsilastir, merkezAc, merkezler, merkezRaporu, satirEtiketle } from '../rapor/masrafMerkezi.ts';
 import { girisYap, kullaniciEkle, kurulumGerekli, hesaplar, hesapOzeti, hesapGuncelle } from '../guvenlik/kullanicilar.ts';
 import { GuvenliVeritabani } from '../guvenlik/veritabani.ts';
@@ -523,7 +524,9 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (req.method === 'GET' && yol === '/belge') {
         const b = kuyrukOku(depo, metin(url.searchParams.get('id'), 'Belge'));
         if (!b || b.durum === 'silindi') throw new DefterHatasi('BULUNAMADI', 'Belge bulunamadı');
-        return gonder(200, b);
+        // Onay formu için: ödeme hesapları (kasa, banka, firma kartları) ve açık masraf merkezleri
+        const odemeHesaplari = [...nakitHesaplar(depo).filter(h => h.paraBirimi === 'TRY').map(h => ({ hesap: h.hesap, ad: h.ad, tur: h.tur as string })), ...firmaKartlari(depo).map(k => ({ hesap: k.hesap, ad: `${k.ad} (…${k.son4})`, tur: 'kart' }))];
+        return gonder(200, { ...b, odemeHesaplari, merkezler: merkezler(depo).map(m => ({ kod: m.kod, ad: m.ad })) });
       }
       if (req.method === 'GET' && yol === '/bordro') return gonder(200, bordroOzeti(depo, url.searchParams.get('donem') ?? g.slice(0, 7)));
       if (req.method === 'GET' && yol === '/bordro/netten-brute') return gonder(200, { brut: nettenBrute(sayi(url.searchParams.get('net') ?? undefined, 'Net ücret'), { tarih: metin(url.searchParams.get('tarih') ?? g, 'Tarih') }) });

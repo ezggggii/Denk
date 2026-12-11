@@ -8,7 +8,7 @@ import { vergiTakvimi, yaklasanlar } from '../vergi/takvim.ts';
 import { stopajKayitlari } from '../vergi/muhtasar.ts';
 import { vadeListesi } from '../banka/cekSenet.ts';
 import { faturalanmamisIrsaliyeler } from '../satis/siparis.ts';
-import { stoklar, stokDurumu } from '../stok/stok.ts';
+import { lotDurumu, miktarYaz, stoklar, stokDurumu } from '../stok/stok.ts';
 import { kuyruk } from '../belge/kuyruk.ts';
 import { ebelgeler } from '../ebelge/entegrator.ts';
 import { arsivBelgeleri } from '../belge/arsiv.ts';
@@ -20,7 +20,7 @@ import { gunAyYil } from '../genel/tarih.ts';
  * Süre ve mevzuat uyarıları (hizmet: asistan.mevzuat-uyari). Program her açılışta ve günde bir kez uyarilariUret'i çalıştırır;
  * çıkan uyarılar bildirim kutusuna düşer (aynı uyarı iki kez üretilmez, anahtar sabittir).
  *
- * Kaynaklar: vergi takvimi (beyan ve ödeme günleri), çek-senet vadeleri, faturalanmamış irsaliyeler (7 gün), kritik stok,
+ * Kaynaklar: vergi takvimi (beyan ve ödeme günleri), çek-senet vadeleri, faturalanmamış irsaliyeler (7 gün), kritik stok, son kullanma tarihi,
  * okunamayan belgeler, reddedilen ya da hatalı e-belgeler, arşivdeki sözleşme tarihleri, dijital denetimin kritik bulguları ve KVKK
  * süreleri (başvuruya 30 gün, veri ihlalinde Kurul'a 72 saat).
  *
@@ -58,6 +58,13 @@ export function uyarilariUret(depo: TamDepo, bugun: string): UyariOzeti {
     if (s.kritikSeviye === undefined) continue;
     const d = stokDurumu(depo, s.kod, bugun);
     if (d.miktar <= s.kritikSeviye) ekle(`stok:${s.kod}:${bugun.slice(0, 7)}`, 'kritik-stok', `${s.ad} kritik seviyede`, 'Sipariş verme zamanı', 'uyari', 'stok.kart');
+  }
+  // Son kullanma tarihi: elde kalan lot 30 gün içinde dolacaksa uyarı, dolmuşsa kritik (satılmamalı, fire ya da iade).
+  for (const s of stoklar(depo).filter(x => x.takip === 'lot')) for (const l of lotDurumu(depo, s.kod, undefined, bugun)) {
+    if (!l.skt) continue;
+    const g = gunFarki(l.skt);
+    if (g < 0) ekle(`lot:${s.kod}:${l.no}:gecti`, 'son-kullanma', `${s.ad} ${l.no} son kullanma tarihi geçti`, `Eldeki miktar ${miktarYaz(l.miktar)}; satılmamalı, fire ya da iade olarak kaydedin`, 'kritik', 'stok.lot', l.skt);
+    else if (g <= 30) ekle(`lot:${s.kod}:${l.no}:yaklasti`, 'son-kullanma', `${s.ad} ${l.no} son kullanma tarihi yaklaşıyor`, `${gunAyYil(l.skt)} (${g} gün kaldı); eldeki miktar ${miktarYaz(l.miktar)}`, g <= 7 ? 'kritik' : 'uyari', 'stok.lot', l.skt);
   }
   for (const b of kuyruk(depo, 'okunamadi')) ekle(`belge:${b.id}:okunamadi`, 'belge', 'Belge okunamadı', `${b.dosyaAdi ?? b.id} yeniden çekilmeli ya da elle girilmeli`, 'uyari', 'belge.durum');
   for (const e of ebelgeler(depo, 'belirsiz')) ekle(`ebelge:${e.faturaNo}:belirsiz`, 'e-belge', `${e.faturaNo} gönderim sonucu belirsiz`, 'Bağlantı koptu; program entegratöre sorup gerekirse aynı belge numarasıyla yeniden gönderecek. Faturayı yeniden kesmeyin.', 'uyari', 'ebelge.gonder-al');
