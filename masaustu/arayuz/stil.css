@@ -120,3 +120,14 @@ input:disabled,select:disabled{background:var(--side);color:var(--muted)}
 tr.tot td{font-weight:600;background:var(--side)}
 .card.kpi.tikla{cursor:pointer}.card.kpi.tikla:hover{border-color:var(--ink)}
 .yan{display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-left:8px}
+/* Telefon (web ve mobil kapısı): geçici, sade yerleşim. Asıl mobil tasarım arayüz çalışmasında ayrıca yapılacak. */
+@media (max-width:760px){
+  .body,.body.ai-closed{display:flex;flex-direction:column}
+  .side{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:6px}
+  .side .grp,.side .foot{display:none}
+  .side .nav{white-space:nowrap;flex:0 0 auto;width:auto}
+  .main{flex:1;min-height:0}
+  .ai-panel{position:fixed;inset:0;z-index:20;border-left:0}
+  .body.ai-closed .ai-panel{display:none}
+  .titlebar #tarih,.titlebar .company{display:none}
+}

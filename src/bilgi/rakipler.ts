@@ -76,9 +76,9 @@ export const MIHSAP: readonly RakipOzelligi[] = [
 
   m(O, 'Sınırsız mükellef', 'musavir.panel'),
   m(O, 'Sınırsız kullanıcı', 'ayar.kullanici'),
-  m(O, 'Mükellefe özel mobil ve web uygulama', 'ayar.baglanti'),
+  m(O, 'Mükellefe özel mobil ve web uygulama', 'ayar.web-mobil'),
   m(O, 'Mükellef bildirimleri', 'genel.bildirim', 'musavir.isletme-tarafi'),
-  m(O, 'Mobil, tablet ve masaüstü erişimi', 'ayar.baglanti'),
+  m(O, 'Mobil, tablet ve masaüstü erişimi', 'ayar.web-mobil'),
   m(O, 'Dijital evrak arşivi (10 yıl)', 'belge.diger', 'ayar.guvenlik'),
   m(O, 'Toplu mükellef ekleme ve senkronizasyon', 'musavir.panel'),
   m(O, 'Mükellefe özel varsayılan hesap ve stok tanımları', 'defter.hesap-plani', 'stok.kart'),
@@ -168,7 +168,7 @@ export const MIHSAP_SITE: readonly RakipOzelligi[] = [
   f('Fiş, fatura, Z raporu otomatik muhasebeleştirme (OCR/IDP)', 'belge.yukle', 'belge.onay'),
   f('GİB e-Arşiv / satış entegrasyonu', 'ebelge.gonder-al'),
   f('e-Fatura / e-Arşiv entegrasyonu', 'ebelge.gonder-al'),
-  f('Mükellefe özel mobil ve web uygulama', 'ayar.baglanti'),
+  f('Mükellefe özel mobil ve web uygulama', 'ayar.web-mobil'),
   f('Mükellef bildirim özelliği', 'genel.bildirim'),
   f('Mali müşavir yazılımları entegrasyonu', 'musavir.aktarim'),
   f('Sınırsız mükellef ekleme', 'musavir.panel'),
@@ -204,7 +204,7 @@ export const MIHSAP_SITE: readonly RakipOzelligi[] = [
 
   e('Mevcut muhasebe programını değiştirmeden otomasyon', 'musavir.aktarim'),
   e('Masaüstü uygulamasıyla programa doğrudan veri aktarımı', 'musavir.aktarim', 'ayar.baglanti'),
-  e('Mobil uygulama (App Store, Google Play, AppGallery)', 'ayar.baglanti'),
+  e('Mobil uygulama (App Store, Google Play, AppGallery)', 'ayar.web-mobil'),
   e('Masaüstü uygulama (Mac App Store, Microsoft Store)', 'ayar.baglanti'),
   e('3 gün ücretsiz deneme', 'genel.deneme'),
 

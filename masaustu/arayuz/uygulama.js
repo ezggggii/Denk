@@ -25,7 +25,10 @@ function kurusOku(s) {
 let BUGUN = '';
 
 // ── Oturum: Tauri'de pencere motordan port ve belirteci komutla alır; geliştirmede sayfaya gömülüdür. ──
+// Web ve mobil (src/web/kapi.ts): aynı arayüz, aynı motor; sayfa kapıdan gelir, oturum kapının çerezindedir.
+const WEB = document.querySelector('meta[name="denk-kip"]')?.content === 'web';
 async function oturum() {
+  if (WEB) return { adres: '', belirtec: '', web: true };
   if (window.__DENK__) return window.__DENK__;
   const invoke = window.__TAURI__?.core?.invoke;
   if (!invoke) throw new Error('Motor bilgisi yok');
@@ -51,19 +54,40 @@ async function motorYenidenMi() {
 }
 async function api(yol, govde) {
   OT ??= await oturum();
-  const h = { 'x-denk-belirtec': OT.belirtec, ...(OTURUM ? { 'x-denk-oturum': OTURUM } : {}) };
+  const h = OT.web ? { 'x-denk-web': '1' } : { 'x-denk-belirtec': OT.belirtec, ...(OTURUM ? { 'x-denk-oturum': OTURUM } : {}) };
   // Kayıt yazan her isteğe yeni kimlik: çift tıklamada motor işlemi ikinci kez yapmaz.
   if (govde) Object.assign(h, { 'content-type': 'application/json', 'x-denk-istek': crypto.randomUUID().replace(/-/g, '') });
   let r;
   try { r = await fetch(`${OT.adres}/api${yol}`, govde ? { method: 'POST', headers: h, body: JSON.stringify(govde) } : { headers: h }); }
   catch (e) {
     if (await motorYenidenMi()) throw new Error('Program yeniden başlatıldı; tekrar giriş yapın');
-    throw new Error('Program motoruna ulaşılamadı. Programı kapatıp açın.');
+    throw new Error(WEB ? 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.' : 'Program motoruna ulaşılamadı. Programı kapatıp açın.');
   }
   const v = await r.json();
   if (!r.ok) { const e = new Error(v.hata ?? `Hata ${r.status}`); e.kod = v.kod; throw e; }
   return v;
 }
+/** Web kapısının kendi uçları (firma kodu); yalnız web ve mobilde. */
+async function webIstek(yol, govde) {
+  const r = await fetch(`/web${yol}`, govde ? { method: 'POST', headers: { 'x-denk-web': '1', 'content-type': 'application/json' }, body: JSON.stringify(govde) } : { headers: { 'x-denk-web': '1' } });
+  const v = await r.json();
+  if (!r.ok) { const e = new Error(v.hata ?? `Hata ${r.status}`); e.kod = v.kod; throw e; }
+  return v;
+}
+// Web ve mobil: önce firma kodu (işletme sahibi masaüstünde Ayarlar > Bulut'tan verir), sonra olağan giriş.
+async function firmaEkrani() {
+  let d;
+  try { d = await webIstek('/durum'); }
+  catch (e) { $('#sayfa').innerHTML = kart(`<h1>${esc(document.title)}</h1><p class="sub">${esc(e.message)}</p>`); return false; }
+  if (d.onizleme || d.firma) { if (d.firma) $('#firma').textContent = d.firma.unvan; return true; }
+  $('#sayfa').innerHTML = kart(`<h1>Firma kodu</h1>
+    <p class="sub">İşletme sahibinin masaüstündeki Denk programında, Ayarlar > Bulut bölümünde görünen firma kodunu girin.</p>
+    <form id="girisFormu"><label>Firma kodu<input name="kod" autocomplete="organization" autocapitalize="characters" placeholder="ABCDE-12345" required></label>
+    <button class="btn pri" type="submit">Devam</button><div class="err" id="girisHata" hidden></div></form>`);
+  await formBekle(async f => { const r = await webIstek('/firma', f); $('#firma').textContent = r.firma.unvan; });
+  return true;
+}
+if (WEB && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 // ── Giriş ve ilk kurulum (sade; arayüz çalışmasında yeniden tasarlanacak) ──
 const kart = ic => `<div class="card" style="max-width:440px;margin:40px auto;padding:20px">${ic}</div>`;
@@ -104,6 +128,7 @@ async function kurtarmaEkrani() {
 }
 
 async function girisEkrani() {
+  if (WEB && !(await firmaEkrani())) return new Promise(() => {});
   let o = await api('/oturum');
   if (o.kilitli) { await kilitEkrani(); o = await api('/oturum'); }
   if (o.kullanici) { if (o.guvenlik?.kurtarmaOnayBekliyor && o.kullanici.rol === 'sahip') await kurtarmaEkrani(); return true; }
@@ -143,7 +168,7 @@ let rozet = {}, OFIS = false;
 function menuCiz(aktif) {
   $('#menu').innerHTML = (OFIS ? [['Ofis', [['mukellefler', 'Mükellefler']]], ...MENU] : MENU).map(([g, ogeler]) => `<div class="grp">${g}</div>` + ogeler.map(([k, ad, sirada]) =>
     `<button class="nav" data-git="${k}" ${sirada ? 'disabled' : ''} ${k === aktif ? 'aria-current="page"' : ''}>${ad}${sirada ? '<span class="soon">sırada</span>' : rozet[k] ? `<span class="badge">${rozet[k]}</span>` : ''}</button>`).join('')).join('')
-    + `<div class="foot">Kayıtlar bu bilgisayarda.<br>Tutarlar doğrulanmamış kural tablolarına dayanır; mali müşavir incelemesi bekleniyor.</div>`;
+    + `<div class="foot">${WEB ? 'Kayıtlar Türkiye\'deki Denk sunucusunda, şifreli.' : 'Kayıtlar bu bilgisayarda.'}<br>Tutarlar doğrulanmamış kural tablolarına dayanır; mali müşavir incelemesi bekleniyor.</div>`;
 }
 $('#menu').addEventListener('click', e => { const b = e.target.closest('[data-git]'); if (b && !b.disabled) git(b.dataset.git); });
 // Sayfa içindeki kısayollar (ana sayfa kutuları gibi) da aynı yolla açılır.
@@ -1377,7 +1402,7 @@ async function git(k) {
   $('#sayfa').innerHTML = '<div class="empty">Yükleniyor…</div>';
   try { $('#sayfa').innerHTML = await SAYFALAR[k](); menuCiz(k); }
   catch (e) {
-    if (e.kod === 'GIRIS') { await girisEkrani(); return git(k); }
+    if (e.kod === 'GIRIS' || e.kod === 'FIRMA') { await girisEkrani(); return git(k); }
     $('#sayfa').innerHTML = `<div class="err">Motora ulaşılamadı: ${esc(e.message)}</div>`;
   }
 }
@@ -1399,6 +1424,8 @@ $('#soruFormu').addEventListener('submit', async e => {
 const asistanGoster = a => { $('#govde').classList.toggle('ai-closed', !a); $('#asistan').hidden = !a; };
 $('#asistanKapat').addEventListener('click', () => asistanGoster(false));
 $('#asistanAc').addEventListener('click', () => asistanGoster($('#asistan').hidden));
+// Dar ekranda (telefon) asistan tam ekran açılır; başlangıçta kapalı.
+if (matchMedia('(max-width:760px)').matches) asistanGoster(false);
 
 // ── Tema: beyaz varsayılan, koyu mod düğmeyle; tercih bu bilgisayarda hatırlanır. ──
 function tema(t) {
