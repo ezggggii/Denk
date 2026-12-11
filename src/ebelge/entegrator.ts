@@ -256,7 +256,6 @@ export async function gelenleriCek(depo: TamDepo, ent: Entegrator, sonra?: strin
 /** Ticari faturaya kabul/red yanıtı (süre TICARI_FATURA_YANIT tablosundan: 8 gün, TTK 21/2). */
 export async function ticariYanit(depo: TamDepo, ent: Entegrator, ettn: string, kabul: boolean, gerekce: string | undefined, kim: Kullanici, zaman = new Date(), sureGun?: number) {
   const g = depo.kart<{ ettn: string; geldi: string; okunan?: OkunanFatura; yanit?: string }>(GELEN, ettn);
-  if (g?.yanit) throw new DefterHatasi('YANITLANDI', `Bu faturaya zaten yanıt verildi (${g.yanit})`);
   sureGun ??= TICARI_FATURA_YANIT.gecerli(g ? g.geldi.slice(0, 10) : zaman.toISOString().slice(0, 10)).deger.gun;
   if (!g) throw new DefterHatasi('BULUNAMADI', `Gelen belge yok: ${ettn}`);
   if (!g.okunan) throw new DefterHatasi('OKUNAMADI', 'Belgenin XML\'i okunamadı; yanıtı entegratörün ekranından verin');
@@ -264,6 +263,7 @@ export async function ticariYanit(depo: TamDepo, ent: Entegrator, ettn: string, 
   if (!kabul && !gerekce?.trim()) throw new DefterHatasi('GEREKCE', 'Red için gerekçe zorunlu');
   const gecen = (zaman.getTime() - Date.parse(g.geldi)) / 86_400_000;
   if (gecen > sureGun) throw new DefterHatasi('SURE', `${sureGun} günlük yanıt süresi geçti; fatura kabul edilmiş sayılır`);
+  if (g.yanit) throw new DefterHatasi('YANITLANDI', `Bu faturaya zaten yanıt verildi (${g.yanit})`);
   await ent.yanit(ettn, kabul, gerekce);
   depo.kartYaz(GELEN, ettn, { ...g, yanit: kabul ? 'kabul' : 'red' });
   depo.denetimEkle({ zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: kabul ? 'e-fatura kabul' : 'e-fatura red', ayrinti: `${g.okunan.no} · ${gerekce ?? ''}` });

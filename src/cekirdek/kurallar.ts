@@ -378,7 +378,7 @@ export const TICARI_FATURA_YANIT = new KuralTablosu<{ gun: number }>('Ticari fat
  */
 export const KKEG_KALEMLERI = new KuralTablosu<readonly { tur: string; ad: string; desen: string; mevzuat: string }[]>('KKEG kalemleri', [
   { baslangic: Y2025, deger: [
-    { tur: 'para-cezasi', ad: 'Para cezası (trafik, idari para cezası, belediye, SGK)', desen: '(trafik|idari para|belediye|sgk|zabıta|otoyol|köprü)\s*(ceza|cezası)|para cezası|ceza ihbarnamesi', mevzuat: 'KVK-11' },
+    { tur: 'para-cezasi', ad: 'Para cezası (trafik, idari para cezası, belediye, SGK)', desen: '(trafik|idari para|belediye|sgk|zabıta|otoyol|köprü)\\s*(ceza|cezası)|para cezası|ceza ihbarnamesi', mevzuat: 'KVK-11' },
     { tur: 'vergi-cezasi', ad: 'Vergi cezası (vergi ziyaı, usulsüzlük, özel usulsüzlük)', desen: 'vergi ziyaı|usulsüzlük cezası|vergi cezası', mevzuat: 'KVK-11' },
     { tur: 'gecikme', ad: 'Vergi ve SGK gecikme zammı ve faizi', desen: 'gecikme (zammı|faizi|cezası)', mevzuat: 'KVK-11' },
   ], kaynak: 'KVK 11/1-d; GVK 41 (para cezaları, vergi cezaları, gecikme zammı ve faizleri)', mevzuat: 'KVK-11', dogrulandi: false },

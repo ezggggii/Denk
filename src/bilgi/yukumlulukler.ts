@@ -205,4 +205,44 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     programdaKarsiligi: 'Sınav düzeni kodda (src/dogrulama/ornekSet.ts, npm run ornek-set): mali müşavir ornek-set/ klasörüne işlemleri ve elle hesapladığı hesap bakiyeleri, KDV ve bordro sonuçlarını yazar; program bunları boş defterde uygular, tek kuruş farkı gösterir, her test çalışmasında tekrarlanır. Yayın şartı: en az bir mali müşavir onaylı set ve bütün setlerin geçmesi. Şu an yalnız bizim elle hesapladığımız set var, onaylı set bekleniyor. Her kuralın dogrulandi işareti ancak resmî metin ve SMMM onayıyla açılır.',
     hizmetler: ['defter.kural-motoru'], mevzuat: ['VUK'], kaynaklar: ['resmi-gazete', 'gib-mevzuat'], uygulama: 'kodda',
   },
+  {
+    kimlik: 'tevsik', kural: 'Belirli tutarı (2026: KDV dahil 30.000 TL) aşan tahsilat ve ödemeler banka, ödeme kuruluşu ya da PTT ile yapılır; kira her tutarda. Aykırılıkta tutarın %10\'u, sınıfa göre asgari tutardan az olmayan özel usulsüzlük cezası; ödeyen 5 iş günü içinde bildirirse ceza kesilmez.',
+    programdaKarsiligi: 'Kasa fişleri gün, kişi ve yöne göre toplanır; sınır aşılırsa kritik bildirim, tahmini ceza ve bildirim son günü; faturada nakit ödeme seçilince uyarı; dijital denetimde liste.',
+    hizmetler: ['banka.tevsik', 'rapor.dijital-denetim'], mevzuat: ['VUK-MUK-355'], kaynaklar: ['gib-mevzuat', 'resmi-gazete'], kuralTablosu: 'TEVSIK_ZORUNLULUGU', uygulama: 'kodda',
+  },
+  {
+    kimlik: 'sgk-bildirge', kural: 'İşe giriş bildirgesi işe başlamadan en geç bir gün önce (inşaat, tarım, balıkçılıkta aynı gün), işten ayrılış 10 gün içinde verilir; geç işe girişte bir asgari ücret idari para cezası.',
+    programdaKarsiligi: 'Personel kaydında son gün hesaplanır, 3 gün kala ve geçince bildirim, bordro önizlemede eksik bildirge uyarısı, geç verilende tahmini ceza.',
+    hizmetler: ['bordro.sgk-bildirim', 'genel.bordro'], mevzuat: ['SGK-5510-8'], kaynaklar: ['mevzuat-gov'], kuralTablosu: 'SGK_BILDIRIM', uygulama: 'kodda',
+  },
+  {
+    kimlik: 'e-tebligat-sureleri', kural: 'e-Tebligat kutuya düştüğü günü izleyen 5. günün sonunda tebliğ sayılır. Vergi/ceza ihbarnamesinde dava, uzlaşma ve VUK 376 indirim başvurusu 30 gün; ödeme emrinde 15 gün; SGK idari para cezasında itiraz ve indirimli ödeme 15 gün.',
+    programdaKarsiligi: 'Kaydedilen her tebligat için tebliğ günü ve son günler çıkarılır (tatilde izleyen iş günü), bildirim kutusuna 7 gün kala uyarı, 2 gün kala kritik.',
+    hizmetler: ['vergi.tebligat', 'asistan.mevzuat-uyari'], mevzuat: ['VUK-107-A'], kaynaklar: ['gib-mevzuat'], kuralTablosu: 'TEBLIGAT_SURELERI', uygulama: 'kodda',
+  },
+  {
+    kimlik: 'fatura-itiraz-8-gun', kural: 'Faturaya 8 gün içinde itiraz edilmezse içeriği kabul edilmiş sayılır; ticari e-Faturada red yanıtı da 8 gün içinde verilir.',
+    programdaKarsiligi: 'Gelen fatura denetlenir; sorun varsa son gün bildirilir, ticari faturada red yanıtı, temel faturada itiraz yazısı taslağı. Yanıtlanmış fatura ikinci kez yanıtlanamaz.',
+    hizmetler: ['ebelge.gelen-kontrol', 'ebelge.gonder-al'], mevzuat: ['TTK-21'], kaynaklar: ['gib-ebelge'], kuralTablosu: 'TICARI_FATURA_YANIT', uygulama: 'kodda',
+  },
+  {
+    kimlik: 'kkeg', kural: 'Para ve vergi cezaları, gecikme zammı ve faizleri kurum kazancından indirilemez (kanunen kabul edilmeyen gider).',
+    programdaKarsiligi: 'Gider ve ödeme kaydında açıklamadan tanınan kalemler 689\'a yazılır, geçici ve yıllık beyanda matraha eklenir; yıl sonu dökümü.',
+    hizmetler: ['vergi.kkeg', 'fatura.alis', 'vergi.beyanname'], mevzuat: ['KVK-11'], kaynaklar: ['mevzuat-gov'], kuralTablosu: 'KKEG_KALEMLERI', uygulama: 'kodda',
+  },
+  {
+    kimlik: 'ortak-adat', kural: 'Ortaklara faizsiz ya da emsalin altında faizle borç verilmesi örtülü kazanç dağıtımı sayılabilir; dönem sonunda faiz hesaplanıp fatura edilir.',
+    programdaKarsiligi: '131 hesabının günlük bakiyesinden adat ve faiz çıkarılır, faiz faturası kesilir; çeyrek sonunda bakiye varsa hatırlatma, dijital denetimde uyarı.',
+    hizmetler: ['rapor.adat', 'rapor.dijital-denetim'], mevzuat: ['KVK-13'], kaynaklar: ['mevzuat-gov'], uygulama: 'kodda',
+  },
+  {
+    kimlik: 'kur-farki-kdv', kural: 'Dövizli işlemde tahsilat ya da ödemede doğan kur farkı KDV matrahına girer; lehine fark doğan taraf, asıl işlemin oranıyla fatura düzenler.',
+    programdaKarsiligi: 'Tahsilat/ödeme kaydında dövizli faturası olan cariye hatırlatma, farkın oranlara bölünmesi, 646 hesabına kur farkı faturası.',
+    hizmetler: ['fatura.kur-farki', 'fatura.dovizli'], mevzuat: ['KDVK-24'], kaynaklar: ['gib-mevzuat'], uygulama: 'kodda',
+  },
+  {
+    kimlik: 'efatura-esigi', kural: 'Brüt satış hasılatı eşiği (2025 ve sonrası 3 milyon TL, internetten satışta 500 bin TL) aşılırsa izleyen yılın 1 Temmuz\'unda e-Fatura, ertesi yıl başında e-Defter zorunlu; e-Fatura kullanıcısına e-Arşiv düzenlenemez.',
+    programdaKarsiligi: 'Brüt satış izlenir, %90\'da uyarı, aşınca geçiş tarihleri; e-Arşiv göndermeden hemen önce alıcı GİB listesinde sorgulanır.',
+    hizmetler: ['ebelge.tur-kontrolu', 'ebelge.gonder-al'], mevzuat: ['VUK-GT-509'], kaynaklar: ['gib-ebelge'], kuralTablosu: 'EBELGE_ESIKLERI', uygulama: 'kodda',
+  },
 ];
