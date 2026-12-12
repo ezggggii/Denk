@@ -4,6 +4,10 @@ import { hesabaDahil, hesapBakiyesi, hesapEkstresi } from '../cekirdek/ekstre.ts
 import type { Kurus } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { ibanBankaKodu, ibanDuzelt, ibanGecerli } from './kimlik.ts';
+import { kkegKalemi } from '../vergi/kkeg.ts';
+import { tevsikBildir } from '../vergi/tevsik.ts';
+import { bildir } from '../genel/bildirim.ts';
+import { kurFarkiHatirlat } from '../belge/kurFarki.ts';
 
 /**
  * Kasa ve banka hesapları (hizmet: banka.hesap). Her kasa 100 Kasa, her banka hesabı 102 Bankalar altında
@@ -119,7 +123,14 @@ export function nakitHareketiKaydet(depo: TamDepo, defter: Defter, g: NakitHarek
   if (!h) throw new DefterHatasi('BULUNAMADI', `Kasa/banka hesabı yok: ${g.hesapKodu}`);
   if (h.pasif) throw new DefterHatasi('PASIF', `${h.kod} pasif hesaba hareket yazılamaz`);
   if (g.tutar <= 0n) throw new DefterHatasi('NEGATIF', 'Tutar pozitif olmalı');
-  const karsilar = g.karsiSatirlar ?? [{ hesap: g.karsiHesap, tutar: g.tutar }];
+  // Ceza ve gecikme zammı gibi vergiden düşülemeyen gider ödemesi 689'a (KKEG) yazılır (hizmet: vergi.kkeg).
+  const kkegNotu: string[] = [];
+  const karsilar = (g.karsiSatirlar ?? [{ hesap: g.karsiHesap, tutar: g.tutar }]).map(k => {
+    const kk = g.yon === 'cikis' ? kkegKalemi(g.tarih, k.aciklama ?? g.aciklama, k.hesap) : undefined;
+    if (!kk) return k;
+    kkegNotu.push(`${k.aciklama ?? g.aciklama}: ${kk.ad}, 689'a yazıldı (${kk.dayanak})`);
+    return { ...k, hesap: '689' };
+  });
   if (karsilar.some(k => hesabaDahil(k.hesap, h.hesap))) throw new DefterHatasi('KARSI', 'Karşı hesap hareketin kendi hesabı olamaz');
   if (karsilar.some(k => k.tutar <= 0n)) throw new DefterHatasi('NEGATIF', 'Karşı satır tutarı pozitif olmalı');
   if (karsilar.reduce((a, k) => a + k.tutar, 0n) !== g.tutar) throw new DefterHatasi('DENGE', 'Karşı satırların toplamı hareket tutarına eşit olmalı');
@@ -144,10 +155,16 @@ export function nakitHareketiKaydet(depo: TamDepo, defter: Defter, g: NakitHarek
 
   return depo.islemde(() => {
     const no = depo.seriSonraki(seri);
-    return defter.kaydet({
+    const fis = defter.kaydet({
       tarih: g.tarih, aciklama: g.aciklama, kaynakBelge: `${seri}-${String(no).padStart(6, '0')}`,
       satirlar: giris ? [nakitSatiri, ...karsiSatirlar] : [...karsiSatirlar, nakitSatiri],
     }, kim);
+    for (const n of kkegNotu) bildir(depo, { anahtar: `kkeg:${fis.yevmiyeNo}:${n}`, tur: 'kkeg', baslik: 'Vergiden düşülemeyen gider ayrıldı', metin: n, onem: 'bilgi', tarih: g.tarih, hizmet: 'vergi.kkeg' });
+    // Nakit sınırı: kasa hareketi o gün aynı tarafla 30.000 TL'yi aşarsa ya da kira kasadan ödenirse bildirim (hizmet: banka.tevsik).
+    if (h.tur === 'kasa' || karsilar.some(k => /^100(\.|$)/.test(k.hesap))) tevsikBildir(depo, g.tarih);
+    // Dövizli faturası olan cariyle tahsilat/ödeme: kur farkı faturası hatırlatması (hizmet: fatura.kur-farki).
+    kurFarkiHatirlat(depo, karsilar.map(k => k.hesap), g.tarih, fis.yevmiyeNo);
+    return fis;
   });
 }
 

@@ -82,7 +82,8 @@ test('Nilvera: e-Fatura ve e-Arşiv gönderimi, etiket, durum, gelen fatura ve k
 
   const k2 = await ebelgeGonder(depo, ent, ea, mert, simdi);
   assert.equal(k2.belgeTuru, 'e-arsiv'); assert.equal(k2.durum, 'gonderildi');
-  assert.ok(!kayitlar.some(k => k.yol.endsWith('/10000000146')), 'e-Arşiv alıcısı için e-Fatura sorgusu yapılmaz');
+  // 2026-12-11: e-Arşiv alıcısı göndermeden önce yeniden sorgulanır (e-Fatura'ya geçmişse e-Arşiv cezalı olur); kayıtlı değil, gönderim sürer.
+  assert.ok(kayitlar.some(k => k.yol.endsWith('/10000000146')), 'e-Arşiv alıcısı göndermeden önce sorgulanır');
 
   assert.equal(await durumlariGuncelle(depo, ent, simdi), 2);
   assert.equal(ebelgeOku(depo, ef)!.durum, 'kabul');

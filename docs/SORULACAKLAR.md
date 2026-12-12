@@ -29,6 +29,7 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 - **e-Defter için mali mühür (ya da e-imza) ve GİB e-Defter test ortamı erişimi nasıl sağlanacak? Mali mühür şirket (VKN) adına Kamu SM'den alınır; test için GİB test sertifikası gerekir.** Şimdiki varsayım: İmza ve berat kodlandı (2026-12-09, src/edefter/imza.ts): XAdES-BES zarflı imza, c14n, YB/KB/EB beratı, GİB kurallarının yerel denetimi; GİB'in gerçek imzalı örnek beratı doğrulayıcımızdan geçiyor. Eksik: mali mühür kartına bağlantı (PKCS#11, masaüstü kabuğunda) ve GİB test ortamında yükleme; ikisi de mühür ve uyumluluk onayı bekliyor.
 - **e-İrsaliye, e-SMM ve e-Müstahsil gönderimi NES test ortamında denenecek. Önceki denemede kullanılan NES test API anahtarı bu çalışma ortamında artık yok; yeniden tanımlanması gerekiyor (yalnız ortam değişkeni, repoya yazılmaz). NES test hesabında e-İrsaliye, e-SMM, e-MM modülleri açık mı, NES'e sorulmalı.** Şimdiki varsayım: Belgeler GİB kurallarına göre üretiliyor ve yerelde denetleniyor (e-İrsaliye: GİB şematronunun irsaliye kuralları birebir; e-MM: GİB kılavuzu V1.1). e-SMM'nin kesin yapısı için GİB ayrı kılavuz yayımlamadı; entegratörlerin kabul ettiği yapı yazıldı, test ortamında doğrulanacak. SGK prim kesintisinin GİB kod listesinde kodu yok, "SGK_PRIM" yazılıyor.
 - **Bulut sağlayıcı seçildi (kullanıcı, 2026-12-07): Huawei Cloud Türkiye, İstanbul, RDS for PostgreSQL. Hesap ne zaman açılsın, veri işleyen sözleşmesi (KVKK) avukata ne zaman gönderilsin?** Şimdiki varsayım: Bulut katmanı yazıldı (src/bulut: uçtan uca şifreli eşitleme, müşavir daveti, anlık görüntü, kurtarma; yerel PostgreSQL 16 ile sınandı). Şimdilik hesap ve ödeme yok; hesap, eşitleme ya da müşavir erişimi canlıya çıkarken açılacak (2 çekirdek/4 GB/40 GB yedekli ≈ 110 USD/ay + destek; saatlik ödeme mümkün). Ankara bölgesine günlük yedek; yalnız standart PostgreSQL, taşınabilir.
+- **Hepsiburada (developers.hepsiburada.com) ve n11 (developer.n11.com) resmî API belgeleri bulut ortamından açılamıyor. Uç yolları ve alan adları ikincil kaynaklara göre yazıldı; gerçek hesapla denemeden önce tarayıcınızla belgeyi açıp karşılaştıralım mı?** Şimdiki varsayım: HB_UCLAR ve N11_UCLAR tek yerde; gerçek deneme şirket ve satıcı hesabından sonra.
 
 ## SMMM incelemesine gidecekler (süreci bekletmez)
 
@@ -64,6 +65,12 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 - **Program, mali müşavirin hazırlayacağı örnek işlem setinden kuruşu kuruşuna geçmeli (yayın öncesi şart).** Şimdiki varsayım: Sınav düzeni hazır (ornek-set/BENI-OKU.md). Mali müşavirden 3-5 gerçekçi ay bekleniyor: satış, alış, iade, tevkifat, bordro, KDV mahsubu ve elle hesaplanmış sonuçlar. Şimdilik yalnız bizim elle hesapladığımız basit set var.
 - **Bilgisayar ve bulut çalışanı aynı anda kayıt yazabildiği için programın iç fiş numaraları iki bölgeli (bilgisayar 1, 2, 3...; bulut 1.000.000.001...). Yasal yevmiye madde numaraları e-Defter ve yevmiye dökümünde tarih sırasıyla 1'den müteselsil veriliyor. Bu yaklaşım VUK 215 ve 219 bakımından uygun mu?** Şimdiki varsayım: Uygun varsayıldı: madde numarası defter dökümünde ve e-Defterde yeniden verildiği için iç numara yasal sırayı etkilemiyor; her bölgenin kendi değişmezlik zinciri var.
 - **Aynı yıl içinde iki fatura serisi (bilgisayarda olağan seri, bulutta BLF/BLA) kullanmanın sakıncası var mı? Her seri kendi içinde müteselsil ve tarih sıralı.** Şimdiki varsayım: VUK GT 509 birden çok seri kullanımına izin veriyor; sakınca yok varsayıldı.
+- **Ortak borcu (131) adat faizinde hangi oran kullanılmalı (TCMB avans faizi, şirketin kredi faizi)? Kur farkı ve adat faturası hangi hesaba (642/646) yazılmalı?** Şimdiki varsayım: Oranı kullanıcı girer; faiz 642, kur farkı 646 hesabına; KDV %20.
+- **Açıklamadan tanınan KKEG kalemleri (trafik, idari, belediye, SGK cezası; vergi cezası; gecikme zammı/faizi) yeterli mi, yanlış eşleşme riski kabul edilebilir mi?** Şimdiki varsayım: Yalnız 6xx/7xx gider hesaplarında, açıklamada açık ifade geçerse 689'a alınıyor; kullanıcı değiştirebilir.
+- **e-Fatura brüt satış eşiği (3 milyon TL; internetten satışta 500 bin TL) ve 1 Temmuz geçişi güncel mi?** Şimdiki varsayım: VUK GT 509 değişikliği özetlerinden alındı, resmî metinle karşılaştırılmadı.
+- **Nakit sınırında aynı gün aynı kişiye bölünmüş ödemeleri toplamak doğru mu; farklı günlere bölünenler de tek işlem sayılmalı mı?** Şimdiki varsayım: Aynı gün, aynı kişi ve aynı yön toplanıyor; farklı günler ayrı sayılıyor.
+- **KDV iadesinde yalnız 301/302 ihracat kodları ve kısmi tevkifat tanınıyor; diğer iade hakkı doğuran istisnalar (ihraç kayıtlı, diplomatik, liman hizmetleri vb.) ve yüklenilen KDV dağıtımı nasıl eklenmeli? Liste sütunları İVD şablonuyla uyumlu mu?** Şimdiki varsayım: Diğer kodlar elle; listeler noktalı virgüllü CSV.
+- **Amazon TR siparişinde ItemPrice KDV dahil, ItemTax içindeki KDV kabul edildi; fatura tutarı ItemPrice − PromotionDiscount. Doğru mu?** Şimdiki varsayım: Avrupa pazarlarında fiyatlar KDV dahil gösterilir.
 
 ## Doğrulanmamış kural değerleri
 
@@ -107,6 +114,13 @@ Resmî metin sütunu doluysa değer Resmî Gazete metniyle karşılaştırılıp
 | Asgari kurumlar vergisi | 2025-01-01 | 7524 sayılı Kanun ile KVK 32/C; KV Genel Tebliği (Seri No: 23); GİB Yurt İçi Asgari Kurumlar Vergisi Rehberi (Nisan 2026) bölüm 1.2, 2.6, 3.1-3.3 (alomaliye kopyası, okundu 2026-12-09) |  |
 | Geçici vergi oranları | 2023-01-01 | GVK 120, KVK 32 | 2026-12-10: mevzuat.gov.tr güncel metin GVK 120/1: tarifenin ilk gelir dilimi oranında (%15); KVK 32/8: cari dönemin kurumlar vergisi oranında |
 | NACE KDV oranı kontrolü | 2026-01-01 | GİB e-Belge duyuruları 16.03.2026 ve 27.03.2026 (erteleme; Narcon 2026/24 üzerinden) |  |
+| Tahsilat ve ödemelerde tevsik zorunluluğu | 2025-01-01 | VUK GT 459 (GT 575, RG 30.11.2024/32738); VUK mük. 355, VUK GT 577 (KPMG 2025 ceza tutarları, okundu 2026-12-11) |  |
+| Tahsilat ve ödemelerde tevsik zorunluluğu | 2026-01-01 | VUK GT 459 (GT 575); VUK mük. 355, VUK GT 588 (KPMG 2026 ceza tutarları ve MuhasebeNews 2026 nakit sınırı, okundu 2026-12-11) |  |
+| SGK bildirim süreleri | 2025-01-01 | 5510 md. 8/1, 9/1, 102/1-a (ekonomim: işverenin bildirim yükümlülükleri; alomaliye 2026 SGK idari para cezaları, okundu 2026-12-11) |  |
+| Tebligat ve itiraz süreleri | 2016-01-01 | VUK 107/A ve VUK GT 596 (Faturaport özeti, okundu 2026-12-11); İYUK 7; VUK ek md. 1 ve 376; 6183 md. 58; 5510 md. 102 |  |
+| Ticari fatura yanıt süresi | 2014-01-01 | TTK 21/2; GİB e-Fatura uygulaması iptal, ihtar ve itiraz bildirim kılavuzu (Paraşüt ve alomaliye özetleri, okundu 2026-12-11) |  |
+| KKEG kalemleri | 2025-01-01 | KVK 11/1-d; GVK 41 (para cezaları, vergi cezaları, gecikme zammı ve faizleri) |  |
+| KDV iadesi | 2025-01-01 | KDVK 29/2 ve 32; KDV GUT IV/A (iade edilecek KDV, devreden KDV ve istisna bedeli × genel oran ile sınırlı); talep süresi GUT IV/A-1 (faturaport özeti, okundu 2026-12-11) |  |
 
 ## Açık araştırma maddeleri
 

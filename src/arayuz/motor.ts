@@ -25,7 +25,15 @@ import { vergiTakvimi, yaklasanlar } from '../vergi/takvim.ts';
 import { stopajKayitlari, muhtasarListesi } from '../vergi/muhtasar.ts';
 import { geciciVergiTaslagi } from '../vergi/beyanname.ts';
 import { beyannamePaketi, kdv1Hazirla } from '../vergi/ebeyanname.ts';
-import { personeller, personelEkle, bordroOnizle, bordroOku, bordroKaydet, bordrolar, nettenBrute } from '../bordro/bordro.ts';
+import { personeller, personelEkle, bordroOnizle, bordroOku, bordroKaydet, bordrolar, nettenBrute, personelCikis, sgkBildirimiIsaretle, sgkBildirimleri } from '../bordro/bordro.ts';
+import { tebligatKaydet, tebligatKapat, tebligatlar, tebligatSureleri, tebligGunu, type TebligatTuru } from '../vergi/tebligat.ts';
+import { tevsikIhlalleri, tevsikMetni } from '../vergi/tevsik.ts';
+import { eFaturaGecisi } from '../vergi/ebelgeGecis.ts';
+import { gelenFaturaKontrolleri } from '../ebelge/gelenKontrol.ts';
+import { kurFarkiHesapla, kurFarkiFaturasiKes } from '../belge/kurFarki.ts';
+import { adatHesapla, adatFaturasiKes } from '../rapor/adat.ts';
+import { kkegDokumu } from '../vergi/kkeg.ts';
+import { kdvIadeDurumu, indirilecekKdvListesiCsv, satisFaturalariListesiCsv } from '../vergi/kdvIade.ts';
 import { gelirGiderOzeti, nakitAkisi } from '../rapor/ozet.ts';
 import { gelirTablosu, bilanco } from '../rapor/maliTablolar.ts';
 import { dijitalDenetim } from '../rapor/denetim.ts';
@@ -46,6 +54,8 @@ import { vknSorgula } from '../kartlar/vknSorgu.ts';
 import { miktarOku, miktarYaz, stoklar, stokDurumu, stokHareketleri, stokKartiAc, envanterYontemi } from '../stok/stok.ts';
 import { firmaKartlari } from '../banka/krediKarti.ts';
 import { acikTrendyol, dikkatKapat, pazaryeriAyarla, pazaryeriAyari, pazaryeriOzeti, trendyolCek, trendyolFaturala, trendyolFinansCek, trendyolKasaAdi, trendyolLinkBildir, trendyolOdemeKaydet, trendyolOtomatikFaturala } from '../pazaryeri/pazaryeri.ts';
+import { pazaryeriCek, pazaryeriFaturala } from '../pazaryeri/pazaryeri.ts';
+import { DIGER_PAZARYERLERI, acikPazaryeri, pazaryeriKasaAdi, type DigerPazaryeri } from '../pazaryeri/baglanti.ts';
 import { butceKarsilastir, merkezAc, merkezler, merkezRaporu, satirEtiketle } from '../rapor/masrafMerkezi.ts';
 import { girisYap, kullaniciEkle, kurulumGerekli, hesaplar, hesapOzeti, hesapGuncelle } from '../guvenlik/kullanicilar.ts';
 import { GuvenliVeritabani } from '../guvenlik/veritabani.ts';
@@ -540,6 +550,24 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         const odemeHesaplari = [...nakitHesaplar(depo).filter(h => h.paraBirimi === 'TRY').map(h => ({ hesap: h.hesap, ad: h.ad, tur: h.tur as string })), ...firmaKartlari(depo).map(k => ({ hesap: k.hesap, ad: `${k.ad} (…${k.son4})`, tur: 'kart' }))];
         return gonder(200, { ...b, odemeHesaplari, merkezler: merkezler(depo).map(m => ({ kod: m.kod, ad: m.ad })) });
       }
+      // Akıllı otomasyonlar özeti: nakit sınırı, SGK bildirgeleri, gelen fatura kontrolleri, e-Fatura eşiği, tebligatlar, KKEG.
+      if (req.method === 'GET' && yol === '/vergi/kdv-iade') {
+        const donem = url.searchParams.get('donem') ?? g.slice(0, 7);
+        const liste = url.searchParams.get('liste');
+        if (liste === 'alis' || liste === 'satis') { res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'no-store', ...cors, 'content-disposition': `attachment; filename="${liste === 'alis' ? 'indirilecek-kdv' : 'satis-faturalari'}-${donem}.csv"` }); return res.end(liste === 'alis' ? indirilecekKdvListesiCsv(depo, donem) : satisFaturalariListesiCsv(depo, donem)); }
+        return gonder(200, kdvIadeDurumu(depo, donem));
+      }
+      if (req.method === 'GET' && yol === '/otomasyon') {
+        const yil = g.slice(0, 4);
+        return gonder(200, {
+          tevsik: tevsikIhlalleri(depo, { bas: `${yil}-01-01`, bit: g }).map(i => ({ ...i, metin: tevsikMetni(i) })),
+          sgk: sgkBildirimleri(depo, g),
+          gelenKontrol: gelenFaturaKontrolleri(depo, g),
+          eFaturaGecisi: firmaOku(depo) ? eFaturaGecisi(depo, g) : null,
+          tebligatlar: tebligatlar(depo).map(t => ({ ...t, tebligGunu: tebligGunu(t), sureler: tebligatSureleri(t) })),
+          kkeg: kkegDokumu(depo, `${yil}-01-01`, g),
+        });
+      }
       if (req.method === 'GET' && yol === '/bordro') return gonder(200, bordroOzeti(depo, url.searchParams.get('donem') ?? g.slice(0, 7)));
       if (req.method === 'GET' && yol === '/bordro/netten-brute') return gonder(200, { brut: nettenBrute(sayi(url.searchParams.get('net') ?? undefined, 'Net ücret'), { tarih: metin(url.searchParams.get('tarih') ?? g, 'Tarih') }) });
       if (req.method === 'GET' && yol === '/cari') {
@@ -729,7 +757,8 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         };
         if (req.method === 'GET' && yol === '/pazaryeri') {
           const b = baglantilar(depo).find(x => x.tur === 'pazaryeri' && x.ayarlar.saglayici === 'trendyol');
-          return gonder(200, { ...pazaryeriOzeti(depo), baglanti: b ? { acik: b.acik, saticiId: b.ayarlar.saticiId, ortam: b.ayarlar.ortam, sonDeneme: b.sonDeneme } : null, kasaVar: !!sirKasasi });
+          const digerleri = Object.fromEntries(DIGER_PAZARYERLERI.map(pz => { const d = baglantilar(depo).find(x => x.tur === 'pazaryeri' && x.ayarlar.saglayici === pz); return [pz, d ? { acik: d.acik, ortam: d.ayarlar.ortam, sonDeneme: d.sonDeneme } : null]; }));
+          return gonder(200, { ...pazaryeriOzeti(depo), baglanti: b ? { acik: b.acik, saticiId: b.ayarlar.saticiId, ortam: b.ayarlar.ortam, sonDeneme: b.sonDeneme } : null, digerBaglantilar: digerleri, kasaVar: !!sirKasasi });
         }
         if (req.method === 'POST') {
           const x = await girdi();
@@ -757,6 +786,38 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
             baglantiKaydet(depo, { kod: eski?.kod ?? 'trendyol', tur: 'pazaryeri', ad: 'Trendyol', acik: true, ayarlar, gizliAnahtar, sonDeneme }, kim, simdi);
             return gonder(200, sonDeneme);
           }
+          // Hepsiburada, n11, Amazon bağlantısı: gizli alanlar anahtar zincirine, diğerleri bağlantı kaydına.
+          const dm = /^\/pazaryeri\/(hepsiburada|n11|amazon)\/(baglanti|cek)$/.exec(yol);
+          if (dm) {
+            const pz = dm[1] as DigerPazaryeri;
+            if (dm[2] === 'cek') {
+              if (kim.rol === 'salt-okunur' || kim.rol === 'asistan') throw new DefterHatasi('YETKI', `${kim.rol} sipariş çekemez`);
+              const son = depo.kart<{ sonCekim?: string }>('pazaryeri-ayar', pz)?.sonCekim;
+              const bas = new Date(Math.max(simdi.getTime() - 30 * 86_400_000, son ? Date.parse(son) - 2 * 3_600_000 : simdi.getTime() - 14 * 86_400_000));
+              return gonder(200, await pazaryeriCek(depo, await acikPazaryeri(depo, pz, sirKasasi, a.pazaryeriFetch), bas, simdi, simdi));
+            }
+            if (kim.rol !== 'sahip' && kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Pazaryeri bağlantısını işletme sahibi veya mali müşavir kurar');
+            const eski = baglantilar(depo).find(b => b.tur === 'pazaryeri' && b.ayarlar.saglayici === pz);
+            if (x.kapat === true) { if (eski) baglantiKaydet(depo, { ...eski, acik: false }, kim, simdi); return gonder(200, { tamam: true }); }
+            const ortam = x.ortam === 'canli' ? 'canli' : 'test';
+            const gizliAlanlar = pz === 'hepsiburada' ? ['servisAnahtari'] : pz === 'n11' ? ['appKey', 'appSecret'] : ['istemciKimligi', 'istemciSirri', 'yenilemeBelirteci'];
+            const ayarlar: Record<string, string> = { saglayici: pz, ortam, ...(pz === 'hepsiburada' ? { saticiId: metin(x.saticiId, 'Satıcı kimliği').trim(), entegratorAdi: metin(x.entegratorAdi, 'Entegratör kullanıcı adı').trim() } : {}) };
+            const gizliAnahtar = pazaryeriKasaAdi(pz, ortam);
+            if (gizliAlanlar.some(k => typeof x[k] === 'string' && (x[k] as string).trim())) {
+              if (!sirKasasi) throw new DefterHatasi('KASA', 'Bu kurulumda anahtar zinciri yok; API anahtarı saklanamaz');
+              const sir = JSON.stringify(Object.fromEntries(gizliAlanlar.map(k => [k, metin(x[k], k).trim()])));
+              if (!(await sirKasasi.yaz(gizliAnahtar, sir))) throw new DefterHatasi('KASA', 'API anahtarı bilgisayarın anahtar zincirine yazılamadı');
+            }
+            const ad = { hepsiburada: 'Hepsiburada', n11: 'n11', amazon: 'Amazon' }[pz];
+            baglantiKaydet(depo, { kod: eski?.kod ?? pz, tur: 'pazaryeri', ad, acik: true, ayarlar, gizliAnahtar }, kim, simdi);
+            let sonDeneme: { zaman: string; basarili: boolean; mesaj?: string };
+            try {
+              const l = await (await acikPazaryeri(depo, pz, sirKasasi, a.pazaryeriFetch)).paketler(new Date(simdi.getTime() - 86_400_000), simdi);
+              sonDeneme = { zaman: simdi.toISOString(), basarili: true, mesaj: `Bağlantı çalışıyor; son 24 saatte ${l.length} sipariş` };
+            } catch (e) { sonDeneme = { zaman: simdi.toISOString(), basarili: false, mesaj: (e as Error).message }; }
+            baglantiKaydet(depo, { kod: eski?.kod ?? pz, tur: 'pazaryeri', ad, acik: true, ayarlar, gizliAnahtar, sonDeneme }, kim, simdi);
+            return gonder(200, sonDeneme);
+          }
           if (yol === '/pazaryeri/cek') {
             if (kim.rol === 'salt-okunur' || kim.rol === 'asistan') throw new DefterHatasi('YETKI', `${kim.rol} sipariş çekemez`);
             // Son çekimden 2 saat geriden (en çok 30 gün; Trendyol son 1 ayı verir)
@@ -765,7 +826,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
             const r = await trendyolCek(depo, await tyIstemci(), bas, simdi, simdi);
             return gonder(200, { ...r, otomatik: trendyolOtomatikFaturala(depo, defter, simdi) });
           }
-          if (yol === '/pazaryeri/faturala') return gonder(200, trendyolFaturala(depo, defter, metin(x.paketId, 'Paket'), kim, simdi));
+          if (yol === '/pazaryeri/faturala') return gonder(200, pazaryeriFaturala(depo, defter, metin(x.paketId, 'Paket'), kim, simdi));
           if (yol === '/pazaryeri/ayar') return gonder(200, pazaryeriAyarla(depo, { otomatikFatura: x.otomatikFatura === true, ...(typeof x.trendyolVkn === 'string' && x.trendyolVkn.trim() ? { trendyolVkn: x.trendyolVkn.trim() } : {}) }, kim, simdi));
           if (yol === '/pazaryeri/dikkat-kapat') { dikkatKapat(depo, metin(x.paketId, 'Paket'), metin(x.not, 'Not'), kim, simdi); return gonder(200, { tamam: true }); }
           if (yol === '/pazaryeri/hakedis-cek') {
@@ -830,6 +891,18 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
             ...(typeof b.barkod === 'string' && b.barkod.trim() ? { barkod: b.barkod.trim() } : {}), ...(typeof b.kritikSeviye === 'string' && b.kritikSeviye.trim() ? { kritikSeviye: miktarOku(b.kritikSeviye) } : {}),
             ...(b.satisFiyati !== undefined && b.satisFiyati !== '' ? { satisFiyati: sayi(b.satisFiyati, 'Satış fiyatı') } : {}), ...(b.takip === 'seri' || b.takip === 'lot' ? { takip: b.takip } : {}) }, kim);
           if (yol === '/personel') { const p = personelEkle(depo, { ad: metin(b.ad, 'Ad soyad'), tckn: metin(b.tckn, 'T.C. kimlik no'), giris: metin(b.giris, 'İşe giriş'), brut: sayi(b.brut, 'Brüt ücret'), ...(b.imalat === true ? { imalat: true } : {}), ...(b.engelli === true ? { engelli: true } : {}) }, kim); return { ...p, tckn: tcknMaske(p.tckn) }; }
+          if (yol === '/personel/cikis') return { ...personelCikis(depo, metin(b.kod, 'Personel'), metin(b.cikis, 'Çıkış tarihi'), kim), tckn: '***' };
+          if (yol === '/personel/sgk') return { ...sgkBildirimiIsaretle(depo, metin(b.kod, 'Personel'), b.tur === 'cikis' ? 'cikis' : 'giris', metin(b.tarih, 'Tarih'), kim), tckn: '***' };
+          if (yol === '/tebligat') return tebligatKaydet(depo, { tur: metin(b.tur, 'Tebligat türü') as TebligatTuru, kutuTarihi: metin(b.kutuTarihi, 'Tarih'), kurum: metin(b.kurum, 'Kurum'), konu: metin(b.konu, 'Konu'), ...(b.elden === true ? { elden: true } : {}), ...(b.tutar !== undefined && b.tutar !== '' ? { tutar: sayi(b.tutar, 'Tutar') } : {}), ...(typeof b.yaziSuresi === 'number' ? { yaziSuresi: b.yaziSuresi } : {}) }, kim);
+          if (yol === '/tebligat/kapat') return tebligatKapat(depo, metin(b.no, 'Tebligat'), metin(b.sonuc, 'Sonuç'));
+          if (yol === '/kur-farki/hesapla' || yol === '/kur-farki/kes') {
+            const kg = { fatura: metin(b.fatura, 'Fatura'), tarih: metin(b.tarih, 'Tarih'), dovizTutar: sayi(b.dovizTutar, 'Döviz tutarı'), ...(typeof b.kur === 'string' && b.kur ? { kur: b.kur } : {}), ...(b.tlTutar !== undefined && b.tlTutar !== '' ? { tlTutar: sayi(b.tlTutar, 'TL tutar') } : {}) };
+            return yol === '/kur-farki/hesapla' ? kurFarkiHesapla(depo, kg) : kurFarkiFaturasiKes(depo, defter, kg, kim, simdi);
+          }
+          if (yol === '/adat/hesapla' || yol === '/adat/fatura') {
+            const adat = adatHesapla(depo, { bas: metin(b.bas, 'Başlangıç'), bit: metin(b.bit, 'Bitiş'), yillikOran: metin(b.yillikOran, 'Yıllık faiz oranı') });
+            return yol === '/adat/hesapla' ? adat : adatFaturasiKes(depo, defter, { cariKodu: metin(b.cariKodu, 'Ortak'), tarih: metin(b.tarih, 'Fatura tarihi'), adat }, kim, simdi);
+          }
           if (yol === '/bordro') { const r = bordroKaydet(depo, defter, metin(b.donem, 'Dönem'), kim); return { donem: r.bordro.donem, yevmiyeNo: r.fis.yevmiyeNo, kisi: r.bordro.satirlar.length }; }
           if (yol === '/depo') return depoAc(depo, { kod: metin(b.kod, 'Depo kodu'), ad: metin(b.ad, 'Depo adı'), ...(typeof b.adres === 'string' ? { adres: b.adres } : {}) }, kim);
           if (yol === '/depo/transfer') return depoTransferi(depo, { stokKodu: metin(b.stokKodu, 'Stok'), tarih: metin(b.tarih, 'Tarih'), kaynak: metin(b.kaynak, 'Kaynak depo'), hedef: metin(b.hedef, 'Hedef depo'), miktar: miktarOku(metin(b.miktar, 'Miktar')), belge: metin(b.belge, 'Belge') }, kim);

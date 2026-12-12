@@ -10,6 +10,7 @@ import { cariler, cariBakiyesi } from '../kartlar/cari.ts';
 import { nakitHesaplar } from '../kartlar/nakit.ts';
 import { stoklar, stokDurumu, envanterYontemi } from '../stok/stok.ts';
 import { faturalanmamisIrsaliyeler } from '../satis/siparis.ts';
+import { tevsikIhlalleri, tevsikMetni } from '../vergi/tevsik.ts';
 
 /**
  * Dijital denetim (hizmet: rapor.dijital-denetim). Vergi incelemesinde ilk bakılan noktaları program kendisi tarar ve
@@ -39,6 +40,9 @@ export function dijitalDenetim(depo: TamDepo, bugun: string): Bulgu[] {
   // Kapanış fişi 600'ü sıfırlar; yıllık satış ondan önceki kayıtlardan okunur.
   const ciro = fisler.filter(f => f.tarih.startsWith(yil) && !f.kaynakBelge?.startsWith('KAPANIS-')).flatMap(f => f.satirlar).filter(s => s.hesap.startsWith('600')).reduce((a, s) => a + s.alacak - s.borc, 0n);
   if (kasa > 0n && ciro > 0n && kasa * 10n > ciro) ekle('KASA_YUKSEK', 'uyari', 'Kasa bakiyesi yüksek', `Kasa ${tlYaz(kasa)} TL, yıllık satışın %10'undan fazla; incelemede gerçek dışı kasa sorgulanır`, 'banka.hesap');
+
+  // Nakit sınırı (VUK GT 459): yılbaşından bugüne kasadan sınırı aşan ya da kasadan ödenen kira
+  for (const i of tevsikIhlalleri(depo, { bas: `${yil}-01-01`, bit: bugun, fisler })) ekle('TEVSIK', 'kritik', `${i.tarih} nakit ${i.yon === 'tahsilat' ? 'tahsilat' : 'ödeme'}: ${i.taraf}`, tevsikMetni(i), 'banka.tevsik');
 
   for (const [hesap, ad] of [['120', 'Alıcılar'], ['320', 'Satıcılar']] as const) {
     for (const c of cariler(depo, true)) {
