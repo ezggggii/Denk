@@ -252,6 +252,10 @@ const SAYFALAR = {
       <p class="sub">Bu ayın KDV beyannamesini GİB'in e-Beyanname sistemine yüklenecek dosya olarak hazırlar. Dosyayı mali müşaviriniz yükler, kontrol eder ve onaylar. İstanbul'da KDV yeni e-Beyan sisteminde verildiği için bu dosya orada kullanılmaz.</p>
       <form id="ebyForm" class="row" style="gap:8px;align-items:end"><label>Kredi kartıyla tahsil edilen satışlar (TL) <input name="krediKarti" placeholder="0,00" inputmode="decimal"></label><button class="btn pri">Dosyayı hazırla</button></form>
       <div id="ebySonuc"></div></div>
+    <div class="card" style="margin-top:14px"><h2>e-Beyanname dosyası (muhtasar ve prim hizmet)</h2>
+      <p class="sub">Bu ayın muhtasar ve prim hizmet beyannamesini hazırlar: ücretlerin vergi kesintisi ve SGK bildirimi kesinleşmiş bordrodan, kira ve serbest meslek gibi stopajlı ödemeler kayıtlardan gelir. Firma kartında SGK işyeri sicil numarası olmalı. Dosyayı mali müşaviriniz yükler ve onaylar; son gün izleyen ayın 26'sı.</p>
+      <form id="ebyMuhsgkForm" class="row" style="gap:8px;align-items:end"><button class="btn pri">Dosyayı hazırla</button></form>
+      <div id="ebyMuhsgkSonuc"></div></div>
     <div class="card" style="margin-top:14px"><h2>e-Beyanname dosyası (geçici vergi)</h2>
       <p class="sub">Yılbaşından dönem sonuna kadar olan kârla geçici vergi beyannamesini, ayrıntılı bilanço ve gelir tablosu ekleriyle hazırlar. Şimdilik bilanço esasında defter tutan firmalar için. Dosyayı mali müşaviriniz yükler ve onaylar.</p>
       <form id="ebyGeciciForm" class="row" style="gap:8px;align-items:end"><label>Yıl <input name="yil" inputmode="numeric" value="${esc(v.donem.slice(0, 4))}" style="width:6em"></label><label>Dönem <select name="ceyrek"><option value="1">1. dönem (Ocak-Mart)</option><option value="2">2. dönem (Nisan-Haziran)</option><option value="3">3. dönem (Temmuz-Eylül)</option></select></label><button class="btn pri">Dosyayı hazırla</button></form>
@@ -265,6 +269,7 @@ const SAYFALAR = {
   async bordro() {
     BORDRO.donem ||= (BUGUN || new Date().toISOString()).slice(0, 7);
     const b = await api(`/bordro?donem=${BORDRO.donem}`);
+    BORDRO.son = b;
     const top = f => b.satirlar.reduce((a, r) => a + BigInt(r[f]), 0n);
     const aktif = b.personel.filter(p => !p.cikis);
     return `<div class="head"><div><h1>Personel & Bordro</h1><div class="sub">${aktif.length} çalışan · oranlar 2026 asgari ücret ve SGK tablolarından; bordroyu mali müşaviriniz kesinleştirir</div></div>
@@ -283,7 +288,9 @@ const SAYFALAR = {
       </tbody></table>${b.kayitli ? '' : '<button class="btn pri" data-bordro-kaydet style="margin-top:10px">Bordroyu kesinleştir (mali müşavir)</button>'}` : '<div class="empty">Bu ayda çalışan personel yok.</div>'}
     </div>
     <div class="grid two" style="margin-top:14px">
-      <div class="card tbl-wrap"><h2>Personel</h2>${b.personel.length ? `<table><thead><tr><th>Kod</th><th>Ad soyad</th><th>T.C. kimlik</th><th>Giriş</th><th class="r">Brüt</th></tr></thead><tbody>${b.personel.map(p => `<tr><td class="num">${esc(p.kod)}</td><td>${esc(p.ad)}${p.imalat ? ' <small>imalat</small>' : ''}${p.cikis ? ` <span class="pill p-ink">Çıktı ${tarih(p.cikis)}</span>` : ''}</td><td class="num">${esc(p.tckn)}</td><td class="num">${tarih(p.giris)}</td><td class="r num">${tl(p.brut)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Personel yok.</div>'}</div>
+      <div class="card tbl-wrap"><h2>Personel</h2>${b.personel.length ? `<table><thead><tr><th>Kod</th><th>Ad soyad</th><th>T.C. kimlik</th><th>Giriş</th><th class="r">Brüt</th><th>SGK</th></tr></thead><tbody>${b.personel.map(p => `<tr><td class="num">${esc(p.kod)}</td><td>${esc(p.ad)}${p.imalat ? ' <small>imalat</small>' : ''}${p.cikis ? ` <span class="pill p-ink">Çıktı ${tarih(p.cikis)}</span>` : ''}${p.meslekKodu ? '' : ' <span class="pill p-warn">meslek kodu yok</span>'}</td><td class="num">${esc(p.tckn)}</td><td class="num">${tarih(p.giris)}</td><td class="r num">${tl(p.brut)}</td>
+        <td><button class="btn sm" data-sgk-bilgi="${esc(p.kod)}">Bilgiler</button> <button class="btn sm" data-sgk-bildirge="giris" data-kod="${esc(p.kod)}">Giriş bildirgesi</button> ${p.cikis ? `<button class="btn sm" data-sgk-bildirge="cikis" data-kod="${esc(p.kod)}">Çıkış bildirgesi</button>` : `<button class="btn sm" data-sgk-cikis="${esc(p.kod)}">Çıkış yap</button>`}</td></tr>`).join('')}</tbody></table>
+        ${b.sgkSicilVar ? '' : '<p class="sub">SGK bildirgeleri ve muhtasar için Ayarlar &gt; Firma bilgilerinde SGK işyeri sicil numarasını (26 hane) girin.</p>'}` : '<div class="empty">Personel yok.</div>'}</div>
       <form class="card" id="nettenBruteFormu"><h2>Netten brüt</h2><p class="sub">Elde edilmesi istenen net ücretten brütü bulur (yılın ilk ayı, eksik gün yok varsayımıyla).</p>
         <label>Net ücret<input name="net" inputmode="decimal" placeholder="0,00" required></label> <button class="btn sm">Hesapla</button><div id="nettenBruteSonuc" class="sub"></div></form>
     </div>`;
@@ -835,6 +842,39 @@ $('#sayfa').addEventListener('click', async e => {
     return;
   }
   if (e.target.closest('[data-bordro-kapat]')) { $('#bordroPanel').innerHTML = ''; return; }
+  const sb = e.target.closest('[data-sgk-bilgi]');
+  if (sb) {
+    const p = BORDRO.son.personel.find(x => x.kod === sb.dataset.sgkBilgi);
+    $('#bordroPanel').innerHTML = `<form class="card" id="sgkBilgiFormu" style="margin-bottom:14px"><h2>${esc(p.ad)} · SGK bilgileri</h2><input type="hidden" name="kod" value="${esc(p.kod)}"><div class="grid two">
+      <label>Soyadı (birden çok kelimeyse)<input name="soyad" value="${esc(p.soyad ?? '')}"></label><label>Meslek kodu (İŞKUR, 9999.99)<input name="meslekKodu" value="${esc(p.meslekKodu ?? '')}" placeholder="5223.08"></label>
+      <label>Belge türü<input name="belgeTuru" value="${esc(p.belgeTuru)}" maxlength="2"></label><label>Kanun (teşvik) kodu<input name="kanun" value="${esc(p.kanun)}" maxlength="5"></label>
+      <label>Öğrenim (0 bilinmiyor … 7 doktora)<input name="ogrenim" inputmode="numeric"></label><label>Görev (1 işveren/vekili, 2 işçi, 5 çırak/stajyer, 6 diğer)<input name="gorev" inputmode="numeric"></label></div>
+      <p class="sub">Belge türü çoğunlukla 01 (tüm sigorta kolları); emekli çalışan için 02. Kanun kodu 05510 beş puanlık hazine indirimidir; başka teşvikten yararlanılıyorsa mali müşaviriniz değiştirir.</p>
+      <button class="btn pri" type="submit">Kaydet</button> <button type="button" class="btn" data-bordro-kapat>Vazgeç</button><div class="err" id="bordroHata" hidden></div></form>`;
+    return;
+  }
+  const sc = e.target.closest('[data-sgk-cikis]');
+  if (sc) {
+    const p = BORDRO.son.personel.find(x => x.kod === sc.dataset.sgkCikis);
+    $('#bordroPanel').innerHTML = `<form class="card" id="sgkCikisFormu" style="margin-bottom:14px"><h2>${esc(p.ad)} · işten çıkış</h2><input type="hidden" name="kod" value="${esc(p.kod)}"><div class="grid two">
+      <label>Çıkış tarihi (son çalıştığı gün)<input name="tarih" type="date" value="${esc(BUGUN)}" required></label>
+      <label>Ayrılış nedeni<select name="neden">${Object.entries(BORDRO.son.cikisNedenleri).map(([k, a]) => `<option value="${esc(k)}">${esc(k)} · ${esc(a)}</option>`).join('')}</select></label></div>
+      <p class="sub">Çıkış bildirgesi 10 gün içinde SGK'ya verilir. Ayrılış nedeni işsizlik ödeneğini etkiler; emin değilseniz mali müşavirinize sorun.</p>
+      <button class="btn pri" type="submit">Çıkışı kaydet</button> <button type="button" class="btn" data-bordro-kapat>Vazgeç</button><div class="err" id="bordroHata" hidden></div></form>`;
+    return;
+  }
+  const bd = e.target.closest('[data-sgk-bildirge]');
+  if (bd) {
+    try {
+      const r = await api(`/bordro/sgk-bildirge?tur=${bd.dataset.sgkBildirge}&kod=${encodeURIComponent(bd.dataset.kod)}`);
+      const url = URL.createObjectURL(new Blob([r.xml], { type: 'application/xml' }));
+      $('#bordroPanel').innerHTML = `<div class="card" style="margin-bottom:14px"><h2>SGK ${bd.dataset.sgkBildirge === 'giris' ? 'işe giriş' : 'işten ayrılış'} bildirgesi</h2>
+        <p class="sub">Dosyayı uyg.sgk.gov.tr/SgkTescil4a adresinde "Toplu işe giriş / işten ayrılış" bölümüne yükleyin. Son gün: ${r.sonGun.map(x => tarih(x.sonGun)).join(', ')}.</p>
+        ${r.uyarilar.length ? `<p class="sub">${r.uyarilar.map(esc).join('<br>')}</p>` : ''}
+        <a class="btn" href="${url}" download="${esc(r.dosyaAdi)}">Dosyayı indir (${esc(r.dosyaAdi)})</a> <button type="button" class="btn" data-bordro-kapat>Kapat</button></div>`;
+    } catch (er) { $('#bordroPanel').innerHTML = `<div class="err" style="margin-bottom:14px">${esc(er.message)}</div>`; }
+    return;
+  }
   const k = e.target.closest('[data-bordro-kaydet]');
   if (k) {
     k.disabled = true;
@@ -851,6 +891,13 @@ $('#sayfa').addEventListener('submit', async e => {
     const d = f.querySelector('[type=submit]'); d.disabled = true;
     try { await api('/personel', { ad: v.ad.trim(), tckn: v.tckn.trim(), giris: v.giris, brut, imalat: v.imalat === 'on', engelli: v.engelli === 'on' }); await git('bordro'); }
     catch (er) { hata(er.message); d.disabled = false; }
+  }
+  if (e.target.id === 'sgkBilgiFormu' || e.target.id === 'sgkCikisFormu') {
+    e.preventDefault();
+    const f = e.target, v = Object.fromEntries(new FormData(f));
+    const d = f.querySelector('[type=submit]'); d.disabled = true;
+    try { await api(f.id === 'sgkBilgiFormu' ? '/personel/guncelle' : '/personel/cikis', v); await git('bordro'); }
+    catch (er) { const h = $('#bordroHata'); h.hidden = false; h.textContent = er.message; d.disabled = false; }
   }
   if (e.target.id === 'nettenBruteFormu') {
     e.preventDefault();
@@ -1081,7 +1128,7 @@ const AYAR_BOLUM = {
         ${alan('nace', 'NACE faaliyet kodu', 'placeholder="47.11.01"')}${alan('iseBaslama', 'İşe başlama tarihi', 'type="date"')}
         ${alan('adres', 'Adres')}${alan('binaNo', 'Bina no')}${alan('ilce', 'İlçe')}${alan('il', 'İl')}${alan('postaKodu', 'Posta kodu')}
         ${alan('telefon', 'Telefon')}${alan('eposta', 'E-posta', 'type="email"')}${alan('webSitesi', 'Web sitesi')}
-        ${alan('mersisNo', 'MERSİS no', 'inputmode="numeric" maxlength="16"')}${alan('ticaretSicilNo', 'Ticaret sicil no')}
+        ${alan('mersisNo', 'MERSİS no', 'inputmode="numeric" maxlength="16"')}${alan('ticaretSicilNo', 'Ticaret sicil no')}${alan('sgkSicil', 'SGK işyeri sicil no (26 hane)', 'inputmode="numeric" maxlength="30"')}
         <label>Mali müşavirin adı<input name="musavirAd" value="${esc(k.musavir?.ad ?? '')}" ${duzenleyebilir ? '' : 'disabled'}></label>
         <label>Sözleşme (tarih ve no)<input name="musavirSozlesme" value="${esc(k.musavir?.sozlesme ?? '')}" placeholder="SMMM sözleşmesi, 2026-01-01, M10120" ${duzenleyebilir ? '' : 'disabled'}></label>
       </div>
@@ -1400,6 +1447,23 @@ $('#sayfa').addEventListener('submit', async e => {
         <div class="row"><div>Hesaplanan KDV</div><span class="num">${tl(o.hesaplananKdv)}</span></div>
         <div class="row"><div>İndirimler (önceki aydan devreden dahil)</div><span class="num">${tl(o.indirimler)}</span></div>
         <div class="row"><div><b>${BigInt(o.odenecek) ? 'Ödenecek KDV' : 'Sonraki aya devreden'}</b></div><span class="num"><b>${tl(BigInt(o.odenecek) ? o.odenecek : o.sonrakiDevreden)}</b></span></div></div>
+        ${p.uyarilar.length ? `<p class="sub">${p.uyarilar.map(esc).join('<br>')}</p>` : ''}
+        <a class="btn" href="${url}" download="${esc(p.paketAdi)}">Paketi indir (${esc(p.paketAdi)})</a>`;
+    } catch (er) { kutu.innerHTML = `<div class="err">${esc(er.message)}</div>`; }
+  }
+  if (f.id === 'ebyMuhsgkForm') {
+    e.preventDefault(); const kutu = $('#ebyMuhsgkSonuc');
+    try {
+      const p = await api(`/vergi/ebeyanname?tur=muhsgk&donem=${encodeURIComponent(VERGI.donem || BUGUN.slice(0, 7))}`);
+      const bayt = Uint8Array.from(atob(p.paket), c => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bayt], { type: 'application/zip' }));
+      const o = p.ozet;
+      kutu.innerHTML = `<div class="list">
+        <div class="row"><div>Ödemelerin gayrisafi tutarı</div><span class="num">${tl(o.gayrisafi)}</span></div>
+        <div class="row"><div>Gelir vergisi kesintisi</div><span class="num">${tl(o.gelirVergisi)}</span></div>
+        <div class="row"><div>Damga vergisi</div><span class="num">${tl(o.damgaVergisi)}</span></div>
+        <div class="row"><div><b>Ödenecek vergi</b></div><span class="num"><b>${tl(o.odenecek)}</b></span></div>
+        <div class="row"><div>SGK bildirimi</div><span class="num">${esc(o.sigortali)} sigortalı · prime esas ${tl(o.sgkMatrah)}</span></div></div>
         ${p.uyarilar.length ? `<p class="sub">${p.uyarilar.map(esc).join('<br>')}</p>` : ''}
         <a class="btn" href="${url}" download="${esc(p.paketAdi)}">Paketi indir (${esc(p.paketAdi)})</a>`;
     } catch (er) { kutu.innerHTML = `<div class="err">${esc(er.message)}</div>`; }

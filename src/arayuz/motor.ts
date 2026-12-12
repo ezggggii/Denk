@@ -26,7 +26,9 @@ import { stopajKayitlari, muhtasarListesi } from '../vergi/muhtasar.ts';
 import { geciciVergiTaslagi } from '../vergi/beyanname.ts';
 import { beyannamePaketi, geciciVergiHazirla, kdv1Hazirla } from '../vergi/ebeyanname.ts';
 import { ImapIstemci, epostaBelgeleriniCek, epostaKasaAdi, type Baglayici, type ImapAyari } from '../belge/eposta.ts';
-import { personeller, personelEkle, bordroOnizle, bordroOku, bordroKaydet, bordrolar, nettenBrute } from '../bordro/bordro.ts';
+import { personeller, personelEkle, personelGuncelle, personelCikis, bordroOnizle, bordroOku, bordroKaydet, bordrolar, nettenBrute, CIKIS_NEDENLERI, type BordroEki, type Personel } from '../bordro/bordro.ts';
+import { iseGirisXml, istenCikisXml, bildirgeSuresi } from '../bordro/sgkBildirge.ts';
+import { muhsgkHazirla } from '../vergi/muhsgk.ts';
 import { gelirGiderOzeti, nakitAkisi } from '../rapor/ozet.ts';
 import { gelirTablosu, bilanco } from '../rapor/maliTablolar.ts';
 import { dijitalDenetim } from '../rapor/denetim.ts';
@@ -284,7 +286,8 @@ export function bordroOzeti(depo: TamDepo, donem: string) {
   });
   return {
     donem, kayitli: !!kayitli, kumulatifEksik, ...(kayitli ? { yevmiyeNo: kayitli.yevmiyeNo } : {}),
-    personel: personeller(depo).map(p => ({ kod: p.kod, ad: p.ad, tckn: tcknMaske(p.tckn), giris: p.giris, cikis: p.cikis, brut: p.brut, imalat: !!p.imalat, engelli: !!p.engelli })),
+    personel: personeller(depo).map(p => ({ kod: p.kod, ad: p.ad, tckn: tcknMaske(p.tckn), giris: p.giris, cikis: p.cikis, cikisNedeni: p.cikisNedeni, brut: p.brut, imalat: !!p.imalat, engelli: !!p.engelli, soyad: p.soyad, meslekKodu: p.meslekKodu, belgeTuru: p.belgeTuru ?? '01', kanun: p.kanun ?? '05510' })),
+    cikisNedenleri: CIKIS_NEDENLERI, sgkSicilVar: !!firmaOku(depo)?.sgkSicil,
     satirlar: satirlar.map(r => ({ personel: r.personel, ad: r.ad, ...r.s })),
   };
 }
@@ -311,12 +314,12 @@ export function raporlar(depo: TamDepo, bas: string, bit: string, bugun: string)
 function firmaGirdisi(b: Record<string, unknown>, eski: Firma | undefined): Omit<Firma, 'kimlikTuru'> {
   const m = (k: string) => (typeof b[k] === 'string' && (b[k] as string).trim() ? (b[k] as string).trim() : undefined);
   const e = (k: string) => b[k] === true;
-  const istege = { adres: m('adres'), il: m('il'), ilce: m('ilce'), binaNo: m('binaNo'), postaKodu: m('postaKodu'), telefon: m('telefon'), eposta: m('eposta'), webSitesi: m('webSitesi'), nace: m('nace'), mersisNo: m('mersisNo'), ticaretSicilNo: m('ticaretSicilNo'), iseBaslama: m('iseBaslama') };
+  const istege = { adres: m('adres'), il: m('il'), ilce: m('ilce'), binaNo: m('binaNo'), postaKodu: m('postaKodu'), telefon: m('telefon'), eposta: m('eposta'), webSitesi: m('webSitesi'), nace: m('nace'), mersisNo: m('mersisNo'), ticaretSicilNo: m('ticaretSicilNo'), iseBaslama: m('iseBaslama'), sgkSicil: m('sgkSicil')?.replace(/\s/g, '') };
   const musavir = m('musavirAd') && m('musavirSozlesme') ? { musavir: { ad: m('musavirAd')!, sozlesme: m('musavirSozlesme')! } } : {};
   const temiz = Object.fromEntries(Object.entries(istege).filter(([, v]) => v !== undefined)) as Partial<Firma>;
   const ortak = { unvan: metin(b.unvan, 'Unvan'), vergiDairesi: metin(b.vergiDairesi, 'Vergi dairesi'), eFatura: e('eFatura'), eArsiv: e('eArsiv'), eDefter: e('eDefter'), eIrsaliye: e('eIrsaliye'), ...temiz, ...musavir };
   if (eski) {
-    const { kimlikTuru: _k, adres: _a, il: _i, ilce: _c, binaNo: _b, postaKodu: _p, telefon: _t, eposta: _e, webSitesi: _w, nace: _n, mersisNo: _m, ticaretSicilNo: _s, iseBaslama: _ib, musavir: _mu, ...sabit } = eski;
+    const { kimlikTuru: _k, adres: _a, il: _i, ilce: _c, binaNo: _b, postaKodu: _p, telefon: _t, eposta: _e, webSitesi: _w, nace: _n, mersisNo: _m, ticaretSicilNo: _s, iseBaslama: _ib, sgkSicil: _sg, musavir: _mu, ...sabit } = eski;
     return { ...sabit, ...ortak };
   }
   const secim = <T extends string>(k: string, ad: string, izinli: readonly T[]): T => { const v = metin(b[k], ad); if (!(izinli as readonly string[]).includes(v)) throw new DefterHatasi('GIRDI', `${ad} geçersiz: ${v}`); return v as T; };
@@ -326,6 +329,27 @@ function firmaGirdisi(b: Record<string, unknown>, eski: Firma | undefined): Omit
     faaliyet: secim('faaliyet', 'Faaliyet', ['alim-satim', 'imalat', 'hizmet', 'karma', 'serbest-meslek', 'tarim'] as const),
     defterTuru: secim('defterTuru', 'Defter türü', ['bilanco', 'isletme', 'serbest-meslek', 'ciftci-isletme'] as const), subeler: [], ...ortak,
   };
+}
+/** Personel kartının SGK alanları (ekrandan): boş gelenler değiştirilmez. */
+function personelSgkAlanlari(b: Record<string, unknown>): Partial<Personel> {
+  const m = (k: string) => (typeof b[k] === 'string' && (b[k] as string).trim() ? (b[k] as string).trim() : undefined);
+  const n = (k: string) => (b[k] === undefined || b[k] === '' ? undefined : Number(b[k]));
+  const a: Partial<Personel> = { soyad: m('soyad'), meslekKodu: m('meslekKodu'), belgeTuru: m('belgeTuru'), kanun: m('kanun'), mezuniyetBolumu: m('mezuniyetBolumu'),
+    ogrenim: n('ogrenim'), mezuniyetYili: n('mezuniyetYili'), gorev: n('gorev'), csgbIskolu: n('csgbIskolu'), ...(typeof b.eskiHukumlu === 'boolean' ? { eskiHukumlu: b.eskiHukumlu } : {}) };
+  return Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined)) as Partial<Personel>;
+}
+/** Bordro kaydında kişi başı ekler: { P0001: { gun: 25, eksikGunNedeni: '21' } } */
+function bordroEkleri(x: unknown): Record<string, BordroEki> {
+  if (!x || typeof x !== 'object') return {};
+  const r: Record<string, BordroEki> = {};
+  for (const [k, v] of Object.entries(x as Record<string, Record<string, unknown>>)) {
+    const e: BordroEki = {};
+    if (v.gun !== undefined && v.gun !== '') e.gun = Number(v.gun);
+    if (typeof v.eksikGunNedeni === 'string' && v.eksikGunNedeni) e.eksikGunNedeni = v.eksikGunNedeni;
+    if (v.ek !== undefined && v.ek !== '') e.ek = sayi(v.ek, 'Prim/ikramiye');
+    r[k] = e;
+  }
+  return r;
 }
 /** Alt hesap adları: cari (120.xxxx, 320.xxxx...) ve kasa/banka (100.xx, 102.xx) kartlarından. */
 function altHesapAdlari(depo: TamDepo): Map<string, string> {
@@ -528,10 +552,10 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (req.method === 'GET' && yol === '/vergi/ebeyanname') {
         const kk = url.searchParams.get('krediKarti');
         const tur = url.searchParams.get('tur') ?? 'kdv1';
-        if (tur !== 'kdv1' && tur !== 'gecici') throw new DefterHatasi('ALAN', 'Beyanname türü kdv1 ya da gecici olmalı');
+        if (tur !== 'kdv1' && tur !== 'gecici' && tur !== 'muhsgk') throw new DefterHatasi('ALAN', 'Beyanname türü kdv1, gecici ya da muhsgk olmalı');
         const yil = Number(url.searchParams.get('yil')), ceyrek = Number(url.searchParams.get('ceyrek'));
         if (tur === 'gecici' && (!Number.isInteger(yil) || yil < 2000 || ![1, 2, 3].includes(ceyrek))) throw new DefterHatasi('ALAN', 'Geçici vergi için yıl ve dönem (1-3) gerekli');
-        const b = tur === 'gecici' ? geciciVergiHazirla(depo, yil, ceyrek as 1 | 2 | 3) : kdv1Hazirla(depo, metin(url.searchParams.get('donem'), 'Dönem'), kk ? { krediKarti: sayi(kk, 'Kredi kartı') } : {});
+        const b = tur === 'gecici' ? geciciVergiHazirla(depo, yil, ceyrek as 1 | 2 | 3) : tur === 'muhsgk' ? muhsgkHazirla(depo, metin(url.searchParams.get('donem'), 'Dönem')) : kdv1Hazirla(depo, metin(url.searchParams.get('donem'), 'Dönem'), kk ? { krediKarti: sayi(kk, 'Kredi kartı') } : {});
         const paket = beyannamePaketi([{ ad: b.dosyaAdi, bayt: b.bayt }]);
         return gonder(200, { tur: b.tur, donem: b.donem, kodVer: b.kodVer, dosyaAdi: b.dosyaAdi, paketAdi: b.dosyaAdi.replace(/\.xml$/, '.zip'),
           paket: Buffer.from(paket).toString('base64'), ozet: b.ozet, uyarilar: b.uyarilar });
@@ -544,6 +568,13 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         return gonder(200, { ...b, odemeHesaplari, poslar: poslar(depo).map(p => ({ kod: p.kod, ad: p.ad, hesap: p.hesap })), merkezler: merkezler(depo).map(m => ({ kod: m.kod, ad: m.ad })) });
       }
       if (req.method === 'GET' && yol === '/bordro') return gonder(200, bordroOzeti(depo, url.searchParams.get('donem') ?? g.slice(0, 7)));
+      // SGK işe giriş / işten ayrılış toplu XML'i (uyg.sgk.gov.tr/SgkTescil4a'ya yüklenir); kod=P0001,P0002
+      if (req.method === 'GET' && yol === '/bordro/sgk-bildirge') {
+        const tur = url.searchParams.get('tur'), kodlar = metin(url.searchParams.get('kod'), 'Personel').split(',').map(x => x.trim()).filter(Boolean);
+        if (tur !== 'giris' && tur !== 'cikis') throw new DefterHatasi('ALAN', 'Bildirge türü giris ya da cikis olmalı');
+        const d = tur === 'giris' ? iseGirisXml(depo, kodlar) : istenCikisXml(depo, kodlar);
+        return gonder(200, { ...d, sonGun: personeller(depo).filter(p => kodlar.includes(p.kod)).map(p => ({ kod: p.kod, sonGun: bildirgeSuresi(tur, tur === 'giris' ? p.giris : p.cikis!) })) });
+      }
       if (req.method === 'GET' && yol === '/bordro/netten-brute') return gonder(200, { brut: nettenBrute(sayi(url.searchParams.get('net') ?? undefined, 'Net ücret'), { tarih: metin(url.searchParams.get('tarih') ?? g, 'Tarih') }) });
       if (req.method === 'GET' && yol === '/cari') {
         const c = cariOku(depo, metin(url.searchParams.get('kod'), 'Cari'));
@@ -864,7 +895,9 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
             ...(typeof b.barkod === 'string' && b.barkod.trim() ? { barkod: b.barkod.trim() } : {}), ...(typeof b.kritikSeviye === 'string' && b.kritikSeviye.trim() ? { kritikSeviye: miktarOku(b.kritikSeviye) } : {}),
             ...(b.satisFiyati !== undefined && b.satisFiyati !== '' ? { satisFiyati: sayi(b.satisFiyati, 'Satış fiyatı') } : {}), ...(b.takip === 'seri' || b.takip === 'lot' ? { takip: b.takip } : {}) }, kim);
           if (yol === '/personel') { const p = personelEkle(depo, { ad: metin(b.ad, 'Ad soyad'), tckn: metin(b.tckn, 'T.C. kimlik no'), giris: metin(b.giris, 'İşe giriş'), brut: sayi(b.brut, 'Brüt ücret'), ...(b.imalat === true ? { imalat: true } : {}), ...(b.engelli === true ? { engelli: true } : {}) }, kim); return { ...p, tckn: tcknMaske(p.tckn) }; }
-          if (yol === '/bordro') { const r = bordroKaydet(depo, defter, metin(b.donem, 'Dönem'), kim); return { donem: r.bordro.donem, yevmiyeNo: r.fis.yevmiyeNo, kisi: r.bordro.satirlar.length }; }
+          if (yol === '/personel/guncelle') { const p = personelGuncelle(depo, metin(b.kod, 'Personel'), personelSgkAlanlari(b), kim); return { ...p, tckn: tcknMaske(p.tckn) }; }
+          if (yol === '/personel/cikis') { const p = personelCikis(depo, metin(b.kod, 'Personel'), metin(b.tarih, 'Çıkış tarihi'), metin(b.neden, 'Ayrılış nedeni'), kim); return { ...p, tckn: tcknMaske(p.tckn), sonGun: bildirgeSuresi('cikis', p.cikis!) }; }
+          if (yol === '/bordro') { const r = bordroKaydet(depo, defter, metin(b.donem, 'Dönem'), kim, bordroEkleri(b.ekler)); return { donem: r.bordro.donem, yevmiyeNo: r.fis.yevmiyeNo, kisi: r.bordro.satirlar.length }; }
           if (yol === '/depo') return depoAc(depo, { kod: metin(b.kod, 'Depo kodu'), ad: metin(b.ad, 'Depo adı'), ...(typeof b.adres === 'string' ? { adres: b.adres } : {}) }, kim);
           if (yol === '/depo/transfer') return depoTransferi(depo, { stokKodu: metin(b.stokKodu, 'Stok'), tarih: metin(b.tarih, 'Tarih'), kaynak: metin(b.kaynak, 'Kaynak depo'), hedef: metin(b.hedef, 'Hedef depo'), miktar: miktarOku(metin(b.miktar, 'Miktar')), belge: metin(b.belge, 'Belge') }, kim);
           if (yol === '/masraf-merkezi') return merkezAc(depo, { kod: metin(b.kod, 'Merkez kodu'), ad: metin(b.ad, 'Merkez adı'), ...(typeof b.ust === 'string' ? { ust: b.ust } : {}) }, kim);

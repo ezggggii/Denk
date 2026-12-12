@@ -9,7 +9,17 @@ import type { TamDepo } from '../depo/sqlite.ts';
  * Beyanname alan kodları araştırma 8'de; burada ödeme türü adıyla gruplanır.
  */
 export type OdemeTuru = 'kira-isyeri' | 'serbest-meslek' | 'ucret' | 'yillara-yaygin-insaat' | 'zirai-urun' | 'esnaf-muafiyeti';
-export interface StopajKaydi { no: number; donem: string; tarih: string; tur: OdemeTuru; aliciAd: string; aliciVkn?: string; brut: Kurus; stopaj: Kurus; damga?: Kurus; yevmiyeNo?: number }
+export interface StopajKaydi {
+  no: number; donem: string; tarih: string; tur: OdemeTuru; aliciAd: string; aliciVkn?: string; brut: Kurus; stopaj: Kurus; damga?: Kurus; yevmiyeNo?: number;
+  /** Muhtasar ödeme tür kodu (MUHSGK_22_Kodlar odemeturkodlari, ör. 041 kira, 022 serbest meslek, 094 zirai). Verilmezse türden çıkarılır. */
+  muhtasarKodu?: string;
+  /** Ödeme belgesi türü (0 yok, 1 serbest meslek makbuzu, 2 müstahsil makbuzu, 3 gider pusulası, 4 fatura, 5 diğer). */
+  belgeTuru?: string;
+  /** Alıcının adresi (muhtasar ödeme bildiriminde zorunlu); yoksa cari kartından alınır. */
+  aliciAdres?: string;
+  /** Belgenin seri sıra numarası (muhtasar ödeme bildiriminde). */
+  belgeNo?: string;
+}
 
 const KART = 'stopaj';
 export function stopajKaydet(depo: TamDepo, k: Omit<StopajKaydi, 'no' | 'donem'>): StopajKaydi {

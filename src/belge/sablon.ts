@@ -62,7 +62,7 @@ export interface SablonGirdisi {
   /** Binek kira şablonunda kiranın kaç aylık olduğu (sınır aylık uygulanır) */
   ay?: number;
   /** Stopajlı ödemede alıcı (muhtasar listesi için) */
-  alici?: { ad: string; vkn?: string };
+  alici?: { ad: string; vkn?: string; adres?: string };
 }
 
 export interface SablonOnerisi { satirlar: FisSatiri[]; aciklama: string; kkeg: Kurus; stopaj: Kurus; notlar: string[] }
@@ -135,7 +135,7 @@ export function sablonlaKaydet(depo: TamDepo, defter: Defter, g: SablonGirdisi, 
   const s = sablonOku(depo, g.sablon)!;
   return depo.islemde(() => {
     const fis = defter.kaydet({ tarih: g.tarih, aciklama: oneri.aciklama, kaynakBelge: g.belgeNo, satirlar: oneri.satirlar }, kim);
-    if (oneri.stopaj > 0n) stopajKaydet(depo, { tarih: g.tarih, tur: s.tur === 'isyeri-kirasi-stopajli' ? 'kira-isyeri' : 'serbest-meslek', aliciAd: g.alici?.ad ?? 'Belirtilmedi', ...(g.alici?.vkn ? { aliciVkn: g.alici.vkn } : {}), brut: g.tutar, stopaj: oneri.stopaj, yevmiyeNo: fis.yevmiyeNo });
+    if (oneri.stopaj > 0n) stopajKaydet(depo, { tarih: g.tarih, tur: s.tur === 'isyeri-kirasi-stopajli' ? 'kira-isyeri' : 'serbest-meslek', aliciAd: g.alici?.ad ?? 'Belirtilmedi', ...(g.alici?.vkn ? { aliciVkn: g.alici.vkn } : {}), ...(g.alici?.adres ? { aliciAdres: g.alici.adres } : {}), brut: g.tutar, stopaj: oneri.stopaj, yevmiyeNo: fis.yevmiyeNo, ...(s.tur === 'isyeri-kirasi-stopajli' ? { muhtasarKodu: '041', belgeTuru: '5' } : { muhtasarKodu: '022', belgeTuru: '1' }) });
     return { fis, oneri };
   });
 }

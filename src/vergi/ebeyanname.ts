@@ -48,7 +48,7 @@ const ozel: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', "
 const kacir = (s: string) => s.replace(/[&<>'"]/g, c => ozel[c]!);
 type Dugum = string | undefined | false | null | 0;
 /** Bir XML öğesi; içerik dizi ise alt öğeler (boşlar atlanır), metin ise kaçırılmış değer. */
-const e = (ad: string, icerik: string | Dugum[], nitelik = ''): string =>
+export const e = (ad: string, icerik: string | Dugum[], nitelik = ''): string =>
   Array.isArray(icerik) ? `<${ad}${nitelik}>${icerik.filter(Boolean).join('')}</${ad}>` : `<${ad}${nitelik}>${kacir(icerik)}</${ad}>`;
 
 /** Kuruş → "1234.56". Beyannamede eksi değer olamaz (kılavuz 2.1.1-6c). */
@@ -56,7 +56,7 @@ export function tutarYaz(k: Kurus, alan = 'tutar'): string {
   if (k < 0n) throw new DefterHatasi('BEYAN', `${alan} eksi çıktı (${tlYaz(k)} TL). Beyannamede eksi değer olamaz; iade ve düzeltmeler indirim satırıyla beyan edilir.`);
   return `${k / 100n}.${String(k % 100n).padStart(2, '0')}`;
 }
-const tarihYaz = (iso: string) => `${iso.slice(8, 10)}${iso.slice(5, 7)}${iso.slice(0, 4)}`;
+export const tarihYaz = (iso: string) => `${iso.slice(8, 10)}${iso.slice(5, 7)}${iso.slice(0, 4)}`;
 
 const TR_OZEL: Record<string, number> = { 'Ğ': 0xd0, 'İ': 0xdd, 'Ş': 0xde, 'ğ': 0xf0, 'ı': 0xfd, 'ş': 0xfe };
 const LATIN1_DISI = new Set([0xd0, 0xdd, 0xde, 0xf0, 0xfd, 0xfe]); // ISO-8859-9'da bu konumlar Türkçe harflere ayrılmış
@@ -101,7 +101,7 @@ export interface MukellefSecenegi {
   ad?: string; soyad?: string;
 }
 
-function genelBolum(f: Firma, idariDonem: string[], s: MukellefSecenegi, uyarilar: string[]): string {
+export function genelBolum(f: Firma, idariDonem: string[], s: MukellefSecenegi, uyarilar: string[]): string {
   const vd = s.vdKodu ? vergiDairesiKodu(s.vdKodu) : vergiDairesiKodu(f.vergiDairesi, f.il);
   if (!vd.kod) throw new DefterHatasi('ALAN', vd.adaylar.length
     ? `Vergi dairesi birden çok ilde var, ili seçin: ${vd.adaylar.join('; ')}`
@@ -129,11 +129,11 @@ function genelBolum(f: Firma, idariDonem: string[], s: MukellefSecenegi, uyarila
   ]);
 }
 
-const kok = (kodVer: string, govde: string) =>
+export const kok = (kodVer: string, govde: string) =>
   `<?xml version="1.0" encoding="ISO-8859-9"?>\n<beyanname kodVer="${kodVer}" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="${kodVer}.xsd" paraBirimi="TRY">${govde}</beyanname>\n`;
 
 export interface EBeyanname {
-  tur: 'KDV1' | 'GGECICI' | 'KGECICI';
+  tur: 'KDV1' | 'GGECICI' | 'KGECICI' | 'MUHSGK';
   donem: string;
   kodVer: string;
   /** Paket içindeki dosya adı (yalnız ASCII). */

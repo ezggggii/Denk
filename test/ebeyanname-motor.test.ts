@@ -42,3 +42,28 @@ test('motor: geçici vergi paketi (deneme firması, kurum) iner; yıl ve dönem 
   assert.equal((await iste('/api/vergi/ebeyanname?tur=gecici&yil=2026&ceyrek=4')).kod, 400);
   assert.equal((await iste('/api/vergi/ebeyanname?tur=yillik&yil=2026&ceyrek=1')).kod, 400);
 });
+
+test('motor: muhtasar ve prim hizmet paketi ile SGK işe giriş bildirgesi', async () => {
+  const { firmaKaydet, firmaOku } = await import('../src/kartlar/firma.ts');
+  const { personelEkle, personelGuncelle, bordroKaydet } = await import('../src/bordro/bordro.ts');
+  const { Defter } = await import('../src/cekirdek/defter.ts');
+  const sahip = { id: 's', ad: 'Sahip', rol: 'sahip' as const }, mm = { id: 'm', ad: 'SMMM', rol: 'mali-musavir' as const };
+  const { kimlikTuru: _k, ...f } = firmaOku(depo)!;
+  firmaKaydet(depo, { ...f, sgkSicil: '25123010101234560340155000' }, sahip);
+  const p = personelEkle(depo, { ad: 'Ayşe Yılmaz', tckn: '10000000382', giris: '2026-11-03', brut: 3_303_000n }, sahip);
+  personelGuncelle(depo, p.kod, { meslekKodu: '5223.08' }, sahip);
+  // Ay içinde başlamadan önce: SGK bildirgesi motor yolundan iner, son gün bir gün önce
+  const g = await iste(`/api/bordro/sgk-bildirge?tur=giris&kod=${p.kod}`);
+  assert.equal(g.kod, 200, JSON.stringify(g.v));
+  assert.match(g.v.xml, /<SGK4AISEGIRIS><ISYERI ISYERISICIL="251230101012345603401"/);
+  assert.deepEqual(g.v.sonGun, [{ kod: p.kod, sonGun: '2026-11-02' }]);
+  assert.equal((await iste(`/api/bordro/sgk-bildirge?tur=yanlis&kod=${p.kod}`)).kod, 400);
+  bordroKaydet(depo, new Defter(depo, () => new Date('2026-11-30T09:00:00Z')), '2026-11', mm);
+  const r = await iste('/api/vergi/ebeyanname?tur=muhsgk&donem=2026-11');
+  assert.equal(r.kod, 200, JSON.stringify(r.v));
+  assert.equal(r.v.paketAdi, 'MUHSGK_1234567890_202611.zip');
+  const xml = iso88599Oku(zipAc(Buffer.from(r.v.paket, 'base64')).get('MUHSGK_1234567890_202611.xml')!);
+  assert.match(xml, /kodVer="MUHSGK_22"/);
+  // 3-30 Kasım: 28 gün; 33.030 × 28/30 = 30.828,00 (asgari ücretli, vergi yok)
+  assert.match(xml, /<gun>28<\/gun><hakEdilenUcret>30828.00<\/hakEdilenUcret><iseGirisGun>03<\/iseGirisGun><iseGirisAy>11<\/iseGirisAy>/);
+});

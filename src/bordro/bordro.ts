@@ -14,7 +14,21 @@ import { stopajKaydet } from '../vergi/muhtasar.ts';
  * tablolarından okunur. Kapsam ve SGK teşvikleri (5510 dışındaki teşvikler) araştırma 13'te; burada yalnız 5 puanlık / 2 puanlık
  * hazine indirimi var.
  */
-export interface Personel { kod: string; ad: string; tckn: string; giris: string; cikis?: string; brut: Kurus; imalat?: boolean; engelli?: boolean }
+export interface Personel {
+  kod: string; ad: string; tckn: string; giris: string; cikis?: string; brut: Kurus; imalat?: boolean; engelli?: boolean;
+  /** SGK bildirgeleri için (hizmet: genel.bordro). Ad ve soyad ayrı; verilmezse `ad`ın son kelimesi soyad sayılır. */
+  soyad?: string;
+  /** İŞKUR meslek kodu "9999.99" (işe giriş, işten ayrılış ve hizmet bildiriminde). */
+  meslekKodu?: string;
+  /** SGK belge türü (MUHSGK kod listesi, varsayılan "01" tüm sigorta kolları). */
+  belgeTuru?: string;
+  /** Düzenlemeye esas kanun (teşvik) kodu, 5 hane. Varsayılan "05510" (5 puanlık hazine indirimi; bordro bunu uygular). */
+  kanun?: string;
+  /** İşten ayrılış nedeni kodu (SGK/MUHSGK listesi, ör. "4" işverence fesih, "3" istifa). Çıkışta zorunlu. */
+  cikisNedeni?: string;
+  /** İşe giriş bildirgesi ek bilgileri (SGK 4A toplu XML). */
+  ogrenim?: number; mezuniyetYili?: number; mezuniyetBolumu?: string; gorev?: number; eskiHukumlu?: boolean; sigortaKolu?: number; csgbIskolu?: number;
+}
 
 const PER = 'personel', BORDRO_KART = 'bordro';
 export const personeller = (depo: TamDepo) => depo.kartlar<Personel>(PER);
@@ -27,6 +41,51 @@ export function personelEkle(depo: TamDepo, p: Omit<Personel, 'kod'>, kim: Kulla
   const k: Personel = { ...p, kod: `P${String(depo.seriSonraki('personel')).padStart(4, '0')}` };
   depo.kartYaz(PER, k.kod, k);
   return k;
+}
+
+export const MESLEK_KODU = /^\d{4}\.\d{2}$/;
+/** SGK işten ayrılış nedeni kodları (GİB MUHSGK_22_Kodlar.xml istenCikisNedeni; SGK ile ortak liste). */
+export const CIKIS_NEDENLERI: Readonly<Record<string, string>> = {
+  '1': 'Deneme süreli iş sözleşmesinin işverence feshi', '2': 'Deneme süreli iş sözleşmesinin işçi tarafından feshi',
+  '3': 'Belirsiz süreli iş sözleşmesinin işçi tarafından feshi (istifa)', '4': 'Belirsiz süreli iş sözleşmesinin işveren tarafından feshi',
+  '5': 'Belirli süreli iş sözleşmesinin sona ermesi', '8': 'Emeklilik (yaşlılık) veya toptan ödeme', '9': 'Malulen emeklilik', '10': 'Ölüm',
+  '11': 'İş kazası sonucu ölüm', '12': 'Askerlik', '13': 'Kadın işçinin evlenmesi', '14': 'Emeklilik için yaş dışında diğer şartların tamamlanması',
+  '15': 'Toplu işçi çıkarma', '16': 'Nakil', '17': 'İşyerinin kapanması', '18': 'İşin sona ermesi', '19': 'Mevsim bitimi', '20': 'Kampanya bitimi',
+  '21': 'Statü değişikliği', '22': 'Diğer nedenler', '23': 'İşçi tarafından zorunlu nedenle fesih', '24': 'İşçi tarafından sağlık nedeniyle fesih',
+  '25': 'İşçi tarafından işverenin ahlak ve iyi niyet kurallarına aykırı davranışı nedeniyle fesih', '26': 'Disiplin kurulu kararı ile fesih',
+  '27': 'İşveren tarafından zorunlu nedenlerle ve tutukluluk nedeniyle fesih', '28': 'İşveren tarafından sağlık nedeni ile fesih',
+  '29': 'İşveren tarafından işçinin ahlak ve iyi niyet kurallarına aykırı davranışı nedeniyle fesih', '30': 'Vize süresinin bitimi',
+  '32': '4046 s.K. 21. maddeye göre özelleştirme nedeniyle fesih', '33': 'Gazeteci tarafından sözleşmenin feshi',
+  '34': 'İşyerinin devri, işin veya işyerinin niteliğinin değişmesi nedeniyle fesih', '35': 'Devlet memurluğuna geçiş', '38': 'Doğum nedeniyle işten ayrılma',
+};
+
+/** Personelin SGK bilgilerini günceller (meslek kodu, belge türü, kanun, ad/soyad ayrımı, işe giriş ek bilgileri). */
+export function personelGuncelle(depo: TamDepo, kod: string, alanlar: Partial<Omit<Personel, 'kod' | 'tckn' | 'giris' | 'cikis' | 'cikisNedeni'>>, kim: Kullanici): Personel {
+  if (kim.rol !== 'sahip' && kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Personeli işletme sahibi veya mali müşavir düzenler');
+  const p = depo.kart<Personel>(PER, kod);
+  if (!p) throw new DefterHatasi('PERSONEL', `Personel yok: ${kod}`);
+  if (alanlar.meslekKodu !== undefined && !MESLEK_KODU.test(alanlar.meslekKodu)) throw new DefterHatasi('ALAN', 'Meslek kodu "9999.99" biçiminde olmalı (İŞKUR meslek listesi)');
+  if (alanlar.belgeTuru !== undefined && !/^\d{2}$/.test(alanlar.belgeTuru)) throw new DefterHatasi('ALAN', 'Belge türü 2 hane olmalı (ör. 01)');
+  if (alanlar.kanun !== undefined && !/^\d{5}$/.test(alanlar.kanun)) throw new DefterHatasi('ALAN', 'Kanun kodu 5 hane olmalı (ör. 05510)');
+  if (alanlar.ogrenim !== undefined && !(Number.isInteger(alanlar.ogrenim) && alanlar.ogrenim >= 0 && alanlar.ogrenim <= 7)) throw new DefterHatasi('ALAN', 'Öğrenim kodu 0-7');
+  if (alanlar.gorev !== undefined && !(Number.isInteger(alanlar.gorev) && alanlar.gorev >= 1 && alanlar.gorev <= 6)) throw new DefterHatasi('ALAN', 'Görev kodu 1-6');
+  if (alanlar.brut !== undefined) throw new DefterHatasi('ALAN', 'Ücret değişikliği bu yoldan yapılmaz');
+  const y: Personel = { ...p, ...alanlar };
+  depo.kartYaz(PER, kod, y);
+  return y;
+}
+
+/** İşten çıkış: tarih ve SGK ayrılış nedeni. Çıkış bildirgesi 10 gün içinde verilir (5510 s.K. 9). */
+export function personelCikis(depo: TamDepo, kod: string, tarih: string, neden: string, kim: Kullanici): Personel {
+  if (kim.rol !== 'sahip' && kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Çıkışı işletme sahibi veya mali müşavir yapar');
+  const p = depo.kart<Personel>(PER, kod);
+  if (!p) throw new DefterHatasi('PERSONEL', `Personel yok: ${kod}`);
+  if (p.cikis) throw new DefterHatasi('TEKRAR', `${p.ad} ${p.cikis} tarihinde çıkmış`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tarih) || tarih < p.giris) throw new DefterHatasi('TARIH', 'Çıkış tarihi işe girişten önce olamaz');
+  if (!CIKIS_NEDENLERI[neden]) throw new DefterHatasi('ALAN', `İşten ayrılış nedeni kodu tanınmadı: ${neden}`);
+  const y: Personel = { ...p, cikis: tarih, cikisNedeni: neden };
+  depo.kartYaz(PER, kod, y);
+  return y;
 }
 
 export interface BordroGirdisi { brut: Kurus; gun?: number; kumulatifMatrah?: Kurus; kumulatifAsgariMatrah?: Kurus; ek?: Kurus; yemekNakit?: Kurus; imalat?: boolean; tarih: string }
@@ -85,7 +144,10 @@ export function nettenBrute(net: Kurus, g: Omit<BordroGirdisi, 'brut'>): Kurus {
   return alt;
 }
 
-export interface AylikBordro { donem: string; satirlar: { personel: string; ad: string; s: BordroSatiri }[]; yevmiyeNo: number }
+/** Ayın kişi başı ekleri. `eksikGunNedeni` SGK eksik gün nedeni kodu (MUHSGK listesi, ör. "21" diğer ücretsiz izin, "1" istirahat). */
+export interface BordroEki { gun?: number; ek?: Kurus; yemekNakit?: Kurus; eksikGunNedeni?: string }
+export interface BordroKisi { personel: string; ad: string; s: BordroSatiri; gun?: number; eksikGunNedeni?: string; prim?: Kurus }
+export interface AylikBordro { donem: string; satirlar: BordroKisi[]; yevmiyeNo: number }
 export const bordrolar = (depo: TamDepo) => depo.kartlar<AylikBordro>(BORDRO_KART);
 export const bordroOku = (depo: TamDepo, donem: string) => depo.kart<AylikBordro>(BORDRO_KART, donem);
 
@@ -93,7 +155,7 @@ export const bordroOku = (depo: TamDepo, donem: string) => depo.kart<AylikBordro
  * Ayın bordrosunu kaydetmeden hesaplar (önizleme): o ay çalışan personel, yılbaşından kümülatif matrahlarla.
  * bordroKaydet aynı hesabı kullanır; ekranda görülen ile deftere yazılan aynıdır.
  */
-export function bordroOnizle(depo: TamDepo, donem: string, ekler: Record<string, { gun?: number; ek?: Kurus; yemekNakit?: Kurus }> = {}) {
+export function bordroOnizle(depo: TamDepo, donem: string, ekler: Record<string, BordroEki> = {}) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(donem)) throw new DefterHatasi('DONEM', `Dönem YYYY-AA olmalı: ${donem}`);
   const [y, a] = donem.split('-').map(Number);
   const sonGun = `${donem}-${String(new Date(Date.UTC(y!, a!, 0)).getUTCDate()).padStart(2, '0')}`;
@@ -107,15 +169,17 @@ export function bordroOnizle(depo: TamDepo, donem: string, ekler: Record<string,
     const bas = p.giris > ilkGun ? p.giris : ilkGun, bit = p.cikis && p.cikis < sonGun ? p.cikis : sonGun;
     const fiili = Math.round((Date.parse(bit) - Date.parse(bas)) / 86_400_000) + 1;
     const varsayilanGun = fiili >= ayGun ? 30 : Math.min(fiili, 30);
-    const e = ekler[p.kod] ?? {};
-    const s = bordroHesapla({ brut: p.brut, tarih: sonGun, ...(p.imalat ? { imalat: true } : {}), ...(son ? { kumulatifMatrah: son.yeniKumulatifMatrah, kumulatifAsgariMatrah: son.yeniKumulatifAsgariMatrah } : {}), ...e, gun: e.gun ?? varsayilanGun });
-    return { personel: p.kod, ad: p.ad, s };
+    const { eksikGunNedeni, ...e } = ekler[p.kod] ?? {};
+    const gun = e.gun ?? varsayilanGun;
+    const s = bordroHesapla({ brut: p.brut, tarih: sonGun, ...(p.imalat ? { imalat: true } : {}), ...(son ? { kumulatifMatrah: son.yeniKumulatifMatrah, kumulatifAsgariMatrah: son.yeniKumulatifAsgariMatrah } : {}), ...e, gun });
+    const r: BordroKisi = { personel: p.kod, ad: p.ad, s, gun, ...(eksikGunNedeni ? { eksikGunNedeni } : {}), ...(e.ek ? { prim: e.ek } : {}) };
+    return r;
   });
   return { sonGun, aktif, satirlar };
 }
 
 /** Ayın bordrosunu hesaplar, tahakkuk fişini ve stopaj kayıtlarını yazar. Mali müşavir. */
-export function bordroKaydet(depo: TamDepo, defter: Defter, donem: string, kim: Kullanici, ekler: Record<string, { gun?: number; ek?: Kurus; yemekNakit?: Kurus }> = {}): { bordro: AylikBordro; fis: Fis } {
+export function bordroKaydet(depo: TamDepo, defter: Defter, donem: string, kim: Kullanici, ekler: Record<string, BordroEki> = {}): { bordro: AylikBordro; fis: Fis } {
   if (kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Bordroyu mali müşavir kesinleştirir');
   if (depo.kart(BORDRO_KART, donem)) throw new DefterHatasi('TEKRAR', `${donem} bordrosu zaten var`);
   const { sonGun, aktif, satirlar } = bordroOnizle(depo, donem, ekler);

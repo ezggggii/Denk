@@ -601,7 +601,7 @@ Toplam 71 hizmet: 46 temel muhasebe işlevi, 25 Denk farkı.
 - **Amaç:** Kira, serbest meslek gibi ödemelerdeki stopajı hesaplayıp muhtasar beyannamesine hazırlamak.
 - **Kim kullanır:** mali müşavir, işletme sahibi
 - **Ne için:** Kira ödemesinde stopaj hesabı; Aylık muhtasar listesi
-- **Otomasyon:** Ödeme türüne göre stopaj oranını uygular; Muhtasar ve prim hizmet listesini çıkarır
+- **Otomasyon:** Ödeme türüne göre stopaj oranını uygular; Muhtasar ve prim hizmet listesini çıkarır; Her stopaj kaydına muhtasar ödeme tür kodunu ve belge türünü yazar (kira 041, serbest meslek 022, müstahsil 091-096)
 - **Kurallar:** Stopaj oranları yıllık kararlardan; Kesilen vergi 360 hesabında izlenir
 - **Mevzuat:** GVK 94, KVK 15, MUHSGK
 - **Nasıl çalışır:** Stopaj oranı tablosu kural motorunda; liste beyanname alanlarıyla.
@@ -623,7 +623,7 @@ Toplam 71 hizmet: 46 temel muhasebe işlevi, 25 Denk farkı.
 - **Amaç:** KDV, muhtasar ve prim hizmet, geçici vergi, yıllık gelir ve kurumlar vergisi, damga vergisi, ÖTV (IV sayılı liste) ve GEKAP beyannamelerini hazırlayıp mali müşavirin onayıyla gönderime hazır hale getirmek.
 - **Kim kullanır:** mali müşavir
 - **Ne için:** Beyannameyi defterden doldurmak; e-Beyanname dosyası almak; Defter Beyan Sistemi üzerinden beyan
-- **Otomasyon:** Beyanname alanlarını defterden doldurur; Tutarsızlığı göndermeden önce gösterir; KDV1 e-Beyanname XML dosyasını ve yükleme paketini (ZIP) GİB şemasına (KDV1_45) uygun üretir: vergi dairesi kodu, kısmi tevkifat kodları (601-627) ve fatura bazında tevkifat eki dahil; Geçici vergi beyannamesi dosyasını (gerçek kişi GGECICI_25, kurum KGECICI_39) bilanço esasında üretir: kümülatif kâr + KKEG, önceki dönem ve stopaj mahsubu, kurumda yurt içi asgari geçici vergi, damga vergisi; ayrıntılı bilanço ve gelir tablosu Tek Düzen hesaplardan GİB kodlarına eşlenir
+- **Otomasyon:** Beyanname alanlarını defterden doldurur; Tutarsızlığı göndermeden önce gösterir; KDV1 e-Beyanname XML dosyasını ve yükleme paketini (ZIP) GİB şemasına (KDV1_45) uygun üretir: vergi dairesi kodu, kısmi tevkifat kodları (601-627) ve fatura bazında tevkifat eki dahil; Geçici vergi beyannamesi dosyasını (gerçek kişi GGECICI_25, kurum KGECICI_39) bilanço esasında üretir: kümülatif kâr + KKEG, önceki dönem ve stopaj mahsubu, kurumda yurt içi asgari geçici vergi, damga vergisi; ayrıntılı bilanço ve gelir tablosu Tek Düzen hesaplardan GİB kodlarına eşlenir; Muhtasar ve prim hizmet beyannamesi dosyasını (MUHSGK_22) kesinleşmiş bordro ve stopaj kayıtlarından üretir: ödeme tür kodları, damga vergisi 302 satırı, ücret dışı ödemelerin alıcı bildirimi, işçi sayısı ve sigortalı başına SGK bildirimi
 - **Kurallar:** Beyanname mali müşavir onayı olmadan gönderilmez; e-Beyanname dosyası ISO-8859-9, tutarlar noktalı ve eksisiz, tarih GGAAYYYY (GİB Uygulama Hazırlama Kılavuzu)
 - **Mevzuat:** KDVK, MUHSGK, VUK, GVK, KVK, DVK, ÖTVK, GEKAP, DBS
 - **Nasıl çalışır:** Önce dosya üretimi, doğrudan gönderim sonraki aşamada (Luca'da tek tıkla gönderim var).
@@ -799,10 +799,10 @@ Toplam 71 hizmet: 46 temel muhasebe işlevi, 25 Denk farkı.
 - **Amaç:** Personel maaş, SGK ve vergi kesintilerini hesaplamak.
 - **Kim kullanır:** mali müşavir, işletme sahibi
 - **Ne için:** Aylık maaş bordrosu; SGK bildirgesi
-- **Otomasyon:** Brütten nete ve netten brüte hesaplar; Asgari ücret gelir ve damga vergisi istisnasını uygular; Kümülatif vergi matrahını ay ay taşır; Tahakkuk fişini ve muhtasar stopaj kaydını kendisi yazar; Asgari ücret, SGK tavanı ve oranları kural tablosundan alır
+- **Otomasyon:** Brütten nete ve netten brüte hesaplar; Asgari ücret gelir ve damga vergisi istisnasını uygular; Kümülatif vergi matrahını ay ay taşır; Tahakkuk fişini ve muhtasar stopaj kaydını kendisi yazar; Asgari ücret, SGK tavanı ve oranları kural tablosundan alır; SGK işe giriş ve işten ayrılış bildirgesini toplu yükleme XML'i olarak hazırlar (uyg.sgk.gov.tr 4A), bildirim son gününü gösterir; Aylık prim ve hizmet bildirimini muhtasar ve prim hizmet beyannamesinin içinde sigortalı başına üretir (gün, eksik gün nedeni, giriş/çıkış, meslek kodu, belge türü, kanun no)
 - **Kurallar:** Brüt ücret asgari ücretin altında olamaz; SGK primi tavanla sınırlı; Hazine indirimi primlerin süresinde ödenmesi şartıyla; Bordroyu mali müşavir kesinleştirir
 - **Mevzuat:** 5510, GVK 94, GVK 103, MUHSGK, DVK
-- **Nasıl çalışır:** Hesap motoru hazır (kural tablosundan); SGK bildirgesi ve teşvikler kapsam kararıyla genişletilecek (araştırma 13).
+- **Nasıl çalışır:** Hesap motoru hazır (kural tablosundan). SGK bildirimleri dosya olarak üretilir, yüklemeyi işveren ya da mali müşavir yapar. Teşvikler (6111, 7103, 14857 vb.) şimdilik personel kartında kanun koduyla seçilir, uygunluk hesabı sonra (araştırma 13).
 - **Yeri:** Personel > Bordro · Faz 5 · çalışıyor
 
 #### Excel içe ve dışa aktarım
