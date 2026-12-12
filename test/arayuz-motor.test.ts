@@ -179,7 +179,7 @@ test('motor: mali müşavirim ekranı talepleri, mesajları ve aktarımı yönet
   // Aktarım: dosya hazırlanır, işaretlenen fiş bir daha gelmez.
   const a = (await iste('/api/musavir/aktarim?hedef=luca&bas=2026-01-01&bit=2026-11-30', { baslik: B })).v;
   assert.ok(a.fisler > 0 && a.dosya.split('\n')[0].includes('Fiş No;Fiş Tarihi'), a.dosya.slice(0, 40));
-  assert.equal((await P('/api/aktarim/isaretle', { hedef: 'luca', bas: '2026-01-01', bit: '2026-11-30' }, 'musavir-aktar-0001')).v.fisler, a.fisler);
+  assert.equal((await P('/api/aktarim/isaretle', { hedef: 'luca', bas: '2026-01-01', bit: '2026-11-30', nolar: a.nolar }, 'musavir-aktar-0001')).v.fisler, a.fisler);
   const b = (await iste('/api/musavir/aktarim?hedef=luca&bas=2026-01-01&bit=2026-11-30', { baslik: B })).v;
   assert.equal(b.fisler, 0); assert.equal(b.atlanan, a.fisler);
   assert.equal((await iste('/api/musavir/aktarim?hedef=yok', { baslik: B })).kod, 400);

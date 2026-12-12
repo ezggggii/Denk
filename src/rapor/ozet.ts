@@ -4,6 +4,7 @@ import type { TamDepo } from '../depo/sqlite.ts';
 import { nakitHesaplar } from '../kartlar/nakit.ts';
 import { evraklar } from '../banka/cekSenet.ts';
 import { faturalar, faturaIptali } from '../belge/fatura.ts';
+import { acikFaturalar } from '../kartlar/tahsilat.ts';
 
 /**
  * Gelir-gider özeti ve nakit akışı (hizmet: rapor.ozet). İşletme sahibinin "bu ay ne kazandım, kasada ne var, önümüzdeki
@@ -18,8 +19,9 @@ export function gelirGiderOzeti(fisler: readonly Fis[], yil: number): AylikOzet[
     const o = m.get(f.tarih.slice(0, 7));
     if (!o || f.kaynakBelge?.startsWith('KAPANIS-')) continue;
     for (const s of f.satirlar) {
-      if (/^6[0-4]|^67/.test(s.hesap) && !/^6[12]/.test(s.hesap)) o.gelir += s.alacak - s.borc;
-      else if (/^6[1-3]|^6[5-6]|^68|^7/.test(s.hesap)) o.gider += s.borc - s.alacak;
+      // Gelir: 60, 64, 67. 61 (indirimler), 62, 63 (faaliyet giderleri), 65, 66, 68 ve 7/A gider tarafında.
+      if (/^(60|64|67)/.test(s.hesap)) o.gelir += s.alacak - s.borc;
+      else if (/^(6[1-3]|6[5-6]|68|7)/.test(s.hesap)) o.gider += s.borc - s.alacak;
     }
   }
   return [...m.values()].map(o => ({ ...o, fark: o.gelir - o.gider }));
@@ -35,10 +37,20 @@ export function nakitAkisi(depo: TamDepo, bugun: string, gun = 30): NakitAkisi {
   for (const f of fisler) if (f.tarih <= bugun) for (const s of f.satirlar) if (nakitH.some(h => s.hesap === h || s.hesap.startsWith(`${h}.`))) bugunkuNakit += s.borc - s.alacak;
   const son = new Date(Date.parse(bugun) + gun * 86_400_000).toISOString().slice(0, 10);
   const giris: NakitAkisi['beklenenGiris'] = [], cikis: NakitAkisi['beklenenCikis'] = [];
+  // Faturanın tahsil edilmiş ya da ödenmiş kısmı beklenen giriş/çıkış değildir: cari bakiyesinden (FIFO) kalan açık tutar alınır.
+  const acik = new Map<string, Map<string, Kurus>>();
+  const acikTutar = (taraf: 'alacak' | 'borc', cariKodu: string, no: string) => {
+    const k = `${taraf}|${cariKodu}`;
+    if (!acik.has(k)) acik.set(k, new Map(acikFaturalar(depo, cariKodu, bugun, taraf).map(a => [a.no, a.acik])));
+    return acik.get(k)!.get(no) ?? 0n;
+  };
   for (const f of faturalar(depo)) {
     if (!f.vadeTarihi || f.vadeTarihi <= bugun || f.vadeTarihi > son) continue;
     if (faturaIptali(depo, f.tur === 'satis' ? f.no : `alis:${f.cariVergiNo ?? f.cariKodu}:${f.no}`)) continue;
-    (f.tur === 'satis' ? giris : cikis).push({ tarih: f.vadeTarihi, aciklama: `${f.no} ${f.cariUnvan}`, tutar: f.toplam.odenecekTL });
+    // İleri tarihli fatura henüz cari bakiyesinde yok; tamamı beklenir.
+    const tutar = f.tarih <= bugun ? acikTutar(f.tur === 'satis' ? 'alacak' : 'borc', f.cariKodu, f.no) : f.toplam.odenecekTL;
+    if (tutar <= 0n) continue;
+    (f.tur === 'satis' ? giris : cikis).push({ tarih: f.vadeTarihi, aciklama: `${f.no} ${f.cariUnvan}`, tutar });
   }
   for (const e of evraklar(depo)) {
     if (e.vade <= bugun || e.vade > son) continue;

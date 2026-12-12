@@ -1,0 +1,1389 @@
+<?xml version="1.0" encoding="ISO-8859-9"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified" attributeFormDefault="unqualified">
+    <xs:include schemaLocation="EBYN.xsd"/>
+    <xs:complexType name="beyanname_type">
+        <xs:sequence>
+            <xs:element name="genel" type="genel_type"/>
+            <xs:element name="ozel" type="ozel_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        GECICI GELIR Beyannamesinde beyan edilecek bilgi olması durumunda bu etiket kullanılır, GECICI GELIR Beyannamesine özel bilgiler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+        <xs:attribute name="kodVer" type="xs:string" use="required"/>
+        <xs:attribute name="paraBirimi" type="xs:string" use="optional"/>
+    </xs:complexType>
+    <xs:element name="beyanname" type="beyanname_type"/>
+    <xs:complexType name="ozel_type">
+        <xs:sequence>
+            <xs:element name="matrahBildirimi" type="matrahBildirimi_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Matrah Bildirimi bilgileri bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="vergiBildirimi" type="vergiBildirimi_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Vergi Bildirimi bilgileri bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="ekler" type="ekler_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Ek bilgileri bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="matrahBildirimi_type">
+        <xs:sequence>
+            <xs:element name="ticariKazancZarar" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ticari Kazanç Zarar bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="ticariKazancKar" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ticari Kazanç Kar bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="yatirimIndirimi" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Yatırım İndirimi bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="istisnalarKarTop" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İstisnalar Kar Toplamı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="kalanTicariKazanc" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Kalan Ticari Kazanç bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="serbestMeslekZarar" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Serbest Meslek Zarar bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="serbestMeslekKar" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Serbest Meslek Kar bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="karToplami" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Kar Toplamı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="zararToplami" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Zarar Toplamı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="zarar" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Zarar bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="kar" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Kar bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="mahsupGecmisYilZararlari" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Mahsup Edilecek Geçmiş Yıl Zararları bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="indirimeEsasTutar" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İndirime Esas Tutar bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="indirimler" type="indirimler_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        İndirimlere ilişkin bilgiler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="indirimToplami" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İndirimler Toplamı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="donemZarari" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Dönem Zararı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="kvk32Matrah" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Geçici Vergi Matrahı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="kvk32DisindaOran" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Geçici Vergi Matrahı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="genelOranaTabiMatrah" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Geçici Vergi Matrahı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="indirimler_type">
+        <xs:sequence>
+            <xs:element name="indirim" type="indirim_type" maxOccurs="unbounded">
+                <xs:annotation>
+                    <xs:documentation>
+                        İndirimler tablosunda her bir satırdaki bilgiler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="indirim_type">
+        <xs:sequence>
+            <xs:element name="turu" type="turKodu_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İndirimler tablosunda her bir satırdaki Türü bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="aciklama" type="aciklama_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Beyan Edilecek Gelirlerden İndirimler tablosunda her bir satırdaki
+                        Açıklama bilgisini içerir.
+                        Ref : GELIRDEN_INDIRIM
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="tutari" type="tutar_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İndirimler tablosunda her bir satırdaki Tutarı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="vergiBildirimi_type">
+        <xs:sequence>
+            <xs:element name="hasilatEsasliKazanc" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Hasılat Esaslı Kazanç(Gayrisafi Hasılat) bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="hasilatEsasliMatrah" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Hasılat Esaslı Vergiye Tabi Matrah bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="matrah" type="tutar_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Geçici Vergi Matrahı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="hesaplanan" type="tutar_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Hesaplanan Geçici Vergi bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="oncekiDonemdeHesaplanan" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Önceki Dönemlerde Hesaplanan Geçici Vergi bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="odenmesiGereken" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ödenmesi Gereken Geçici Vergi bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="mahsupTevkifatTutari" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Mahsup Edilecek Tevkifat Tutarı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="mahsupTevkifatToplami" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Mahsup Edilecek Geçici Vergi Tevkifat Tutarı Toplamı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="odenecek" type="tutar_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ödenecek Geçici Vergi bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="devreden" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Sonraki Döneme Devreden Tevkifat Tutarı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="devredenHesaplanGV" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Sonraki Döneme Devreden Hesaplanan Geçici Vergi bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="damgaVergisi" type="tutar_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Damga Vergisi bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="tutulanDefterTurleri" type="tutulanDefterTurleri_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Kazancın Tespit Yöntemi tablosundaki bilgiler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="brutKazancDagilimlari" type="brutKazancDagilimlari_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Gelir Geçici Dönemi içerisinde Faaliyet Kodu itibariyle Brüt Kazanç Dağılımı tablosundaki bilgiler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="tutulanDefterTurleri_type">
+        <xs:sequence>
+            <xs:element name="tutulanDefterTuru" type="tutulanDefterTuru_type" maxOccurs="unbounded">
+                <xs:annotation>
+                    <xs:documentation>
+                        Kazancın Tespit Yöntemi tablosunda her bir satırdaki bilgiler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="brutKazancDagilimlari_type">
+        <xs:sequence>
+            <xs:element name="brutKazancDagilimi" type="brutKazancDagilimi_type" maxOccurs="unbounded">
+                <xs:annotation>
+                    <xs:documentation>
+                        Gelir Geçici Dönemi içerisinde Faaliyet Kodu itibariyle Brüt Kazanç Dağılımı tablosunda her bir satırdaki bilgiler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="tutulanDefterTuru_type">
+        <xs:sequence>
+            <xs:element name="ortakVkn" type="tcvkno_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket Kazancın Tespit Yöntemi tablosunda her bir satırdaki vkn bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="unvan" type="unvan_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket Kazancın Tespit Yöntemi tablosunda her bir satırdaki unvan bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="defterTuru" type="turKodu_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket Kazancın Tespit Yöntemi tablosunda her bir satırdaki defter türü bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="payOrani" type="kesirliOran_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket Kazancın Tespit Yöntemi tablosunda her bir satırdaki pay oranı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="brutKazancDagilimi_type">
+        <xs:sequence>
+            <xs:element name="unvan" type="unvan_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Brut tablosu her bir satırdaki Unvan bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="vkn" type="tcvkno_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket  Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki Ortak Vkn bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="faaliyetKod" type="nonEmptyString_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket Gelir Geçici Dönemi içerisinde Faaliyet Kodu itibariyle Brüt Kazanç Dağılımı tablosunda her bir satırdaki faaliyet kod bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="brutSatisTutari" type="tutar_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket Gelir Geçici Dönemi içerisinde Faaliyet Kodu itibariyle Brüt Kazanç Dağılımı tablosunda her bir satırdaki brüt satış tutarı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="ekler_type">
+        <xs:sequence>
+            <!--            <xs:element name="faturaBilgileri" type="faturaBilgileri_type" minOccurs="0">-->
+            <!--                <xs:annotation>-->
+            <!--                    <xs:documentation>-->
+            <!--                        Fatura Bilgileri tablosundaki bilgiler bu etiket altında toplanmıştır.-->
+            <!--                    </xs:documentation>-->
+            <!--                </xs:annotation>-->
+            <!--            </xs:element>-->
+            <xs:element name="ayrintiliBilancoGelirTablosu" type="ayrintiliBilancoGelirTablosu_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Ayrıntılı Bilanço ve Gelir Tablosu bilgileri bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="ayrintiliGelirTablosu" type="ayrintiliGelirTablosu_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Ayrıntılı Gelir Tablosu bilgileri bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="ayrintiliGelirTablosuDipnot" type="ayrintiliGelirTablosuDipnot_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Ayrıntılı Gelir Tablosu Dipnot bilgileri bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="isletmeHesapOzetleri" type="isletmeHesapOzetleri_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        İşletme Hesap Özeti tablosundaki bilgiler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="serbestMeslekKazanclari" type="serbestMeslekKazanclari_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Serbest Meslek Kazançlarına İlişkin Bildirim tablosundaki bilgiler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="istisnalar" type="istisnalar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        İstisnalar tablosundaki bilgiler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="yurtDisiSaglikHizmetleri" type="yurtDisiSaglikHizmetleri_type" minOccurs="0"/>
+            <xs:element name="YDMSMaliyetToplam" type="tutar_type" minOccurs="0"/>
+            <xs:element name="YDMSKarToplam" type="tutar_type" minOccurs="0"/>
+            <xs:element name="YDMSIndirimToplam" type="tutar_type" minOccurs="0"/>
+            <xs:element name="yurtDisiEgitimHizmetleri" type="yurtDisiEgitimHizmetleri_type" minOccurs="0"/>
+            <xs:element name="YDMEMaliyetToplam" type="tutar_type" minOccurs="0"/>
+            <xs:element name="YDMEKarToplam" type="tutar_type" minOccurs="0"/>
+            <xs:element name="YDMEIndirimToplam" type="tutar_type" minOccurs="0"/>
+            <xs:element name="sinaiMulkiyetHakIstBilgileri" type="sinaiMulkiyetHakIstBilgileri_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Sınai Mülkiyet Haklarında İstisna ekindeki bilgiler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <!-- <xs:element name="onDegerlemeRaporBilgileri" type="onDegerlemeRaporBilgileri_type" minOccurs="0">
+             </xs:element>-->
+            <xs:element name="egitimSagliklar" type="egitimSagliklar_type" minOccurs="0"/>
+        </xs:sequence>
+    </xs:complexType>
+    <!--    <xs:complexType name="faturaBilgileri_type">-->
+    <!--        <xs:sequence>-->
+    <!--            <xs:element name="fatura" type="fatura_type" maxOccurs="unbounded">-->
+    <!--                <xs:annotation>-->
+    <!--                    <xs:documentation>-->
+    <!--                        Fatura Bilgileri tablosunda her bir satırdaki bilgiler bu etiket altında toplanmıştır.-->
+    <!--                    </xs:documentation>-->
+    <!--                </xs:annotation>-->
+    <!--            </xs:element>-->
+    <!--        </xs:sequence>-->
+    <!--    </xs:complexType>-->
+    <!--    <xs:complexType name="fatura_type">-->
+    <!--        <xs:sequence>-->
+    <!--            <xs:element name="merkezSube" type="turKodu_type">-->
+    <!--                <xs:annotation>-->
+    <!--                    <xs:documentation>-->
+    <!--                        Bu etiket, Fatura Bilgileri tablosunda her bir satırdaki Merkez / Şube bilgisini içerir.-->
+    <!--                    </xs:documentation>-->
+    <!--                </xs:annotation>-->
+    <!--            </xs:element>-->
+    <!--            <xs:element name="faturaCesit" type="turKodu_type">-->
+    <!--                <xs:annotation>-->
+    <!--                    <xs:documentation>-->
+    <!--                        Bu etiket, Fatura Bilgileri tablosunda her bir satırdaki Faturanın çeşit bilgisini içerir.-->
+    <!--                    </xs:documentation>-->
+    <!--                </xs:annotation>-->
+    <!--            </xs:element>-->
+    <!--            <xs:element name="matbaNoterTckno" type="tcKimlikNo_type" minOccurs="0">-->
+    <!--                <xs:annotation>-->
+    <!--                    <xs:documentation>-->
+    <!--                        Bu etiket, Fatura Bilgileri tablosunda her bir satırdaki Matbaa / Noter T.C. Kimlik No bilgisini içerir.-->
+    <!--                    </xs:documentation>-->
+    <!--                </xs:annotation>-->
+    <!--            </xs:element>-->
+    <!--            <xs:element name="matbaNoterVkno" type="vergiNo_type" minOccurs="0">-->
+    <!--                <xs:annotation>-->
+    <!--                    <xs:documentation>-->
+    <!--                        Bu etiket, Fatura Bilgileri tablosunda her bir satırdaki Matbaa / Noter Vergi Kimlik No bilgisini içerir.-->
+    <!--                    </xs:documentation>-->
+    <!--                </xs:annotation>-->
+    <!--            </xs:element>-->
+    <!--            <xs:element name="faturaTarihi" type="tarih_type">-->
+    <!--                <xs:annotation>-->
+    <!--                    <xs:documentation>-->
+    <!--                        Bu etiket, Fatura Bilgileri tablosunda her bir satırdaki Fatura Tarihi bilgisini içerir.-->
+    <!--                    </xs:documentation>-->
+    <!--                </xs:annotation>-->
+    <!--            </xs:element>-->
+    <!--            <xs:element name="faturaSeriSiraNo" type="faturaNo_type">-->
+    <!--                <xs:annotation>-->
+    <!--                    <xs:documentation>-->
+    <!--                        Bu etiket, Fatura Bilgileri tablosunda her bir satırdaki Fatura Seri-Sıra No bilgisini içerir.-->
+    <!--                    </xs:documentation>-->
+    <!--                </xs:annotation>-->
+    <!--            </xs:element>-->
+    <!--            <xs:element name="aliciTcKimlikNo" type="tcKimlikNo_type" minOccurs="0">-->
+    <!--                <xs:annotation>-->
+    <!--                    <xs:documentation>-->
+    <!--                        Bu etiket, Fatura Bilgileri tablosunda her bir satırdaki Alıcı T.C. Kimlik No bilgisini içerir.-->
+    <!--                    </xs:documentation>-->
+    <!--                </xs:annotation>-->
+    <!--            </xs:element>-->
+    <!--            <xs:element name="aliciVkno" type="vergiNo_type" minOccurs="0">-->
+    <!--                <xs:annotation>-->
+    <!--                    <xs:documentation>-->
+    <!--                        Bu etiket, Fatura Bilgileri tablosunda her bir satırdaki Alıcı Vergi Kimlik No bilgisini içerir.-->
+    <!--                    </xs:documentation>-->
+    <!--                </xs:annotation>-->
+    <!--            </xs:element>-->
+    <!--            <xs:element name="tutar" type="tutar_type">-->
+    <!--                <xs:annotation>-->
+    <!--                    <xs:documentation>-->
+    <!--                        Bu etiket, Fatura Bilgileri tablosunda her bir satırdaki Tutarı bilgisini içerir.-->
+    <!--                    </xs:documentation>-->
+    <!--                </xs:annotation>-->
+    <!--            </xs:element>-->
+    <!--        </xs:sequence>-->
+    <!--    </xs:complexType>-->
+
+<xs:complexType name="ayrintiliBilancoGelirTablosu_type">
+<xs:sequence>
+    <xs:element name="ayrintiliBilanco" type="ayrintiliBilanco_type">
+        <xs:annotation>
+            <xs:documentation>
+                Ayrıntılı Bilanço tablosunda satırlardaki bilgiler bu etiket altında
+                toplanmıştır.
+            </xs:documentation>
+        </xs:annotation>
+    </xs:element>
+    <xs:element name="dipnot1" type="dipnot1_type" minOccurs="0">
+        <xs:annotation>
+            <xs:documentation>
+                Ayrıntılı Bilanço Dip Notlar tablosunda satırlardaki bilgiler bu etiket
+                altında toplanmıştır.
+            </xs:documentation>
+        </xs:annotation>
+    </xs:element>
+    <xs:element name="dipnot2" type="dipnot2_type" minOccurs="0">
+        <xs:annotation>
+            <xs:documentation>
+                Ayrıntılı Bilanço Dip Notlarından 7. Döviz Mevcutları / 8. Yurtdışından
+                Alacaklar / 9. Yurtdışından Borçlar tablosunda satırlardaki bilgiler bu etiket altında toplanmıştır.
+            </xs:documentation>
+        </xs:annotation>
+    </xs:element>
+    <xs:element name="dipnot3" type="dipnot3_type" minOccurs="0">
+        <xs:annotation>
+            <xs:documentation>
+                Ayrıntılı Bilanço Dip Notlarından 13. Sermayeyi temsil eden hisse senetlerinin
+                dökümü tablosunda satırlardaki bilgiler bu etiket altında toplanmıştır.
+            </xs:documentation>
+        </xs:annotation>
+    </xs:element>
+    <xs:element name="dipnot4" type="dipnot4_type" minOccurs="0">
+        <xs:annotation>
+            <xs:documentation>
+                Ayrıntılı Bilanço Dip Notlarından 15. İşletme sahibinin veya sermayesinin %10
+                ve daha fazlasına sahip ortakların tablosunda satırlardaki bilgiler bu etiket altında toplanmıştır.
+            </xs:documentation>
+        </xs:annotation>
+    </xs:element>
+    <xs:element name="dipnot5" type="dipnot5_type" minOccurs="0">
+        <xs:annotation>
+            <xs:documentation>
+                Ayrıntılı Bilanço Dip Notlarından 16. Sermayesinin %10 ve daha fazlasına sahip
+                olunan iştirakler ile müessese ve bağlı ortaklıkların tablosunda satırlardaki bilgiler bu etiket
+                altında toplanmıştır.
+            </xs:documentation>
+        </xs:annotation>
+
+    </xs:element>
+</xs:sequence>
+</xs:complexType>
+
+    <xs:complexType name="ayrintiliBilanco_type">
+        <xs:sequence>
+            <xs:element name="ABsatiri" type="ABsatiri_type" minOccurs="0" maxOccurs="unbounded">
+                <xs:annotation>
+                    <xs:documentation>
+                        Ayrıntılı Bilanço tablosunda her bir satırdaki bilgiler bu etiket altında
+                        toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="ABsatiri_type">
+        <xs:sequence>
+            <xs:element name="unvani" type="unvan2_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço tablosunda her bir satırdaki bilginin hangi
+                        Teşebbüs veya Ortaklığa ait olduğu bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="vkn" type="tcvkno_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket  Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki Vkn bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="tip" type="adet_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço tablosunda her bir satırdaki bilginin Aktif mi
+                        yoksa Pasif mi bilgisi olduğunu içerir.
+                        Satır bir Aktif satırı ise bu değer "1" Pasif satırı ise "2" dir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="kod" type="turKodu_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço tablosunda her bir satırdaki Açıklama bilgisini
+                        içerir.
+                        Ref : AB_AKTIF veya AB_PASIF
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="cd" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço tablosunda her bir satırdaki Cari Dönem bilgisini
+                        içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="dipnot1_type">
+        <xs:sequence>
+            <xs:element name="dipnot1Satiri" type="dipnot1Satiri_type" maxOccurs="unbounded">
+                <xs:annotation>
+                    <xs:documentation>
+                        Ayrıntılı Bilanço Dip Notlar tablosunda her bir satırdaki bilgiler bu etiket
+                        altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="dipnot1Satiri_type">
+        <xs:sequence>
+            <xs:element name="unvani" type="unvan2_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlar tablosunda her bir satırdaki bilginin
+                        hangi Teşebbüs veya Ortaklığa ait olduğu bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="vkn" type="tcvkno_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket  Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki Vkn bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="aciklama" type="turKodu_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlar tablosunda her bir satırdaki Açıklama
+                        bilgisini içerir.
+                        Ref : AB_DIPNOT
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="deger" type="string255_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlar tablosunda her bir satırdaki
+                        açıklamaya karşılık gelen değer (BDP üzerinde bu alana isim verilmemiştir) bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="dipnot2_type">
+        <xs:sequence>
+            <xs:element name="dipnot2Satiri" type="dipnot2Satiri_type" maxOccurs="unbounded">
+                <xs:annotation>
+                    <xs:documentation>
+                        Ayrıntılı Bilanço Dip Notlarından 7. Döviz Mevcutları / 8. Yurtdışından
+                        Alacaklar / 9. Yurtdışından Borçlar tablosunda her bir satırdaki bilgiler bu etiket altında
+                        toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="dipnot2Satiri_type">
+        <xs:sequence>
+            <xs:element name="unvani" type="unvan2_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 7. Döviz Mevcutları / 8.
+                        Yurtdışından Alacaklar / 9. Yurtdışından Borçlar tablosunda her bir satırdaki bilginin hangi Teşebbüs
+                        veya Ortaklığa ait olduğu bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="vkn" type="tcvkno_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket  Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki Vkn bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="aciklama" type="turKodu_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 7. Döviz Mevcutları / 8.
+                        Yurtdışından Alacaklar / 9. Yurtdışından Borçlar tablosunda her bir satırdaki Açıklama bilgisini
+                        içerir.
+                        Ref : AB_DIPNOT2
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="dovizCinsi" type="turKodu_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 7. Döviz Mevcutları / 8.
+                        Yurtdışından Alacaklar / 9. Yurtdışından Borçlar tablosunda her bir satırdaki Döviz Cinsi bilgisini
+                        içerir.
+                        Ref : DOVIZCINSI
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="miktar" type="dipnotAdet_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 7. Döviz Mevcutları / 8.
+                        Yurtdışından Alacaklar / 9. Yurtdışından Borçlar tablosunda her bir satırdaki Miktar bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="tlKuru" type="tutar5_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 7. Döviz Mevcutları / 8.
+                        Yurtdışından Alacaklar / 9. Yurtdışından Borçlar tablosunda her bir satırdaki TL Kuru bilgisini
+                        içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="toplamTutar" type="toplamTutar_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 7. Döviz Mevcutları / 8.
+                        Yurtdışından Alacaklar / 9. Yurtdışından Borçlar tablosunda her bir satırdaki Toplam Tutar bilgisini
+                        içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="dipnot3_type">
+        <xs:sequence>
+            <xs:element name="dipnot3Satiri" type="dipnot3Satiri_type" maxOccurs="unbounded">
+                <xs:annotation>
+                    <xs:documentation>
+                        Ayrıntılı Bilanço Dip Notlarından 13. Sermayeyi temsil eden hisse senetlerinin
+                        dökümü tablosunda her bir satırdaki bilgiler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="dipnot3Satiri_type">
+        <xs:sequence>
+            <xs:element name="unvani" type="unvan2_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 13. Sermayeyi temsil eden hisse
+                        senetlerinin dökümü tablosunda her bir satırdaki bilginin hangi Teşebbüs veya Ortaklığa ait olduğu
+                        bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="vkn" type="tcvkno_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket  Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki Vkn bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="turu" type="string255_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 13. Sermayeyi temsil eden hisse
+                        senetlerinin dökümü tablosunda her bir satırdaki Türü bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="tertibi" type="string255_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 13. Sermayeyi temsil eden hisse
+                        senetlerinin dökümü tablosunda her bir satırdaki Tertibi bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="adedi" type="dipnotAdet_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 13. Sermayeyi temsil eden hisse
+                        senetlerinin dökümü tablosunda her bir satırdaki Adedi bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="usleri" type="string255_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 13. Sermayeyi temsil eden hisse
+                        senetlerinin dökümü tablosunda her bir satırdaki Üsleri bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="toplamTutar" type="toplamTutar_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 13. Sermayeyi temsil eden hisse
+                        senetlerinin dökümü tablosunda her bir satırdaki Toplam Tutar bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="dipnot4_type">
+        <xs:sequence>
+            <xs:element name="dipnot4Satiri" type="dipnot4Satiri_type" maxOccurs="unbounded">
+                <xs:annotation>
+                    <xs:documentation>
+                        Ayrıntılı Bilanço Dip Notlarından 15. İşletme sahibinin veya sermayesinin %10
+                        ve daha fazlasına sahip ortakların tablosunda her bir satırdaki bilgiler bu etiket altında
+                        toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="dipnot4Satiri_type">
+        <xs:sequence>
+            <xs:element name="unvani" type="unvan2_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 15. İşletme sahibinin veya
+                        sermayesinin %10 ve daha fazlasına sahip ortakların tablosunda her bir satırdaki bilginin hangi
+                        Teşebbüs veya Ortaklığa ait olduğu bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="vkn" type="tcvkno_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket  Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki Vkn bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="adi" type="unvan_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 15. İşletme sahibinin veya
+                        sermayesinin %10 ve daha fazlasına sahip ortakların tablosunda her bir satırdaki Adı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="payOrani" type="kesirliOran_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 15. İşletme sahibinin veya
+                        sermayesinin %10 ve daha fazlasına sahip ortakların tablosunda her bir satırdaki Pay Oranı bilgisini
+                        içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="payTutari" type="toplamTutar_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 15. İşletme sahibinin veya
+                        sermayesinin %10 ve daha fazlasına sahip ortakların tablosunda her bir satırdaki Pay Tutarı bilgisini
+                        içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="dipnot5_type">
+        <xs:sequence>
+            <xs:element name="dipnot5Satiri" type="dipnot5Satiri_type" maxOccurs="unbounded">
+                <xs:annotation>
+                    <xs:documentation>
+                        Ayrıntılı Bilanço Dip Notlarından 16. Sermayesinin %10 ve daha fazlasına sahip
+                        olunan iştirakler ile müessese ve bağlı ortaklıkların tablosunda her bir satırdaki bilgiler bu etiket
+                        altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="dipnot5Satiri_type">
+        <xs:sequence>
+            <xs:element name="unvani" type="unvan2_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 16. Sermayesinin %10 ve daha
+                        fazlasına sahip olunan iştirakler ile müessese ve bağlı ortaklıkların tablosunda her bir satırdaki
+                        bilginin hangi Teşebbüs veya Ortaklığa ait olduğu bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="vkn" type="tcvkno_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket  Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki Vkn bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="adi" type="unvan_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 16. Sermayesinin %10 ve daha
+                        fazlasına sahip olunan iştirakler ile müessese ve bağlı ortaklıkların tablosunda her bir satırdaki Adı
+                        bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="payOrani" type="kesirliOran_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 16. Sermayesinin %10 ve daha
+                        fazlasına sahip olunan iştirakler ile müessese ve bağlı ortaklıkların tablosunda her bir satırdaki Pay
+                        Oranı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="toplamSermayesi" type="toplamTutar_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 16. Sermayesinin %10 ve daha
+                        fazlasına sahip olunan iştirakler ile müessese ve bağlı ortaklıkların tablosunda her bir satırdaki
+                        Toplam Sermayesi bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="sonDonemKari" type="toplamTutar_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Ayrıntılı Bilanço Dip Notlarından 16. Sermayesinin %10 ve daha
+                        fazlasına sahip olunan iştirakler ile müessese ve bağlı ortaklıkların tablosunda her bir satırdaki Son
+                        Dönem Karı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+
+
+    <xs:complexType name="ayrintiliGelirTablosu_type">
+        <xs:sequence>
+            <xs:element name="AGTsatiri" type="AGTsatiri_type" maxOccurs="unbounded">
+                <xs:annotation>
+                    <xs:documentation>
+                        Gelir Tablosundaki her bir satırdaki bilgiler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="AGTsatiri_type">
+        <xs:sequence>
+            <xs:element name="unvani" type="unvan_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Gelir Tablosundaki her bir satırdaki Unvan bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="vkn" type="tcvkno_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket  Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki Vkn bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="kod" type="turKodu_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Gelir Tablosundaki her bir satırdaki Açıklama bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="cd" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Gelir Tablosundaki her bir satırdaki Cari Dönem bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="ayrintiliGelirTablosuDipnot_type">
+        <xs:sequence>
+            <xs:element name="AGTDipnotSatiri" type="agtDipnotSatiri_type" maxOccurs="unbounded">
+                <xs:annotation>
+                    <xs:documentation>
+                        Gelir Tablosu Dipnotundaki her bir satırdaki bilgiler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="agtDipnotSatiri_type">
+        <xs:sequence>
+            <xs:element name="unvani" type="unvan_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Gelir Tablosu Dipnotundaki her bir satırdaki Unvan bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="aciklama" type="string255_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket  Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki Vkn bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="deger" type="string255_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Gelir Tablosu Dipnotundaki her bir satırdaki Deger bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="isletmeHesapOzetleri_type">
+        <xs:sequence>
+            <xs:element name="isletmeHesapOzeti" type="isletmeHesapOzeti_type" maxOccurs="unbounded">
+                <xs:annotation>
+                    <xs:documentation>
+                        İşletme Hesap Özeti tablosundaki her bir satırdaki bilgiler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="isletmeHesapOzeti_type">
+        <xs:sequence>
+            <xs:element name="unvani" type="unvan2_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İşletme Hesap Özeti tablosunda her bir satırdaki Teşebbüs veya Ortaklığın Ünvanı bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="vkn" type="tcvkno_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket  Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki Vkn bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="donemBasiEM" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İşletme Hesap Özeti tablosunda her bir satırdaki Dönem Başı Emtia Mevcudu bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="donemIciSE" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İşletme Hesap Özeti tablosunda her bir satırdaki Dönem İçinde Satın Alınan Emtia bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="gider" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İşletme Hesap Özeti tablosunda her bir satırdaki Giderler bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="donemIciEEH" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İşletme Hesap Özeti tablosunda her bir satırdaki Dönem İçinde Elde Edilen Hasılat bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="digerGelir" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İşletme Hesap Özeti tablosunda her bir satırdaki Diğer Gelirler bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="donemSonuE" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İşletme Hesap Özeti tablosunda her bir satırdaki Dönem Sonu Emtia Mevcudu bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="zarar" type="tutar_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İşletme Hesap Özeti tablosunda her bir satırdaki Zarar bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="kar" type="tutar_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İşletme Hesap Özeti tablosunda her bir satırdaki Kar bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="serbestMeslekKazanclari_type">
+        <xs:sequence>
+            <xs:element name="serbestMeslekKazanci" type="serbestMeslekKazanci_type" maxOccurs="unbounded">
+                <xs:annotation>
+                    <xs:documentation>
+                        Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki veriler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="serbestMeslekKazanci_type">
+        <xs:sequence>
+            <xs:element name="unvan" type="unvan_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Serbest meslek tablosunda her bir satırdaki Unvan bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="vkn" type="tcvkno_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket  Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki Vkn bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="faaliyetTuru" type="faaliyetKonusu_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki Faaliyet Türü bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="gayriSafiHasilat" type="tutar_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki Gayrisafi Hasılat bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="indirilecekGider" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki İndirilecek Giderler bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="kar" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki Kar bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="zarar" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki Zarar bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="kesilen" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, Serbest Meslek Kazançlarına İlişkin Bildirim tablosunda her bir satırdaki Kesilen Gelir Vergisi bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="istisnalar_type">
+        <xs:sequence>
+            <xs:element name="istisna" type="istisna_type" maxOccurs="unbounded">
+                <xs:annotation>
+                    <xs:documentation>
+                        İstisnalar tablosunda her bir satırdaki bilgiler bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="istisna_type">
+        <xs:sequence>
+            <xs:element name="istisnaTuru" type="turKodu_type">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İstisnalar tablosunda her bir satırdaki İstisna Türü bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="kar" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İstisnalar tablosunda her bir satırdaki Kar bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="zarar" type="tutar_type" minOccurs="0">
+                <xs:annotation>
+                    <xs:documentation>
+                        Bu etiket, İstisnalar tablosunda her bir satırdaki Zarar bilgisini içerir.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="yurtDisiSaglikHizmetleri_type">
+        <xs:sequence>
+            <xs:element name="yurtDisiSaglikHizmeti" type="yurtDisiSaglikHizmeti_type" maxOccurs="unbounded"/>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="yurtDisiSaglikHizmeti_type">
+        <xs:sequence>
+            <xs:element name="ad" type="nonEmptyString_type"/>
+            <xs:element name="dogumTarihi" type="tarih_type" />
+            <xs:element name="uyruk" type="nonEmptyString_type"  />
+            <xs:element name="pasaportNo" type="nonEmptyString_type" />
+            <xs:element name="ilIlce" type="mernisIlilce_type" />
+            <xs:element name="isletmeTuru" type="turKodu_type" />
+            <xs:element name="klinikAdi" type="turKodu_type" />
+            <xs:element name="faturaDuzenlenenKurumAdi" type="nonEmptyString_type"/>
+            <xs:element name="faturaTuru" type="turKodu_type" />
+            <xs:element name="faturaTarihi" type="tarih_type"/>
+            <xs:element name="faturaSayisi" type="nonEmptyString_type"/>
+            <xs:element name="faturaTutari" type="tutar_type"/>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="yurtDisiEgitimHizmetleri_type">
+        <xs:sequence>
+            <xs:element name="yurtDisiEgitimHizmeti" type="yurtDisiEgitimHizmeti_type" maxOccurs="unbounded"/>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="yurtDisiEgitimHizmeti_type">
+        <xs:sequence>
+            <xs:element name="ad" type="nonEmptyString_type"/>
+            <xs:element name="dogumTarihi" type="tarih_type" />
+            <xs:element name="uyruk" type="nonEmptyString_type"  />
+            <xs:element name="pasaportNo" type="nonEmptyString_type" />
+            <xs:element name="ilIlce" type="mernisIlilce_type" />
+            <xs:element name="isletmeTuru" type="turKodu_type" />
+            <xs:element name="faturaDuzenlenenKurumAdi" type="nonEmptyString_type"/>
+            <xs:element name="faturaTuru" type="turKodu_type" />
+            <xs:element name="faturaTarihi" type="tarih_type"/>
+            <xs:element name="faturaSayisi" type="nonEmptyString_type"/>
+            <xs:element name="faturaTutari" type="tutar_type"/>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="sinaiMulkiyetHakIstBilgileri_type">
+        <xs:sequence>
+            <xs:element name="istYararIsteyen" type="turKodu_type" minOccurs="0"/>
+            <xs:element name="devirTcknVkn" type="tcvkno_type" minOccurs="0"/>
+            <xs:element name="sinaiMulkiyetHakIstisnalar" type="sinaiMulkiyetHakIstisnalar_type" minOccurs="0"/>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="sinaiMulkiyetHakIstisnalar_type">
+        <xs:sequence>
+            <xs:element name="sinaiMulkiyetHakIstisna" type="sinaiMulkiyetHakIstisna_type" maxOccurs="unbounded">
+                <xs:annotation>
+                    <xs:documentation>
+                        Sınai Mülkiyet Haklarında İstisna ekindeki tablo bilgileri bu etiket altında toplanmıştır.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="sinaiMulkiyetHakIstisna_type">
+        <xs:sequence>
+            <xs:element name="patentBelge" type="turKodu_type"/>
+            <xs:element name="patentNo" type="patentno_type"/>
+            <xs:element name="korumaSonTarih" type="tarih_type"/>
+            <xs:element name="sinaiKar" type="tutar_type" />
+            <xs:element name="sinaiZarar" type="tutar_type" />
+            <xs:element name="kazancTutar" type="tutar_type"/>
+            <xs:element name="kazancTur" type="turKodu_type"/>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="egitimSagliklar_type">
+        <xs:sequence>
+            <xs:element name="egitimSaglik" type="egitimSaglik_type" maxOccurs="unbounded"/>
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="egitimSaglik_type">
+        <xs:sequence>
+            <xs:element name="harcamaTuru" type="turKodu_type"/>
+            <xs:element name="tesebbusVknTckn" type="tcvkno_type" />
+            <xs:element name="tesebbusUnvan" type="nonEmptyString_type"  />
+            <xs:element name="adinaKisiTuru" type="turKodu_type"/>
+            <xs:element name="adinaVknTckn" type="tcvkno_type" />
+            <xs:element name="adinaUnvan" type="nonEmptyString_type"  />
+            <xs:element name="belgeTuru" type="turKodu_type" />
+            <xs:element name="belgeTarihi" type="tarih_type" />
+            <xs:element name="belgeSeriNo" type="faturaNo_type" />
+            <xs:element name="belgeTutar" type="tutar_type" />
+            <xs:element name="beyanTutar" type="tutar_type" />
+        </xs:sequence>
+    </xs:complexType>
+    <xs:simpleType name="unvan2_type">
+        <xs:restriction base="xs:string">
+            <xs:minLength value="2"/>
+            <xs:maxLength value="60"/>
+        </xs:restriction>
+    </xs:simpleType>
+    <xs:simpleType name="ruhsat_type">
+        <xs:restriction base="xs:string">
+            <xs:minLength value="1"/>
+            <xs:maxLength value="100"/>
+        </xs:restriction>
+    </xs:simpleType>
+    <xs:simpleType name="patentno_type">
+        <xs:restriction base="xs:string">
+            <xs:minLength value="1"/>
+            <xs:maxLength value="30"/>
+        </xs:restriction>
+    </xs:simpleType>
+    <xs:simpleType name="dipnotAdet_type">
+        <xs:restriction base="xs:string">
+            <xs:maxLength value="18"/>
+            <xs:pattern value="\d+"/>
+        </xs:restriction>
+    </xs:simpleType>
+    <xs:simpleType name="aciklama_type">
+        <xs:restriction base="xs:string">
+            <xs:minLength value="50"/>
+            <xs:maxLength value="255"/>
+        </xs:restriction>
+    </xs:simpleType>
+</xs:schema>

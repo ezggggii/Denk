@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { BulutDeposu, CihazBilgisi, Kimlik } from './depo.ts';
+import { belgeMesajlari, gelenMuhurle, imzaDogru, medyaIndir, numaraOzeti, webhookDogrula } from '../belge/whatsapp.ts';
 
 /**
  * Denk bulut servisi (hizmet: ayar.bulut). Masaüstü programı veritabanına doğrudan bağlanmaz; bu web servisiyle konuşur.
@@ -18,7 +19,21 @@ export interface ServisAyarlari {
   /** En büyük istek gövdesi (bayt, varsayılan 64 MB; anlık görüntü için) */
   enBuyukGovde?: number;
   saat?: () => Date;
+  /**
+   * Servis TLS sonlandıran yük dengeleyicinin arkasındaysa true: istek sınırı X-Forwarded-For'daki istemci adresine
+   * göre tutulur (yoksa bütün istemciler dengeleyicinin tek adresinden gelir). Verilmezse DENK_BULUT_VEKIL=1 ile açılır.
+   * Servis doğrudan internete açıksa açılmamalı: başlığı istemci uydurabilir.
+   */
+  guvenilirVekil?: boolean;
+  /**
+   * WhatsApp'tan belge alma (Meta WhatsApp Cloud API). Verilmezse uçlar kapalı. Sırlar sunucu ortamından okunur
+   * (DENK_WA_DOGRULAMA, DENK_WA_SIR, DENK_WA_JETON, DENK_WA_BIBER); koda ve depoya yazılmaz.
+   */
+  whatsapp?: { dogrulamaJetonu: string; uygulamaSirri: string; erisimJetonu: string; biber: string; fetch?: typeof fetch };
 }
+
+/** Düz metin yanıt (Meta webhook doğrulaması hub.challenge'ı aynen bekler). */
+class MetinYanit { readonly metin: string; constructor(m: string) { this.metin = m; } }
 
 class IstekHatasi extends Error {
   readonly durum: number;
@@ -30,11 +45,13 @@ const b64 = (s: unknown, alan: string) => {
   if (typeof s !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(s)) throw new IstekHatasi(400, `${alan} geçersiz`);
   return Buffer.from(s, 'base64');
 };
-const tamsayi = (s: unknown, alan: string) => {
+const tamsayi = (s: unknown, alan: string, enAz = 0, enCok = Number.MAX_SAFE_INTEGER) => {
   const n = typeof s === 'string' ? Number(s) : s;
-  if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 0) throw new IstekHatasi(400, `${alan} geçersiz`);
+  if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < enAz || n > enCok) throw new IstekHatasi(400, `${alan} geçersiz`);
   return n;
 };
+// anahtar_no PostgreSQL'de integer (CHECK >= 1): aralık dışı değer veritabanına varıp 500 vermesin.
+const anahtarNo = (s: unknown) => tamsayi(s, 'anahtar no', 1, 2147483647);
 const metin = (s: unknown, alan: string, en = 200) => {
   if (typeof s !== 'string' || !s.trim() || s.length > en) throw new IstekHatasi(400, `${alan} geçersiz`);
   return s.trim();
@@ -48,6 +65,15 @@ export function bulutServisi(depo: BulutDeposu, ayar: ServisAyarlari = {}) {
   const saat = ayar.saat ?? (() => new Date());
   const sinir = ayar.dakikadaSinir ?? 20, enBuyuk = ayar.enBuyukGovde ?? 64 * 1024 * 1024;
   const sayac = new Map<string, { dakika: number; n: number }>();
+  const vekil = ayar.guvenilirVekil ?? process.env.DENK_BULUT_VEKIL === '1';
+  // Dengeleyici kendi gördüğü adresi başlığın sonuna ekler; öncekiler istemcinin uydurması olabilir, en sondaki esas.
+  const istemciAdresi = (r: IncomingMessage) => {
+    const soket = r.socket.remoteAddress ?? '?';
+    if (!vekil) return soket;
+    const b = r.headers['x-forwarded-for'];
+    const son = (Array.isArray(b) ? b.join(',') : b ?? '').split(',').map(x => x.trim()).filter(Boolean).at(-1);
+    return son ?? soket;
+  };
 
   const sinirla = (ip: string) => {
     const dakika = Math.floor(saat().getTime() / 60000);
@@ -56,17 +82,46 @@ export function bulutServisi(depo: BulutDeposu, ayar: ServisAyarlari = {}) {
     if (++s.n > sinir) throw new IstekHatasi(429, 'Çok fazla deneme; bir dakika sonra tekrar deneyin');
   };
 
-  async function govdeOku(r: IncomingMessage): Promise<Record<string, unknown>> {
+  async function hamOku(r: IncomingMessage, sinirBayt = enBuyuk): Promise<Buffer> {
     const parcalar: Buffer[] = [];
     let boy = 0;
     for await (const p of r) {
       boy += (p as Buffer).length;
-      if (boy > enBuyuk) throw new IstekHatasi(413, 'İstek çok büyük');
+      if (boy > sinirBayt) throw new IstekHatasi(413, 'İstek çok büyük');
       parcalar.push(p as Buffer);
     }
-    if (!boy) return {};
-    try { const v = JSON.parse(Buffer.concat(parcalar).toString('utf8')); if (v && typeof v === 'object') return v; } catch { /* aşağıda */ }
+    return Buffer.concat(parcalar);
+  }
+  async function govdeOku(r: IncomingMessage): Promise<Record<string, unknown>> {
+    const ham = await hamOku(r);
+    if (!ham.length) return {};
+    try { const v = JSON.parse(ham.toString('utf8')); if (v && typeof v === 'object') return v; } catch { /* aşağıda */ }
     throw new IstekHatasi(400, 'Gövde JSON değil');
+  }
+
+  /**
+   * Meta'nın bildirdiği belgeleri alır: gönderen numara bir firmaya kayıtlı değilse atlanır; kayıtlıysa medya indirilir,
+   * firmanın etkin cihazlarına mühürlenip gelen kutusuna konur. Bir belge indirilemezse 500 döner, Meta yeniden dener
+   * (aynı mesaj ikinci kez eklenmez).
+   */
+  async function whatsappBildirimi(ham: Buffer, imza: string | undefined) {
+    const wa = ayar.whatsapp!;
+    if (!imzaDogru(ham, imza, wa.uygulamaSirri)) throw new IstekHatasi(401, 'İmza geçersiz');
+    let govde: unknown;
+    try { govde = JSON.parse(ham.toString('utf8')); } catch { throw new IstekHatasi(400, 'Gövde JSON değil'); }
+    const { belgeler } = belgeMesajlari(govde);
+    let alinan = 0, bilinmeyen = 0, hata = 0;
+    for (const b of belgeler) {
+      const firmaId = await depo.waFirma(numaraOzeti(b.gonderen, wa.biber));
+      if (!firmaId) { bilinmeyen++; continue; }
+      try {
+        const cihazlar = (await depo.cihazlar(firmaId)).filter(c => !c.iptal);
+        const veri = await medyaIndir(b, wa.erisimJetonu, wa.fetch);
+        if (await depo.gelenEkle(firmaId, gelenMuhurle(firmaId, b, veri, cihazlar))) alinan++;
+      } catch (e) { hata++; console.error('whatsapp belgesi alınamadı:', (e as Error).message); }
+    }
+    if (hata) throw new IstekHatasi(500, 'Belge alınamadı; yeniden denenecek');
+    return { alinan, bilinmeyen };
   }
 
   async function kimlikIste(r: IncomingMessage): Promise<Kimlik> {
@@ -80,8 +135,19 @@ export function bulutServisi(depo: BulutDeposu, ayar: ServisAyarlari = {}) {
   async function yonlendir(r: IncomingMessage): Promise<unknown> {
     const url = new URL(r.url ?? '/', 'http://x');
     const yol = url.pathname, y = r.method ?? 'GET';
-    const ip = r.socket.remoteAddress ?? '?';
+    const ip = istemciAdresi(r);
     if (y === 'GET' && yol === '/v1/saglik') return { durum: 'calisiyor' };
+
+    // WhatsApp webhook'u (Meta çağırır; kimlik imzayla)
+    if (yol === '/v1/whatsapp/webhook') {
+      if (!ayar.whatsapp) throw new IstekHatasi(404, 'WhatsApp kanalı kapalı');
+      if (y === 'GET') {
+        const c = webhookDogrula(url.searchParams, ayar.whatsapp.dogrulamaJetonu);
+        if (c === undefined) throw new IstekHatasi(403, 'Doğrulama jetonu tutmuyor');
+        return new MetinYanit(c);
+      }
+      if (y === 'POST') return whatsappBildirimi(await hamOku(r, 1024 * 1024), r.headers['x-hub-signature-256'] as string | undefined);
+    }
 
     // Kimliksiz uçlar
     if (y === 'POST' && yol === '/v1/firma') {
@@ -138,7 +204,7 @@ export function bulutServisi(depo: BulutDeposu, ayar: ServisAyarlari = {}) {
       const g = await govdeOku(r);
       const alici = metin(g.alici, 'alıcı', 36);
       if (alici !== 'kurtarma' && !(await depo.cihazlar(k.firmaId)).some(c => c.id === alici && !c.iptal)) throw new IstekHatasi(404, 'Alıcı cihaz bulunamadı');
-      await depo.anahtarBirak(k.firmaId, alici, { anahtarNo: tamsayi(g.anahtarNo, 'anahtar no'), veri: b64(g.veri, 'anahtar') });
+      await depo.anahtarBirak(k.firmaId, alici, { anahtarNo: anahtarNo(g.anahtarNo), veri: b64(g.veri, 'anahtar') });
       return { tamam: true };
     }
     if (y === 'GET' && yol === '/v1/anahtar') {
@@ -147,7 +213,7 @@ export function bulutServisi(depo: BulutDeposu, ayar: ServisAyarlari = {}) {
     }
     if (y === 'POST' && yol === '/v1/paket') {
       const g = await govdeOku(r);
-      const p = { ilkSira: tamsayi(g.ilkSira, 'ilk sıra'), sonSira: tamsayi(g.sonSira, 'son sıra'), anahtarNo: tamsayi(g.anahtarNo, 'anahtar no'), veri: b64(g.veri, 'paket') };
+      const p = { ilkSira: tamsayi(g.ilkSira, 'ilk sıra'), sonSira: tamsayi(g.sonSira, 'son sıra'), anahtarNo: anahtarNo(g.anahtarNo), veri: b64(g.veri, 'paket') };
       if (p.ilkSira < 1 || p.sonSira < p.ilkSira) throw new IstekHatasi(400, 'sıra geçersiz');
       return depo.paketEkle(k.firmaId, k.cihazId, tamsayi(g.sonGorulen, 'son görülen'), p, saat());
     }
@@ -158,7 +224,7 @@ export function bulutServisi(depo: BulutDeposu, ayar: ServisAyarlari = {}) {
     if (y === 'PUT' && yol === '/v1/goruntu') {
       sahip(k);
       const g = await govdeOku(r);
-      await depo.goruntuYaz(k.firmaId, { sira: tamsayi(g.sira, 'sıra'), anahtarNo: tamsayi(g.anahtarNo, 'anahtar no'), veri: b64(g.veri, 'görüntü'), zaman: saat().toISOString() });
+      await depo.goruntuYaz(k.firmaId, { sira: tamsayi(g.sira, 'sıra'), anahtarNo: anahtarNo(g.anahtarNo), veri: b64(g.veri, 'görüntü'), zaman: saat().toISOString() });
       return { tamam: true };
     }
     if (y === 'GET' && yol === '/v1/goruntu') {
@@ -173,6 +239,25 @@ export function bulutServisi(depo: BulutDeposu, ayar: ServisAyarlari = {}) {
       await depo.kurtarmaYaz(k.firmaId, v, metin(g.anahtarDosyasi, 'anahtar dosyası', 4000), b64(g.girisAnahtari, 'giriş anahtarı'));
       return { tamam: true };
     }
+    // WhatsApp: numara kaydı (sahip), cihazın gelen kutusu
+    if (yol.startsWith('/v1/whatsapp/')) {
+      if (!ayar.whatsapp) throw new IstekHatasi(404, 'WhatsApp kanalı kapalı');
+      if (y === 'GET' && yol === '/v1/whatsapp/ayar') return { biber: ayar.whatsapp.biber };
+      if (y === 'PUT' && yol === '/v1/whatsapp/numaralar') {
+        sahip(k);
+        const g = await govdeOku(r);
+        if (!Array.isArray(g.ozetler) || g.ozetler.length > 20 || !g.ozetler.every(o => typeof o === 'string' && /^[0-9a-f]{64}$/.test(o))) throw new IstekHatasi(400, 'numaralar geçersiz');
+        return depo.waNumaraYaz(k.firmaId, [...new Set(g.ozetler as string[])]);
+      }
+      if (y === 'GET' && yol === '/v1/whatsapp/gelen') {
+        return { gelenler: (await depo.gelenler(k.firmaId, k.cihazId, 20)).map(x => ({ id: x.id, zaman: x.zaman, veri: x.veri.toString('base64'), zarf: x.zarf.toString('base64') })) };
+      }
+      const sil = /^\/v1\/whatsapp\/gelen\/([0-9a-f-]{36})$/.exec(yol);
+      if (y === 'DELETE' && sil) {
+        if (!(await depo.gelenSil(k.firmaId, sil[1]!))) throw new IstekHatasi(404, 'Kayıt bulunamadı');
+        return { tamam: true };
+      }
+    }
     throw new IstekHatasi(404, 'Böyle bir uç yok');
   }
 
@@ -183,8 +268,9 @@ export function bulutServisi(depo: BulutDeposu, ayar: ServisAyarlari = {}) {
       if (e instanceof IstekHatasi) { durum = e.durum; govde = { hata: e.message }; }
       else { durum = 500; govde = { hata: 'Sunucu hatası' }; console.error('bulut servisi:', e); }
     }
-    const b = Buffer.from(JSON.stringify(govde));
-    s.writeHead(durum, { 'content-type': 'application/json; charset=utf-8', 'content-length': b.length, 'cache-control': 'no-store' });
+    const metin = govde instanceof MetinYanit;
+    const b = Buffer.from(govde instanceof MetinYanit ? govde.metin : JSON.stringify(govde));
+    s.writeHead(durum, { 'content-type': metin ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8', 'content-length': b.length, 'cache-control': 'no-store' });
     s.end(b);
   }
 

@@ -126,3 +126,19 @@ test('veritabanı sürüm 1 → 2 yükseltmesi: kdv_matrahi sütunu eklenir, zin
     assert.throws(() => new SqliteDepo(yol), /daha yeni/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('gelir tablosu: 7/A finansman gideri (780) ve yansıtması (781 → 660) finansman giderinde bir kez sayılır', () => {
+  const f = (no: number, satirlar: [string, bigint, bigint][]) => ({ yevmiyeNo: no, tarih: '2026-06-30', aciklama: 'x', kaydeden: 'x', kayitZamani: '', oncekiOzet: '', ozet: '',
+    satirlar: satirlar.map(([hesap, borc, alacak]) => ({ hesap, borc, alacak })) }) as any;
+  const fisler = [
+    f(1, [['780', 1000n, 0n], ['102', 0n, 1000n]]),        // faiz gideri 7/A'da
+    f(2, [['660', 1000n, 0n], ['781', 0n, 1000n]]),        // dönem sonu yansıtma
+  ];
+  const g = gelirTablosu(fisler, '2026-01-01', '2026-12-31');
+  assert.equal(g.finansmanGiderleri, 1000n);
+  assert.equal(g.faaliyetGiderleri, 0n);
+  assert.equal(g.donemKari, -1000n);
+  // yalnız 780 (yansıtma yapılmamış) da finansman gideri sayılır
+  const y = gelirTablosu([fisler[0]], '2026-01-01', '2026-12-31');
+  assert.equal(y.finansmanGiderleri, 1000n); assert.equal(y.faaliyetGiderleri, 0n);
+});

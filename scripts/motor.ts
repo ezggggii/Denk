@@ -13,12 +13,16 @@ import { GeceZamanlayici } from '../src/ebelge/gece.ts';
 import { acikEntegrator } from '../src/ebelge/entegratorler.ts';
 import type { TamDepo } from '../src/depo/sqlite.ts';
 import { mcpKopruCalistir } from '../src/mcp/kopru.ts';
+import { MukellefDosyalari } from '../src/musavir/ofis.ts';
+import type { MuhurKoprusu, MuhurYaniti } from '../src/edefter/kart.ts';
 
 /**
  * Arayüz motorunu başlatır.
  *   node scripts/motor.ts --veri <dosya.db>      Tauri bunu yan süreç olarak açar.
  *   node scripts/motor.ts --deneme --arayuz      Geliştirme: Lezzet Durağı Kafe deneme verisiyle (bellekte) tarayıcıda açılır.
  *   node scripts/motor.ts --deneme --ofis --arayuz   Aynısı, mali müşavir ofis kipinde (Mükellefler ekranı, üç deneme mükellefi).
+ *   node scripts/motor.ts --ofis --veri <ofis.db>  Gerçek mali müşavir ofisi: <ofis.db> ofisin kendi veritabanı (kullanıcılar,
+ *     mükellef listesi); mükellef defterleri <ofis.db>.mukellefler/ klasöründe, her biri bulut davetiyle gelir (src/musavir/ofis.ts).
  *
  * Kabukla konuşma (her satır bir JSON; girdi ve çıktı akışı yalnız bu iki süreç arasında, başkası göremez):
  *   kabuk → motor  ilk satır: {"anahtar": "<hex>" | null}   bilgisayarın kasasındaki veritabanı anahtarı
@@ -27,6 +31,8 @@ import { mcpKopruCalistir } from '../src/mcp/kopru.ts';
  *   motor → kabuk  {"port": n, "belirtec": "..."}             motor hazır
  *   motor → kabuk  {"sirIstek": {"no", "islem": "oku"|"yaz", "ad", "deger"?}}   bulut cihaz sırları (erişim jetonu, cihaz anahtarı)
  *   kabuk → motor  {"sirYanit": {"no", "deger"?: string|null, "tamam"?: bool}}
+ *   motor → kabuk  {"muhurIstek": {"no", "islem": "listele"|"imzala", ...}}   mali mühür kartı (src/edefter/kart.ts)
+ *   kabuk → motor  {"muhurYanit": {"no", "kartlar"? | "imza"? | "hata"?}}
  *   Girdi akışı kapanınca motor veritabanını kapatıp çıkar.
  *   node scripts/motor.ts --mcp --veri <dosya.db>   Yapay zekâ uygulaması için salt okunur MCP köprüsü (src/mcp/kopru.ts).
  * DENK_BULUT_ADRES: bulut servisinin adresi (https); verilmezse kullanıcı Ayarlar'da yazar.
@@ -50,9 +56,14 @@ const mcpKipi = arg.includes('--mcp');
 const girdi = mcpKipi ? undefined : createInterface({ input: process.stdin });
 // Kasa yanıtları numarayla eşleşir (aynı anda birden çok istek olabilir); diğer satırlar sıradaki bekleyene gider.
 const sirBekleyen = new Map<number, (v: { deger?: string | null; tamam?: boolean }) => void>();
+const muhurBekleyen = new Map<number, (v: MuhurYaniti) => void>();
 girdi?.on('line', s => {
   if (s.startsWith('{"sirYanit"')) {
     try { const y = (JSON.parse(s) as { sirYanit: { no: number; deger?: string | null; tamam?: boolean } }).sirYanit; sirBekleyen.get(y.no)?.(y); sirBekleyen.delete(y.no); } catch { /* bozuk satır */ }
+    return;
+  }
+  if (s.startsWith('{"muhurYanit"')) {
+    try { const y = (JSON.parse(s) as { muhurYanit: MuhurYaniti & { no: number } }).muhurYanit; muhurBekleyen.get(y.no)?.(y); muhurBekleyen.delete(y.no); } catch { /* bozuk satır */ }
     return;
   }
   const b = bekleyenler.shift(); if (b) b(s); else satirlar.push(s);
@@ -99,6 +110,16 @@ function kabukKasasi(): SirKasasi {
     async yaz(ad, deger) { return (await iste('yaz', ad, deger)).tamam === true; },
   };
 }
+/** Mali mühür kartı kabukta (PKCS#11). Kartla konuşma yavaş olabilir; 60 sn beklenir. */
+let muhurNo = 0;
+const kabukMuhuru: MuhurKoprusu = istek => new Promise(ok => {
+  const no = ++muhurNo;
+  const t = setTimeout(() => { muhurBekleyen.delete(no); ok({ hata: 'Mali mühür kartı yanıt vermedi' }); }, 60_000);
+  muhurBekleyen.set(no, v => { clearTimeout(t); ok(v); });
+  // son: kabuk isteği bu andan sonra sıradan alırsa kartla konuşmadan reddeder (motor artık beklemiyor; PIN boşa harcanmaz).
+  yaz({ muhurIstek: { no, son: Date.now() + 55_000, ...istek } });
+});
+
 /** Geliştirme kasası: sırlar düz dosyada. GÜVENSİZ; yalnız geliştirme ve deneme. */
 function dosyaKasasi(dosya: string | undefined): SirKasasi {
   const bellek = new Map<string, string>();
@@ -120,24 +141,29 @@ async function calistir() {
   const bulut = new BulutYoneticisi(() => (k instanceof GuvenliVeritabani ? k.depo ?? undefined : k), kasa, {}, k instanceof GuvenliVeritabani ? k : undefined);
   await bulut.baslat().catch(e => console.error(`Bulut başlatılamadı: ${(e as Error).message}`));
   const depoAl = () => (k instanceof GuvenliVeritabani ? k.depo ?? undefined : k);
-  const entegrator = (d: TamDepo) => acikEntegrator(d, { oku: async ad => (await kasa.oku(ad)) ?? undefined });
+  const entegrator = (d: TamDepo, k: { oku(ad: string): Promise<string | undefined> } = kasa) => acikEntegrator(d, { oku: async ad => (await k.oku(ad)) ?? undefined });
   // Deneme verisinde gece işleri çalışmaz (gerçek entegratöre bağlanılmaz).
   const gece = deneme ? undefined : new GeceZamanlayici({ depo: depoAl, entegrator: () => { const d = depoAl(); return d ? entegrator(d) : undefined; } });
   gece?.baslat();
+  // Gerçek veride ofis bağlantısı hep kurulur; ofis kipi ya --ofis ile ya da ilk kurulumda "mali müşavir ofisi" seçilince açılır.
+  const ofis = deneme ? undefined : new MukellefDosyalari({ klasor: `${deger('--veri') ?? 'denk.db'}.mukellefler`, ofisDepo: depoAl, kasa });
+  await ofis?.baslat().catch(e => console.error(`Mükellef defterleri açılamadı: ${(e as Error).message}`));
   const m = await motorBaslat(kaynak, {
-    bulut, entegrator, sirKasasi: kasa, ...(gece ? { gece } : {}), ...(process.env.DENK_BULUT_ADRES ? { bulutAdresi: process.env.DENK_BULUT_ADRES } : {}),
+    bulut, entegrator, sirKasasi: kasa,
+    // Kart yalnız kabukla (masaüstü) çalışır; deneme ve geliştirme kasasında kabuk yok.
+    ...(gelistirme ? {} : { muhur: kabukMuhuru }), ...(gece ? { gece } : {}), ...(process.env.DENK_BULUT_ADRES ? { bulutAdresi: process.env.DENK_BULUT_ADRES } : {}),
     port: Number(deger('--port') ?? 0),
     ...(deneme ? {} : { mcpDosyasi: `${deger('--veri') ?? 'denk.db'}.mcp.json` }),
     // Deneme verisinde girişsiz çalışılır; gerçek veride kullanıcı girişi zorunludur (ilk açılışta işletme sahibi hesabı kurulur).
     ...(deneme ? { kullanici: ofisKipi ? { id: 'deneme-mm', ad: 'Deneme Mali Müşavir', rol: 'mali-musavir' as const } : { id: 'sahip', ad: 'İşletme sahibi', rol: 'sahip' as const }, bugun: () => '2026-11-30' } : {}),
-    // Ofis kipi şimdilik yalnız deneme verisiyle: gerçek mükellef dosyalarının müşavir bilgisayarına nasıl geleceği (bulut eşitlemesi) bağlanınca açılacak.
-    ...(deneme && ofisKipi && k instanceof SqliteDepo ? { ofis: denemeOfisiKur(k) } : {}),
+    // Ofis kipi: denemede bellekte üç mükellef; gerçekte mükellef defterleri bulut davetiyle gelir.
+    ...(deneme && ofisKipi && k instanceof SqliteDepo ? { ofis: denemeOfisiKur(k) } : ofis ? { ofis, ofisKipineBagli: !ofisKipi } : {}),
     ...(arg.includes('--arayuz') ? { arayuzKlasoru: join(kok, 'masaustu', 'arayuz') } : {}),
     ...(yapayZeka ? { yapayZeka } : {}),
   });
   yaz({ port: m.port, belirtec: m.belirtec });
   if (arg.includes('--arayuz')) console.error(`${URUN.ad} arayüzü: http://127.0.0.1:${m.port}/`);
-  const kapat = () => { bulut.durdur(); gece?.durdur(); m.sunucu.close(); kaynak.kapat(); process.exit(0); };
+  const kapat = () => { bulut.durdur(); ofis?.kapat(); gece?.durdur(); m.sunucu.close(); kaynak.kapat(); process.exit(0); };
   process.on('SIGINT', kapat); process.on('SIGTERM', kapat);
   // Tauri penceresi kapanınca girdi akışı kapanır; motor da kapanır (yetim süreç kalmaz).
   if (!arg.includes('--arayuz')) { if (girdiBitti) kapat(); else girdi!.on('close', kapat); }

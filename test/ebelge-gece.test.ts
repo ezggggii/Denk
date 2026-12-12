@@ -118,6 +118,45 @@ test('posta kutusu: birden çok adayda seçim istenir, cari kartta saklanır, ba
   assert.equal(k.etiket, 'urn:mail:subepk@yildiz.com'); assert.equal(k.adaylar!.length, 2);
 });
 
+test('gece işi: okunamayan gelen fatura kaybolmaz; indirilemeyen belge diğerlerini ve sonraki adımları durdurmaz, sonra yeniden istenir', async () => {
+  const { depo } = ortam();
+  const ent = new TestEntegratoru();
+  const istenen: (string | undefined)[] = [];
+  const asil = ent.gelenler.bind(ent);
+  ent.gelenler = async (sonra?: string) => { istenen.push(sonra); return asil(sonra); };
+  ent.gelen.push({ ettn: 'iyi', xml: gelenFatura(1), geldi: '2026-12-09T10:00:00Z' });
+  ent.gelen.push({ ettn: 'bozuk', xml: '<Invoice>yarım', geldi: '2026-12-09T11:00:00Z' });
+  ent.gelen.push({ ettn: 'inmedi', xml: '', geldi: '2026-12-09T12:00:00Z', hata: 'HTTP 500' });
+  const s1 = await geceIsiCalistir(depo, ent, t('2026-12-09T23:30:00Z'));
+  assert.equal(s1.hata, undefined); assert.equal(s1.gelen, 1);
+  assert.deepEqual(s1.hataliGelen.map(h => h.ettn).sort(), ['bozuk', 'inmedi']);
+  // Okunamayan belge kuyrukta "okunamadı" olarak durur, XML'i saklıdır
+  const k = kuyruk(depo);
+  assert.equal(k.length, 2); assert.ok(k.some(b => b.durum === 'okunamadi' && b.dosyaAdi === 'bozuk.xml'));
+  assert.equal(depo.kart<{ xml: string }>('ebelge-gelen', 'bozuk')!.xml, '<Invoice>yarım');
+  assert.equal(depo.kart('ebelge-gelen', 'inmedi'), undefined);
+  // Pencere ilerlemez: ertesi gece indirilemeyen belge yeniden istenir ve gelir
+  ent.gelen[2] = { ettn: 'inmedi', xml: gelenFatura(2), geldi: '2026-12-09T12:00:00Z' };
+  const s2 = await geceIsiCalistir(depo, ent, t('2026-12-10T23:30:00Z'));
+  assert.ok(istenen[1]! < '2026-12-09T12:00:00Z', `pencere: ${istenen[1]}`);
+  assert.equal(s2.gelen, 1); assert.equal(kuyruk(depo).length, 3, 'iyi ve bozuk ikinci kez düşmez');
+  assert.equal(geceDurumu(depo).cekimBasi, undefined, 'her şey inince pencere olağana döner');
+  // Liste alınamazsa hata raporlanır, diğer adımlar yine çalışır
+  ent.gelenler = async () => { throw new Error('liste alınamadı'); };
+  const s3 = await geceIsiCalistir(depo, ent, t('2026-12-11T23:30:00Z'));
+  assert.match(s3.hata!, /Gelen faturalar: liste alınamadı/);
+});
+
+test('posta kutusu: e-Fatura ve e-İrsaliye seçimleri birbirine karışmaz', () => {
+  const { depo } = ortam();
+  const c = cariAc(depo, { tur: 'musteri', unvan: 'Ay Ltd.', vergiNo: '9876543217' }, mert, simdi);
+  postaKutusuSec(depo, c.kod, 'urn:mail:faturapk@ay.com', mert);
+  const sec = cariEtiketSecici(depo);
+  const adaylar = [{ etiket: 'urn:mail:faturapk@ay.com' }, { etiket: 'urn:mail:irsaliyepk@ay.com' }];
+  assert.equal(sec('9876543217', adaylar, 'fatura'), 'urn:mail:faturapk@ay.com');
+  assert.equal(sec('9876543217', adaylar, 'irsaliye'), undefined, 'fatura seçimi irsaliyeye taşınmaz');
+});
+
 test('deneme firması: GİB test VKN kabul edilir, gerçek firmada reddedilir; deneme firması canlı entegratöre bağlanamaz', () => {
   assert.equal(vergiKimligi('1234567801'), null);
   assert.equal(vergiKimligi('1234567801', { testVkn: true }), 'vkn');

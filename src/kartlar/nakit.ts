@@ -1,4 +1,5 @@
 import { DefterHatasi, type Defter, type DovizBilgisi, type Fis, type Kullanici } from '../cekirdek/defter.ts';
+import { turkiyeGunu } from '../genel/tarih.ts';
 import { hesabaDahil, hesapBakiyesi, hesapEkstresi } from '../cekirdek/ekstre.ts';
 import type { Kurus } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
@@ -68,7 +69,7 @@ export function nakitHesapAc(depo: TamDepo, g: NakitGirdisi, kim: Kullanici, zam
       kod, tur: g.tur, ad: g.ad.trim(), paraBirimi, hesap: `${ana}.${String(n).padStart(2, '0')}`,
       ...(g.iban ? { iban: ibanDuzelt(g.iban), ...(ibanBankaKodu(g.iban) ? { bankaKodu: ibanBankaKodu(g.iban)! } : {}) } : {}),
       ...(g.banka ? { banka: g.banka } : {}), ...(g.sube ? { sube: g.sube } : {}),
-      pasif: false, acilis: zaman.toISOString().slice(0, 10),
+      pasif: false, acilis: turkiyeGunu(zaman),
     };
     depo.kartYaz(KART, kod, hesap);
     depo.denetimEkle({ zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'nakit hesap açılış', ayrinti: `${kod} ${hesap.ad} · ${hesap.hesap} · ${paraBirimi}` });
@@ -126,6 +127,14 @@ export function nakitHareketiKaydet(depo: TamDepo, defter: Defter, g: NakitHarek
   if (h.paraBirimi !== 'TRY' && g.doviz?.birim !== h.paraBirimi) throw new DefterHatasi('DOVIZ', `${h.kod} ${h.paraBirimi} hesabıdır; her hareket ${h.paraBirimi} tutarı ve kuruyla yazılır`);
 
   if (h.tur === 'kasa' && g.yon === 'cikis') kasaEksiyeDusmez(depo.fisler(), h, g);
+  // Girişte karşı hesap bir kasaysa para o kasadan çıkar (kasadan bankaya yatırma); o kasa da eksiye düşmemeli.
+  if (g.yon === 'giris') {
+    const kasalar = nakitHesaplar(depo, true).filter(x => x.tur === 'kasa');
+    for (const kasa of kasalar) {
+      const cikan = karsilar.filter(k => k.hesap === kasa.hesap).reduce((a, k) => a + k.tutar, 0n);
+      if (cikan > 0n) kasaEksiyeDusmez(depo.fisler(), kasa, { tarih: g.tarih, tutar: cikan });
+    }
+  }
 
   const giris = g.yon === 'giris';
   const nakitSatiri = { hesap: h.hesap, borc: giris ? g.tutar : 0n, alacak: giris ? 0n : g.tutar, ...(g.doviz ? { doviz: g.doviz } : {}) };
@@ -143,7 +152,7 @@ export function nakitHareketiKaydet(depo: TamDepo, defter: Defter, g: NakitHarek
 }
 
 /** Kasadan çıkış, hareket tarihinde ya da sonraki herhangi bir günde kasayı eksiye düşürüyorsa reddedilir. */
-function kasaEksiyeDusmez(fisler: readonly Fis[], h: NakitHesap, g: NakitHareketi) {
+export function kasaEksiyeDusmez(fisler: readonly Fis[], h: NakitHesap, g: Pick<NakitHareketi, 'tarih' | 'tutar' | 'doviz'>) {
   const e = hesapEkstresi(fisler, h.hesap);
   const satirlar = [...e.satirlar.map(s => ({ tarih: s.tarih, tl: s.borc - s.alacak })), { tarih: g.tarih, tl: -g.tutar }]
     .sort((a, b) => a.tarih.localeCompare(b.tarih));
@@ -156,6 +165,17 @@ function kasaEksiyeDusmez(fisler: readonly Fis[], h: NakitHesap, g: NakitHareket
     const kalan = (dovizBakiyesi(fisler, h.hesap).get(g.doviz.birim) ?? 0n) - g.doviz.tutar;
     if (kalan < 0n) throw new DefterHatasi('KASA_EKSI', `${h.kod} kasasında yeterli ${g.doviz.birim} yok`);
   }
+}
+
+/**
+ * Yalnız TL tutarla fiş yazan işlemler (çek/senet tahsil-ödeme, kart ekstresi, POS) için kasa/banka denetimi:
+ * pasif hesap ve dövizli hesap kabul edilmez (döviz satırı olmadan dövizli hesaba yazılırsa döviz bakiyesi bozulur);
+ * `cikis` verilirse kasa eksiye düşürülmez.
+ */
+export function tlNakitDenetle(depo: TamDepo, h: NakitHesap, cikis?: { tarih: string; tutar: Kurus }) {
+  if (h.pasif) throw new DefterHatasi('PASIF', `${h.kod} pasif hesaba hareket yazılamaz`);
+  if (h.paraBirimi !== 'TRY') throw new DefterHatasi('DOVIZ', `${h.kod} ${h.paraBirimi} hesabıdır; bu işlem yalnız TL kasa/banka hesabıyla yapılır`);
+  if (cikis && h.tur === 'kasa') kasaEksiyeDusmez(depo.fisler(), h, cikis);
 }
 
 export function nakitBakiyesi(fisler: readonly Fis[], h: NakitHesap, tarih?: string): { tl: Kurus; doviz?: bigint } {

@@ -32,6 +32,11 @@ export interface YoneticiAyari {
   lisans?: string;
   fetch?: typeof fetch;
   saat?: () => Date;
+  /**
+   * Bulut ayarını yapabilecek roller (varsayılan yalnız işletme sahibi). Mali müşavir ofisinde mükellef dosyasının
+   * eşitlemesini ofisin mali müşaviri yönetir: o dosyada "sahip" yoktur, müşavir davetle katılmış bir cihazdır.
+   */
+  yetkiliRoller?: readonly Kullanici['rol'][];
 }
 export interface KurtarmaKaynagi { bulutKurtarmaBilgisi(): { anahtarDosyasi: AnahtarDosyasi; veriAnahtari: Buffer } | undefined }
 
@@ -47,7 +52,6 @@ export interface BulutDurumu {
 }
 
 const SIR = 'bulut-cihaz';
-const sahip = (kim: Kullanici) => { if (kim.rol !== 'sahip') throw new DefterHatasi('YETKI', 'Bulut ayarlarını işletme sahibi yapar'); };
 
 export class BulutYoneticisi {
   private readonly depoAl: () => SqliteDepo | undefined;
@@ -64,6 +68,9 @@ export class BulutYoneticisi {
     this.depoAl = depoAl; this.kasa = kasa; this.ayar = ayar; this.kurtarmaKaynagi = kurtarmaKaynagi;
   }
 
+  private sahip(kim: Kullanici) {
+    if (!(this.ayar.yetkiliRoller ?? ['sahip']).includes(kim.rol)) throw new DefterHatasi('YETKI', 'Bulut ayarlarını işletme sahibi yapar');
+  }
   private get saat() { return this.ayar.saat ?? (() => new Date()); }
   private depo(): SqliteDepo {
     const d = this.depoAl();
@@ -129,6 +136,11 @@ export class BulutYoneticisi {
       this.sonHata = undefined;
       this.sonEsitleme = this.saat().toISOString();
       const d = this.depo();
+      // WhatsApp gelen kutusu: sunucuda kanal kapalıysa (404) sessizce geçilir; başka hata eşitlemeyi bozmaz, durumda görünür.
+      if (s.durum === 'hazir') {
+        try { await e.whatsappAl(this.saat()); }
+        catch (x) { if (!(x instanceof BulutHatasi && x.durum === 404)) this.sonHata = `WhatsApp belgeleri alınamadı: ${(x as Error).message}`; }
+      }
       if (s.durum === 'hazir' && ayarOku(d.db, 'rol') === 'sahip') {
         const son = Date.parse(ayarOku(d.db, 'son_goruntu') ?? '1970-01-01T00:00:00Z');
         if (this.saat().getTime() - son >= (this.ayar.goruntuAraligiMs ?? 86_400_000)) {
@@ -163,32 +175,30 @@ export class BulutYoneticisi {
 
   /** İşletme sahibi eşitlemeyi açar. Kurtarma kaydı varsa (şifreli veritabanı) hemen yazılır. */
   async ac(adres: string, cihazAdi: string, kim: Kullanici): Promise<BulutDurumu> {
-    sahip(kim); this.baglanmamis();
+    this.sahip(kim); this.baglanmamis();
     const d = this.depo();
     if (!firmaOku(d)) throw new DefterHatasi('FIRMA', 'Önce firma bilgilerini girin; kurtarma vergi numarasıyla yapılır');
     await this.kasaYazilabilir();
-    const { esitleyici, sirlar } = await Esitleyici.firmaAc(d, this.istemci(adres), cihazAdi, this.kurtarmaBilgisi());
-    await this.sirlariSakla(sirlar);
+    // Sırlar sunucu yanıt verir vermez kasaya: yerel veritabanı "bağlı" derken kasada sır yok durumu olmasın.
+    const { esitleyici } = await Esitleyici.firmaAc(d, this.istemci(adres), cihazAdi, this.kurtarmaBilgisi(), s => this.sirlariSakla(s));
     this.bagla(esitleyici, adres);
     return this.esitle();
   }
 
   /** Davet koduyla katılır (müşavir ya da ikinci bilgisayar). Veritabanı boş olmalı. */
   async katil(adres: string, kod: string, cihazAdi: string, kim: Kullanici): Promise<BulutDurumu> {
-    sahip(kim); this.baglanmamis();
+    this.sahip(kim); this.baglanmamis();
     await this.kasaYazilabilir();
-    const { esitleyici, sirlar } = await Esitleyici.davetleKatil(this.depo(), this.istemci(adres), kod, cihazAdi);
-    await this.sirlariSakla(sirlar);
+    const { esitleyici } = await Esitleyici.davetleKatil(this.depo(), this.istemci(adres), kod, cihazAdi, s => this.sirlariSakla(s));
     this.bagla(esitleyici, adres);
     return this.esitle();
   }
 
   /** Kaybolan bilgisayarın verisini buluttan geri getirir; kurtarma kaydı hemen bu bilgisayarın anahtarıyla yenilenir. */
   async kurtar(adres: string, vkn: string, kurtarmaKodu: string, cihazAdi: string, kim: Kullanici): Promise<BulutDurumu> {
-    sahip(kim); this.baglanmamis();
+    this.sahip(kim); this.baglanmamis();
     await this.kasaYazilabilir();
-    const { esitleyici, sirlar } = await Esitleyici.kurtar(this.depo(), this.istemci(adres), vkn, kurtarmaKodu, cihazAdi);
-    await this.sirlariSakla(sirlar);
+    const { esitleyici } = await Esitleyici.kurtar(this.depo(), this.istemci(adres), vkn, kurtarmaKodu, cihazAdi, s => this.sirlariSakla(s));
     this.bagla(esitleyici, adres);
     await this.kurtarmaGuncelle();
     return this.esitle();
@@ -202,11 +212,20 @@ export class BulutYoneticisi {
   }
 
   private bagli(): Esitleyici { if (!this.e) throw new DefterHatasi('BULUT', 'Bulut eşitlemesi açık değil'); return this.e; }
-  async davetOlustur(rol: 'musavir' | 'cihaz', kim: Kullanici) { sahip(kim); return this.bagli().davetOlustur(rol); }
+  async davetOlustur(rol: 'musavir' | 'cihaz', kim: Kullanici) { this.sahip(kim); return this.bagli().davetOlustur(rol); }
   async cihazlar() {
-    const d = this.depo();
-    return (await this.bagli().cihazlar()).map(c => ({ ...c, onayli: ayarOku(d.db, `onayli:${c.id}`) === c.parmakIzi }));
+    const e = this.bagli();
+    return (await e.cihazlar()).map(c => ({ ...c, onayli: e.onayliMi(c.id, c.acikAnahtar) }));
   }
-  async anahtarVer(cihazId: string, parmakIzi: string, kim: Kullanici) { sahip(kim); await this.bagli().anahtarVer(cihazId, parmakIzi); this.degisti(); }
-  async cihazKaldir(cihazId: string, kim: Kullanici) { sahip(kim); await this.bagli().cihazKaldir(cihazId); this.degisti(); }
+  async anahtarVer(cihazId: string, parmakIzi: string, kim: Kullanici) { this.sahip(kim); await this.bagli().anahtarVer(cihazId, parmakIzi); this.degisti(); }
+  /** İşletme sahibi, belge gönderebilecek WhatsApp numaralarını belirler (en çok 20). */
+  async whatsappNumaralari(numaralar: readonly string[], kim: Kullanici) {
+    this.sahip(kim);
+    if (numaralar.length > 20) throw new DefterHatasi('ALAN', 'En çok 20 numara kaydedilir');
+    const r = await this.bagli().whatsappNumaralari(numaralar);
+    ayarYaz(this.depo().db, 'whatsapp_numaralar', JSON.stringify(r.kayitli));
+    return r;
+  }
+  whatsappNumaralariOku(): string[] { const d = this.depoAl(); const v = d && ayarOku(d.db, 'whatsapp_numaralar'); return v ? JSON.parse(v) as string[] : []; }
+  async cihazKaldir(cihazId: string, kim: Kullanici) { this.sahip(kim); await this.bagli().cihazKaldir(cihazId); this.degisti(); }
 }

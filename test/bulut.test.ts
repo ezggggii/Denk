@@ -146,6 +146,7 @@ function senaryo(ad: string, depoKur: () => Promise<BulutDeposu | undefined>) {
       const { esitleyici: ec } = await Esitleyici.davetleKatil(c, o.istemci(), davet2.kod, 'Mert masaüstü');
       await ea.anahtarVer(ec.cihazId, ec.parmakIzi);
       await ec.esitle();
+      await ea.esitle(); // onay kaydı buluta gider (kurtarmada yeni bilgisayar kimin onaylı olduğunu buradan bilir)
       assert.deepEqual(c.fisler(), a.fisler());
       assert.deepEqual(c.kart('cari', 'C3'), { ad: 'Kaldırmadan sonra' });
 
@@ -156,11 +157,12 @@ function senaryo(ad: string, depoKur: () => Promise<BulutDeposu | undefined>) {
       assert.deepEqual(r.fisler(), a.fisler());
       assert.equal(new Defter(r, saat).dogrula(), null);
       assert.deepEqual(r.kartlar('cari'), a.kartlar('cari'));
-      // Kurtarılan bilgisayar yazar, eski bilgisayar alır
+      // Kurtarılan bilgisayar yazar; kaybolan eski bilgisayarın erişimi kaldırılmıştır, onaylı ikinci bilgisayar alır
       r.kartYaz('cari', 'C4', { ad: 'Kurtarmadan sonra' });
       await er.esitle();
-      await ea.esitle();
-      assert.deepEqual(a.kart('cari', 'C4'), { ad: 'Kurtarmadan sonra' });
+      await assert.rejects(ea.esitle(), /erişimi yok ya da kaldırılmış/);
+      await ec.esitle();
+      assert.deepEqual(c.kart('cari', 'C4'), { ad: 'Kurtarmadan sonra' });
     } finally { await o.kapat(); await depo.kapat?.(); }
   });
 
@@ -190,7 +192,7 @@ senaryo('PostgreSQL', async () => {
   const url = process.env.DENK_PG_TEST;
   if (!url) return undefined;
   const pg = new PostgresBulut(url);
-  await pg.havuz.query('DROP TABLE IF EXISTS bulut_kurtarma, bulut_goruntu, bulut_paket, bulut_anahtar, bulut_davet, bulut_cihaz, bulut_firma, bulut_sema CASCADE');
+  await pg.havuz.query('DROP TABLE IF EXISTS bulut_wa_zarf, bulut_wa_gelen, bulut_wa_numara, bulut_kurtarma, bulut_goruntu, bulut_paket, bulut_anahtar, bulut_davet, bulut_cihaz, bulut_firma, bulut_sema CASCADE');
   await pg.kur();
   await pg.kur(); // tekrar kurulum zarar vermez
   return pg;

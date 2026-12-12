@@ -19,7 +19,7 @@ export interface RestAyarlari {
    * Alıcının birden çok posta kutusu varsa seçim: kullanıcının seçip cari kartta sakladığı etiket (cariEtiketSecici).
    * undefined dönerse etiketSec tahmini kullanılır.
    */
-  etiketSec?: (vkn: string, adaylar: EtiketAdayi[]) => string | undefined;
+  etiketSec?: (vkn: string, adaylar: EtiketAdayi[], tur?: 'fatura' | 'irsaliye') => string | undefined;
 }
 
 export class RestIstemci {

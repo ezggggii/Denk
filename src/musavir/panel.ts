@@ -30,7 +30,15 @@ export function mukellefEkle(ofis: TamDepo, g: { vkn: string; unvan: string; dos
   yetkili(kim);
   const vkn = g.vkn.replace(/\s/g, '');
   if (!vergiKimligi(vkn)) throw new DefterHatasi('VKN', `Vergi numarası geçersiz: ${g.vkn}`);
-  if (ofis.kart(MUK, vkn)) throw new DefterHatasi('MUKERRER', `${vkn} zaten kayıtlı`);
+  const eski = ofis.kart<Mukellef>(MUK, vkn);
+  if (eski && !eski.pasif) throw new DefterHatasi('MUKERRER', `${vkn} zaten kayıtlı`);
+  if (eski) {
+    // Bırakılan (pasif) mükellef yeniden eklenir: kayıt geri açılır, atamalar korunur, bırakma notu düşer.
+    const { not: _not, ...kalan } = eski;
+    const m: Mukellef = { ...kalan, pasif: false, ...(g.unvan.trim() ? { unvan: g.unvan.trim() } : {}), ...(g.dosya.trim() ? { dosya: g.dosya.trim() } : {}) };
+    ofis.kartYaz(MUK, vkn, m);
+    return m;
+  }
   if (!g.unvan.trim()) throw new DefterHatasi('UNVAN', 'Unvan boş olamaz');
   const m: Mukellef = { vkn, unvan: g.unvan.trim(), dosya: g.dosya, atananlar: [], eklenme: zaman.toISOString(), pasif: false };
   ofis.kartYaz(MUK, vkn, m);
@@ -112,3 +120,42 @@ export function donemKontrol(ofis: TamDepo, kim: Kullanici, yil: number, bugun: 
 
 /** Mükellef bilgisi sorgu bağlantısı (TÜRMOB KPS, GİB mükellef sorgu). Gerçek bağlayıcı erişim izni alınınca yazılacak. */
 export interface MukellefSorgu { sorgula(vkn: string): Promise<{ unvan: string; vergiDairesi: string; adres?: string; nace?: string } | undefined> }
+
+/**
+ * Motorun ofis kipinde kullandığı bağlantı. `depo` ofis veritabanı, `ac` mükellef defterini açar. Gerçek ofiste
+ * (MukellefDosyalari) defterler bulut eşitlemesiyle gelir; deneme ofisinde yalnız depo ve ac vardır.
+ */
+export interface OfisBaglantisi {
+  readonly depo: TamDepo;
+  ac: (m: Mukellef) => TamDepo;
+  davetleBagla?: (g: { vkn: string; unvan?: string; adres: string; kod: string; cihazAdi: string }, kim: Kullanici, zaman?: Date) => Promise<unknown>;
+  durumlar?: (kim: Kullanici) => Record<string, unknown>;
+  esitle?: (vkn: string, kim: Kullanici) => Promise<unknown>;
+  degisti?: (vkn: string) => void;
+  birakildi?: (vkn: string) => void;
+  /** Mükellefe özel anahtar zinciri (mükellefin entegratör anahtarı ofisin bilgisayarında bu adlarla durur) */
+  kasa?: (vkn: string) => { oku(ad: string): Promise<string | undefined>; yaz(ad: string, deger: string): Promise<boolean> };
+  /** Dosyaları açıp eşitlemeyi başlatır (açılışta ve ofis veritabanının kilidi açılınca) */
+  baslat?: () => Promise<void>;
+}
+
+/** Defterin bu mükellefe ait olduğunu doğrulayıp döndürür (deftere geçişte). */
+export function mukellefDefteri(o: OfisBaglantisi, m: Mukellef): TamDepo {
+  const d = o.ac(m);
+  const f = firmaOku(d);
+  if (!f) throw new DefterHatasi('BULUT', 'Mükellefin defteri henüz gelmedi: mükellef, Ayarlar > Bulut\'ta bu bilgisayarı parmak iziyle onaylamalı');
+  if (f.vergiNo !== m.vkn) throw new DefterHatasi('BULUT', `Dosyadaki firma (${f.vergiNo}) bu mükellef değil`);
+  return d;
+}
+
+/**
+ * Veritabanının kipi: "isletme" (kendi defteri) ya da "ofis" (mali müşavir ofisi: mükellef listesi, çalışanlar; defter
+ * tutulmaz, mükellef defterleri ayrı dosyalarda). Masaüstünde ilk kurulumda seçilir ve sonradan değişmez.
+ */
+export type IsletmeKipi = 'isletme' | 'ofis';
+export const isletmeKipi = (d: TamDepo): IsletmeKipi => d.kart<{ kip: IsletmeKipi }>('ofis-ayar', 'kip')?.kip ?? 'isletme';
+export function isletmeKipiYaz(d: TamDepo, kip: IsletmeKipi, kim: Kullanici, zaman = new Date()) {
+  if (d.kart('ofis-ayar', 'kip')) throw new DefterHatasi('KIP', 'Kip ilk kurulumda seçilir, sonradan değişmez');
+  d.kartYaz('ofis-ayar', 'kip', { kip, zaman: zaman.toISOString(), kim: kim.id });
+  d.denetimEkle({ zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'kurulum kipi', ayrinti: kip });
+}

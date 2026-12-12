@@ -1,3 +1,5 @@
+import { DefterHatasi } from './defter.ts';
+
 /**
  * Yürürlük tarihli kural tablosu. Hiçbir oran veya sınır koda gömülmez;
  * bir kural her zaman "hangi tarihte geçerliydi?" sorusuyla okunur.
@@ -42,7 +44,8 @@ export class KuralTablosu<T> {
   /** Verilen tarihte geçerli kuralı döndürür; yoksa hata verir (sessizce varsayılan kullanılmaz). */
   gecerli(tarih: string): Kural<T> {
     const k = this.kurallar.find(r => r.baslangic <= tarih && (!r.bitis || tarih <= r.bitis));
-    if (!k) throw new Error(`${this.ad}: ${tarih} için geçerli kural yok`);
+    // DefterHatasi: HTTP katmanı bunu 500 değil kullanıcı hatası olarak döndürsün.
+    if (!k) throw new DefterHatasi('KURAL', `${this.ad}: ${tarih} için geçerli kural yok`);
     return k;
   }
 }
@@ -288,6 +291,16 @@ export const GECICI_VERGI = new KuralTablosu<{ gercekKisi: number; kurum: number
     resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin GVK 120/1: tarifenin ilk gelir dilimi oranında (%15); KVK 32/8: cari dönemin kurumlar vergisi oranında', okundu: '2026-12-10' } },
 ]);
 
+/**
+ * Geçici vergi beyannamesinde maktu damga vergisi (488 sayılı DVK (1) sayılı tablo IV): beyanname + her ek (gelir tablosu,
+ * bilanço, işletme hesabı özeti, serbest meslek). Yıl, beyannamenin verildiği yıldır (BDP "sistem yılı"). Gelir ve kurumlar
+ * geçici vergide tutarlar aynı. Yeniden değerleme oranıyla her yıl değişir.
+ */
+export const GECICI_VERGI_DAMGA = new KuralTablosu<{ beyanname: bigint; gelirTablosu: bigint; bilanco: bigint; ek: bigint }>('Geçici vergi beyannamesi damga vergisi', [
+  { baslangic: Y2025, bitis: '2025-12-31', deger: { beyanname: 66_500n, gelirTablosu: 24_740n, bilanco: 51_820n, ek: 24_740n }, kaynak: 'GİB e-Beyanname Uygulama Hazırlama Kılavuzu GELIRVERGISI_Kodlar.xml damgaVergisiBilgileri yil=2025: GGECICI ve KGECICI 665,00; _EK_GT 247,40; _EK_BIL 518,20; _EK_IHO 247,40 (okundu 2026-12-11)', mevzuat: 'DAMGA', dogrulandi: false },
+  { baslangic: Y2026, bitis: '2026-12-31', deger: { beyanname: 79_100n, gelirTablosu: 29_420n, bilanco: 61_630n, ek: 29_420n }, kaynak: 'GİB e-Beyanname Uygulama Hazırlama Kılavuzu GELIRVERGISI_Kodlar.xml damgaVergisiBilgileri yil=2026: GGECICI ve KGECICI 791,00; _EK_GT 294,20; _EK_BIL 616,30; _EK_IHO 294,20 (okundu 2026-12-11). Resmî Gazete DVK tarifesiyle karşılaştırılmadı', mevzuat: 'DAMGA', dogrulandi: false },
+]);
+
 export const ENFLASYON_UYGULAMASI = new KuralTablosu<{ uygulanir: boolean }>('Enflasyon düzeltmesi uygulaması', [
   { baslangic: '2024-01-01', bitis: '2024-12-31', deger: { uygulanir: true }, kaynak: 'VUK mük. 298/A; 2024 geçici vergi dönemleri hariç (7491)', mevzuat: 'VUK-MUK-298', dogrulandi: false },
   { baslangic: Y2025, bitis: '2027-12-31', deger: { uygulanir: false }, kaynak: '7571 sayılı Kanun, VUK geçici 37 (RG 25.12.2025); Cumhurbaşkanı 3 döneme kadar uzatabilir', mevzuat: 'VUK-MUK-298', dogrulandi: false },
@@ -307,6 +320,6 @@ export const NACE_KDV_KONTROLU = new KuralTablosu<{ yururlukte: boolean; eslesme
 export const KURAL_TABLOLARI = {
   KDV_INDIRIM_SURESI, KDV_ORANLARI, VUK_TUTARLARI, FATURA_SURESI, BILANCO_SINIRLARI, SAKLAMA_SURELERI, EBELGE_ESIKLERI, TEVKIFAT_ORANLARI, CEZALAR,
   STOPAJ_ORANLARI, MUSTAHSIL_STOPAJ, GELIR_VERGISI_TARIFESI, KURUMLAR_VERGISI_ORANI, BINEK_OTO, BA_BS_SINIRI, VERGI_TAKVIMI_KURALLARI, AMORTISMAN, GECIKME_ZAMMI, BORDRO, ENFLASYON_UYGULAMASI,
-  ASGARI_KURUMLAR_VERGISI, GECICI_VERGI, NACE_KDV_KONTROLU,
+  ASGARI_KURUMLAR_VERGISI, GECICI_VERGI, GECICI_VERGI_DAMGA, NACE_KDV_KONTROLU,
 } as const;
 export type KuralTablosuAdi = keyof typeof KURAL_TABLOLARI;

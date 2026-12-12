@@ -1,6 +1,7 @@
-import { DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
+import { Defter, DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
-import { gelenleriCek, durumlariGuncelle, type Entegrator } from './entegrator.ts';
+import { ebelgeGonder, gelenleriCek, durumlariGuncelle, type Entegrator } from './entegrator.ts';
+import { kesilecekler, planliKes } from '../belge/planliFatura.ts';
 import { ekBelgeleriIsle, type EkBelgeEntegratoru } from './ekbelge.ts';
 import { belgeEkle } from '../belge/kuyruk.ts';
 
@@ -11,7 +12,8 @@ import { belgeEkle } from '../belge/kuyruk.ts';
  *  1. gelen e-Faturalar çekilir (son başarılı çekimden 2 saat geriden başlanır; aynı ETTN ikinci kez yazılmaz) ve
  *     onay için belge kuyruğuna "e-fatura" kanalıyla düşer (deftere kendiliğinden yazılmaz; kullanıcı onaylar),
  *  2. gönderilmiş e-Fatura/e-Arşiv belgelerinin durumu güncellenir,
- *  3. e-İrsaliye, e-SMM, e-MM gönderim ve durumları işlenir.
+ *  3. e-İrsaliye, e-SMM, e-MM gönderim ve durumları işlenir,
+ *  4. kendiliğinden kesilmesi açık planlı faturaların günü gelenleri kesilip gönderilir (src/belge/planliFatura.ts).
  * Program o saatte kapalıysa (bilgisayar kapalı) açıldıktan kısa süre sonra kaçırılan çekim yapılır. Hata olursa
  * 30 dk, 1 sa, 2 sa, 4 sa arayla yeniden denenir; ertesi gecenin saati gelince olağan sıraya dönülür.
  * Durum `ebelge-gece` kartında saklanır, her çalışma denetim izine yazılır.
@@ -33,6 +35,8 @@ export interface GeceSonucu {
   hataliGelen: { ettn: string; hata: string }[];
   durumGuncellenen: number;
   ekBelgeGuncellenen: number;
+  /** Kesilen planlı faturalar */
+  planli?: { plan: string; no: string; gonderildi: boolean }[];
   hata?: string;
 }
 
@@ -41,6 +45,8 @@ export interface GeceDurumu {
   sonDeneme?: string;
   /** Son başarılı çalışmanın başladığı an: sonraki gelen çekimi buradan (2 saat geriden) başlar */
   sonBasari?: string;
+  /** Gelen çekim penceresinin başı, sonBasari'dan eskiyse: XML'i indirilemeyen belge varken pencere ilerlemez. */
+  cekimBasi?: string;
   ardisikHata: number;
   son?: GeceSonucu;
 }
@@ -60,25 +66,56 @@ const ekVarMi = (e: Entegrator): e is Entegrator & EkBelgeEntegratoru => typeof 
 /** Gece işlerini bir kez çalıştırır. Hata fırlatmaz: sonucu ve hatayı kartta saklar ve döndürür. */
 export async function geceIsiCalistir(depo: TamDepo, ent: Entegrator, zaman = new Date(), bitis: () => Date = () => new Date()): Promise<GeceSonucu> {
   const d = geceDurumu(depo);
-  const sonra = d.sonBasari ? new Date(Date.parse(d.sonBasari) - ORTUSME_MS).toISOString() : undefined;
+  const bas = d.cekimBasi ?? d.sonBasari;
+  const sonra = bas ? new Date(Date.parse(bas) - ORTUSME_MS).toISOString() : undefined;
   const sonuc: GeceSonucu = { basladi: zaman.toISOString(), bitti: '', gelen: 0, hataliGelen: [], durumGuncellenen: 0, ekBelgeGuncellenen: 0 };
-  try {
-    const g = await gelenleriCek(depo, ent, sonra);
-    sonuc.gelen = g.yeni.length; sonuc.hataliGelen = g.hatali;
-    g.yeni.forEach((o, i) => belgeEkle(depo, { kanal: 'e-fatura', dosyaAdi: `${o.no || g.xmller[i]!.ettn}.xml`, icerik: g.xmller[i]!.xml, gonderen: o.satici.unvan }, zaman));
-    sonuc.durumGuncellenen = await durumlariGuncelle(depo, ent, zaman);
-    if (ekVarMi(ent)) sonuc.ekBelgeGuncellenen = (await ekBelgeleriIsle(depo, ent, SISTEM, zaman)).guncellenen;
-  } catch (e) {
-    sonuc.hata = e instanceof Error ? e.message : String(e);
-  }
+  // Adımlar birbirinden bağımsız: biri hata verse de ötekiler çalışır; hatalar birlikte raporlanır.
+  const hatalar: string[] = [];
+  const adim = async (ad: string, f: () => Promise<void>) => { try { await f(); } catch (e) { hatalar.push(`${ad}: ${e instanceof Error ? e.message : String(e)}`); } };
+  // XML'i indirilemeyen gelen belge varsa çekim penceresi ilerlemez; belge sonraki çalışmada yeniden istenir.
+  let tutulacak: string | undefined;
+  await adim('Gelen faturalar', async () => {
+    const g = await gelenleriCek(depo, ent, sonra, x => belgeEkle(depo, {
+      kanal: 'e-fatura', dosyaAdi: `${x.okunan?.no || x.ettn}.xml`, icerik: x.xml, ...(x.okunan ? { gonderen: x.okunan.satici.unvan } : {}),
+    }, zaman));
+    sonuc.gelen = g.yeni.length;
+    sonuc.hataliGelen = [...g.hatali, ...g.indirilemeyen.map(x => ({ ettn: x.ettn, hata: `İndirilemedi, yeniden denenecek: ${x.hata}` }))];
+    if (g.indirilemeyen.length) {
+      // Pencere en eski indirilemeyen belgenin geliş anına (ya da önceki başa) çekilir; tarih okunamazsa 7 gün geriye.
+      const anlar = [...(bas ? [bas] : []), ...g.indirilemeyen.map(x => x.geldi)].map(Date.parse).filter(n => !Number.isNaN(n));
+      tutulacak = new Date(anlar.length ? Math.min(...anlar) : zaman.getTime() - 7 * GUN_MS).toISOString();
+    }
+  });
+  await adim('Gönderilen belge durumları', async () => { sonuc.durumGuncellenen = await durumlariGuncelle(depo, ent, zaman); });
+  await adim('Planlı faturalar', async () => {
+    const bugun = new Date(zaman.getTime() + TR_FARK_MS).toISOString().slice(0, 10);
+    const defter = new Defter(depo, () => zaman);
+    const kesilen: NonNullable<GeceSonucu['planli']> = [];
+    const hata: string[] = [];
+    for (const { plan, donemler } of kesilecekler(depo, bugun).filter(k => k.plan.otomatik)) {
+      for (let i = 0; i < donemler.length; i++) {
+        let no: string;
+        try { no = planliKes(depo, defter, plan.kod, bugun, SISTEM, zaman).fatura.no; }
+        catch (e) { hata.push(`${plan.kod}: ${e instanceof Error ? e.message : String(e)}`); break; }
+        // Kesilen fatura gönderilemezse kesim geri alınmaz; e-Belge yeniden deneme kuyruğunda kalır.
+        let gonderildi = true;
+        try { await ebelgeGonder(depo, ent, no, SISTEM, zaman); } catch (e) { gonderildi = false; hata.push(`${no} gönderilemedi: ${e instanceof Error ? e.message : String(e)}`); }
+        kesilen.push({ plan: plan.kod, no, gonderildi });
+      }
+    }
+    if (kesilen.length) sonuc.planli = kesilen;
+    if (hata.length) throw new Error(hata.join('; '));
+  });
+  if (ekVarMi(ent)) await adim('e-İrsaliye ve diğer belgeler', async () => { sonuc.ekBelgeGuncellenen = (await ekBelgeleriIsle(depo, ent, SISTEM, zaman)).guncellenen; });
+  if (hatalar.length) sonuc.hata = hatalar.join(' · ');
   sonuc.bitti = bitis().toISOString();
   const yeni: GeceDurumu = sonuc.hata
     ? { ...d, sonDeneme: sonuc.basladi, ardisikHata: d.ardisikHata + 1, son: sonuc }
-    : { sonDeneme: sonuc.basladi, sonBasari: sonuc.basladi, ardisikHata: 0, son: sonuc };
+    : { sonDeneme: sonuc.basladi, sonBasari: sonuc.basladi, ...(tutulacak ? { cekimBasi: tutulacak } : {}), ardisikHata: 0, son: sonuc };
   depo.kartYaz(KART, ANAHTAR, yeni);
   depo.denetimEkle({
     zaman: sonuc.bitti, kim: `${SISTEM.ad} (sistem)`, islem: sonuc.hata ? 'gece e-belge hatası' : 'gece e-belge',
-    ayrinti: sonuc.hata ?? `${sonuc.gelen} gelen fatura, ${sonuc.hataliGelen.length} okunamayan, ${sonuc.durumGuncellenen} durum, ${sonuc.ekBelgeGuncellenen} ek belge`,
+    ayrinti: (sonuc.hata ? `${sonuc.hata}; ` : '') + `${sonuc.gelen} gelen fatura, ${sonuc.hataliGelen.length} okunamayan${sonuc.hataliGelen.length ? ` (${sonuc.hataliGelen.map(h => h.ettn).join(', ')})` : ''}, ${sonuc.durumGuncellenen} durum, ${sonuc.ekBelgeGuncellenen} ek belge${sonuc.planli?.length ? `, ${sonuc.planli.length} planlı fatura (${sonuc.planli.map(p => p.no).join(', ')})` : ''}`,
   });
   return sonuc;
 }

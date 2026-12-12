@@ -30,6 +30,13 @@ export interface BankaHareketi {
   yevmiyeNo?: number;
   yokSaymaGerekcesi?: string;
   yuklenme: string;
+  /**
+   * Bu hesapta aynı gün aynı tutarlı ama açıklaması farklı bir hareket zaten vardı (başka biçimde indirilmiş ekstre
+   * olabilir: PDF ve Excel açıklamaları farklı yazar). Toplu onayda atlanır, kullanıcı kontrol eder.
+   */
+  olasiTekrar?: string;
+  /** Yanlış eşleşip geri alınan fişler: asıl fiş ve onu iptal eden ters kayıt */
+  geriAlinan?: { yevmiyeNo: number; tersNo: number; gerekce: string }[];
 }
 
 export interface EkstreSutunlari {
@@ -48,27 +55,50 @@ const ISLEYEBILIR = new Set(['sahip', 'calisan', 'mali-musavir', 'sistem']);
 /** Türkçe harfleri sadeleştirip küçültür: banka açıklamaları çoğu zaman Türkçe harfsizdir. */
 export const sadelestir = (s: string) => s.toLocaleLowerCase('tr').replace(/[çğıöşüâî]/g, h => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i' })[h]!).replace(/[^a-z0-9]+/g, ' ').trim();
 
-/** Ayırıcısı ; ya da , olan, tırnak destekli CSV okur. */
+/**
+ * Ayırıcısı ; ya da , olan, tırnak destekli CSV okur. Tırnaklı alan satır sonu içerebilir (metin tek geçişte okunur).
+ * Ayırıcı ilk satıra göre değil, ilk 20 satırda en tutarlı sütun sayısını verene göre seçilir: bankalar çoğu zaman
+ * başa ayırıcısı farklı bir başlık satırı koyar.
+ */
 export function csvOku(metin: string): string[][] {
-  const satirlar = metin.replace(/^﻿/, '').split(/\r?\n/).filter(s => s.trim());
-  if (!satirlar.length) return [];
-  const ayirici = (satirlar[0]!.match(/;/g)?.length ?? 0) >= (satirlar[0]!.match(/,/g)?.length ?? 0) ? ';' : ',';
-  return satirlar.map(satir => {
-    const alanlar: string[] = [];
-    let alan = '', tirnak = false;
-    for (let i = 0; i < satir.length; i++) {
-      const c = satir[i]!;
-      if (tirnak) {
-        if (c === '"' && satir[i + 1] === '"') { alan += '"'; i++; }
-        else if (c === '"') tirnak = false;
-        else alan += c;
-      } else if (c === '"') tirnak = true;
-      else if (c === ayirici) { alanlar.push(alan.trim()); alan = ''; }
-      else alan += c;
-    }
+  const temiz = metin.replace(/^\uFEFF/, '');
+  const ayirici = csvAyirici(temiz);
+  const kayitlar: string[][] = [];
+  let alanlar: string[] = [], alan = '', tirnak = false, bos = true;
+  const kayitBitir = () => {
     alanlar.push(alan.trim());
-    return alanlar;
-  });
+    // Yalnız boşluktan oluşan satırlar eskisi gibi atlanır
+    if (!bos || alanlar.length > 1 || alanlar[0]) kayitlar.push(alanlar);
+    alanlar = []; alan = ''; bos = true;
+  };
+  for (let i = 0; i < temiz.length; i++) {
+    const c = temiz[i]!;
+    if (tirnak) {
+      if (c === '"' && temiz[i + 1] === '"') { alan += '"'; i++; }
+      else if (c === '"') tirnak = false;
+      else alan += c;
+    } else if (c === '"') { tirnak = true; bos = false; }
+    else if (c === ayirici) { alanlar.push(alan.trim()); alan = ''; bos = false; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && temiz[i + 1] === '\n') i++; kayitBitir(); }
+    else alan += c;
+  }
+  if (alan || alanlar.length || !bos) kayitBitir();
+  return kayitlar;
+}
+
+/** İlk 20 dolu satırda (tırnak dışında) her adayın sayısı; en çok satırda aynı (sıfır olmayan) sayıyı veren seçilir. Eşitlikte ';'. */
+function csvAyirici(metin: string): ';' | ',' {
+  const satirlar = metin.split(/\r?\n/).filter(s => s.trim()).slice(0, 20);
+  const puan = (a: string) => {
+    const sayilar = new Map<number, number>();
+    for (const satir of satirlar) {
+      let n = 0, tirnak = false;
+      for (const c of satir) { if (c === '"') tirnak = !tirnak; else if (c === a && !tirnak) n++; }
+      if (n) sayilar.set(n, (sayilar.get(n) ?? 0) + 1);
+    }
+    return Math.max(0, ...sayilar.values());
+  };
+  return puan(',') > puan(';') ? ',' : ';';
 }
 
 /** 31.12.2026, 31/12/2026 ya da 2026-12-31 → 2026-12-31 */
@@ -81,7 +111,7 @@ export function tarihOku(s: string): string {
 
 const tutarOku = (s: string) => { try { return tlOku(s); } catch { throw new DefterHatasi('EKSTRE', `Tutar okunamadı: ${s}`); } };
 
-export interface YuklemeSonucu { eklenen: BankaHareketi[]; tekrar: number; hatalar: string[] }
+export interface YuklemeSonucu { eklenen: BankaHareketi[]; tekrar: number; hatalar: string[]; /** Olası tekrar uyarıları (eklendi ama kontrol edilmeli) */ uyarilar: string[] }
 
 /**
  * Ekstre satırlarını yükler. Başlık satırı ve okunamayan satırlar atlanır ve listelenir; hiçbir satır sessizce kaybolmaz.
@@ -92,8 +122,14 @@ export function ekstreYukle(depo: TamDepo, hesapKodu: string, satirlar: string[]
   const h = nakitHesapOku(depo, hesapKodu);
   if (!h || h.tur !== 'banka') throw new DefterHatasi('BULUNAMADI', `Banka hesabı yok: ${hesapKodu}`);
   if (s.tutar === undefined && (s.giris === undefined || s.cikis === undefined)) throw new DefterHatasi('EKSTRE', 'Tutar sütunu ya da giriş ve çıkış sütunları belirtilmeli');
-  const sonuc: YuklemeSonucu = { eklenen: [], tekrar: 0, hatalar: [] };
+  const sonuc: YuklemeSonucu = { eklenen: [], tekrar: 0, hatalar: [], uyarilar: [] };
   const gorulen = new Map<string, number>();
+  // Bakiye sütunu yoksa birebir tekrar ancak açıklama aynıysa yakalanır. Aynı gün + aynı tutar eşleşen eski hareketler,
+  // bu yüklemede birebir eşleşmeyenlerden birer birer "olası tekrar" diye işaretlenir.
+  const eskiler = new Map<string, string[]>();
+  for (const x of hareketler(depo, hesapKodu)) { const k = `${x.tarih}|${x.tutar}`; eskiler.set(k, [...(eskiler.get(k) ?? []), x.id]); }
+  const sahiplen = (k: string, id: string) => { const l = eskiler.get(k); const i = l?.indexOf(id) ?? -1; if (i >= 0) l!.splice(i, 1); return i >= 0; };
+  const yeniler: BankaHareketi[] = [];
   return depo.islemde(() => {
     satirlar.forEach((r, i) => {
       if (baslikVar && i === 0) return;
@@ -113,15 +149,24 @@ export function ekstreYukle(depo: TamDepo, hesapKodu: string, satirlar: string[]
         const tekrarNo = (gorulen.get(temel) ?? 0) + 1;
         gorulen.set(temel, tekrarNo);
         const id = createHash('sha256').update(`${temel}|${tekrarNo}`).digest('hex').slice(0, 20);
-        if (depo.kart(KART, id)) { sonuc.tekrar++; return; }
-        const hareket: BankaHareketi = { id, hesapKodu, tarih, aciklama, tutar, ...(bakiye !== undefined ? { bakiye } : {}), durum: 'bekliyor', yuklenme: zaman.toISOString() };
-        depo.kartYaz(KART, id, hareket);
-        sonuc.eklenen.push(hareket);
+        if (depo.kart(KART, id)) { sahiplen(`${tarih}|${tutar}`, id); sonuc.tekrar++; return; }
+        yeniler.push({ id, hesapKodu, tarih, aciklama, tutar, ...(bakiye !== undefined ? { bakiye } : {}), durum: 'bekliyor', yuklenme: zaman.toISOString() });
       } catch (e) {
         sonuc.hatalar.push(`Satır ${i + 1}: ${(e as Error).message}`);
       }
     });
-    depo.denetimEkle({ zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'ekstre yükleme', ayrinti: `${hesapKodu} · ${sonuc.eklenen.length} yeni, ${sonuc.tekrar} tekrar, ${sonuc.hatalar.length} okunamadı` });
+    for (const h of yeniler) {
+      const k = `${h.tarih}|${h.tutar}`, aday = eskiler.get(k)?.[0];
+      const hareket: BankaHareketi = aday ? { ...h, olasiTekrar: aday } : h;
+      if (aday) {
+        sahiplen(k, aday);
+        const eski = hareketOku(depo, aday)!;
+        sonuc.uyarilar.push(`${h.tarih} ${h.aciklama || '(açıklamasız)'}: aynı gün aynı tutarda "${eski.aciklama}" zaten var; tekrar olabilir, kontrol edin`);
+      }
+      depo.kartYaz(KART, h.id, hareket);
+      sonuc.eklenen.push(hareket);
+    }
+    depo.denetimEkle({ zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'ekstre yükleme', ayrinti: `${hesapKodu} · ${sonuc.eklenen.length} yeni, ${sonuc.tekrar} tekrar, ${sonuc.uyarilar.length} olası tekrar, ${sonuc.hatalar.length} okunamadı` });
     return sonuc;
   });
 }
@@ -248,6 +293,7 @@ export function topluOnayla(depo: TamDepo, defter: Defter, idler: string[], kim:
     try {
       const h = hareketOku(depo, id);
       if (!h) throw new Error('hareket yok');
+      if (h.olasiTekrar) throw new Error('olası tekrar: önce elle kontrol edin');
       const o = oneriler(depo, h)[0];
       if (!o || o.guven < enAzGuven) throw new Error(`güvenilir öneri yok (en az %${enAzGuven} gerekir)`);
       hareketOnayla(depo, defter, id, { karsiHesap: o.hesap }, kim);
@@ -276,6 +322,27 @@ export function yokSaymayiGeriAl(depo: TamDepo, id: string, kim: Kullanici) {
   if (h?.durum !== 'yok-sayildi') throw new DefterHatasi('DURUM', 'Hareket yok sayılmış değil');
   const { yokSaymaGerekcesi: _, ...geri } = h;
   depo.kartYaz(KART, id, { ...geri, durum: 'bekliyor' });
+}
+
+/**
+ * Yanlış hesapla onaylanmış hareketi geri alır: fişi ters kayıtla iptal eder (silmez) ve hareketi yeniden "bekliyor"
+ * yapar; doğru hesapla tekrar onaylanabilir. Ters kayıt ve hareket tek işlemde. Fiş başka yoldan iptal edilmişse
+ * yalnız hareket bekleyene döner.
+ */
+export function hareketGeriAl(depo: TamDepo, defter: Defter, id: string, tarih: string, gerekce: string, kim: Kullanici): Fis | undefined {
+  if (!ISLEYEBILIR.has(kim.rol)) throw new DefterHatasi('YETKI', `${kim.rol} rolü bu işlemi yapamaz`);
+  const h = hareketOku(depo, id);
+  if (!h) throw new DefterHatasi('BULUNAMADI', `Hareket yok: ${id}`);
+  if (h.durum !== 'eslesti' || h.yevmiyeNo === undefined) throw new DefterHatasi('DURUM', 'Yalnız onaylanmış (eşleşmiş) hareket geri alınır');
+  if (!gerekce.trim()) throw new DefterHatasi('GEREKCE', 'Geri almak için gerekçe zorunlu');
+  const no = h.yevmiyeNo;
+  return depo.islemde(() => {
+    const asil = depo.fisler().find(f => f.yevmiyeNo === no);
+    const ters = asil?.iptalEdenFis ? undefined : defter.tersKayit(no, tarih, `banka hareketi geri alındı: ${gerekce}`, kim);
+    const { yevmiyeNo: _, ...geri } = h;
+    depo.kartYaz(KART, id, { ...geri, durum: 'bekliyor', geriAlinan: [...(h.geriAlinan ?? []), { yevmiyeNo: no, tersNo: ters?.yevmiyeNo ?? asil?.iptalEdenFis ?? 0, gerekce }] });
+    return ters;
+  });
 }
 
 // ───────────────────────── Mutabakat ─────────────────────────

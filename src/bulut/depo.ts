@@ -25,6 +25,9 @@ export interface Goruntu { sira: number; anahtarNo: number; veri: Buffer; zaman:
 export interface SariliAnahtar { anahtarNo: number; veri: Buffer }
 /** Kurtarma kaydının alıcı adı (sarılı anahtar tablosunda cihaz yerine) */
 export const KURTARMA_ALICI = 'kurtarma';
+/** WhatsApp gelen kutusu kaydı: belge rastgele bir içerik anahtarıyla şifreli; anahtar her cihazın açık anahtarına ayrı sarılı. */
+export interface YeniGelen { mesajId: string; zaman: string; veri: Buffer; zarflar: { cihazId: string; veri: Buffer }[] }
+export interface Gelen { id: string; zaman: string; veri: Buffer; zarf: Buffer }
 
 export interface BulutDeposu {
   firmaOlustur(c: CihazBilgisi, zaman: Date): Promise<Giris>;
@@ -42,6 +45,13 @@ export interface BulutDeposu {
   kurtarmaYaz(firmaId: string, vknOzeti: string, anahtarDosyasi: string, girisAnahtari: Buffer): Promise<void>;
   kurtarmaAra(vknOzeti: string): Promise<{ firmaId: string; anahtarDosyasi: string }[]>;
   kurtarmaGiris(firmaId: string, girisAnahtari: Buffer, c: CihazBilgisi, zaman: Date): Promise<Giris | undefined>;
+  /** Firmanın belge gönderebilecek WhatsApp numaralarını (özet) değiştirir; başka firmanın numarası alınmaz, cakisan'da döner. */
+  waNumaraYaz(firmaId: string, ozetler: readonly string[]): Promise<{ cakisan: string[] }>;
+  waFirma(ozet: string): Promise<string | undefined>;
+  /** Aynı mesaj ikinci kez gelirse (Meta yeniden dener) eklenmez, false döner. */
+  gelenEkle(firmaId: string, g: YeniGelen): Promise<boolean>;
+  gelenler(firmaId: string, cihazId: string, sinir: number): Promise<Gelen[]>;
+  gelenSil(firmaId: string, id: string): Promise<boolean>;
   kapat?(): Promise<void>;
 }
 
@@ -55,6 +65,8 @@ export class BellekBulut implements BulutDeposu {
   private paket: (Paket & { firmaId: string })[] = [];
   private goruntu = new Map<string, Goruntu>();
   private kurtarma = new Map<string, { vknOzeti: string; anahtarDosyasi: string; giris: Buffer }>();
+  private waNumara = new Map<string, string>();
+  private gelen: (YeniGelen & { id: string; firmaId: string })[] = [];
 
   private yeniCihaz(firmaId: string, rol: CihazRolu, c: CihazBilgisi, zaman: Date): Giris {
     const id = randomUUID(), jeton = jetonUret();
@@ -116,5 +128,26 @@ export class BellekBulut implements BulutDeposu {
     const k = this.kurtarma.get(firmaId);
     if (!k || !esitMi(k.giris, ozet(girisAnahtari))) return undefined;
     return this.yeniCihaz(firmaId, 'sahip', c, zaman);
+  }
+  async waNumaraYaz(firmaId: string, ozetler: readonly string[]) {
+    const cakisan = ozetler.filter(o => this.waNumara.has(o) && this.waNumara.get(o) !== firmaId);
+    for (const [o, f] of [...this.waNumara]) if (f === firmaId) this.waNumara.delete(o);
+    for (const o of ozetler) if (!cakisan.includes(o)) this.waNumara.set(o, firmaId);
+    return { cakisan };
+  }
+  async waFirma(ozet: string) { return this.waNumara.get(ozet); }
+  async gelenEkle(firmaId: string, g: YeniGelen) {
+    if (this.gelen.some(x => x.mesajId === g.mesajId)) return false;
+    this.gelen.push({ ...g, id: randomUUID(), firmaId });
+    return true;
+  }
+  async gelenler(firmaId: string, cihazId: string, sinir: number) {
+    return this.gelen.filter(x => x.firmaId === firmaId).flatMap(x => { const z = x.zarflar.find(y => y.cihazId === cihazId); return z ? [{ id: x.id, zaman: x.zaman, veri: x.veri, zarf: z.veri }] : []; }).slice(0, sinir);
+  }
+  async gelenSil(firmaId: string, id: string) {
+    const i = this.gelen.findIndex(x => x.id === id && x.firmaId === firmaId);
+    if (i < 0) return false;
+    this.gelen.splice(i, 1);
+    return true;
   }
 }

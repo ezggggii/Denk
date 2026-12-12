@@ -22,11 +22,14 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
+      # e-Beyanname testleri XML'i GİB şemasıyla xmllint'le doğrular.
+      - run: command -v xmllint || (sudo apt-get update && sudo apt-get install -y libxml2-utils)
       - run: npm run typecheck
       - run: npm test
   masaustu:
-    # Tauri kabuğunun derlendiğini denetler (paket üretmez).
-    runs-on: ubuntu-latest
+    # Tauri kabuğunun derlendiğini denetler (paket üretmez). Sürüm sabit: ubuntu-latest 26.04'e geçerken bazı
+    # makinelerde Ubuntu paket arşivi tanımsız geliyor ve WebKit paketleri bulunamıyordu.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libdbus-1-dev pkg-config
@@ -40,6 +43,10 @@ jobs:
       - run: node scripts/paketle.ts
       - run: cargo check --locked
         working-directory: masaustu/src-tauri
+      # Mali mühür kartı bağlantısı (PKCS#11) yazılım kartı SoftHSM ile uçtan uca denenir.
+      - run: sudo apt-get update && sudo apt-get install -y softhsm2
+      - run: cargo test --locked
+        working-directory: masaustu/muhur
   motor-paketi:
     # Motorun Node kurulu olmayan bilgisayarda çalışacak tek dosyası üç işletim sisteminde üretilir ve denenir.
     strategy:
