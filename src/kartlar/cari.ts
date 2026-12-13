@@ -1,3 +1,4 @@
+import { TEVKIFAT_ORANLARI } from '../cekirdek/kurallar.ts';
 import { DefterHatasi, type Fis, type Kullanici } from '../cekirdek/defter.ts';
 import { turkiyeGunu } from '../genel/tarih.ts';
 import { hesapBakiyesi, hesapEkstresi, type Ekstre } from '../cekirdek/ekstre.ts';
@@ -26,6 +27,24 @@ export interface Cari {
   iban?: string;
   /** Varsayılan vade (gün) */
   vadeGun?: number;
+  /**
+   * Bu cariye kesilen satış faturasında kalemlere kendiliğinden gelen kısmi tevkifat iş türü (tevkifat tablosu anahtarı).
+   * Kalemde değiştirilebilir ya da kaldırılabilir; fatura sınırı altındaki faturada yine uygulanmaz.
+   */
+  tevkifatIsTuru?: string;
+  /** KDV GUT I/C-2.1.3.1'deki belirlenmiş alıcılardan (kamu kurumu, belediye, banka vb.); bilgi ve uyarı için */
+  belirlenmisAlici?: boolean;
+  /**
+   * Akıllı varsayılanlar (hizmet: cari.varsayilanlar). Bir kez girilir, her faturada kendiliğinden gelir; kalemde ya da faturada
+   * değiştirilebilir. istisnaKodu: bu cariye KDV %0 kalemde kullanılan GİB istisna kodu (ihracat 301 gibi).
+   */
+  istisnaKodu?: string;
+  /** e-Fatura senaryosu: ticari (alıcı 8 gün içinde kabul/red verebilir) ya da temel. Verilmezse ticari. */
+  eFaturaSenaryosu?: 'TICARIFATURA' | 'TEMELFATURA';
+  /** Bu cariyle genellikle çalışılan para birimi (ISO); faturada farklı para birimi seçilince uyarılır. */
+  paraBirimi?: string;
+  /** Bu tedarikçiye yapılan ödemede kesilen stopaj türü (kira-isyeri, serbest-meslek). Kira ödemesi her tutarda bankadan yapılır. */
+  stopajTuru?: 'kira-isyeri' | 'serbest-meslek';
   /** GİB e-Fatura kayıtlı kullanıcısı mı: evetse satış e-Fatura, değilse e-Arşiv ile kesilir. GİB listesinden sorgu planlı. */
   eFatura?: boolean;
   /** Alıcının birden çok e-Fatura posta kutusu varsa kullanıcının seçtiği etiket (urn:mail:...pk@...). */
@@ -64,6 +83,11 @@ export function cariHatalari(g: Partial<CariGirdisi>, testVkn = false): string[]
   if (g.iban !== undefined && !ibanGecerli(g.iban)) h.push('IBAN geçersiz');
   for (const e of [g.ebelgeEtiketi, g.irsaliyeEtiketi]) if (e !== undefined && !/^urn:mail:\S+@\S+$/.test(e)) h.push(`Posta kutusu etiketi biçimi hatalı: ${e} (örnek: urn:mail:defaultpk@firma.com)`);
   if (g.vadeGun !== undefined && (!Number.isInteger(g.vadeGun) || g.vadeGun < 0 || g.vadeGun > 365)) h.push('Vade 0 ile 365 gün arasında olmalı');
+  if (g.tevkifatIsTuru && !TEVKIFAT_ORANLARI.tumu().some(k => k.deger.has(g.tevkifatIsTuru!))) h.push(`Tevkifat iş türü tabloda yok: ${g.tevkifatIsTuru}`);
+  if (g.istisnaKodu && !/^\d{3}$/.test(g.istisnaKodu)) h.push(`İstisna kodu 3 haneli GİB kodu olmalı: ${g.istisnaKodu}`);
+  if (g.eFaturaSenaryosu && !['TICARIFATURA', 'TEMELFATURA'].includes(g.eFaturaSenaryosu)) h.push(`e-Fatura senaryosu ticari ya da temel olmalı: ${g.eFaturaSenaryosu}`);
+  if (g.paraBirimi && !/^[A-Z]{3}$/.test(g.paraBirimi)) h.push(`Para birimi ISO kodu olmalı: ${g.paraBirimi}`);
+  if (g.stopajTuru && !['kira-isyeri', 'serbest-meslek'].includes(g.stopajTuru)) h.push(`Stopaj türü kira-isyeri ya da serbest-meslek olmalı: ${g.stopajTuru}`);
   return h;
 }
 
@@ -104,6 +128,7 @@ export function cariAc(depo: TamDepo, g: CariGirdisi, kim: Kullanici, zaman = ne
       ...(tedarikciMi(g.tur) ? { borcHesabi: altHesapAc(depo, '320') } : {}),
       kisiselVeri: kimlikTuru === 'tckn', pasif: false, acilis: turkiyeGunu(zaman),
     };
+    for (const a of ['tevkifatIsTuru', 'istisnaKodu', 'eFaturaSenaryosu', 'paraBirimi', 'stopajTuru'] as const) if (!c[a]) delete c[a];
     depo.kartYaz(KART, kod, c);
     denetim(depo, kim, 'cari açılış', `${kod} ${c.unvan} · ${[c.alacakHesabi, c.borcHesabi].filter(Boolean).join(', ')}`, zaman);
     return c;
@@ -133,6 +158,8 @@ export function cariGuncelle(depo: TamDepo, kod: string, degisiklik: Partial<Car
     const yeni: Cari = { ...eski, ...degisiklik, tur, kod };
     if (vergiNo) { yeni.vergiNo = vergiNo; yeni.kimlikTuru = vergiKimligi(vergiNo, { testVkn: testFirmasi(depo) })!; yeni.kisiselVeri = yeni.kimlikTuru === 'tckn'; }
     if (degisiklik.iban) yeni.iban = ibanDuzelt(degisiklik.iban);
+    // Boş metin varsayılanı kaldırır.
+    for (const a of ['tevkifatIsTuru', 'istisnaKodu', 'eFaturaSenaryosu', 'paraBirimi', 'stopajTuru'] as const) if ((degisiklik as Record<string, unknown>)[a] === '') delete yeni[a];
     if (musteriMi(tur) && !yeni.alacakHesabi) yeni.alacakHesabi = altHesapAc(depo, '120');
     if (tedarikciMi(tur) && !yeni.borcHesabi) yeni.borcHesabi = altHesapAc(depo, '320');
     depo.kartYaz(KART, kod, yeni);

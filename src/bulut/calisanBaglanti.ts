@@ -1,7 +1,8 @@
 import { DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { baglantilar } from '../genel/baglanti.ts';
-import { CALISAN_ANAHTARI, CALISAN_KARTI, CALISAN_SERILERI, CALISAN_SIR_AMACI, type CalisanAyari, type CalisanDurumu, type CalisanSirri } from './calisan.ts';
+import { CALISAN_ANAHTARI, CALISAN_KARTI, CALISAN_SERILERI, CALISAN_SIR_AMACI, CALISAN_WEB_AMACI, type CalisanAyari, type CalisanDurumu, type CalisanSirri, type WebDurumu, type WebHesapIslemi } from './calisan.ts';
+import { WEB_YURURLUK, YURURLUKTE_DEGIL } from '../web/yururluk.ts';
 import { GOREVLER, type GorevKodu } from './gorevler.ts';
 import { parmakIziAcik, sirSarAcik } from './sifre.ts';
 import type { BulutYoneticisi, SirKasasi } from './yonetici.ts';
@@ -25,6 +26,8 @@ export interface CalisanBaglantiSecenegi {
   adres?: string;
   fetch?: typeof fetch;
   saat?: () => Date;
+  /** Web ve mobil yürürlükte mi (varsayılan src/web/yururluk.ts); testler seçenekle verir */
+  webYururlukte?: boolean;
 }
 
 export class BulutCalisaniBaglantisi {
@@ -172,5 +175,49 @@ export class BulutCalisaniBaglantisi {
     if (!d || d.bulut.durum !== 'hazir' || !d.isler.includes(kod)) return false;
     if ((kod === 'ebelge-gece' || kod === 'ebelge-yeniden') && !d.sirVar) return false;
     return true;
+  }
+
+  // ── Web ve mobil erişim (hizmet: ayar.web-mobil) ──
+  // Web ve mobil uygulama bulut çalışanındaki firma kopyası üzerinde çalışır; bu yüzden önce "bilgisayarım kapalıyken de
+  // çalışsın" açık olmalı. Hesaplar ve parolalar bu bilgisayardan çalışana mühürlenip gider; eşitleme sunucusu görmez.
+
+  private async webBaglanti(kim: Kullanici) {
+    if (kim.rol !== 'sahip') throw new DefterHatasi('YETKI', 'Web ve mobil erişimi işletme sahibi yönetir');
+    if (!this.ayar()?.etkin) throw new DefterHatasi('BULUT', 'Önce "bilgisayarım kapalıyken de çalışsın"ı açın; web ve mobil uygulama o sunucudaki kopyayla çalışır');
+    const k = await this.baglanti();
+    if (!k) throw new DefterHatasi('BULUT', 'Web ve mobil erişimi bulut çalışanını açan bilgisayardan yönetilir');
+    return k;
+  }
+
+  get webYururlukte() { return this.s.webYururlukte ?? WEB_YURURLUK.yururlukte; }
+
+  async webDurum(kim: Kullanici): Promise<WebDurumu & { yururlukte: boolean }> {
+    const k = await this.webBaglanti(kim);
+    return { yururlukte: this.webYururlukte, ...(await this.istek<WebDurumu>('GET', '/v1/calisan/web', undefined, k.jeton, k.adres)) };
+  }
+
+  /** Açar ve firma kodunu döndürür. Kullanıcı "yürürlüğe geçir" diyene kadar açılmaz (src/web/yururluk.ts). */
+  async webAc(kim: Kullanici): Promise<WebDurumu> {
+    if (!this.webYururlukte) throw new DefterHatasi('YURURLUK', YURURLUKTE_DEGIL);
+    const k = await this.webBaglanti(kim);
+    const d = await this.istek<WebDurumu>('POST', '/v1/calisan/web/ac', {}, k.jeton, k.adres);
+    this.depo().denetimEkle({ zaman: this.simdi.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'web ve mobil erişim açıldı', ayrinti: `firma kodu ${d.kod}` });
+    return d;
+  }
+
+  async webKapat(kim: Kullanici): Promise<WebDurumu> {
+    const k = await this.webBaglanti(kim);
+    const d = await this.istek<WebDurumu>('POST', '/v1/calisan/web/kapat', {}, k.jeton, k.adres);
+    this.depo().denetimEkle({ zaman: this.simdi.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'web ve mobil erişim kapatıldı', ayrinti: '' });
+    return d;
+  }
+
+  /** Web hesabı ekler ya da rolünü/etkinliğini değiştirir. İşlem (parola dahil) çalışanın anahtarıyla mühürlenir. */
+  async webHesap(islem: WebHesapIslemi, kim: Kullanici) {
+    const k = await this.webBaglanti(kim);
+    const muhurlu = sirSarAcik(Buffer.from(JSON.stringify(islem)), k.acikAnahtar, CALISAN_WEB_AMACI).toString('base64');
+    const h = await this.istek<{ id: string; ad: string; rol: string; aktif: boolean }>('PUT', '/v1/calisan/web/hesap', { muhurlu }, k.jeton, k.adres);
+    this.depo().denetimEkle({ zaman: this.simdi.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: islem.islem === 'ekle' ? 'web hesabı eklendi' : 'web hesabı güncellendi', ayrinti: `${h.id} · ${h.ad} · ${h.rol} · ${h.aktif ? 'etkin' : 'pasif'}` });
+    return h;
   }
 }

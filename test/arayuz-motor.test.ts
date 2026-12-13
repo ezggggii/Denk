@@ -229,3 +229,14 @@ test('motor: hesap bakiyeleri alt hesap adlarıyla ve hesap hareketleri (muavin)
   assert.equal(BigInt(e.bakiye), BigInt(e.devir) + BigInt(e.toplamBorc) - BigInt(e.toplamAlacak));
   assert.equal((await iste('/api/hesap-ekstresi?hesap=../x', { baslik: B })).kod, 400);
 });
+
+test('motor: tebligat kaydedilir, otomasyon özeti son günleri ve e-Fatura durumunu verir', async () => {
+  const J = { ...B, 'content-type': 'application/json' };
+  const t = await iste('/api/tebligat', { yontem: 'POST', baslik: { ...J, 'x-denk-istek': 'tebligat-istek-1' }, govde: JSON.stringify({ tur: 'odeme-emri', kutuTarihi: '2026-11-02', kurum: 'Kadıköy VD', konu: 'Ödeme emri' }) });
+  assert.equal(t.kod, 200, JSON.stringify(t.v));
+  const o = (await iste('/api/otomasyon', { baslik: B })).v;
+  const kayit = o.tebligatlar.find((x: { no: string }) => x.no === t.v.no);
+  assert.equal(kayit.tebligGunu, '2026-11-07');
+  assert.equal(kayit.sureler[0].sonGun, '2026-11-23');
+  assert.ok(Array.isArray(o.tevsik) && Array.isArray(o.sgk) && Array.isArray(o.gelenKontrol) && Array.isArray(o.kkeg));
+});

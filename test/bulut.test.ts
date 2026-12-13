@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { Defter, DefterHatasi, type Kullanici } from '../src/cekirdek/defter.ts';
@@ -75,7 +76,7 @@ async function ortam(depo: BulutDeposu) {
 }
 
 function senaryo(ad: string, depoKur: () => Promise<BulutDeposu | undefined>) {
-  test(`bulut (${ad}): sahip açar, müşavir davetle katılır, parmak iziyle anahtar alır, iki yönlü eşitlenir`, async t => {
+  ornek(['ayar.bulut'], `bulut (${ad}): sahip açar, müşavir davetle katılır, parmak iziyle anahtar alır, iki yönlü eşitlenir`, async t => {
     const depo = await depoKur();
     if (!depo) { t.skip('PostgreSQL yok (DENK_PG_TEST)'); return; }
     const o = await ortam(depo);
@@ -166,7 +167,7 @@ function senaryo(ad: string, depoKur: () => Promise<BulutDeposu | undefined>) {
     } finally { await o.kapat(); await depo.kapat?.(); }
   });
 
-  test(`bulut (${ad}): sunucu paket tekrarını ve sırasızlığı reddeder`, async t => {
+  ornek(['ayar.bulut'], `bulut (${ad}): sunucu paket tekrarını ve sırasızlığı reddeder`, async t => {
     const depo = await depoKur();
     if (!depo) { t.skip('PostgreSQL yok (DENK_PG_TEST)'); return; }
     try {

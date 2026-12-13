@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { naceKdvUyarilari } from '../src/vergi/nace.ts';
 import { NACE_KDV_KONTROLU } from '../src/cekirdek/kurallar.ts';
@@ -9,7 +10,7 @@ import { satisFaturasiKes } from '../src/belge/fatura.ts';
 const tablo = (yururlukte: boolean) => ({ yururlukte, eslesmeler: [{ nace: '56.10', oranlar: [10n] }, { nace: '47.11', oranlar: [1n, 10n, 20n] }] });
 const k = (kdvOrani: bigint, d = {}) => ({ aciklama: 'Yemek', kdvOrani, ...d });
 
-test('NACE: erteleme sürüyor ve resmî tablo yok, bugünkü kural uyarı üretmez', () => {
+ornek(['NACE_KDV_KONTROLU'], 'NACE: erteleme sürüyor ve resmî tablo yok, bugünkü kural uyarı üretmez', () => {
   const t = NACE_KDV_KONTROLU.gecerli('2026-12-06');
   assert.equal(t.deger.yururlukte, false);
   assert.equal(t.deger.eslesmeler.length, 0, 'uydurma eşleşme konmaz');
@@ -17,7 +18,7 @@ test('NACE: erteleme sürüyor ve resmî tablo yok, bugünkü kural uyarı üret
   assert.deepEqual(naceKdvUyarilari({ nace: '56.10.03' }, [k(20n)], '2026-12-06'), []);
 });
 
-test('NACE: oran faaliyet koduyla uyuşmazsa uyarır; 555, tevkifat, istisna ve ek faaliyet kodu uyarıyı kaldırır', () => {
+ornek(['nace-kdv', 'NACE_KDV_KONTROLU', 'NACE-KDV'], 'NACE: oran faaliyet koduyla uyuşmazsa uyarır; 555, tevkifat, istisna ve ek faaliyet kodu uyarıyı kaldırır', () => {
   assert.match(naceKdvUyarilari({ nace: '56.10.03' }, [k(20n)], '2026-12-06', tablo(false))[0]!, /%20 KDV.*56\.10\.03.*%10/);
   assert.doesNotMatch(naceKdvUyarilari({ nace: '56.10.03' }, [k(20n)], '2026-12-06', tablo(false))[0]!, /reddedebilir/);
   assert.match(naceKdvUyarilari({ nace: '56.10.03' }, [k(20n)], '2026-12-06', tablo(true))[0]!, /reddedebilir/);

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { Defter, DefterHatasi, type Kullanici } from '../src/cekirdek/defter.ts';
 import { bakiyeleriCikar } from '../src/cekirdek/bakiyeler.ts';
@@ -55,7 +56,7 @@ test('ekstre yükleme: okunamayan satır raporlanır, aynı dosya ikinci kez ekl
   assert.equal(hareketler(depo, banka.kod, 'bekliyor').length, 5);
 });
 
-test('öneri: kural önce gelir; vergi numarası ve tutar tutan cari yüksek güvenle önerilir; bilinmeyene öneri yok', () => {
+ornek(['banka.kural', 'banka.hareket'], 'öneri: kural önce gelir; vergi numarası ve tutar tutan cari yüksek güvenle önerilir; bilinmeyene öneri yok', () => {
   const { depo, banka, musteri, tedarikci } = kur();
   ekstreYukle(depo, banka.kod, csvOku(EKSTRE), { tarih: 0, aciklama: 1, tutar: 2, bakiye: 3 }, mert);
   kuralEkle(depo, { icerir: 'pos komisyon', yon: 'cikis', hesap: '780' }, mert);
@@ -67,7 +68,7 @@ test('öneri: kural önce gelir; vergi numarası ve tutar tutan cari yüksek gü
   assert.deepEqual(oneriler(depo, bilinmeyen!), []);
 });
 
-test('onay: fiş yazılır, cari kapanır, masraf ayrı satır; onaylanmış hareket değiştirilemez', () => {
+ornek(['banka.hareket'], 'onay: fiş yazılır, cari kapanır, masraf ayrı satır; onaylanmış hareket değiştirilemez', () => {
   const { depo, defter, banka, musteri, tedarikci } = kur();
   ekstreYukle(depo, banka.kod, csvOku(EKSTRE), { tarih: 0, aciklama: 1, tutar: 2, bakiye: 3 }, mert);
   const [tahsilat, , odeme] = hareketler(depo, banka.kod);

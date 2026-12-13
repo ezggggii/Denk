@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -43,7 +44,7 @@ test('sqlite: defter aynı kurallarla çalışır, kapatıp açınca zincir sağ
   } finally { rmSync(klasor, { recursive: true, force: true }); }
 });
 
-test('sqlite: fiş, satır ve denetim kaydı veritabanında da silinemez, değiştirilemez', () => {
+ornek(['kayit-degismezligi', 'VUK-MUK-242'], 'sqlite: fiş, satır ve denetim kaydı veritabanında da silinemez, değiştirilemez', () => {
   const depo = new SqliteDepo(':memory:');
   const d = new Defter(depo, saat);
   d.kaydet(satis(1000n), mert);
@@ -74,7 +75,7 @@ test('sqlite: dengesiz ya da hatalı fiş yarım kalmaz, işlem geri alınır', 
   depo.kapat();
 });
 
-test('sqlite: belge numarası serisi atlamaz, geri gitmez, silinemez', () => {
+ornek(['belge-numarasi'], 'sqlite: belge numarası serisi atlamaz, geri gitmez, silinemez', () => {
   const depo = new SqliteDepo(':memory:');
   assert.equal(depo.seriSon('kasa-tahsil'), 0);
   assert.deepEqual([1, 2, 3].map(() => depo.seriSonraki('kasa-tahsil')), [1, 2, 3]);

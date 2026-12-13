@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { ortam, mert, asistan, simdi, hata } from './yardim/ortam.ts';
 import { stokKartiAc, stokHareketiYaz, stokDurumu, stokHareketleri, lotDurumu, miktarOku as m, envanterYontemiYaz, MIKTAR_OLCEGI } from '../src/stok/stok.ts';
@@ -10,7 +11,7 @@ import { satisFaturasiKes, alisFaturasiKaydet, faturaIptalEt } from '../src/belg
 
 const bir = MIKTAR_OLCEGI;
 
-test('çoklu depo: girişler depoya, transfer maliyeti korur ve fiş yazmaz, depoda olmayan mal çıkamaz, dolu depo kapanmaz', () => {
+ornek(['stok.depo'], 'çoklu depo: girişler depoya, transfer maliyeti korur ve fiş yazmaz, depoda olmayan mal çıkamaz, dolu depo kapanmaz', () => {
   const { depo, defter } = ortam();
   envanterYontemiYaz(depo, 'surekli', mert);
   const sube = depoAc(depo, { kod: 'SUBE1', ad: 'Moda şube' }, mert);
@@ -45,7 +46,7 @@ test('çoklu depo: girişler depoya, transfer maliyeti korur ve fiş yazmaz, dep
   assert.equal(stokDurumu(depo, k.kod, undefined, 'SUBE1').miktar, m('14'));
 });
 
-test('lot: girişte lot zorunlu, çıkışta son kullanma tarihi en yakın lot önce (FEFO), elde olmayan lot çıkamaz', () => {
+ornek(['stok.lot'], 'lot: girişte lot zorunlu, çıkışta son kullanma tarihi en yakın lot önce (FEFO), elde olmayan lot çıkamaz', () => {
   const { depo } = ortam();
   const k = stokKartiAc(depo, { ad: 'Süt', birim: 'LTR', kdvOrani: 1n, takip: 'lot' }, mert);
   assert.throws(() => stokHareketiYaz(depo, { stokKodu: k.kod, tarih: '2026-11-01', tur: 'giris', miktar: m('10'), tutar: 1000n, belge: 'A1' }, mert), hata('LOT'));
@@ -86,7 +87,7 @@ test('seri numarası: adet birimi, her numara bir birim ve tek, çıkışta seç
   assert.equal(stokHareketleri(depo, k.kod).length, 3);
 });
 
-test('fiyat listesi: cari listesi > genel liste > kart; miktar basamağı; KDV dahil liste; yeni liste eskisini geçer', () => {
+ornek(['stok.fiyat'], 'fiyat listesi: cari listesi > genel liste > kart; miktar basamağı; KDV dahil liste; yeni liste eskisini geçer', () => {
   const { depo } = ortam();
   const k = stokKartiAc(depo, { ad: 'Çay', birim: 'KGM', kdvOrani: 20n, satisFiyati: 30_000n }, mert);
   const bayi = cariAc(depo, { tur: 'musteri', unvan: 'Yıldız Ltd. Şti.', vergiNo: '9876543217' }, mert, simdi);
@@ -104,7 +105,7 @@ test('fiyat listesi: cari listesi > genel liste > kart; miktar basamağı; KDV d
   assert.throws(() => fiyatListesiKaydet(depo, { kod: 'X1', ad: 'x', paraBirimi: 'TRY', kdvDahil: false, baslangic: '2026-01-01', satirlar: [{ stokKodu: k.kod, fiyat: 1n }, { stokKodu: k.kod, fiyat: 2n }] }, mert), hata('FIYAT'));
 });
 
-test('masraf merkezi: etiketle dağıtım, kural, dağıtılmamış; toplam dönem sonucuna eşit; bütçe karşılaştırması', () => {
+ornek(['rapor.masraf-merkezi', 'rapor.butce'], 'masraf merkezi: etiketle dağıtım, kural, dağıtılmamış; toplam dönem sonucuna eşit; bütçe karşılaştırması', () => {
   const { depo, defter } = ortam();
   merkezAc(depo, { kod: 'MAGAZA', ad: 'Mağaza' }, mert);
   merkezAc(depo, { kod: 'DEPO', ad: 'Depo' }, mert);

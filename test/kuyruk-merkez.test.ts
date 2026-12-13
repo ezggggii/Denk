@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { ortam, mert, mm, simdi, hata } from './yardim/ortam.ts';
 import { belgeEkle, belgeOnayla, otomatikOnayAyarla, otomatikOnayla } from '../src/belge/kuyruk.ts';
@@ -18,7 +19,7 @@ test('metindenOku: fişte ödeme şekli (nakit, kart, parçalı) okunur', () => 
   assert.equal(metindenOku('XYZ A.Ş.\nFATURA\nKREDİ KARTI 10,00').odeme, undefined, 'yalnız perakende fişte');
 });
 
-test('kartla ödenen fiş kasadan düşülmez; seçilen hesap ve masraf merkezi satıcıdan öğrenilir', () => {
+ornek(['belge.yukle', 'rapor.masraf-merkezi'], 'kartla ödenen fiş kasadan düşülmez; seçilen hesap ve masraf merkezi satıcıdan öğrenilir', () => {
   const { depo, defter } = ortam();
   merkezAc(depo, { kod: 'SUBE-1', ad: 'Kadıköy şubesi' }, mert);
   const b1 = belgeEkle(depo, { kanal: 'yukleme', dosyaAdi: 'f1.jpg', okunan: metindenOku(fis('KREDİ KARTI *120,00')) }, simdi);
@@ -58,7 +59,7 @@ test('boş merkez öğrenilmiş merkezi kullanmaz; bilinmeyen merkez kaydı geri
   assert.equal(fat('TOP2026000000003').oneri?.merkez, undefined, 'boş seçim öğrenilir');
 });
 
-test('son kullanma tarihi: 30 gün kala uyarı, geçince kritik; tükenen lot uyarı vermez', async () => {
+ornek(['stok.lot', 'asistan.mevzuat-uyari'], 'son kullanma tarihi: 30 gün kala uyarı, geçince kritik; tükenen lot uyarı vermez', async () => {
   const { stokKartiAc, stokHareketiYaz, miktarOku: m } = await import('../src/stok/stok.ts');
   const { uyarilariUret } = await import('../src/asistan/uyarilar.ts');
   const { bildirimler } = await import('../src/genel/bildirim.ts');

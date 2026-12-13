@@ -21,7 +21,7 @@ export function gelirVergisi(matrah: Kurus, yil: number, ucret = false): { vergi
     if (d.sinir === null) break;
     alt = d.sinir;
   }
-  const ort = matrah ? Number((vergi * 10_000n) / matrah) / 100 : 0;
+  const ort = matrah ? Number(oranla(vergi, 10_000n, matrah)) / 100 : 0; // yarım kuruş gibi yarım baz puan yukarı yuvarlanır
   return { vergi, dilimler, ortalamaOran: ort.toFixed(2) };
 }
 

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { Defter, DefterHatasi, type Kullanici } from '../src/cekirdek/defter.ts';
 import { SqliteDepo } from '../src/depo/sqlite.ts';
@@ -10,7 +11,7 @@ const mert: Kullanici = { id: 'u1', ad: 'Mert Aydın', rol: 'sahip' };
 const simdi = new Date('2026-11-30T09:00:00Z');
 const hata = (kod: string) => (e: unknown) => e instanceof DefterHatasi && e.kod === kod;
 
-test('işletme defteri: fişlerden gider ve hasılat sayfası, iptal eksi tutarla, yıl sonu kazanç', () => {
+ornek(['defter.isletme', 'dbs', 'DBS'], 'işletme defteri: fişlerden gider ve hasılat sayfası, iptal eksi tutarla, yıl sonu kazanç', () => {
   const depo = new SqliteDepo(':memory:');
   const defter = new Defter(depo, () => simdi);
   const m = cariAc(depo, { tur: 'musteri', unvan: 'Ayşe Demir', vergiNo: '10000000146' }, mert, simdi);
@@ -34,7 +35,7 @@ test('işletme defteri: fişlerden gider ve hasılat sayfası, iptal eksi tutarl
   assert.equal(defterBicimi('ciftci-isletme'), 'isletme');
 });
 
-test('serbest meslek kazanç defteri: tahsil edilmemiş hasılat ve vadeli gider uyarılır', () => {
+ornek(['GVK-67-68', 'VUK-210'], 'serbest meslek kazanç defteri: tahsil edilmemiş hasılat ve vadeli gider uyarılır', () => {
   const depo = new SqliteDepo(':memory:');
   const defter = new Defter(depo, () => simdi);
   const m = cariAc(depo, { tur: 'musteri', unvan: 'Ayşe Demir', vergiNo: '10000000146' }, mert, simdi);

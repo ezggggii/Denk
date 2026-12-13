@@ -15,7 +15,7 @@ import { TEVKIFAT_ORANLARI } from '../cekirdek/kurallar.ts';
  * Ay sonu mahsup fişi: 391 / 191 / 190 / 360 hesapları kapatılır. Fişi mali müşavir kaydeder; dönem sonra kilitlenir.
  */
 export interface OranSatiri { oran: bigint; matrah: Kurus; kdv: Kurus }
-export interface TevkifatSatiri { isTuru: string; pay: number; matrah: Kurus; kdv: Kurus; tevkifat: Kurus }
+export interface TevkifatSatiri { isTuru: string; pay: number; oran: bigint; matrah: Kurus; kdv: Kurus; tevkifat: Kurus }
 export interface KdvBeyani {
   donem: string;
   hesaplanan: OranSatiri[];
@@ -70,8 +70,8 @@ export function kdvBeyani(depo: TamDepo, donem: string): KdvBeyani {
     if (fa.kalemler.some(k => k.tevkifatTL > 0n && k.tevkifatIsTuru)) tevFaturalari.push(fa);
     for (const k of fa.kalemler) if (k.tevkifatTL > 0n && k.tevkifatIsTuru) {
       const pay = TEVKIFAT_ORANLARI.gecerli(fa.tarih).deger.get(k.tevkifatIsTuru) ?? 0;
-      const a = `${k.tevkifatIsTuru}-${pay}`;
-      const x = tev.get(a) ?? { isTuru: k.tevkifatIsTuru, pay, matrah: 0n, kdv: 0n, tevkifat: 0n };
+      const a = `${k.tevkifatIsTuru}-${pay}-${k.kdvOrani}`;
+      const x = tev.get(a) ?? { isTuru: k.tevkifatIsTuru, pay, oran: k.kdvOrani, matrah: 0n, kdv: 0n, tevkifat: 0n };
       x.matrah += k.matrahTL; x.kdv += k.kdvTL; x.tevkifat += k.tevkifatTL; tev.set(a, x);
     }
   }

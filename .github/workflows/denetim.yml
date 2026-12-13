@@ -22,6 +22,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
+      # e-Beyanname testleri XML'i GİB şemasıyla xmllint'le doğrular.
+      # Çalıştırıcı görüntüsündeki ilgisiz bir depo (packages.microsoft.com) 403 verince apt-get update hata döndürüyor;
+      # Ubuntu dizinleri yine de indiği için kurulum sürer (11.12.2026).
+      - run: command -v xmllint || ((sudo apt-get update || true) && sudo apt-get install -y libxml2-utils)
       - run: npm run typecheck
       - run: npm test
   masaustu:

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { ortam, mert, mm, simdi, hata } from './yardim/ortam.ts';
 import { cariAc } from '../src/kartlar/cari.ts';
@@ -22,7 +23,7 @@ function kur(firma = {}) {
   return { ...o, c };
 }
 
-test('e-Defter: kilitsiz dönem reddedilir, yevmiye ve kebir GİB kurallarına uygun üretilir, mühür ve berat akışı', async () => {
+ornek(['vergi.edefter', 'E-DEFTER', 'e-defter-uyumluluk', 'VUK-186'], 'e-Defter: kilitsiz dönem reddedilir, yevmiye ve kebir GİB kurallarına uygun üretilir, mühür ve berat akışı', async () => {
   const { depo, defter, c } = kur({ binaNo: '1', postaKodu: '34710', telefon: '02160000000', eposta: 'info@lezzet.test', nace: '56.10.01', musavir: { ad: 'SMMM Deneme', sozlesme: 'SMMM sözleşmesi, 2026-01-01' } });
   const yaz: YazilimKimligi = { ureticiNo: '11111111110', uretici: 'Deneme Üretici', uygulama: 'Denk', surum: '1.0' };
   defter.kaydet({ tarih: '2026-09-01', aciklama: 'Eylül açılış', satirlar: [{ hesap: '102', borc: 500_000n, alacak: 0n }, { hesap: '500', borc: 0n, alacak: 500_000n }] }, mert);
@@ -162,7 +163,7 @@ test('enflasyon düzeltmesi: hesap ve şart; ertelenen yılda kayıt reddedilir,
   assert.throws(() => enflasyonDuzeltmesiHesapla(defter.fisler(), '2025-12-31', new Map([['2025-12', '1']])), hata('ENDEKS')); // kayıtlı 2024 düzeltmesinden sonra taban ay 2024-12
 });
 
-test('aktarım: Luca dosyası, aktarılan tekrar gelmez, eksik hesap raporu, günlük birleştirme, geri alma', () => {
+ornek(['musavir.aktarim'], 'aktarım: Luca dosyası, aktarılan tekrar gelmez, eksik hesap raporu, günlük birleştirme, geri alma', () => {
   const { depo, defter, c } = kur();
   satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-11-02', kalemler: [kalem(100_000n)] }, mert, simdi);
   satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-11-02', kalemler: [kalem(50_000n)] }, mert, simdi);

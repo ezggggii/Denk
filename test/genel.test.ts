@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +16,7 @@ import { yedekAl, yedekDogrula, maskele, maskeyiAc, kvkkBasvurusu, kisiselVeriEn
 import { satisFaturasiKes } from '../src/belge/fatura.ts';
 import { HIZMETLER } from '../src/bilgi/index.ts';
 
-test('teklif → sipariş → kısmi irsaliye → fatura; stok faturayla düşer, 7 gün uyarısı', () => {
+ornek(['satis.siparis-irsaliye', 'fatura-7-gun'], 'teklif → sipariş → kısmi irsaliye → fatura; stok faturayla düşer, 7 gün uyarısı', () => {
   const { depo, defter } = ortam();
   const m = cariAc(depo, { tur: 'musteri', unvan: 'Müşteri', vergiNo: '9876543217' }, mert, simdi);
   const s = stokKartiAc(depo, { ad: 'Kahve', birim: 'KGM', kdvOrani: 10n }, mert);
@@ -69,7 +70,7 @@ test('stok çıkış günü irsaliye seçilirse stok sevk gününde düşer, fat
   assert.equal(satisBelgesi(depo, irs2.no)!.durum, 'iptal');
 });
 
-test('excel: cari içe aktarımı satır satır doğrular, dışa aktarım BOM ve ; ile', () => {
+ornek(['genel.excel'], 'excel: cari içe aktarımı satır satır doğrular, dışa aktarım BOM ve ; ile', () => {
   const { depo, defter } = ortam();
   const csv = 'Tür;Unvan;Vergi No;İl\nmüşteri;"Kafe; Ltd.";9876543217;İzmir\ntedarikçi;Hatalı;123\n;Ayşe Demir;10000000146;';
   const r = carileriIceAl(depo, csv, mert);
@@ -82,7 +83,7 @@ test('excel: cari içe aktarımı satır satır doğrular, dışa aktarım BOM v
   assert.match(yevmiyeDisa(defter.fisler(), '2026-01-01', '2026-12-31'), /120\.0001;1,20;0,00/);
 });
 
-test('bildirim tekrar etmez; kısayollar çakışmaz ve var olan hizmete bağlı; bağlantıya gizli anahtar yazılmaz', () => {
+ornek(['genel.bildirim', 'genel.kisayol', 'ayar.baglanti'], 'bildirim tekrar etmez; kısayollar çakışmaz ve var olan hizmete bağlı; bağlantıya gizli anahtar yazılmaz', () => {
   const { depo } = ortam();
   assert.equal(bildir(depo, { anahtar: 'kdv-2026-11', tur: 'vergi', baslik: 'KDV', metin: '28 Kasım', onem: 'uyari', tarih: '2026-11-20', hizmet: 'vergi.takvim' }), true);
   assert.equal(bildir(depo, { anahtar: 'kdv-2026-11', tur: 'vergi', baslik: 'KDV', metin: '28 Kasım', onem: 'uyari', tarih: '2026-11-20', hizmet: 'vergi.takvim' }), false);
@@ -97,7 +98,7 @@ test('bildirim tekrar etmez; kısayollar çakışmaz ve var olan hizmete bağlı
   baglantiKaydet(depo, { kod: 'ENT', tur: 'entegrator', ad: 'X', acik: true, ayarlar: { kullanici: 'firma1' }, gizliAnahtar: 'denk/entegrator' }, mert);
 });
 
-test('yedek: şifreli ve şifresiz yedek, özet ve zincir doğrulaması, yanlış parola', () => {
+ornek(['ayar.guvenlik'], 'yedek: şifreli ve şifresiz yedek, özet ve zincir doğrulaması, yanlış parola', () => {
   const { depo, defter } = ortam();
   cariAc(depo, { tur: 'musteri', unvan: 'Müşteri', vergiNo: '9876543217' }, mert, simdi);
   satisFaturasiKes(depo, defter, { cariKodu: 'C00001', tarih: '2026-11-02', kalemler: [{ aciklama: 'x', miktar: '1', birim: 'C62', birimFiyat: 100n, kdvOrani: 20n }] }, mert, simdi);
@@ -114,7 +115,7 @@ test('yedek: şifreli ve şifresiz yedek, özet ve zincir doğrulaması, yanlı�
   assert.throws(() => yedekDogrula(y1.yol, y2.ozet), hata('YEDEK'));
 });
 
-test('KVKK: maskeleme geri açılır; saklama süresi dolmadan silme reddedilir, kayıtsız kişi anonimleştirilir', () => {
+ornek(['KVKK', 'kvkk', 'ayar.guvenlik'], 'KVKK: maskeleme geri açılır; saklama süresi dolmadan silme reddedilir, kayıtsız kişi anonimleştirilir', () => {
   const m = maskele('Ayşe 10000000146 TR33 0006 1005 1978 6457 8413 26 ayse@ornek.com 0532 123 45 67 tutar 12345678901');
   assert.ok(!m.metin.includes('10000000146') && !m.metin.includes('ayse@') && m.metin.includes('12345678901'));
   assert.equal(maskeyiAc(m.metin, m.harita).includes('ayse@ornek.com'), true);

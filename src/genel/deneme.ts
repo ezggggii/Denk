@@ -26,7 +26,7 @@ export function denemeVerisiKur(depo: TamDepo, simdi = new Date('2026-11-30T09:0
   if (depo.fisler().length || firmaOku(depo)) throw new DefterHatasi('DENEME', 'Deneme verisi yalnız boş veritabanına kurulur');
   const defter = new Defter(depo, () => simdi);
   return depo.islemde(() => {
-    firmaKaydet(depo, { vergiNo: '1234567890', unvan: 'Lezzet Durağı Gıda Ltd. Şti. (DENEME)', vergiDairesi: 'Kadıköy', hukukiYapi: 'limited', faaliyet: 'alim-satim', defterTuru: 'bilanco', nace: '56.10.03', adres: 'Moda Cd. 1', il: 'İstanbul', ilce: 'Kadıköy', eFatura: true, eArsiv: true, eDefter: true, eIrsaliye: false, subeler: [{ kod: 'MRK', ad: 'Moda' }] }, SISTEM, simdi);
+    firmaKaydet(depo, { vergiNo: '1234567890', unvan: 'Lezzet Durağı Gıda Ltd. Şti. (DENEME)', vergiDairesi: 'Kadıköy', hukukiYapi: 'limited', faaliyet: 'alim-satim', defterTuru: 'bilanco', nace: '56.10.03', adres: 'Moda Cd. 1', il: 'İstanbul', ilce: 'Kadıköy', telefon: '0216 555 00 00', eFatura: true, eArsiv: true, eDefter: true, eIrsaliye: false, subeler: [{ kod: 'MRK', ad: 'Moda' }] }, SISTEM, simdi);
     const kasa = nakitHesapAc(depo, { tur: 'kasa', ad: 'Merkez kasa' }, SISTEM, simdi);
     const banka = nakitHesapAc(depo, { tur: 'banka', ad: 'İş yeri hesabı', iban: 'TR330006100519786457841326' }, SISTEM, simdi);
     const sirket = cariAc(depo, { tur: 'musteri', unvan: 'Yıldız Yazılım A.Ş.', vergiNo: '9876543217', eFatura: true, vadeGun: 30 }, SISTEM, simdi);

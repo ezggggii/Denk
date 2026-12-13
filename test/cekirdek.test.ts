@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { tlOku, tlYaz, oranla, kdvAyir } from '../src/cekirdek/para.ts';
 import { anaHesap, ANA_HESAPLAR } from '../src/cekirdek/hesapPlani.ts';
@@ -43,14 +44,14 @@ test('para: KDV dahil tutardan ayırma toplamı bozmaz', () => {
   }
 });
 
-test('hesap planı: kodlar tekil ve alt hesaplar ana hesaba bağlanır', () => {
+ornek(['defter.hesap-plani', 'THP'], 'hesap planı: kodlar tekil ve alt hesaplar ana hesaba bağlanır', () => {
   assert.equal(new Set(ANA_HESAPLAR.map(h => h.kod)).size, ANA_HESAPLAR.length);
   assert.equal(anaHesap('770.01.003')?.ad, 'Genel Yönetim Giderleri');
   assert.equal(anaHesap('999'), undefined);
   assert.equal(anaHesap('77'), undefined);
 });
 
-test('defter: dengeli fiş kaydedilir, yevmiye no sıralı', () => {
+ornek(['defter.yevmiye', 'cift-tarafli', 'VUK', 'TTK-64'], 'defter: dengeli fiş kaydedilir, yevmiye no sıralı', () => {
   const d = yeniDefter();
   const f1 = d.kaydet({ tarih: '2026-11-14', aciklama: 'Kira', satirlar: [
     { hesap: '770.01', borc: tlOku('30.000'), alacak: 0n },
@@ -66,7 +67,7 @@ test('defter: dengeli fiş kaydedilir, yevmiye no sıralı', () => {
   assert.equal(d.denetimKayitlari().length, 2);
 });
 
-test('defter: dengesiz, tek satırlı, bilinmeyen hesaplı veya hatalı fiş reddedilir', () => {
+ornek(['cift-tarafli', 'defter.hesap-plani', 'hesap-plani-cezasi', 'VUK-353'], 'defter: dengesiz, tek satırlı, bilinmeyen hesaplı veya hatalı fiş reddedilir', () => {
   const d = yeniDefter();
   assert.throws(() => d.kaydet({ tarih: '2026-11-14', aciklama: 'x', satirlar: [{ hesap: '100', borc: 100n, alacak: 0n }, { hesap: '102', borc: 0n, alacak: 99n }] }, mert), hata('DENGE'));
   assert.throws(() => d.kaydet({ tarih: '2026-11-14', aciklama: 'x', satirlar: [{ hesap: '100', borc: 100n, alacak: 0n }] }, mert), hata('SATIR'));
@@ -87,7 +88,7 @@ test('defter: asistan ve salt okunur kullanıcı fiş kaydedemez', () => {
   assert.match(d.denetimKayitlari()[0].ayrinti, /güven %96/);
 });
 
-test('defter: ters kayıt fişi silmeden iptal eder, hesap bakiyelerinde sıfırlanır', () => {
+ornek(['defter.ters-kayit', 'kayit-degismezligi'], 'defter: ters kayıt fişi silmeden iptal eder, hesap bakiyelerinde sıfırlanır', () => {
   const d = yeniDefter();
   const f = d.kaydet({ tarih: '2026-11-20', aciklama: 'Yanlış hesap', satirlar: [{ hesap: '770', borc: 5000n, alacak: 0n }, { hesap: '100', borc: 0n, alacak: 5000n }] }, mert);
   assert.throws(() => d.tersKayit(f.yevmiyeNo, '2026-11-21', ' ', mert), hata('GEREKCE'));
@@ -102,7 +103,7 @@ test('defter: ters kayıt fişi silmeden iptal eder, hesap bakiyelerinde sıfır
   assert.ok(m.satirlar.every(s => s.borcBakiye === 0n && s.alacakBakiye === 0n));
 });
 
-test('defter: kilitli döneme kayıt girilemez, yalnız mali müşavir gerekçeyle açar', () => {
+ornek(['defter.donem-kilidi', 'donem-kilidi'], 'defter: kilitli döneme kayıt girilemez, yalnız mali müşavir gerekçeyle açar', () => {
   const d = yeniDefter();
   const g = { tarih: '2026-10-05', aciklama: 'Ekim kaydı', satirlar: [{ hesap: '100', borc: 1n, alacak: 0n }, { hesap: '102', borc: 0n, alacak: 1n }] };
   assert.throws(() => d.donemKilitle('2026-10', mert, 'beyanname'), hata('YETKI'));
@@ -115,7 +116,7 @@ test('defter: kilitli döneme kayıt girilemez, yalnız mali müşavir gerekçey
   assert.deepEqual(d.denetimKayitlari().map(k => k.islem), ['dönem kilidi', 'dönem açma', 'fiş kaydı']);
 });
 
-test('defter: sonradan oynanan fiş özet zincirinde yakalanır', () => {
+ornek(['defter.denetim-izi', 'VUK-MUK-257'], 'defter: sonradan oynanan fiş özet zincirinde yakalanır', () => {
   const d = yeniDefter();
   for (let i = 0; i < 3; i++) d.kaydet({ tarih: '2026-11-0' + (i + 1), aciklama: 'Satış ' + i, satirlar: [{ hesap: '100', borc: 1000n, alacak: 0n }, { hesap: '600', borc: 0n, alacak: 1000n }] }, mert);
   assert.equal(d.dogrula(), null);
@@ -123,7 +124,7 @@ test('defter: sonradan oynanan fiş özet zincirinde yakalanır', () => {
   assert.equal(d.dogrula(), 2);
 });
 
-test('kurallar: tarihe göre geçerli kural, çakışma ve boşluk hatası', () => {
+ornek(['defter.kural-motoru'], 'kurallar: tarihe göre geçerli kural, çakışma ve boşluk hatası', () => {
   assert.deepEqual(KDV_ORANLARI.gecerli('2026-11-29').deger, [1n, 10n, 20n]);
   assert.throws(() => KDV_ORANLARI.gecerli('2020-01-01'));
   assert.equal(VUK_TUTARLARI.gecerli('2026-06-01').deger.faturaSiniri, 1_200_000n);

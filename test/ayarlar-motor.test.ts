@@ -1,4 +1,5 @@
 import { test, after } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import { SqliteDepo } from '../src/depo/sqlite.ts';
@@ -40,7 +41,7 @@ test('e-Belge bağlantısı: kurulmamış, test entegratörü, anahtarsız gerç
   assert.equal((await iste('/api/ebelge/baglanti')).v.baglanti.acik, false);
 });
 
-test('firma ilk kez girilir: hukuki yapı, faaliyet ve defter türü kurallara göre denetlenir', async () => {
+ornek(['ayar.firma', 'zorunlu-bilanco'], 'firma ilk kez girilir: hukuki yapı, faaliyet ve defter türü kurallara göre denetlenir', async () => {
   const bos = new SqliteDepo(':memory:');
   const m2 = await motorBaslat(bos, { kullanici: { id: 's', ad: 'Sahip', rol: 'sahip' }, bugun: () => '2026-11-30', belirtec: 'ayar-belirtec-2' });
   const P = (g: unknown, i: string) => new Promise<{ kod: number; v: any }>((ok, red) => {
