@@ -15,6 +15,10 @@ const paket = { shipmentPackageId: 55, orderNumber: '1055', orderDate: Date.pars
   invoiceAddress: { fullName: 'Deniz Kaya', fullAddress: 'Moda', city: 'İstanbul', countryCode: 'TR' }, lines: [{ quantity: 1, productName: 'Kitap', lineUnitPrice: 110, lineGrossAmount: 110, vatRate: 10 }] };
 const sahte = (async (url: string | URL | Request, init?: RequestInit) => {
   const r = new Request(url, init);
+  if (new URL(r.url).host === 'api.n11.com') {
+    if (r.headers.get('appsecret') !== 'N11-SIR') return new Response('{}', { status: 401 });
+    return Response.json({ content: [{ id: 901, orderNumber: 'N901', orderDate: Date.parse('2026-11-29T08:00:00Z'), shipmentPackageStatus: 'Picking', customerId: 4, billingAddress: { fullName: 'Ece Kaya', city: 'Ankara' }, lines: [{ productName: 'Defter', quantity: 1, price: 55, vatRate: 10 }] }], totalPages: 1 });
+  }
   if (r.headers.get('Authorization') !== `Basic ${Buffer.from('ANAHTAR-77x:GIZLI-99y').toString('base64')}`) return new Response('{"exception":"ClientApiAuthenticationException"}', { status: 401 });
   return Response.json({ content: [paket], totalPages: 1 });
 }) as typeof fetch;
@@ -48,4 +52,17 @@ ornek(['satis.pazaryeri', 'ayar.baglanti'], 'Trendyol: bağlanmadan çekim yok, 
   assert.equal(f.kod, 200, JSON.stringify(f.v));
   assert.equal((await iste('/api/pazaryeri')).v.paketler[0].durum, 'faturalandi');
   assert.equal((await iste('/api/pazaryeri/trendyol/baglanti', { saticiId: 'abc' })).kod, 400);
+});
+
+ornek(['satis.pazaryeri', 'ayar.baglanti', 'satis.pazaryeri'], 'n11: anahtarlar kasaya, deneme okuması, çekim ve fatura; anahtar veritabanına yazılmaz', async () => {
+  const yanlis = (await iste('/api/pazaryeri/n11/baglanti', { appKey: 'N11-AK', appSecret: 'yanlis' })).v;
+  assert.equal(yanlis.basarili, false);
+  const dogru = (await iste('/api/pazaryeri/n11/baglanti', { appKey: 'N11-AK', appSecret: 'N11-SIR' })).v;
+  assert.equal(dogru.basarili, true, dogru.mesaj);
+  assert.ok(kasa.has('n11-test'));
+  assert.ok(!JSON.stringify(baglantilar(depo)).includes('N11-SIR'));
+  assert.equal((await iste('/api/pazaryeri/n11/cek', {})).v.yeni, 1);
+  assert.equal((await iste('/api/pazaryeri')).v.digerBaglantilar.n11.acik, true);
+  const f = await iste('/api/pazaryeri/faturala', { paketId: 'n11-901' });
+  assert.equal(f.kod, 200, JSON.stringify(f.v));
 });

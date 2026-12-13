@@ -75,6 +75,14 @@ const liste: Mevzuat[] = [
   { kimlik: 'THP', ad: 'Muhasebe Sistemi Uygulama Genel Tebliği (Tekdüzen Hesap Planı)', kisa: 'MSUGT', belirledigi: 'Hesap planı ve hesapların işleyişi', dogrulandi: false },
   { kimlik: 'TCMB-KUR', ad: 'TCMB gösterge niteliğindeki döviz kurları', kisa: 'TCMB kuru', belirledigi: 'Dövizli işlemlerde ve değerlemede kullanılan kur', dogrulandi: false },
   { kimlik: 'OZEL-ENTEGRATOR', ad: 'GİB özel entegrasyon izni kılavuzu', kisa: 'Özel entegratör', belirledigi: 'e-Belge entegratörlerinin teknik ve güvenlik şartları', dogrulandi: false },
+  // 2026-12-11: akıllı otomasyonlar (nakit sınırı, SGK bildirimi, tebligat, gelen fatura, KKEG, ortak faizi, kur farkı)
+  { kimlik: 'VUK-MUK-355', ad: 'VUK mükerrer madde 355 ve VUK Genel Tebliği Sıra No 459 (GT 575 ile değişik)', kisa: 'VUK mük. 355', belirledigi: 'Tahsilat ve ödemelerin banka ya da PTT ile belgelendirilmesi; 30.000 TL sınırı ve özel usulsüzlük cezası', dogrulandi: false },
+  { kimlik: 'SGK-5510-8', ad: '5510 sayılı Kanun madde 8, 9 ve 102', kisa: '5510 m. 8-9', belirledigi: 'İşe giriş ve işten ayrılış bildirgesi süreleri, geç bildirimin idari para cezası', dogrulandi: false },
+  { kimlik: 'VUK-107-A', ad: 'VUK madde 107/A, İYUK madde 7, VUK ek madde 1 ve 376, 6183 madde 58', kisa: 'VUK 107/A', belirledigi: 'Elektronik tebligatın tebliğ sayıldığı gün; dava, uzlaşma, ceza indirimi ve ödeme emri süreleri', dogrulandi: false },
+  { kimlik: 'TTK-21', ad: 'TTK madde 21/2', kisa: 'TTK 21/2', belirledigi: 'Faturaya 8 gün içinde itiraz edilmezse içeriği kabul edilmiş sayılır', dogrulandi: false },
+  { kimlik: 'KVK-11', ad: 'KVK madde 11/1-d ve GVK madde 41', kisa: 'KVK 11', belirledigi: 'Para ve vergi cezaları, gecikme zammı ve faizlerinin gider yazılamaması (KKEG)', dogrulandi: false },
+  { kimlik: 'KVK-13', ad: 'KVK madde 13 (transfer fiyatlandırması yoluyla örtülü kazanç dağıtımı)', kisa: 'KVK 13', belirledigi: 'Ortaklara faizsiz borç verilmesinin örtülü kazanç sayılması; emsal faiz (adat) hesabı', dogrulandi: false },
+  { kimlik: 'KDVK-24', ad: 'KDVK madde 24/c ve KDV Genel Uygulama Tebliği (kur farkı)', kisa: 'KDVK 24/c', belirledigi: 'Dövizli işlemde tahsilatta doğan kur farkının KDV matrahına girmesi ve kur farkı faturası', dogrulandi: false },
 ];
 
 export const MEVZUAT: ReadonlyMap<string, Mevzuat> = new Map(liste.map(m => [m.kimlik, m]));

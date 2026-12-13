@@ -64,6 +64,7 @@ ornek(['belge.onay', 'ebelge.gonder-al', 'mukerrer-belge', 'musavir.ai-onay'], '
   assert.equal(g.yeni.length, 1);
   assert.equal((await gelenleriCek(depo, ent)).yeni.length, 0);
   await ticariYanit(depo, ent, 'e1', true, undefined, mert, new Date('2026-11-05T10:00:00Z'));
+  await assert.rejects(ticariYanit(depo, ent, 'e1', false, 'fiyat hatalı', mert, new Date('2026-11-06T10:00:00Z')), hata('YANITLANDI'));
   await assert.rejects(ticariYanit(depo, ent, 'e1', false, 'fiyat hatalı', mert, new Date('2026-11-20T10:00:00Z')), hata('SURE'));
 
   const b = belgeEkle(depo, { kanal: 'e-fatura', dosyaAdi: 'e1.xml', icerik: xml }, simdi);
