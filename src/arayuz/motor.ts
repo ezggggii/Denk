@@ -650,6 +650,15 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
           const c = a.bulutCalisani;
           if (!c) throw new DefterHatasi('BULUT', 'Bu kurulumda bulut çalışanı yok');
           if (req.method === 'GET' && yol === '/bulut/calisan') return gonder(200, await c.durum());
+          // Web ve mobil erişim (hizmet: ayar.web-mobil): yürürlüğe girene kadar açılamaz (src/web/yururluk.ts)
+          if (req.method === 'GET' && yol === '/bulut/calisan/web') return gonder(200, await c.webDurum(kim));
+          if (req.method === 'POST' && yol.startsWith('/bulut/calisan/web')) {
+            const x = await girdi();
+            if (yol === '/bulut/calisan/web/ac') return gonder(200, await c.webAc(kim));
+            if (yol === '/bulut/calisan/web/kapat') return gonder(200, await c.webKapat(kim));
+            if (yol === '/bulut/calisan/web/hesap') return gonder(200, await c.webHesap({ islem: 'ekle', ad: metin(x.ad, 'Ad'), rol: metin(x.rol, 'Rol') as never, parola: metin(x.parola, 'Parola'), ...(typeof x.eposta === 'string' && x.eposta ? { eposta: x.eposta } : {}) }, kim));
+            if (yol === '/bulut/calisan/web/hesap/guncelle') return gonder(200, await c.webHesap({ islem: 'guncelle', id: metin(x.id, 'Hesap'), ...(typeof x.rol === 'string' ? { rol: x.rol as never } : {}), ...(typeof x.aktif === 'boolean' ? { aktif: x.aktif } : {}) }, kim));
+          }
           if (req.method === 'POST') {
             const x = await girdi();
             const isler = Array.isArray(x.gorevler) ? x.gorevler.filter((g: unknown): g is GorevKodu => typeof g === 'string') : undefined;
