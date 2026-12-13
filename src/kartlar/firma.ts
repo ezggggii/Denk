@@ -36,7 +36,14 @@ export interface Firma {
   /** Defteri tutan mali müşavir: adı ve sözleşme açıklaması ("SMMM sözleşmesi, 2026-01-01, M10120" gibi). e-Defterde zorunlu. */
   musavir?: { ad: string; sozlesme: string };
   mersisNo?: string;
+  /**
+   * Deneme firması: entegratörün test ortamında denemek için. GİB test VKN'leri (1234567801...) kabul edilir,
+   * e-belge bağlantısı canlı ortama açılamaz. Gerçek firmada kapalı kalır.
+   */
+  testFirmasi?: boolean;
   ticaretSicilNo?: string;
+  /** SGK işyeri sicil numarası (26 hane: mahiyet 1, işkolu 4, ünite yeni 2 ve eski 2, sıra 7, il 3, ilçe 2, kontrol 2, aracı 3). Muhtasar ve SGK bildirgelerinde. */
+  sgkSicil?: string;
   eFatura: boolean; eArsiv: boolean; eDefter: boolean; eIrsaliye: boolean;
   /**
    * e-Defter ve berat dosyalarının yükleme tercihi (e-Defter GT Sıra No: 1, 4.3.4; GİB duyurusu 20.01.2026).
@@ -59,7 +66,7 @@ const DUZENLEYEBILIR = new Set(['sahip', 'mali-musavir']);
 /** Kartın kendi içinde tutarlı ve yasal olup olmadığını kontrol eder; hataların listesini döndürür. */
 export function firmaHatalari(f: Omit<Firma, 'kimlikTuru'> & { kimlikTuru?: VergiKimlikTuru }): string[] {
   const h: string[] = [];
-  const tur = vergiKimligi(f.vergiNo);
+  const tur = vergiKimligi(f.vergiNo, { testVkn: f.testFirmasi });
   if (!tur) h.push('Vergi numarası geçersiz: 10 haneli VKN ya da 11 haneli T.C. kimlik numarası olmalı ve kontrol hanesi tutmalı');
   if (tur === 'tckn' && !['sahis', 'serbest-meslek', 'adi-ortaklik'].includes(f.hukukiYapi)) h.push('Şirketler T.C. kimlik numarasıyla değil, 10 haneli vergi numarasıyla kaydedilir');
   if (!f.unvan.trim()) h.push('Unvan boş olamaz');
@@ -70,6 +77,7 @@ export function firmaHatalari(f: Omit<Firma, 'kimlikTuru'> & { kimlikTuru?: Verg
   if (f.defterTuru === 'ciftci-isletme' && f.faaliyet !== 'tarim') h.push('Çiftçi işletme defteri yalnız tarımsal faaliyette tutulur');
   if (f.nace !== undefined && !/^\d{2}\.\d{2}(\.\d{2})?$/.test(f.nace)) h.push(`NACE kodu biçimi hatalı: ${f.nace} (örnek: 47.11.01)`);
   for (const n of f.ekNaceKodlari ?? []) if (!/^\d{2}\.\d{2}(\.\d{2})?$/.test(n)) h.push(`Ek NACE kodu biçimi hatalı: ${n} (örnek: 47.11.01)`);
+  if (f.sgkSicil !== undefined && !/^\d{26}$/.test(f.sgkSicil.replace(/\s/g, ''))) h.push('SGK işyeri sicil numarası 26 hane olmalı');
   if (f.mersisNo !== undefined && !/^\d{16}$/.test(f.mersisNo)) h.push('MERSİS numarası 16 hane olmalı');
   if (f.eDefter && f.defterTuru !== 'bilanco') h.push('e-Defter bilanço esasında tutulur; işletme ve serbest meslek defterleri DBS üzerinden');
   if (f.eDefter && !f.eFatura) h.push('e-Defter kullanan e-Fatura kullanıcısı olmalıdır');
@@ -85,7 +93,7 @@ export function firmaKaydet(depo: TamDepo, girdi: Omit<Firma, 'kimlikTuru'>, kim
   if (!DUZENLEYEBILIR.has(kim.rol)) throw new DefterHatasi('YETKI', 'Firma bilgilerini yalnız işletme sahibi veya mali müşavir değiştirir');
   const hatalar = firmaHatalari(girdi);
   if (hatalar.length) throw new DefterHatasi('FIRMA', hatalar.join('; '));
-  const firma: Firma = { ...girdi, vergiNo: girdi.vergiNo.replace(/\s/g, ''), kimlikTuru: vergiKimligi(girdi.vergiNo)! };
+  const firma: Firma = { ...girdi, vergiNo: girdi.vergiNo.replace(/\s/g, ''), kimlikTuru: vergiKimligi(girdi.vergiNo, { testVkn: girdi.testFirmasi })! };
   const eski = firmaOku(depo);
   const degisen = eski
     ? (Object.keys(firma) as (keyof Firma)[]).filter(k => JSON.stringify(eski[k]) !== JSON.stringify(firma[k]))

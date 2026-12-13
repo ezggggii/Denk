@@ -95,8 +95,12 @@ CREATE TRIGGER IF NOT EXISTS belge_silinemez BEFORE DELETE ON kart WHEN OLD.tur 
 BEGIN SELECT RAISE(ABORT, 'Kesinleşmiş belge silinemez'); END;
 
 -- Onaylanmış (eşleşmiş) banka hareketi değiştirilemez ve silinemez; geri almak için fişi ters kayıtla iptal edilir.
-CREATE TRIGGER IF NOT EXISTS banka_hareketi_degismez BEFORE UPDATE ON kart
+-- Tek istisna: fişi iptal edilmiş hareket yeniden "bekliyor" olur (yanlış hesapla onaylanan hareketin geri alınması).
+DROP TRIGGER IF EXISTS banka_hareketi_degismez;
+CREATE TRIGGER IF NOT EXISTS banka_hareketi_degismez_2 BEFORE UPDATE ON kart
 WHEN OLD.tur = 'banka-hareket' AND json_extract(OLD.veri, '$.durum') = 'eslesti'
+  AND NOT (json_extract(NEW.veri, '$.durum') = 'bekliyor'
+    AND EXISTS (SELECT 1 FROM fis WHERE yevmiye_no = json_extract(OLD.veri, '$.yevmiyeNo') AND iptal_eden_fis IS NOT NULL))
 BEGIN SELECT RAISE(ABORT, 'Onaylanmış banka hareketi değiştirilemez'); END;
 CREATE TRIGGER IF NOT EXISTS banka_hareketi_silinemez BEFORE DELETE ON kart WHEN OLD.tur = 'banka-hareket'
 BEGIN SELECT RAISE(ABORT, 'Banka hareketi silinemez'); END;
@@ -113,6 +117,11 @@ BEGIN SELECT RAISE(ABORT, 'Numara serisi silinemez'); END;
 `;
 
 const SEMA_SURUMU = 2;
+
+/** Yasal belge serisi: tür-3 harf/rakam seri-yıl (fatura-ABC-2026, smm-ABC-2026, irsaliye-ABC-2026...). */
+const YASAL_SERI = /^[a-z-]+-[A-Z0-9]{3}-\d{4}$/;
+/** Bulut çalışanının iç serileri bu sayının üstünden başlar */
+export const BULUT_SERI_OFSETI = 9_000_000;
 
 /** Kartlar (firma, cari, kasa/banka hesabı) ve numara serileri için saklama arayüzü. */
 export interface KartDepo {
@@ -305,14 +314,27 @@ export class SqliteDepo implements Depo, KartDepo {
   kartSil(tur: string, anahtar: string): void {
     this.db.prepare('DELETE FROM kart WHERE tur = ? AND anahtar = ?').run(tur, anahtar);
   }
-  seriSonraki(ad: string): number {
-    return this.islemde(() => {
+  /**
+   * Bulut çalışanının deposu (src/bulut/calisan.ts): fişler bulut bölgesinde numaralanır, iç seriler (belge kuyruğu,
+   * stok hareketi...) ayrı satırda ve 9.000.000'dan başlar. Böylece bilgisayar internetsizken aynı seriden numara alsa da
+   * eşitlemede çakışma olmaz. Yasal belge serileri ("fatura-ABC-2026" gibi 3 harfli seri içerenler) değişmez: bulut
+   * çalışanı kendi seri harfleriyle keser.
+   */
+  bulutBolgesi = false;
+  /** Bulut çalışanında: satış faturası bu serilerle kesilir (bilgisayarın serisiyle aynı numara çıkmasın). */
+  bulutSerileri: { eFatura: string; eArsiv: string } | undefined;
+  private seriAdi(ad: string) { return this.bulutBolgesi && !YASAL_SERI.test(ad) ? `bulut:${ad}` : ad; }
+  private seriOfseti(ad: string) { return this.bulutBolgesi && !YASAL_SERI.test(ad) ? BULUT_SERI_OFSETI : 0; }
+  seriSonraki(ad0: string): number {
+    const ad = this.seriAdi(ad0), ofset = this.seriOfseti(ad0);
+    return ofset + this.islemde(() => {
       this.db.prepare('INSERT OR IGNORE INTO seri (ad, son_no) VALUES (?, 0)').run(ad);
       return (this.db.prepare('UPDATE seri SET son_no = son_no + 1 WHERE ad = ? RETURNING son_no').get(ad) as { son_no: number }).son_no;
     });
   }
-  seriSon(ad: string): number {
-    return (this.db.prepare('SELECT son_no FROM seri WHERE ad = ?').get(ad) as { son_no: number } | undefined)?.son_no ?? 0;
+  seriSon(ad0: string): number {
+    const n = (this.db.prepare('SELECT son_no FROM seri WHERE ad = ?').get(this.seriAdi(ad0)) as { son_no: number } | undefined)?.son_no ?? 0;
+    return n ? n + this.seriOfseti(ad0) : 0;
   }
 }
 

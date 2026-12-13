@@ -1,4 +1,5 @@
 import { DefterHatasi, dovizTL, type Defter, type DovizBilgisi, type Fis, type FisSatiri, type Kullanici } from '../cekirdek/defter.ts';
+import { turkiyeGunu } from '../genel/tarih.ts';
 import { anaHesap } from '../cekirdek/hesapPlani.ts';
 import { EBELGE_ESIKLERI, FATURA_SURESI, KDV_INDIRIM_SURESI, TEVKIFAT_ORANLARI, VUK_TUTARLARI, kdvOraniGecerliMi } from '../cekirdek/kurallar.ts';
 import { oranla, tlYaz, type Kurus } from '../cekirdek/para.ts';
@@ -6,7 +7,9 @@ import type { TamDepo } from '../depo/sqlite.ts';
 import { cariOku, type Cari } from '../kartlar/cari.ts';
 import { firmaOku } from '../kartlar/firma.ts';
 import { naceKdvUyarilari } from '../vergi/nace.ts';
-import { miktarOku, stokHareketiKontrol, stokHareketiOku, stokHareketiYaz, stokOku } from '../stok/stok.ts';
+import { faturaTevsikUyarisi } from '../vergi/tevsik.ts';
+import { kkegKalemi } from '../vergi/kkeg.ts';
+import { miktarOku, stokHareketiKontrol, stokHareketiOku, stokHareketiYaz, stokOku, type LotPayi } from '../stok/stok.ts';
 
 /**
  * Satış ve alış faturası (hizmetler: fatura.satis, fatura.alis, fatura.tevkifat, fatura.dovizli).
@@ -47,6 +50,10 @@ export interface FaturaKalemi {
   /** Satışta gelir, alışta gider/stok hesabı. Satışta varsayılan 600. */
   hesap?: string;
   stokKodu?: string;
+  /** Çoklu depoda malın çıktığı/girdiği depo; yoksa merkez depo */
+  depoKodu?: string;
+  /** Seri/lot takipli üründe lot ya da seri numaraları (miktar kalem miktarı gibi ondalık metin) */
+  lotlar?: { no: string; miktar: string; skt?: string }[];
 }
 
 export interface FaturaGirdisi {
@@ -84,6 +91,8 @@ export interface Fatura {
   no: string;
   tur: FaturaTuru;
   belgeTuru?: EBelgeTuru;
+  /** e-Fatura senaryosu (carinin varsayılanından); yoksa ticari */
+  senaryo?: 'TICARIFATURA' | 'TEMELFATURA';
   cariKodu: string;
   cariUnvan: string;
   cariVergiNo?: string;
@@ -101,11 +110,41 @@ export interface Fatura {
   stokHareketleri?: number[];
 }
 
-export interface FaturaSonucu { fatura: Fatura; fis: Fis; uyarilar: string[] }
+/** Kullanıcının bu faturada yaptığı seçim carinin varsayılanı olsun mu? Ekran sorar, evet derse cariGuncelle ile yazılır. */
+export interface VarsayilanOnerisi { alan: 'tevkifatIsTuru' | 'istisnaKodu' | 'paraBirimi'; deger: string; metin: string }
+export interface FaturaSonucu { fatura: Fatura; fis: Fis; uyarilar: string[]; oneriler?: VarsayilanOnerisi[] }
+
+/**
+ * Cari ve stok kartındaki varsayılanlar (hizmet: cari.varsayilanlar). Kalemde verilmeyen istisna kodu cariden gelir;
+ * stok kartındaki KDV oranından farklı oran ve carinin olağan para biriminden farklı para birimi uyarılır. Faturada yapılan
+ * ve caride henüz olmayan seçim varsayılan olarak önerilir.
+ */
+function varsayilanlariUygula(depo: TamDepo, g: FaturaGirdisi, cari: Cari, uyarilar: string[]): { g: FaturaGirdisi; oneriler: VarsayilanOnerisi[] } {
+  const oneriler: VarsayilanOnerisi[] = [];
+  const kalemler = g.kalemler.map(k => {
+    if (k.kdvOrani === 0n && k.istisnaKodu === undefined && cari.istisnaKodu) {
+      uyarilar.push(`Carinin varsayılan istisna kodu uygulandı (${cari.istisnaKodu}): ${k.aciklama}`);
+      return { ...k, istisnaKodu: cari.istisnaKodu };
+    }
+    return k;
+  });
+  for (const k of kalemler) {
+    const st = k.stokKodu ? stokOku(depo, k.stokKodu) : undefined;
+    if (st && k.kdvOrani !== st.kdvOrani && !k.istisnaKodu) uyarilar.push(`${st.ad} stok kartında %${st.kdvOrani} KDV'li; faturada %${k.kdvOrani} yazıldı, kontrol edin`);
+  }
+  const pb = g.paraBirimi ?? 'TRY';
+  if (cari.paraBirimi && cari.paraBirimi !== pb) uyarilar.push(`${cari.unvan} ile genellikle ${cari.paraBirimi} çalışılıyor; bu fatura ${pb}`);
+  if (!cari.paraBirimi && pb !== 'TRY') oneriler.push({ alan: 'paraBirimi', deger: pb, metin: `${cari.unvan} için ${pb} varsayılan para birimi olsun mu?` });
+  const istisnalar = [...new Set(kalemler.filter(k => k.kdvOrani === 0n && k.istisnaKodu).map(k => k.istisnaKodu!))];
+  if (!cari.istisnaKodu && istisnalar.length === 1) oneriler.push({ alan: 'istisnaKodu', deger: istisnalar[0]!, metin: `${cari.unvan} için ${istisnalar[0]} istisna kodu varsayılan olsun mu?` });
+  const tevkifatlar = [...new Set(kalemler.filter(k => k.tevkifatIsTuru).map(k => k.tevkifatIsTuru!))];
+  if (!cari.tevkifatIsTuru && tevkifatlar.length === 1) oneriler.push({ alan: 'tevkifatIsTuru', deger: tevkifatlar[0]!, metin: `${cari.unvan} için "${tevkifatlar[0]}" tevkifatı varsayılan olsun mu?` });
+  return { g: { ...g, kalemler }, oneriler };
+}
 
 // ───────────────────────── Stok bağlantısı ─────────────────────────
 
-interface StokPlani { stokKodu: string; miktar: bigint; tutar: Kurus }
+interface StokPlani { stokKodu: string; miktar: bigint; tutar: Kurus; depoKodu?: string; lotlar?: LotPayi[] }
 
 /**
  * Stoklu kalemleri stok bazında toplar ve kontrol eder (işlem dışında, hiçbir şey yazmadan):
@@ -121,12 +160,14 @@ function stokPlani(depo: TamDepo, kalemler: readonly HesaplanmisKalem[], tur: Fa
     if (kart.birim !== k.birim) throw new DefterHatasi('BIRIM', `${kart.ad} stokta ${kart.birim} biriminde; faturada ${k.birim} kullanılamaz`);
     if (tur === 'alis' && k.hesap?.slice(0, 3) !== kart.stokHesabi.slice(0, 3)) throw new DefterHatasi('HESAP', `${kart.ad} stoklu kalemdir; ${kart.stokHesabi} hesabına alınmalı`);
     if (tur === 'satis' && !['600', '601', '602'].includes(k.hesap!.slice(0, 3))) throw new DefterHatasi('HESAP', `${kart.ad} satışı 60x gelir hesabına yazılmalı`);
-    const p = m.get(kart.kod) ?? { stokKodu: kart.kod, miktar: 0n, tutar: 0n };
+    const anahtar = `${kart.kod}|${k.depoKodu ?? ''}`;
+    const p = m.get(anahtar) ?? { stokKodu: kart.kod, miktar: 0n, tutar: 0n, ...(k.depoKodu ? { depoKodu: k.depoKodu } : {}) };
     p.miktar += miktarOku(k.miktar); p.tutar += k.matrahTL;
-    m.set(kart.kod, p);
+    if (k.lotlar?.length) p.lotlar = [...(p.lotlar ?? []), ...k.lotlar.map(l => ({ no: l.no, miktar: miktarOku(l.miktar), ...(l.skt ? { skt: l.skt } : {}) }))];
+    m.set(anahtar, p);
   }
   const plan = [...m.values()];
-  for (const p of plan) stokHareketiKontrol(depo, { stokKodu: p.stokKodu, tarih, tur: tur === 'satis' ? 'cikis' : 'giris', miktar: p.miktar, belge, ...(tur === 'alis' ? { tutar: p.tutar } : {}) });
+  for (const p of plan) stokHareketiKontrol(depo, { stokKodu: p.stokKodu, tarih, tur: tur === 'satis' ? 'cikis' : 'giris', miktar: p.miktar, belge, ...(tur === 'alis' ? { tutar: p.tutar } : {}), ...(p.depoKodu ? { depoKodu: p.depoKodu } : {}), ...(p.lotlar ? { lotlar: p.lotlar } : {}) });
   return plan;
 }
 
@@ -136,6 +177,7 @@ function stokYaz(depo: TamDepo, defter: Defter, plan: StokPlani[], tur: FaturaTu
     const r = stokHareketiYaz(depo, {
       stokKodu: p.stokKodu, tarih, tur: tur === 'satis' ? 'cikis' : 'giris', miktar: p.miktar, belge,
       aciklama: tur === 'satis' ? `Satış ${belge}` : `Alış ${belge}`, ...(tur === 'alis' ? { tutar: p.tutar } : {}),
+      ...(p.depoKodu ? { depoKodu: p.depoKodu } : {}), ...(p.lotlar ? { lotlar: p.lotlar } : {}),
     }, kim, defter);
     if (r.uyari) uyarilar.push(r.uyari);
     return r.hareket.no;
@@ -280,7 +322,7 @@ function alisFisSatirlari(f: Fatura, cari: Cari): FisSatiri[] {
 function ortakKontrol(depo: TamDepo, g: FaturaGirdisi, kim: Kullanici, simdi: Date): { cari: Cari; uyarilar: string[] } {
   if (!YAZABILIR.has(kim.rol)) throw new DefterHatasi('YETKI', `${kim.rol} rolü fatura kaydedemez`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(g.tarih)) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${g.tarih}`);
-  if (g.tarih > simdi.toISOString().slice(0, 10)) throw new DefterHatasi('TARIH', 'İleri tarihli fatura kaydedilemez');
+  if (g.tarih > turkiyeGunu(simdi)) throw new DefterHatasi('TARIH', 'İleri tarihli fatura kaydedilemez');
   if (g.vadeTarihi && g.vadeTarihi < g.tarih) throw new DefterHatasi('TARIH', 'Vade fatura tarihinden önce olamaz');
   const paraBirimi = g.paraBirimi ?? 'TRY';
   if (!/^[A-Z]{3}$/.test(paraBirimi)) throw new DefterHatasi('DOVIZ', `Para birimi hatalı: ${paraBirimi}`);
@@ -300,7 +342,10 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
   if (belgeTuru === 'e-fatura' && !cari.vergiNo) throw new DefterHatasi('CARI', 'e-Fatura alıcısının vergi numarası zorunlu');
   if (!cari.vergiNo) uyarilar.push('Alıcının vergi ya da T.C. kimlik numarası yok; e-Arşivde nihai tüketici olarak gönderilecek');
   const ayar = faturaAyari(depo);
-  const seri = g.seri ?? (belgeTuru === 'e-fatura' ? ayar.eFaturaSeri : ayar.eArsivSeri);
+  // Bulut çalışanı (bilgisayar kapalıyken planlı fatura) her zaman kendi serisini kullanır: bilgisayar internetsizken aynı
+  // seriden fatura keserse aynı numara iki faturaya verilmesin (src/bulut/calisan.ts).
+  const bulut = (depo as { bulutSerileri?: { eFatura: string; eArsiv: string } }).bulutSerileri;
+  const seri = bulut ? (belgeTuru === 'e-fatura' ? bulut.eFatura : bulut.eArsiv) : g.seri ?? (belgeTuru === 'e-fatura' ? ayar.eFaturaSeri : ayar.eArsivSeri);
   if (!/^[A-Z0-9]{3}$/.test(seri)) throw new DefterHatasi('SERI', `Seri 3 büyük harf ya da rakam olmalı: ${seri}`);
   const yil = g.tarih.slice(0, 4);
 
@@ -318,12 +363,27 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
   // Kâğıt fatura istisnası bitince bile kesim e-belgedir; eşik yalnız bilgi amaçlı denetlenir.
   EBELGE_ESIKLERI.gecerli(g.tarih);
 
+  // Carinin varsayılan tevkifatı: kalemde iş türü verilmemişse (undefined) gelir; boş metin "tevkifat yok" demektir.
+  g = { ...g, kalemler: g.kalemler.map(k => {
+    if (k.tevkifatIsTuru === undefined && cari.tevkifatIsTuru && k.kdvOrani > 0n) return { ...k, tevkifatIsTuru: cari.tevkifatIsTuru };
+    if (k.tevkifatIsTuru === '') { const { tevkifatIsTuru: _, ...x } = k; return x; }
+    return k;
+  }) };
+  if (g.kalemler.some(k => k.tevkifatIsTuru)) {
+    if (!cari.vergiNo) uyarilar.push('Kısmi tevkifat KDV mükellefi ya da belirlenmiş alıcıya yapılan işte uygulanır; alıcının vergi numarası yok, kontrol edin');
+    if (g.kalemler.some(k => k.tevkifatIsTuru === 'yapim') && !cari.belirlenmisAlici) uyarilar.push('Yapım işinde belirlenmiş alıcı dışındaki alıcılar için tevkifat yalnız KDV dahil 5 milyon TL ve üzeri sözleşmelerde uygulanır; sözleşme tutarını kontrol edin');
+    if (g.kalemler.some(k => k.tevkifatIsTuru && k.tevkifatIsTuru === cari.tevkifatIsTuru)) uyarilar.push(`Carinin varsayılan tevkifatı uygulandı (${cari.tevkifatIsTuru})`);
+  }
+  const v = varsayilanlariUygula(depo, g, cari, uyarilar);
+  g = v.g;
   const h = kalemleriHesapla(g, 'satis');
   uyarilar.push(...h.uyarilar);
   const firma = firmaOku(depo);
   if (firma) uyarilar.push(...naceKdvUyarilari(firma, g.kalemler, g.tarih));
   const toplam = toplamlar(h.kalemler);
   if (toplam.odenecekTL <= 0n) throw new DefterHatasi('TUTAR', 'Fatura toplamı pozitif olmalı');
+  const tevsik = faturaTevsikUyarisi(g.tarih, toplam.odenecekTL, 'satis');
+  if (tevsik) uyarilar.push(tevsik);
   const plan = g.stokIrsaliyedeDustu ? [] : stokPlani(depo, h.kalemler, 'satis', g.tarih, 'kontrol');
 
   return depo.islemde(() => {
@@ -331,7 +391,7 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
     if (sira > 999_999_999) throw new DefterHatasi('SERI', `${seri} serisi ${yil} için doldu`);
     const no = `${seri}${yil}${String(sira).padStart(9, '0')}`;
     const taslak: Omit<Fatura, 'yevmiyeNo'> = {
-      no, tur: 'satis', belgeTuru, cariKodu: cari.kod, cariUnvan: cari.unvan, ...(cari.vergiNo ? { cariVergiNo: cari.vergiNo } : {}),
+      no, tur: 'satis', belgeTuru, ...(belgeTuru === 'e-fatura' && cari.eFaturaSenaryosu ? { senaryo: cari.eFaturaSenaryosu } : {}), cariKodu: cari.kod, cariUnvan: cari.unvan, ...(cari.vergiNo ? { cariVergiNo: cari.vergiNo } : {}),
       tarih: g.tarih, ...(g.teslimTarihi ? { teslimTarihi: g.teslimTarihi } : {}), ...(g.vadeTarihi ? { vadeTarihi: g.vadeTarihi } : {}),
       paraBirimi: g.paraBirimi ?? 'TRY', ...(g.kur ? { kur: g.kur } : {}), kalemler: h.kalemler, toplam, kaydeden: kim.id, ...(g.not ? { not: g.not } : {}),
     };
@@ -339,7 +399,7 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
     const sh = stokYaz(depo, defter, plan, 'satis', g.tarih, no, kim, uyarilar);
     const fatura: Fatura = { ...taslak, yevmiyeNo: fis.yevmiyeNo, ...(sh.length ? { stokHareketleri: sh } : {}) };
     depo.kartYaz(KART, no, fatura);
-    return { fatura, fis, uyarilar };
+    return { fatura, fis, uyarilar, ...(v.oneriler.length ? { oneriler: v.oneriler } : {}) };
   });
 }
 
@@ -349,10 +409,13 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
 export function alisFaturasiKaydet(depo: TamDepo, defter: Defter, g: AlisFaturasiGirdisi, kim: Kullanici, simdi = new Date()): FaturaSonucu {
   const { cari, uyarilar } = ortakKontrol(depo, g, kim, simdi);
   if (!cari.borcHesabi) throw new DefterHatasi('CARI_TUR', `${cari.kod} tedarikçi değil; alış faturası için tedarikçi olarak tanımlanmalı`);
-  const no = g.no.trim();
-  if (!/^[A-Za-z0-9\-/]{1,30}$/.test(no)) throw new DefterHatasi('NO', `Fatura numarası hatalı: ${g.no}`);
+  // Numara büyük harfe çevrilir: aynı fatura "abc…" ve "ABC…" yazımıyla iki kez kaydedilmesin (GİB numaraları büyük harflidir).
+  const no = g.no.trim().toUpperCase();
+  if (!/^[A-Z0-9\-/]{1,30}$/.test(no)) throw new DefterHatasi('NO', `Fatura numarası hatalı: ${g.no}`);
   const anahtar = `alis:${cari.vergiNo ?? cari.kod}:${no}`;
-  if (faturaOku(depo, anahtar)) throw new DefterHatasi('MUKERRER', `${cari.unvan} firmasının ${no} numaralı faturası zaten kayıtlı`);
+  // Eski sürümde küçük harfle kaydedilmiş faturalar anahtarla bulunamaz; aynı carinin listesi de taranır.
+  const kayitli = faturaOku(depo, anahtar) ?? faturalar(depo, 'alis').find(f => (f.cariVergiNo ?? f.cariKodu) === (cari.vergiNo ?? cari.kod) && f.no.toUpperCase() === no);
+  if (kayitli) throw new DefterHatasi('MUKERRER', `${cari.unvan} firmasının ${no} numaralı faturası zaten kayıtlı`);
 
   // KDV indirim süresi (KDVK 29/3)
   const izleyen = KDV_INDIRIM_SURESI.gecerli(g.tarih).deger.izleyenYil;
@@ -361,9 +424,19 @@ export function alisFaturasiKaydet(depo: TamDepo, defter: Defter, g: AlisFaturas
     throw new DefterHatasi('KDV_SURESI', `${g.tarih} tarihli faturanın KDV indirim hakkı ${sonYil} sonunda bitti; KDV'nin gider olarak kaydı için mali müşavirinize danışın`);
   }
 
+  // Para ve vergi cezası, gecikme zammı gibi gider yazılamayan kalemler 689'a (KKEG) gider (hizmet: vergi.kkeg).
+  g = { ...g, kalemler: g.kalemler.map(k => {
+    const kk = kkegKalemi(g.tarih, k.aciklama, k.hesap);
+    if (!kk) return k;
+    uyarilar.push(`${k.aciklama}: ${kk.ad} vergiden düşülemez; 689 KKEG hesabına yazıldı (${kk.dayanak})`);
+    return { ...k, hesap: '689' };
+  }) };
+  if (cari.stopajTuru) uyarilar.push(cari.stopajTuru === 'kira-isyeri' ? 'Kira ödemesinde %20 stopaj kesilir ve ödeme tutarı ne olursa olsun banka ya da PTT ile yapılır' : 'Serbest meslek ödemesinde stopaj kesilir; makbuz kaydını serbest meslek şablonuyla yapın');
   const h = kalemleriHesapla(stokHesaplariniDoldur(depo, g), 'alis');
   uyarilar.push(...h.uyarilar);
   const toplam = toplamlar(h.kalemler);
+  const tevsik = faturaTevsikUyarisi(g.tarih, toplam.odenecekTL, 'alis');
+  if (tevsik) uyarilar.push(tevsik);
   const plan = stokPlani(depo, h.kalemler, 'alis', g.tarih, no);
 
   return depo.islemde(() => {
@@ -387,18 +460,24 @@ export function alisFaturasiKaydet(depo: TamDepo, defter: Defter, g: AlisFaturas
  * e-Fatura ve e-Arşiv iptalinin GİB tarafındaki süre ve yöntemi araştırma kuyruğu madde 3'tedir.
  * @param anahtar satışta fatura no, alışta faturalar() listesindeki kayıt anahtarı (alis:VKN:no)
  */
-export function faturaIptalEt(depo: TamDepo, defter: Defter, anahtar: string, tarih: string, gerekce: string, kim: Kullanici) {
+export function faturaIptalEt(depo: TamDepo, defter: Defter, anahtar: string, tarih: string, gerekce: string, kim: Kullanici, simdi = new Date()) {
   if (!IPTAL_EDEBILIR.has(kim.rol)) throw new DefterHatasi('YETKI', 'Faturayı yalnız işletme sahibi veya mali müşavir iptal eder');
   const f = faturaOku(depo, anahtar);
   if (!f) throw new DefterHatasi('BULUNAMADI', `Fatura yok: ${anahtar}`);
   if (faturaIptali(depo, anahtar)) throw new DefterHatasi('ZATEN_IPTAL', `${f.no} zaten iptal edildi`);
+  // İptal ters kaydı faturadan önceki bir döneme ya da ileri tarihe düşmesin.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tarih)) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${tarih}`);
+  if (tarih < f.tarih) throw new DefterHatasi('TARIH', `İptal tarihi fatura tarihinden (${f.tarih}) önce olamaz`);
+  if (tarih > turkiyeGunu(simdi)) throw new DefterHatasi('TARIH', 'İleri tarihli iptal kaydedilemez');
   // Stok hareketleri aynı maliyetle tersine çevrilir; alış iptalinde mal elde değilse iptal reddedilir.
   const stokTersi = (f.stokHareketleri ?? []).map(n => stokHareketiOku(depo, n)!);
-  for (const sh of stokTersi) if (sh.tur === 'giris') stokHareketiKontrol(depo, { stokKodu: sh.stokKodu, tarih, tur: 'cikis', miktar: sh.miktar, tutar: sh.tutar, belge: f.no });
+  // İptal, hareketi aynı depo ve aynı lot/seri numaralarıyla geri alır.
+  const yer = (sh: (typeof stokTersi)[number]) => ({ ...(sh.depoKodu ? { depoKodu: sh.depoKodu } : {}), ...(sh.lotlar ? { lotlar: sh.lotlar } : {}) });
+  for (const sh of stokTersi) stokHareketiKontrol(depo, { stokKodu: sh.stokKodu, tarih, tur: sh.tur === 'giris' ? 'cikis' : 'giris', miktar: sh.miktar, tutar: sh.tutar, belge: f.no, ...yer(sh) });
   return depo.islemde(() => {
     const ters = defter.tersKayit(f.yevmiyeNo, tarih, `Fatura iptali ${f.no}: ${gerekce}`, kim);
     for (const sh of stokTersi) {
-      stokHareketiYaz(depo, { stokKodu: sh.stokKodu, tarih, tur: sh.tur === 'giris' ? 'cikis' : 'giris', miktar: sh.miktar, tutar: sh.tutar, belge: `İptal ${f.no}`, aciklama: gerekce }, kim);
+      stokHareketiYaz(depo, { stokKodu: sh.stokKodu, tarih, tur: sh.tur === 'giris' ? 'cikis' : 'giris', miktar: sh.miktar, tutar: sh.tutar, belge: `İptal ${f.no}`, aciklama: gerekce, ...yer(sh) }, kim);
       if (sh.yevmiyeNo) defter.tersKayit(sh.yevmiyeNo, tarih, `Fatura iptali ${f.no}: satılan mal maliyeti`, kim);
     }
     const kayit = { no: f.no, tarih, gerekce, yevmiyeNo: ters.yevmiyeNo };

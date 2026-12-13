@@ -1,6 +1,6 @@
 import { URUN } from '../urun.ts';
 import { createHash, createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, copyFileSync, rmSync } from 'node:fs';
 import { anahtarCoz, anahtarDosyasiOku, anahtarDosyasiYolu } from './anahtar.ts';
 import { DefterHatasi, Defter, type Kullanici } from '../cekirdek/defter.ts';
 import { SAKLAMA_SURELERI } from '../cekirdek/kurallar.ts';
@@ -22,15 +22,21 @@ export interface YedekBilgisi { yol: string; ozet: string; zaman: string; fisSay
 
 export function yedekAl(depo: SqliteDepo, yol: string, parola?: string, zaman = new Date()): YedekBilgisi {
   if (existsSync(yol)) throw new DefterHatasi('YEDEK', 'Hedef dosya zaten var; üzerine yazılmaz');
+  // Parola kopya alınmadan denetlenir: kısa parolada diskte açık kopya kalmasın
+  if (parola) parolaDenetle(parola);
   const gecici = parola ? `${yol}.acik` : yol;
-  // Şifreli veritabanında VACUUM INTO aynı anahtarla şifreli kopya üretir; düz metin hiçbir an diske yazılmaz.
-  depo.db.exec(`VACUUM INTO '${gecici.replace(/'/g, "''")}'`);
-  let veri: Buffer = readFileSync(gecici);
-  if (parola) {
-    veri = sifrele(veri, parola);
-    writeFileSync(yol, veri);
-    writeFileSync(gecici, Buffer.alloc(0));
-  }
+  // Önceki yarım kalmış denemenin artığı VACUUM INTO'yu engellemesin
+  if (parola) geciciSil(gecici);
+  let veri: Buffer;
+  try {
+    // Şifreli veritabanında VACUUM INTO aynı anahtarla şifreli kopya üretir; düz metin hiçbir an diske yazılmaz.
+    depo.db.exec(`VACUUM INTO '${gecici.replace(/'/g, "''")}'`);
+    veri = readFileSync(gecici);
+    if (parola) {
+      veri = sifrele(veri, parola);
+      writeFileSync(yol, veri);
+    }
+  } finally { if (parola) geciciSil(gecici); }
   // Yedek başka bilgisayarda kurtarma anahtarıyla açılabilsin diye anahtar dosyası (kurtarma koduyla sarılı) yanına konur.
   if (depo.sifreli && depo.yol) copyFileSync(anahtarDosyasiYolu(depo.yol), anahtarDosyasiYolu(yol));
   return { yol, ozet: createHash('sha256').update(veri).digest('hex'), zaman: zaman.toISOString(), fisSayisi: depo.fisler().length, sifreli: !!parola || depo.sifreli };
@@ -44,7 +50,7 @@ export function yedekDogrula(yol: string, beklenenOzet?: string, parola?: string
   let veri: Buffer = readFileSync(yol);
   if (beklenenOzet && createHash('sha256').update(veri).digest('hex') !== beklenenOzet) throw new DefterHatasi('YEDEK', 'Yedek dosyası değişmiş ya da bozulmuş (özet tutmuyor)');
   let acilacak = yol;
-  if (parola) { veri = coz(veri, parola); acilacak = `${yol}.dogrulama`; writeFileSync(acilacak, veri); }
+  if (parola) veri = coz(veri, parola);
   let anahtar: Buffer | undefined;
   if (Buffer.isBuffer(kurtarma)) anahtar = kurtarma;
   else if (kurtarma) {
@@ -52,15 +58,36 @@ export function yedekDogrula(yol: string, beklenenOzet?: string, parola?: string
     if (!d) throw new DefterHatasi('YEDEK', 'Yedeğin anahtar dosyası (.anahtar) yanında değil');
     anahtar = anahtarCoz(d, kurtarma);
   }
-  const d = new SqliteDepo(acilacak, anahtar ? { anahtar } : {});
-  const bozuk = new Defter(d).dogrula();
-  if (bozuk !== null) { d.kapat(); throw new DefterHatasi('YEDEK', `Yedekteki defter zinciri #${bozuk} numaralı fişte bozuk`); }
+  if (parola) { acilacak = `${yol}.dogrulama`; geciciSil(acilacak); writeFileSync(acilacak, veri, { mode: 0o600 }); }
+  let d: SqliteDepo | undefined;
+  try {
+    d = new SqliteDepo(acilacak, anahtar ? { anahtar } : {});
+    const bozuk = new Defter(d).dogrula();
+    if (bozuk !== null) throw new DefterHatasi('YEDEK', `Yedekteki defter zinciri #${bozuk} numaralı fişte bozuk`);
+  } catch (e) {
+    d?.kapat();
+    if (parola) geciciSil(acilacak);
+    throw e;
+  }
+  if (parola) {
+    // Çözülmüş geçici kopya depo kapanınca silinir; açık veri diskte kalmasın
+    const depo = d, kapat = depo.kapat.bind(depo);
+    depo.kapat = () => { try { kapat(); } finally { geciciSil(acilacak); } };
+  }
   return d;
 }
 
+/** Geçici kopyayı SQLite yan dosyalarıyla birlikte siler. */
+function geciciSil(yol: string) {
+  for (const ek of ['', '-wal', '-shm', '-journal']) rmSync(`${yol}${ek}`, { force: true });
+}
+
 const SIHIR = Buffer.from('NZMYDK1');
-export function sifrele(veri: Buffer, parola: string): Buffer {
+function parolaDenetle(parola: string) {
   if (parola.length < 10) throw new DefterHatasi('PAROLA', 'Yedek parolası en az 10 karakter olmalı');
+}
+export function sifrele(veri: Buffer, parola: string): Buffer {
+  parolaDenetle(parola);
   const tuz = randomBytes(16), iv = randomBytes(12);
   const anahtar = scryptSync(parola, tuz, 32);
   const c = createCipheriv('aes-256-gcm', anahtar, iv);
@@ -85,7 +112,8 @@ export function maskele(metin: string): Maske {
   let m = metin.replace(/\bTR\d{2}(?:\s?\d{4}){5}\s?\d{2}\b/gi, x => yer('IBAN', x));
   m = m.replace(/\b\d{11}\b/g, x => (tcknGecerli(x) ? yer('TCKN', x) : x));
   m = m.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, x => yer('EPOSTA', x));
-  m = m.replace(/(?:\+90|0)?\s?5\d{2}\s?\d{3}\s?\d{2}\s?\d{2}\b/g, x => yer('TELEFON', x));
+  // Ayraç boşluk ya da tire, alan kodu parantezli olabilir: 0532-123-45-67, (532) 123 45 67
+  m = m.replace(/(?:\+90[\s-]?|0[\s-]?)?(?:\(5\d{2}\)|5\d{2})[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}\b/g, x => yer('TELEFON', x));
   return { metin: m, harita };
 }
 export const maskeyiAc = (metin: string, harita: Map<string, string>) => metin.replace(/\[(IBAN|TCKN|EPOSTA|TELEFON)-\d+\]/g, k => harita.get(k) ?? k);

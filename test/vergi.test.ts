@@ -1,3 +1,5 @@
+import { BA_BS_SINIRI } from '../src/cekirdek/kurallar.ts';
+import { ornek } from './yardim/ornek.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ortam, mert, mm, calisan, simdi, hata } from './yardim/ortam.ts';
@@ -22,7 +24,7 @@ function kur() {
   return { ...o, musteri, tedarikci };
 }
 
-test('KDV beyanı: oran bazında matrah defterden, iptal düşer, mahsup fişi 360/190, ikinci mahsup reddedilir', () => {
+ornek(['vergi.kdv', 'KDVK'], 'KDV beyanı: oran bazında matrah defterden, iptal düşer, mahsup fişi 360/190, ikinci mahsup reddedilir', () => {
   const { depo, defter, musteri, tedarikci } = kur();
   satisFaturasiKes(depo, defter, { cariKodu: musteri.kod, tarih: '2026-03-05', kalemler: [kalem(1_000_000n), kalem(200_000n, { kdvOrani: 10n })] }, mert, simdi);
   const iptal = satisFaturasiKes(depo, defter, { cariKodu: musteri.kod, tarih: '2026-03-06', kalemler: [kalem(50_000n)] }, mert, simdi);
@@ -51,7 +53,7 @@ test('KDV beyanı: oran bazında matrah defterden, iptal düşer, mahsup fişi 3
   assert.throws(() => kdvBeyani(depo, '2026-5'), hata('DONEM'));
 });
 
-test('muhtasar: kira ve serbest meslek stopajı türüne göre gruplanır', () => {
+ornek(['vergi.muhtasar', 'stopaj', 'MUHSGK'], 'muhtasar: kira ve serbest meslek stopajı türüne göre gruplanır', () => {
   const { depo, defter } = kur();
   sablonlaKaydet(depo, defter, { sablon: 'KIRA', tarih: '2026-03-01', tutar: 2_000_000n, karsiHesap: '102', belgeNo: 'Mart kirası', alici: { ad: 'Hasan Kaya', vkn: '10000000146' } } as any, mert);
   sablonlaKaydet(depo, defter, { sablon: 'AVUKAT-SMMM', tarih: '2026-03-15', tutar: 1_000_000n, karsiHesap: '102', belgeNo: 'SMM-9', alici: { ad: 'Av. Deniz' } } as any, mert);
@@ -62,15 +64,26 @@ test('muhtasar: kira ve serbest meslek stopajı türüne göre gruplanır', () =
   assert.equal(muhtasarListesi(depo, '2026-04').satirlar.length, 0);
 });
 
-test('Ba-Bs: 5.000 TL ve üzeri cari bazında, altı ve iptaller dışarıda', () => {
+ornek(['vergi.babs', 'BA_BS_SINIRI', 'VUK-GT-396'], 'Ba-Bs (Ağustos 2024 ve öncesi kuralı): 5.000 TL ve üzeri cari bazında, altı ve iptaller dışarıda', () => {
   const { depo, defter, musteri, tedarikci } = kur();
   satisFaturasiKes(depo, defter, { cariKodu: musteri.kod, tarih: '2026-06-01', kalemler: [kalem(300_000n)] }, mert, simdi);
   satisFaturasiKes(depo, defter, { cariKodu: musteri.kod, tarih: '2026-06-20', kalemler: [kalem(250_000n)] }, mert, simdi);
   alisFaturasiKaydet(depo, defter, { no: 'A1', cariKodu: tedarikci.kod, tarih: '2026-06-03', kalemler: [kalem(499_999n, { hesap: '770' })] }, mert, simdi);
-  const r = babs(depo, '2026-06');
+  const r = babs(depo, '2026-06', BA_BS_SINIRI.gecerli('2024-06-01').deger);
   assert.deepEqual(r.bs.map(x => [x.vergiNo, x.belgeSayisi, x.tutar]), [['9876543217', 2, 550_000n]]);
   assert.equal(r.ba.length, 0);
   assert.equal(r.sinir, 500_000n);
+});
+
+ornek(['vergi.babs', 'BA_BS_SINIRI', 'VUK-GT-565'], 'Ba-Bs: Eylül 2024 ve sonrası dönemlerde kaldırıldı (VUK GT 565)', () => {
+  const { depo, defter, musteri } = kur();
+  satisFaturasiKes(depo, defter, { cariKodu: musteri.kod, tarih: '2026-06-01', kalemler: [kalem(900_000n)] }, mert, simdi);
+  const r = babs(depo, '2026-06');
+  assert.equal(r.kaldirildi, true);
+  assert.equal(r.bs.length + r.ba.length, 0);
+  assert.match(r.uyarilar[0], /GT 565/);
+  assert.equal(babs(depo, '2024-08').kaldirildi, false);
+  assert.equal(babs(depo, '2024-09').kaldirildi, true);
 });
 
 test('vergi takvimi: KDV 28inde, hafta sonu ve bayram kayar, yıllık KV nisan, uzatma işlenir', () => {

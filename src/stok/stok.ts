@@ -1,4 +1,5 @@
 import { DefterHatasi, type Defter, type Fis, type Kullanici } from '../cekirdek/defter.ts';
+import { turkiyeGunu } from '../genel/tarih.ts';
 import { anaHesap } from '../cekirdek/hesapPlani.ts';
 import { kdvOraniGecerliMi } from '../cekirdek/kurallar.ts';
 import { oranla, type Kurus } from '../cekirdek/para.ts';
@@ -12,7 +13,7 @@ import type { TamDepo } from '../depo/sqlite.ts';
  * - Eksi stok yok: elde olmayan mal satılamaz (vergi incelemesinde kayıt dışı alış şüphesi doğurur).
  * - Her stok hareketi bir belgeye bağlıdır (fatura no, sayım tutanağı...). Hareket silinmez.
  * - Envanter yöntemi: "aralıklı"da satışta maliyet fişi yazılmaz, dönem sonunda hesaplanır;
- *   "sürekli"de her satışta 621 Satılan Ticari Mallar Maliyeti (B) / 153 Ticari Mallar (A) fişi yazılır.
+ *   "sürekli"de her satışta 621 Satılan Ticari Mallar Maliyeti (B) / 153 Ticari Mallar (A) fişi yazılır (mamulde 620, diğerinde 623).
  */
 export const MIKTAR_OLCEGI = 10_000n;
 
@@ -28,8 +29,16 @@ export interface StokKarti {
   /** Kritik seviye, ölçekli miktar */
   kritikSeviye?: bigint;
   satisFiyati?: Kurus;
+  /** Seri numarası (her birim tek numara: cihaz, telefon) ya da lot/parti (son kullanma tarihli gıda, ilaç) takibi */
+  takip?: 'seri' | 'lot';
   pasif: boolean;
 }
+
+/** Lot (parti) ya da seri numarası payı. Seride miktar her zaman 1 birimdir (MIKTAR_OLCEGI). */
+export interface LotPayi { no: string; miktar: bigint; /** Son kullanma tarihi (lot) */ skt?: string }
+
+/** Depo belirtilmeyen hareketler varsayılan depoya yazılır; tek depolu işletme hiçbir şey seçmez. */
+export const VARSAYILAN_DEPO = 'MERKEZ';
 
 export interface StokHareketi {
   no: number;
@@ -43,6 +52,14 @@ export interface StokHareketi {
   belge: string;
   aciklama: string;
   yevmiyeNo?: number;
+  /** Yoksa VARSAYILAN_DEPO */
+  depoKodu?: string;
+  /** Seri/lot takipli kartta hangi lotlardan ya da seri numaralarından */
+  lotlar?: LotPayi[];
+  /** Depolar arası transferin iki bacağı aynı numarayı taşır (raporlarda alış/satış sayılmaz) */
+  transferNo?: number;
+  /** Çıkış maliyeti dışarıdan verildi (iade, iptal); yoksa ortalama maliyetle yazılmıştır */
+  maliyetVerildi?: true;
 }
 
 export type EnvanterYontemi = 'aralikli' | 'surekli';
@@ -85,8 +102,9 @@ export function miktarYaz(m: bigint): string {
 export const stokHareketiOku = (depo: TamDepo, no: number) => depo.kart<StokHareketi>(HAREKET, String(no).padStart(9, '0'));
 export const stokOku = (depo: TamDepo, kod: string) => depo.kart<StokKarti>(KART, kod);
 export const stoklar = (depo: TamDepo) => depo.kartlar<StokKarti>(KART).filter(s => !s.pasif);
-export const stokHareketleri = (depo: TamDepo, kod?: string) =>
-  depo.kartlar<StokHareketi>(HAREKET).filter(h => !kod || h.stokKodu === kod).sort((a, b) => a.tarih.localeCompare(b.tarih) || a.no - b.no);
+export const stokHareketleri = (depo: TamDepo, kod?: string, depoKodu?: string) =>
+  depo.kartlar<StokHareketi>(HAREKET).filter(h => (!kod || h.stokKodu === kod) && (!depoKodu || (h.depoKodu ?? VARSAYILAN_DEPO) === depoKodu))
+    .sort((a, b) => a.tarih.localeCompare(b.tarih) || a.no - b.no);
 
 export function stokKartiAc(depo: TamDepo, g: Omit<StokKarti, 'kod' | 'pasif' | 'stokHesabi'> & { kod?: string; stokHesabi?: string }, kim: Kullanici): StokKarti {
   if (!YAZABILIR.has(kim.rol)) throw new DefterHatasi('YETKI', `${kim.rol} rolü stok kartı açamaz`);
@@ -94,8 +112,9 @@ export function stokKartiAc(depo: TamDepo, g: Omit<StokKarti, 'kod' | 'pasif' | 
   if (!/^[A-Z0-9]{2,3}$/.test(g.birim)) throw new DefterHatasi('STOK', `Birim kodu hatalı: ${g.birim}`);
   const stokHesabi = g.stokHesabi ?? '153';
   if (!['150', '151', '152', '153', '157'].includes(stokHesabi.slice(0, 3)) || !anaHesap(stokHesabi)) throw new DefterHatasi('HESAP', `Stok hesabı 15x grubundan olmalı: ${stokHesabi}`);
-  if (!kdvOraniGecerliMi(new Date().toISOString().slice(0, 10), g.kdvOrani)) throw new DefterHatasi('KDV_ORANI', `%${g.kdvOrani} geçerli KDV oranı değil`);
+  if (!kdvOraniGecerliMi(turkiyeGunu(new Date()), g.kdvOrani)) throw new DefterHatasi('KDV_ORANI', `%${g.kdvOrani} geçerli KDV oranı değil`);
   if (g.barkod && depo.kartlar<StokKarti>(KART).some(s => s.barkod === g.barkod)) throw new DefterHatasi('TEKRAR', `${g.barkod} barkodlu ürün zaten var`);
+  if (g.takip === 'seri' && g.birim !== 'C62') throw new DefterHatasi('STOK', 'Seri numarası takibi yalnız adet (C62) birimli üründe olur');
   return depo.islemde(() => {
     const kod = g.kod ?? `S${String(depo.seriSonraki('stok')).padStart(5, '0')}`;
     if (!/^[A-Za-z0-9\-_.]{1,30}$/.test(kod)) throw new DefterHatasi('STOK', `Stok kodu hatalı: ${kod}`);
@@ -108,8 +127,18 @@ export function stokKartiAc(depo: TamDepo, g: Omit<StokKarti, 'kod' | 'pasif' | 
 
 export interface StokDurumu { miktar: bigint; tutar: Kurus; ortalamaMaliyet: Kurus }
 
-/** Verilen tarihe kadar (dahil) eldeki miktar ve maliyet. Ortalama maliyet birim (1 adet/kg) başınadır. */
-export function stokDurumu(depo: TamDepo, kod: string, tarih = '9999-12-31'): StokDurumu {
+/**
+ * Verilen tarihe kadar (dahil) eldeki miktar ve maliyet. Ortalama maliyet birim (1 adet/kg) başınadır.
+ * Maliyet işletme genelinde tek ortalamadır (aynı mal hangi depoda olursa olsun aynı maliyet); depo verilirse
+ * o depodaki miktar ve bu ortalamayla tutarı döner.
+ */
+export function stokDurumu(depo: TamDepo, kod: string, tarih = '9999-12-31', depoKodu?: string): StokDurumu {
+  if (depoKodu) {
+    const genel = stokDurumu(depo, kod, tarih);
+    let miktar = 0n;
+    for (const h of stokHareketleri(depo, kod, depoKodu)) { if (h.tarih > tarih) break; miktar += h.tur === 'giris' ? h.miktar : -h.miktar; }
+    return { miktar, tutar: miktar === genel.miktar ? genel.tutar : oranla(genel.ortalamaMaliyet, miktar, MIKTAR_OLCEGI), ortalamaMaliyet: genel.ortalamaMaliyet };
+  }
   let miktar = 0n, tutar = 0n;
   for (const h of stokHareketleri(depo, kod)) {
     if (h.tarih > tarih) break;
@@ -127,18 +156,123 @@ export interface StokHareketGirdisi {
   tutar?: Kurus;
   belge: string;
   aciklama?: string;
+  depoKodu?: string;
+  /** Seri/lot takipli kartta girişte zorunlu; çıkışta lot verilmezse son kullanma tarihi en yakın lottan (FEFO), seri verilmezse hata */
+  lotlar?: LotPayi[];
+  transferNo?: number;
+}
+
+/** Depodaki lot ya da seri numaralarının eldeki miktarları (tarih dahil). */
+export function lotDurumu(depo: TamDepo, stokKodu: string, depoKodu?: string, tarih = '9999-12-31'): LotPayi[] {
+  const m = new Map<string, LotPayi>();
+  for (const h of stokHareketleri(depo, stokKodu, depoKodu)) {
+    if (h.tarih > tarih) break;
+    for (const l of h.lotlar ?? []) {
+      const x = m.get(l.no) ?? { no: l.no, miktar: 0n, ...(l.skt ? { skt: l.skt } : {}) };
+      x.miktar += h.tur === 'giris' ? l.miktar : -l.miktar;
+      m.set(l.no, x);
+    }
+  }
+  return [...m.values()].filter(l => l.miktar > 0n).sort((a, b) => (a.skt ?? '9999').localeCompare(b.skt ?? '9999') || a.no.localeCompare(b.no));
+}
+
+/**
+ * Tarihli bir çıkışta her lottan en çok ne kadar çıkılabilir: o günkü miktar ile sonraki her hareketten sonraki miktarın
+ * en küçüğü. Geriye tarihli çıkış, sonradan o lottan yapılmış bir çıkışı eksiye düşürmesin. SKT sırasıyla (FEFO).
+ */
+function lotKullanilabilir(depo: TamDepo, stokKodu: string, depoKodu: string, tarih: string): LotPayi[] {
+  const m = new Map<string, LotPayi>(), enAz = new Map<string, bigint>();
+  for (const h of stokHareketleri(depo, stokKodu, depoKodu)) {
+    const sonra = h.tarih > tarih;
+    for (const l of h.lotlar ?? []) {
+      const x = m.get(l.no) ?? { no: l.no, miktar: 0n, ...(l.skt ? { skt: l.skt } : {}) };
+      x.miktar += h.tur === 'giris' ? l.miktar : -l.miktar;
+      m.set(l.no, x);
+      if (sonra) { const e = enAz.get(l.no); if (e !== undefined && x.miktar < e) enAz.set(l.no, x.miktar); }
+    }
+    if (!sonra) for (const [no, x] of m) enAz.set(no, x.miktar);
+  }
+  return [...m.values()].map(l => ({ ...l, miktar: enAz.get(l.no) ?? 0n })).filter(l => l.miktar > 0n)
+    .sort((a, b) => (a.skt ?? '9999').localeCompare(b.skt ?? '9999') || a.no.localeCompare(b.no));
+}
+
+/** Seri/lot paylarını denetler ve gerekirse (lot çıkışı) FEFO ile dağıtır. */
+function lotlariBelirle(depo: TamDepo, kart: StokKarti, g: StokHareketGirdisi, depoKodu: string): LotPayi[] | undefined {
+  if (!kart.takip) {
+    if (g.lotlar?.length) throw new DefterHatasi('LOT', `${kart.ad} seri/lot takipli değil`);
+    return undefined;
+  }
+  const ad = kart.takip === 'seri' ? 'Seri numarası' : 'Lot';
+  for (const l of g.lotlar ?? []) {
+    if (!/^[A-Za-z0-9\-_./]{1,40}$/.test(l.no)) throw new DefterHatasi('LOT', `${ad} hatalı: ${l.no}`);
+    if (l.miktar <= 0n) throw new DefterHatasi('LOT', `${ad} ${l.no}: miktar pozitif olmalı`);
+    if (kart.takip === 'seri' && l.miktar !== MIKTAR_OLCEGI) throw new DefterHatasi('LOT', `Seri numarası ${l.no} tek bir birimdir`);
+    if (l.skt && !/^\d{4}-\d{2}-\d{2}$/.test(l.skt)) throw new DefterHatasi('LOT', `Son kullanma tarihi hatalı: ${l.skt}`);
+  }
+  const nolar = (g.lotlar ?? []).map(l => l.no);
+  if (new Set(nolar).size !== nolar.length) throw new DefterHatasi('LOT', `Aynı ${ad.toLocaleLowerCase('tr')} iki kez yazılmış`);
+  if (g.tur === 'giris') {
+    if (!g.lotlar?.length) throw new DefterHatasi('LOT', `${kart.ad} ${kart.takip} takipli: girişte ${ad.toLocaleLowerCase('tr')} yazılmalı`);
+    if (kart.takip === 'seri') {
+      const eldeki = new Set(lotDurumu(depo, kart.kod).map(l => l.no));
+      const cift = nolar.find(n => eldeki.has(n));
+      if (cift) throw new DefterHatasi('LOT', `Seri numarası ${cift} zaten stokta`);
+    }
+  } else if (!g.lotlar?.length) {
+    if (kart.takip === 'seri') throw new DefterHatasi('LOT', `${kart.ad} seri takipli: çıkan malın seri numaraları seçilmeli`);
+    // Lot verilmemişse son kullanma tarihi en yakın lottan başlanır (FEFO): bozulacak mal önce çıkar.
+    let kalan = g.miktar;
+    const pay: LotPayi[] = [];
+    for (const l of lotKullanilabilir(depo, kart.kod, depoKodu, g.tarih)) {
+      if (kalan <= 0n) break;
+      const al = l.miktar < kalan ? l.miktar : kalan;
+      pay.push({ no: l.no, miktar: al, ...(l.skt ? { skt: l.skt } : {}) }); kalan -= al;
+    }
+    if (kalan > 0n) throw new DefterHatasi('STOK_EKSI', `${kart.ad}: ${depoKodu} deposundaki lotlarda yeterli mal yok`);
+    return pay;
+  } else {
+    const eldeki = new Map(lotKullanilabilir(depo, kart.kod, depoKodu, g.tarih).map(l => [l.no, l]));
+    for (const l of g.lotlar) {
+      const e = eldeki.get(l.no);
+      if (!e || e.miktar < l.miktar) throw new DefterHatasi('STOK_EKSI', `${ad} ${l.no} ${depoKodu} deposunda ${g.tarih} tarihinde ve sonrasında ${e ? `en çok ${miktarYaz(e.miktar)} çıkabilir` : 'yok'}`);
+    }
+  }
+  const toplam = g.lotlar!.reduce((a, l) => a + l.miktar, 0n);
+  if (toplam !== g.miktar) throw new DefterHatasi('LOT', `${ad} miktarları toplamı (${miktarYaz(toplam)}) hareket miktarına (${miktarYaz(g.miktar)}) eşit olmalı`);
+  if (g.tur === 'cikis') {
+    const skt = new Map(lotDurumu(depo, kart.kod, depoKodu, g.tarih).map(l => [l.no, l.skt]));
+    return g.lotlar!.map(l => ({ ...l, ...(skt.get(l.no) ? { skt: skt.get(l.no)! } : {}) }));
+  }
+  return g.lotlar!.map(l => ({ ...l }));
 }
 
 /** Hareket yazılmadan önceki kontroller; hata yoksa çıkışın maliyetini döndürür. */
-export function stokHareketiKontrol(depo: TamDepo, g: StokHareketGirdisi): { kart: StokKarti; tutar: Kurus } {
+export function stokHareketiKontrol(depo: TamDepo, g: StokHareketGirdisi): { kart: StokKarti; tutar: Kurus; depoKodu: string; lotlar?: LotPayi[] } {
   const kart = stokOku(depo, g.stokKodu);
   if (!kart) throw new DefterHatasi('BULUNAMADI', `Stok yok: ${g.stokKodu}`);
   if (kart.pasif) throw new DefterHatasi('PASIF', `${kart.kod} pasif`);
   if (g.miktar <= 0n) throw new DefterHatasi('MIKTAR', 'Miktar pozitif olmalı');
   if (!g.belge.trim()) throw new DefterHatasi('BELGE', 'Stok hareketi bir belgeye bağlı olmalı');
+  const depoKodu = g.depoKodu ?? VARSAYILAN_DEPO;
+  if (depoKodu !== VARSAYILAN_DEPO) {
+    const d = depo.kart<{ pasif: boolean }>('stok-depo', depoKodu);
+    if (!d) throw new DefterHatasi('BULUNAMADI', `Depo yok: ${depoKodu}`);
+    if (d.pasif && g.tur === 'giris') throw new DefterHatasi('PASIF', `${depoKodu} deposu kapalı`);
+  }
   if (g.tur === 'giris') {
     if (g.tutar === undefined || g.tutar < 0n) throw new DefterHatasi('TUTAR', 'Stok girişinde maliyet tutarı zorunlu');
-    return { kart, tutar: g.tutar };
+    const lotlar = lotlariBelirle(depo, kart, g, depoKodu);
+    return { kart, tutar: g.tutar, depoKodu, ...(lotlar ? { lotlar } : {}) };
+  }
+  // Depo bazında: o depoda o gün ve sonrasında mal eksiye düşmemeli.
+  if (depoKodu !== VARSAYILAN_DEPO || depo.kartlar('stok-depo').length) {
+    const dd = stokDurumu(depo, g.stokKodu, g.tarih, depoKodu);
+    if (dd.miktar < g.miktar) throw new DefterHatasi('STOK_EKSI', `${kart.ad}: ${g.tarih} tarihinde ${depoKodu} deposunda ${miktarYaz(dd.miktar)} ${kart.birim} var, ${miktarYaz(g.miktar)} çıkamaz`);
+    let k = dd.miktar - g.miktar;
+    for (const h of stokHareketleri(depo, g.stokKodu, depoKodu).filter(h => h.tarih > g.tarih)) {
+      k += h.tur === 'giris' ? h.miktar : -h.miktar;
+      if (k < 0n) throw new DefterHatasi('STOK_EKSI', `${kart.ad}: bu çıkış ${depoKodu} deposunda ${h.tarih} tarihli hareketi eksiye düşürür`);
+    }
   }
   // Çıkış: tarihteki ve sonraki her günde stok eksiye düşmemeli.
   const d = stokDurumu(depo, g.stokKodu, g.tarih);
@@ -151,7 +285,14 @@ export function stokHareketiKontrol(depo: TamDepo, g: StokHareketGirdisi): { kar
   // Tutar verilmişse (alış iadesi, fatura iptali) o maliyetle çıkar; yoksa ortalama maliyetle.
   if (g.tutar !== undefined && (g.tutar < 0n || g.tutar > d.tutar)) throw new DefterHatasi('TUTAR', `${kart.ad}: çıkış maliyeti eldeki stok tutarını aşamaz`);
   const tutar = g.tutar ?? (g.miktar === d.miktar ? d.tutar : oranla(d.tutar, g.miktar, d.miktar));
-  return { kart, tutar };
+  const lotlar = lotlariBelirle(depo, kart, g, depoKodu);
+  return { kart, tutar, depoKodu, ...(lotlar ? { lotlar } : {}) };
+}
+
+/** Satışların maliyeti hesabı stok hesabına göre: 153 ticari mal → 621, 152 mamul → 620, diğerleri (150, 151, 157) → 623. */
+export function smmHesabi(stokHesabi: string): string {
+  const a = stokHesabi.slice(0, 3);
+  return a === '153' ? '621' : a === '152' ? '620' : '623';
 }
 
 /**
@@ -160,17 +301,31 @@ export function stokHareketiKontrol(depo: TamDepo, g: StokHareketGirdisi): { kar
  */
 export function stokHareketiYaz(depo: TamDepo, g: StokHareketGirdisi, kim: Kullanici, defter?: Defter): { hareket: StokHareketi; fis?: Fis; uyari?: string } {
   if (!YAZABILIR.has(kim.rol)) throw new DefterHatasi('YETKI', `${kim.rol} rolü stok hareketi yazamaz`);
-  const { kart, tutar } = stokHareketiKontrol(depo, g);
+  const { kart, tutar, depoKodu, lotlar } = stokHareketiKontrol(depo, g);
+  // Çıkış maliyeti yazıldığı an sabitlenir; ondan önceye tarihli hareket o maliyeti bayatlatır (stok sıfırda eksi değer kalır).
+  // Transfer toplam miktar ve maliyeti değiştirmez, engellenmez. Ortalamayla çıkış birim maliyeti değiştirmez; arada giriş
+  // yoksa sonraki çıkışı bozmaz. Burada (kontrolde değil) çünkü transferin ön kontrolü transfer numarası olmadan yapılır;
+  // faturada hata işlemi bütünüyle geri alır.
+  if (!g.transferNo) {
+    let araGiris = g.tur === 'giris' || g.tutar !== undefined;
+    for (const h of stokHareketleri(depo, g.stokKodu)) {
+      if (h.tarih <= g.tarih || h.transferNo) continue;
+      if (h.tur === 'giris') { araGiris = true; continue; }
+      if (araGiris && !h.maliyetVerildi) throw new DefterHatasi('TARIH', `${kart.ad}: ${h.tarih} tarihli ortalama maliyetle yazılmış çıkış (${h.belge}) var; bu hareket o tarihte veya sonrasında yazılmalı`);
+    }
+  }
   return depo.islemde(() => {
     let fis: Fis | undefined;
-    if (defter && g.tur === 'cikis' && envanterYontemi(depo) === 'surekli' && tutar > 0n) {
+    if (defter && g.tur === 'cikis' && !g.transferNo && envanterYontemi(depo) === 'surekli' && tutar > 0n) {
       fis = defter.kaydet({ tarih: g.tarih, aciklama: `Satılan malın maliyeti · ${kart.ad} · ${g.belge}`, kaynakBelge: g.belge, satirlar: [
-        { hesap: '621', borc: tutar, alacak: 0n }, { hesap: kart.stokHesabi, borc: 0n, alacak: tutar }] }, kim);
+        { hesap: smmHesabi(kart.stokHesabi), borc: tutar, alacak: 0n }, { hesap: kart.stokHesabi, borc: 0n, alacak: tutar }] }, kim);
     }
     const no = depo.seriSonraki('stok-hareket');
     const hareket: StokHareketi = {
       no, stokKodu: kart.kod, tarih: g.tarih, tur: g.tur, miktar: g.miktar, tutar, belge: g.belge, aciklama: g.aciklama ?? '',
       ...(fis ? { yevmiyeNo: fis.yevmiyeNo } : {}),
+      ...(depoKodu !== VARSAYILAN_DEPO ? { depoKodu } : {}), ...(lotlar ? { lotlar } : {}), ...(g.transferNo ? { transferNo: g.transferNo } : {}),
+      ...(g.tur === 'cikis' && g.tutar !== undefined ? { maliyetVerildi: true as const } : {}),
     };
     depo.kartYaz(HAREKET, String(no).padStart(9, '0'), hareket);
     const kalan = stokDurumu(depo, kart.kod).miktar;

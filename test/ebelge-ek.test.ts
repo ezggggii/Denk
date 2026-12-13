@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { ortam, mert, asistan, simdi, hata } from './yardim/ortam.ts';
 import { cariAc } from '../src/kartlar/cari.ts';
@@ -31,7 +32,7 @@ function irsaliyeOrtami(eIrsaliye = true) {
   return { ...o, c, irs };
 }
 
-test('e-İrsaliye: GİB kurallarına uygun DespatchAdvice üretilir', () => {
+ornek(['e-irsaliye', 'E-IRSALIYE'], 'e-İrsaliye: GİB kurallarına uygun DespatchAdvice üretilir', () => {
   const { depo, irs } = irsaliyeOrtami();
   const k = eIrsaliyeHazirla(depo, irs.no, sevk, mert, simdi);
   assert.equal(eIrsaliyeHazirla(depo, irs.no, sevk, mert, simdi).ettn, k.ettn, 'ETTN bir kez verilir');
@@ -99,7 +100,7 @@ test('e-İrsaliye gönderimi: alıcı kayıtlı değilse kâğıt irsaliye, beli
   await assert.rejects(ekBelgeGonder(depo, ent, 'e-irsaliye', irs.no, mert, simdi), hata('GONDERILDI'));
 });
 
-test('müstahsil makbuzu: kesinti oranı, kayıt, muhtasar, e-Defter belge türü', () => {
+ornek(['belge.mustahsil', 'MUSTAHSIL_STOPAJ', 'GVK-94'], 'müstahsil makbuzu: kesinti oranı, kayıt, muhtasar, e-Defter belge türü', () => {
   const { depo, defter } = ortam();
   const ciftci = cariAc(depo, { tur: 'tedarikci', unvan: 'Hasan Kaya', vergiNo: '10000000146', il: 'Niğde', ilce: 'Merkez' }, mert, simdi);
   const firma = cariAc(depo, { tur: 'tedarikci', unvan: 'Tarım Ltd.', vergiNo: '9876543217' }, mert, simdi);
@@ -113,7 +114,7 @@ test('müstahsil makbuzu: kesinti oranı, kayıt, muhtasar, e-Defter belge tür�
   // 175.000 TL brüt: %2 stopaj 3.500, mera fonu 350, borsa 175 → net 170.975
   assert.equal(r.makbuz.no, 'MMK2026000000001');
   assert.deepEqual(r.fis.satirlar.map(s => [s.hesap, s.borc, s.alacak]), [
-    ['153', 17_500_000n, 0n], ['360', 0n, 350_000n], ['360', 0n, 35_000n], ['336', 0n, 17_500n], [kasa.hesap, 0n, 17_097_500n],
+    ['153', 17_500_000n, 0n], ['360', 0n, 350_000n], ['360', 0n, 35_000n], ['339', 0n, 17_500n], [kasa.hesap, 0n, 17_097_500n],
   ]);
   assert.equal(r.makbuz.net, 17_097_500n);
   const st = stopajKayitlari(depo, '2026-11');
@@ -182,7 +183,7 @@ test('NES ve Nilvera bağlayıcıları: doğru uçlar, etiketler ve mükerrer ce
     if (y.startsWith('/esmm/v1/vouchers?')) return json({ page: 1, pageSize: 1, totalCount: 1, data: [{ archiveDocumentStatus: 'Signed' }] });
     return new Response('', { status: 404 });
   }) });
-  assert.deepEqual(await nes.irsaliyeKayitli('9876543217'), { kayitli: true, etiket: 'urn:mail:irsaliyepk@x' });
+  assert.deepEqual(await nes.irsaliyeKayitli('9876543217'), { kayitli: true, etiket: 'urn:mail:irsaliyepk@x', adaylar: ['urn:mail:irsaliyepk@x'] });
   assert.equal((await nes.ekBelgeGonder('e-irsaliye', '<x/>', ettn, 'urn:mail:irsaliyepk@x')).basarili, true);
   const yuk = istekler.find(i => i.yol === '/edespatch/v1/uploads/document')!;
   assert.equal(yuk.form!.SenderAlias, 'urn:mail:irsaliyegb@biz'); assert.equal(yuk.form!.ReceiverAlias, 'urn:mail:irsaliyepk@x');

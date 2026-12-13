@@ -1,4 +1,5 @@
 import { test, after } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import { SqliteDepo } from '../src/depo/sqlite.ts';
@@ -8,7 +9,7 @@ import { faturalar } from '../src/belge/fatura.ts';
 import { girisYap, kullaniciEkle, hesapGuncelle, parolaDegistir, totpKodu, totpDogrula, ikiAdimliBaslat, ikiAdimliAc, hesaplar } from '../src/guvenlik/kullanicilar.ts';
 import { hata } from './yardim/ortam.ts';
 
-test('kullanıcı: ilk hesap sahip, parola kuralları, özet saklanır, kilit, son sahip korunur', () => {
+ornek(['ayar.kullanici'], 'kullanıcı: ilk hesap sahip, parola kuralları, özet saklanır, kilit, son sahip korunur', () => {
   const depo = new SqliteDepo(':memory:');
   const z = new Date('2026-12-06T10:00:00Z');
   assert.throws(() => kullaniciEkle(depo, { ad: 'Ali', rol: 'calisan', parola: 'uzun-bir-parola-1' }, null, z), hata('KURULUM'));

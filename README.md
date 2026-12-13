@@ -74,6 +74,8 @@ Faz 2-5 (tamamı testli, `npm test`):
 | Mali müşavir | `musavir/panel.ts`, `musavir/talep.ts`, `musavir/aktarim.ts` | Çok mükellefli panel ve dönem tablosu, ofis çalışanı ataması, talepler ve mesajlar, Luca/Zirve/Logo/Mikro/ETA aktarım dosyası |
 | Genel | `genel/*.ts`, `guvenlik/guvenlik.ts`, `bordro/bordro.ts` | Excel (CSV) içe/dışa aktarım, bildirimler, kısayollar, bağlantılar, destek ve SSS, yerel API, deneme verisi ve abonelik iskeleti; şifreli yedek, KVKK maskeleme ve başvuru; bordro (asgari ücret istisnası, kümülatif vergi, tahakkuk) |
 
+Bilgisayar kapalıyken çalışma (`src/bulut/gorevler.ts`, `calisan.ts`, `calisanBaglanti.ts`, `scripts/bulut-calisan.ts`): isteğe bağlı bulut çalışanı firmaya davetle katılan bir cihazdır; gelen e-Fatura gece çekimi, e-Belge yeniden gönderimi, TCMB kuru ve süre hatırlatmalarını yapar. Hangi işin nerede çalıştığı ve hangilerinin zorunlu olarak bilgisayarda kaldığı `gorevler.ts`'de tek listede.
+
 Dışarıya bağlanan parçalar (yapay zekâ, özel entegratör, mali mühür, GİB, TÜRMOB, bulut) arayüzle soyutlandı ve testte sahte bağlayıcıyla çalışıyor; gerçek bağlayıcılar erişim ve karar bekliyor: [docs/SORULACAKLAR.md](docs/SORULACAKLAR.md).
 
 Hesap planı, KDV oranları ve 2026 tutarları **henüz resmî metinle doğrulanmadı** (`dogrulandi: false`). Danışman SMMM onayı olmadan üretime çıkmaz.

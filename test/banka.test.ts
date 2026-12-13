@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { Defter, DefterHatasi, type Kullanici } from '../src/cekirdek/defter.ts';
 import { bakiyeleriCikar } from '../src/cekirdek/bakiyeler.ts';
@@ -55,7 +56,7 @@ test('ekstre yükleme: okunamayan satır raporlanır, aynı dosya ikinci kez ekl
   assert.equal(hareketler(depo, banka.kod, 'bekliyor').length, 5);
 });
 
-test('öneri: kural önce gelir; vergi numarası ve tutar tutan cari yüksek güvenle önerilir; bilinmeyene öneri yok', () => {
+ornek(['banka.kural', 'banka.hareket'], 'öneri: kural önce gelir; vergi numarası ve tutar tutan cari yüksek güvenle önerilir; bilinmeyene öneri yok', () => {
   const { depo, banka, musteri, tedarikci } = kur();
   ekstreYukle(depo, banka.kod, csvOku(EKSTRE), { tarih: 0, aciklama: 1, tutar: 2, bakiye: 3 }, mert);
   kuralEkle(depo, { icerir: 'pos komisyon', yon: 'cikis', hesap: '780' }, mert);
@@ -67,7 +68,7 @@ test('öneri: kural önce gelir; vergi numarası ve tutar tutan cari yüksek gü
   assert.deepEqual(oneriler(depo, bilinmeyen!), []);
 });
 
-test('onay: fiş yazılır, cari kapanır, masraf ayrı satır; onaylanmış hareket değiştirilemez', () => {
+ornek(['banka.hareket'], 'onay: fiş yazılır, cari kapanır, masraf ayrı satır; onaylanmış hareket değiştirilemez', () => {
   const { depo, defter, banka, musteri, tedarikci } = kur();
   ekstreYukle(depo, banka.kod, csvOku(EKSTRE), { tarih: 0, aciklama: 1, tutar: 2, bakiye: 3 }, mert);
   const [tahsilat, , odeme] = hareketler(depo, banka.kod);
@@ -101,4 +102,15 @@ test('toplu onay yalnız güvenilir öneriyle; yok sayma gerekçeli ve geri alı
   assert.equal(hareketOku(depo, bilinmeyen.id)?.durum, 'bekliyor');
   const m = bankaMutabakati(depo, banka.kod, '2026-11-30', 1_097_450n);
   assert.deepEqual([m.defterBakiyesi, m.fark, m.bekleyen, m.tamam], [1_000_000n + 120_000n - 2_550n, 1_097_450n - 1_117_450n, 2, false]);
+});
+
+test('banka önerisi: tutar tek bir açık faturaya eşitse güven artar ve fatura adı gerekçede yazar', async () => {
+  const { SqliteDepo } = await import('../src/depo/sqlite.ts');
+  const { denemeVerisiKur } = await import('../src/genel/deneme.ts');
+  const d = new SqliteDepo(':memory:'); denemeVerisiKur(d);
+  const h = hareketler(d, 'B01', 'bekliyor').find(x => x.tutar > 0n)!;
+  const o = oneriler(d, h)[0]!;
+  assert.equal(o.guven, 85);
+  assert.match(o.gerekce, /NZF2026000000001 faturasına eşit/);
+  d.kapat();
 });

@@ -89,7 +89,7 @@ test('alış faturası: mükerrer kayıt engeli, gider hesabı zorunlu, KDV indi
   assert.throws(() => alisFaturasiKaydet(depo, defter, { ...g, no: 'X1', kalemler: [kalem(1n)] }, kasiyer, simdi), hata('HESAP'));
   assert.throws(() => alisFaturasiKaydet(depo, defter, { ...g, no: 'X2', cariKodu: bireysel.kod }, kasiyer, simdi), hata('CARI_TUR'));
   assert.throws(() => alisFaturasiKaydet(depo, defter, { ...g, no: 'X3', tarih: '2026-01-05' }, kasiyer, new Date('2028-01-15')), hata('KDV_SURESI'));
-  assert.throws(() => alisFaturasiKaydet(depo, defter, { ...g, no: 'X4', tarih: '2024-12-30' }, kasiyer, simdi), /geçerli kural yok/, 'kural tablosu olmayan yılda tahmin yok');
+  assert.throws(() => alisFaturasiKaydet(depo, defter, { ...g, no: 'X4', tarih: '2024-12-30' }, kasiyer, simdi), hata('KDV_SURESI'), '2024 faturasının indirim hakkı 2025 sonunda bitti');
   assert.equal(faturaOku(depo, alisAnahtari(r.fatura))?.yevmiyeNo, r.fis.yevmiyeNo);
 });
 

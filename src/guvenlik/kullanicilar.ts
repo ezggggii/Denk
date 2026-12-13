@@ -16,6 +16,8 @@ export interface Hesap {
   id: string; ad: string; eposta?: string; rol: Exclude<Rol, 'sistem' | 'asistan'>;
   parolaOzeti: string; tuz: string; aktif: boolean; olusturma: string;
   hataliDeneme: number; kilitliBitis?: string; totpGizli?: string; sonGiris?: string;
+  /** Son kabul edilen TOTP zaman adımı: aynı kod (ya da daha eski adım) ikinci kez kullanılamaz */
+  totpSonAdim?: number;
 }
 const KART = 'kullanici';
 export const PAROLA_EN_AZ = 10;
@@ -64,7 +66,8 @@ export function girisYap(depo: TamDepo, ad: string, parola: string, zaman = new 
   if (!h || !h.aktif) { denetim(depo, zaman, ad.slice(0, 40), 'başarısız giriş', 'bilinmeyen ya da pasif kullanıcı'); throw yanlis(); }
   if (h.kilitliBitis && h.kilitliBitis > zaman.toISOString()) throw new DefterHatasi('KILITLI', `Çok sayıda hatalı deneme; hesap ${h.kilitliBitis.slice(11, 16)} (UTC) saatine kadar kilitli`);
   const parolaDogru = esit(ozet(parola, h.tuz), h.parolaOzeti);
-  const kodDogru = !h.totpGizli || (kod !== undefined && totpDogrula(h.totpGizli, kod, zaman));
+  const adim = h.totpGizli && kod !== undefined ? totpAdimi(h.totpGizli, kod, zaman) : undefined;
+  const kodDogru = !h.totpGizli || (adim !== undefined && adim > (h.totpSonAdim ?? -1));
   if (!parolaDogru || !kodDogru) {
     const n = h.hataliDeneme + 1;
     const kilit = n >= KILIT_DENEME ? new Date(zaman.getTime() + KILIT_DAKIKA * 60_000).toISOString() : undefined;
@@ -73,7 +76,7 @@ export function girisYap(depo: TamDepo, ad: string, parola: string, zaman = new 
     throw yanlis();
   }
   const { kilitliBitis: _k, ...temiz } = h;
-  depo.kartYaz<Hesap>(KART, h.id, { ...temiz, hataliDeneme: 0, sonGiris: zaman.toISOString() });
+  depo.kartYaz<Hesap>(KART, h.id, { ...temiz, hataliDeneme: 0, sonGiris: zaman.toISOString(), ...(adim !== undefined ? { totpSonAdim: adim } : {}) });
   denetim(depo, zaman, `${h.ad} (${h.rol})`, 'giriş', h.totpGizli ? 'iki adımlı' : 'parola');
   return kim(h);
 }
@@ -122,7 +125,13 @@ export function totpKodu(gizli: string, zaman: Date, adim = 0): string {
   return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
 /** Saat kaymasına karşı bir önceki ve bir sonraki 30 saniyelik kod da kabul edilir. */
-export const totpDogrula = (gizli: string, kod: string, zaman: Date) => /^\d{6}$/.test(kod) && [-1, 0, 1].some(a => esit(totpKodu(gizli, zaman, a), kod));
+export const totpDogrula = (gizli: string, kod: string, zaman: Date) => totpAdimi(gizli, kod, zaman) !== undefined;
+/** Kodun tuttuğu zaman adımı (30 saniyelik sayaç); tutmazsa undefined. Tekrar kullanımı önlemek için saklanır. */
+export function totpAdimi(gizli: string, kod: string, zaman: Date): number | undefined {
+  if (!/^\d{6}$/.test(kod)) return undefined;
+  const a = [-1, 0, 1].find(a => esit(totpKodu(gizli, zaman, a), kod));
+  return a === undefined ? undefined : Math.floor(zaman.getTime() / 30_000) + a;
+}
 
 /** İki adımlı girişi başlatır: gizli anahtar ve doğrulama uygulamasına okutulacak adres döner. İlk kod doğrulanınca açılır. */
 export function ikiAdimliBaslat(urunAdi: string, hesapAdi: string): { gizli: string; adres: string } {
@@ -133,6 +142,8 @@ export function ikiAdimliAc(depo: TamDepo, id: string, gizli: string, kod: strin
   const h = depo.kart<Hesap>(KART, id);
   if (!h) throw new DefterHatasi('BULUNAMADI', 'Kullanıcı yok');
   if (!totpDogrula(gizli, kod, zaman)) throw new DefterHatasi('KOD', 'Kod doğrulanamadı; telefonun saatini kontrol edin');
-  depo.kartYaz<Hesap>(KART, id, { ...h, totpGizli: gizli });
+  // Yeni gizli anahtar: önceki anahtarın adım kaydı geçmez
+  const { totpSonAdim: _a, ...temiz } = h;
+  depo.kartYaz<Hesap>(KART, id, { ...temiz, totpGizli: gizli });
   denetim(depo, zaman, `${h.ad} (${h.rol})`, 'iki adımlı giriş açıldı', id);
 }

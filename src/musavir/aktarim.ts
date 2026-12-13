@@ -74,13 +74,34 @@ export function aktarimHazirla(depo: TamDepo, hedef: HedefProgram, bas: string, 
 }
 
 /** Hedef program dosyayı kabul ettikten sonra fişleri aktarıldı olarak işaretler. */
-export function aktarildiIsaretle(depo: TamDepo, p: AktarimPaketi, kim: Kullanici, zaman = new Date()) {
+export function aktarildiIsaretle(depo: TamDepo, p: Pick<AktarimPaketi, 'hedef' | 'fisler'>, kim: Kullanici, zaman = new Date()) {
   if (kim.rol !== 'mali-musavir' && kim.rol !== 'sahip') throw new DefterHatasi('YETKI', 'Aktarımı mali müşavir işaretler');
   const paket = `${p.hedef}-${zaman.toISOString()}`;
   depo.islemde(() => {
     for (const no of p.fisler) depo.kartYaz<AktarimIsareti>(KART, anahtar(p.hedef, no), { anahtar: anahtar(p.hedef, no), hedef: p.hedef, yevmiyeNo: no, zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, paket });
     depo.denetimEkle({ zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: `${p.hedef} aktarımı`, ayrinti: `${p.fisler.length} fiş` });
   });
+}
+
+/**
+ * Yalnız önizlemede dosyaya giren fişleri (yevmiye numaraları) işaretler. Aralığı yeniden hazırlayıp işaretlemek, dosya
+ * indirildikten sonra eklenen fişleri de işaretler; onlar hiç aktarılmamış olur. Her numara var, aralıkta ve işaretsiz olmalı.
+ */
+export function secilenleriIsaretle(depo: TamDepo, hedef: HedefProgram, nolar: readonly number[], bas: string, bit: string, kim: Kullanici, zaman = new Date()) {
+  if (kim.rol !== 'mali-musavir' && kim.rol !== 'sahip') throw new DefterHatasi('YETKI', 'Aktarımı mali müşavir işaretler');
+  const liste = [...new Set(nolar)];
+  if (!liste.length) throw new DefterHatasi('GIRDI', 'İşaretlenecek fiş yok');
+  const fisler = new Map(depo.fisler().map(f => [f.yevmiyeNo, f]));
+  const yapilan = new Set(aktarilanlar(depo, hedef).map(a => a.yevmiyeNo));
+  for (const no of liste) {
+    const f = fisler.get(no);
+    if (!f) throw new DefterHatasi('GIRDI', `${no} numaralı fiş yok`);
+    if (f.tarih < bas || f.tarih > bit) throw new DefterHatasi('GIRDI', `${no} numaralı fiş seçilen tarih aralığında değil`);
+    if (yapilan.has(no)) throw new DefterHatasi('GIRDI', `${no} numaralı fiş zaten aktarıldı olarak işaretli`);
+  }
+  const p = { hedef, fisler: liste.sort((a, b) => a - b) };
+  aktarildiIsaretle(depo, p, kim, zaman);
+  return p;
 }
 
 /** Hatalı aktarımı geri alır: işaret kalkar, fişler bir sonraki pakette yeniden gelir. */

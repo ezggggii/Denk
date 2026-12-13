@@ -38,7 +38,7 @@ test('bağ: rakamlar kural tablosundan okunur ve rehberle aynı', () => {
   assert.equal(d('fatura-7-gun').gun, 7);
   assert.equal(d('fatura-7-gun').uyariGunu, 5);
   assert.equal(d('e-irsaliye').eIrsaliyeHasilat, 1_000_000_000n); // 10 milyon TL
-  assert.equal(d('e-irsaliye').eIrsaliyeBaslangic, '2026-07-01');
+  assert.equal(d('e-irsaliye').eIrsaliyeGecisAyi, 7);
   assert.equal(d('ebelge-zorunlulugu').kagitFaturaIstisnasi, 300_000n); // 3.000 TL
   assert.equal(d('hesap-plani-cezasi').hesapPlaniUyumsuzlugu, 11_000_000n); // 110.000 TL
   assert.equal(d('tevkifat').get('temizlik'), 9);
@@ -72,7 +72,7 @@ test('bağ: referans veriler ve araştırma kuyruğu hizmetlere bağlı', () => 
 test('bağ: rehberde okunan 24 sayfa ve rakip kaynakları kayıtlı, adresleri geçerli', () => {
   const kaynaklar = [...KAYNAKLAR.values()];
   assert.equal(kaynaklar.filter(k => k.tur === 'ikincil' && k.okundu === '2026-11-28').length, 18); // rehberde okunanlar; sonra eklenenler ayrı tarihli
-  assert.equal(kaynaklar.filter(k => k.tur === 'rakip' && !k.kimlik.startsWith('mihsap')).length, 6); // 18 + 6 = rehberdeki 24 sayfa
+  assert.equal(kaynaklar.filter(k => k.tur === 'rakip' && !k.kimlik.startsWith('mihsap') && k.okundu === '2026-11-28').length, 6); // 18 + 6 = rehberdeki 24 sayfa
   assert.ok(kaynaklar.filter(k => k.tur === 'resmi').length >= 6);
   for (const k of kaynaklar) assert.doesNotThrow(() => new URL(k.adres), k.kimlik);
 });

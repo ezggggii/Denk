@@ -1,6 +1,7 @@
 import { DefterHatasi, type Defter, type Fis, type Kullanici } from '../cekirdek/defter.ts';
 import { oranla, type Kurus } from '../cekirdek/para.ts';
-import { BORDRO } from '../cekirdek/kurallar.ts';
+import { BORDRO, SGK_BILDIRIM } from '../cekirdek/kurallar.ts';
+import { tlYaz } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { tcknGecerli } from '../kartlar/kimlik.ts';
 import { gelirVergisi } from '../vergi/hesaplayici.ts';
@@ -14,7 +15,25 @@ import { stopajKaydet } from '../vergi/muhtasar.ts';
  * tablolarından okunur. Kapsam ve SGK teşvikleri (5510 dışındaki teşvikler) araştırma 13'te; burada yalnız 5 puanlık / 2 puanlık
  * hazine indirimi var.
  */
-export interface Personel { kod: string; ad: string; tckn: string; giris: string; cikis?: string; brut: Kurus; imalat?: boolean; engelli?: boolean }
+export interface Personel {
+  kod: string; ad: string; tckn: string; giris: string; cikis?: string; brut: Kurus; imalat?: boolean; engelli?: boolean;
+  /** İnşaat, tarım ve balıkçılıkta işe giriş bildirgesi en geç işe başlanan gün verilir (diğerlerinde bir gün önce). */
+  sektor?: 'insaat' | 'tarim' | 'balikcilik';
+  /** SGK'ya işe giriş ve işten ayrılış bildirgesinin verildiği gün (kullanıcı işaretler; e-Bildirge bağlantısı yok). */
+  sgkGiris?: string; sgkCikis?: string;
+  /** SGK bildirgeleri için (hizmet: genel.bordro). Ad ve soyad ayrı; verilmezse `ad`ın son kelimesi soyad sayılır. */
+  soyad?: string;
+  /** İŞKUR meslek kodu "9999.99" (işe giriş, işten ayrılış ve hizmet bildiriminde). */
+  meslekKodu?: string;
+  /** SGK belge türü (MUHSGK kod listesi, varsayılan "01" tüm sigorta kolları). */
+  belgeTuru?: string;
+  /** Düzenlemeye esas kanun (teşvik) kodu, 5 hane. Varsayılan "05510" (5 puanlık hazine indirimi; bordro bunu uygular). */
+  kanun?: string;
+  /** İşten ayrılış nedeni kodu (SGK/MUHSGK listesi, ör. "4" işverence fesih, "3" istifa). Çıkışta zorunlu. */
+  cikisNedeni?: string;
+  /** İşe giriş bildirgesi ek bilgileri (SGK 4A toplu XML). */
+  ogrenim?: number; mezuniyetYili?: number; mezuniyetBolumu?: string; gorev?: number; eskiHukumlu?: boolean; sigortaKolu?: number; csgbIskolu?: number;
+}
 
 const PER = 'personel', BORDRO_KART = 'bordro';
 export const personeller = (depo: TamDepo) => depo.kartlar<Personel>(PER);
@@ -27,6 +46,51 @@ export function personelEkle(depo: TamDepo, p: Omit<Personel, 'kod'>, kim: Kulla
   const k: Personel = { ...p, kod: `P${String(depo.seriSonraki('personel')).padStart(4, '0')}` };
   depo.kartYaz(PER, k.kod, k);
   return k;
+}
+
+export const MESLEK_KODU = /^\d{4}\.\d{2}$/;
+/** SGK işten ayrılış nedeni kodları (GİB MUHSGK_22_Kodlar.xml istenCikisNedeni; SGK ile ortak liste). */
+export const CIKIS_NEDENLERI: Readonly<Record<string, string>> = {
+  '1': 'Deneme süreli iş sözleşmesinin işverence feshi', '2': 'Deneme süreli iş sözleşmesinin işçi tarafından feshi',
+  '3': 'Belirsiz süreli iş sözleşmesinin işçi tarafından feshi (istifa)', '4': 'Belirsiz süreli iş sözleşmesinin işveren tarafından feshi',
+  '5': 'Belirli süreli iş sözleşmesinin sona ermesi', '8': 'Emeklilik (yaşlılık) veya toptan ödeme', '9': 'Malulen emeklilik', '10': 'Ölüm',
+  '11': 'İş kazası sonucu ölüm', '12': 'Askerlik', '13': 'Kadın işçinin evlenmesi', '14': 'Emeklilik için yaş dışında diğer şartların tamamlanması',
+  '15': 'Toplu işçi çıkarma', '16': 'Nakil', '17': 'İşyerinin kapanması', '18': 'İşin sona ermesi', '19': 'Mevsim bitimi', '20': 'Kampanya bitimi',
+  '21': 'Statü değişikliği', '22': 'Diğer nedenler', '23': 'İşçi tarafından zorunlu nedenle fesih', '24': 'İşçi tarafından sağlık nedeniyle fesih',
+  '25': 'İşçi tarafından işverenin ahlak ve iyi niyet kurallarına aykırı davranışı nedeniyle fesih', '26': 'Disiplin kurulu kararı ile fesih',
+  '27': 'İşveren tarafından zorunlu nedenlerle ve tutukluluk nedeniyle fesih', '28': 'İşveren tarafından sağlık nedeni ile fesih',
+  '29': 'İşveren tarafından işçinin ahlak ve iyi niyet kurallarına aykırı davranışı nedeniyle fesih', '30': 'Vize süresinin bitimi',
+  '32': '4046 s.K. 21. maddeye göre özelleştirme nedeniyle fesih', '33': 'Gazeteci tarafından sözleşmenin feshi',
+  '34': 'İşyerinin devri, işin veya işyerinin niteliğinin değişmesi nedeniyle fesih', '35': 'Devlet memurluğuna geçiş', '38': 'Doğum nedeniyle işten ayrılma',
+};
+
+/** Personelin SGK bilgilerini günceller (meslek kodu, belge türü, kanun, ad/soyad ayrımı, işe giriş ek bilgileri). */
+export function personelGuncelle(depo: TamDepo, kod: string, alanlar: Partial<Omit<Personel, 'kod' | 'tckn' | 'giris' | 'cikis' | 'cikisNedeni'>>, kim: Kullanici): Personel {
+  if (kim.rol !== 'sahip' && kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Personeli işletme sahibi veya mali müşavir düzenler');
+  const p = depo.kart<Personel>(PER, kod);
+  if (!p) throw new DefterHatasi('PERSONEL', `Personel yok: ${kod}`);
+  if (alanlar.meslekKodu !== undefined && !MESLEK_KODU.test(alanlar.meslekKodu)) throw new DefterHatasi('ALAN', 'Meslek kodu "9999.99" biçiminde olmalı (İŞKUR meslek listesi)');
+  if (alanlar.belgeTuru !== undefined && !/^\d{2}$/.test(alanlar.belgeTuru)) throw new DefterHatasi('ALAN', 'Belge türü 2 hane olmalı (ör. 01)');
+  if (alanlar.kanun !== undefined && !/^\d{5}$/.test(alanlar.kanun)) throw new DefterHatasi('ALAN', 'Kanun kodu 5 hane olmalı (ör. 05510)');
+  if (alanlar.ogrenim !== undefined && !(Number.isInteger(alanlar.ogrenim) && alanlar.ogrenim >= 0 && alanlar.ogrenim <= 7)) throw new DefterHatasi('ALAN', 'Öğrenim kodu 0-7');
+  if (alanlar.gorev !== undefined && !(Number.isInteger(alanlar.gorev) && alanlar.gorev >= 1 && alanlar.gorev <= 6)) throw new DefterHatasi('ALAN', 'Görev kodu 1-6');
+  if (alanlar.brut !== undefined) throw new DefterHatasi('ALAN', 'Ücret değişikliği bu yoldan yapılmaz');
+  const y: Personel = { ...p, ...alanlar };
+  depo.kartYaz(PER, kod, y);
+  return y;
+}
+
+/** İşten çıkış: tarih ve SGK ayrılış nedeni. Çıkış bildirgesi 10 gün içinde verilir (5510 s.K. 9). */
+export function personelCikis(depo: TamDepo, kod: string, tarih: string, neden: string, kim: Kullanici): Personel {
+  if (kim.rol !== 'sahip' && kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Çıkışı işletme sahibi veya mali müşavir yapar');
+  const p = depo.kart<Personel>(PER, kod);
+  if (!p) throw new DefterHatasi('PERSONEL', `Personel yok: ${kod}`);
+  if (p.cikis) throw new DefterHatasi('TEKRAR', `${p.ad} ${p.cikis} tarihinde çıkmış`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tarih) || tarih < p.giris) throw new DefterHatasi('TARIH', 'Çıkış tarihi işe girişten önce olamaz');
+  if (!CIKIS_NEDENLERI[neden]) throw new DefterHatasi('ALAN', `İşten ayrılış nedeni kodu tanınmadı: ${neden}`);
+  const y: Personel = { ...p, cikis: tarih, cikisNedeni: neden };
+  depo.kartYaz(PER, kod, y);
+  return y;
 }
 
 export interface BordroGirdisi { brut: Kurus; gun?: number; kumulatifMatrah?: Kurus; kumulatifAsgariMatrah?: Kurus; ek?: Kurus; yemekNakit?: Kurus; imalat?: boolean; tarih: string }
@@ -47,13 +111,16 @@ export function bordroHesapla(g: BordroGirdisi): BordroSatiri {
   const gun = g.gun ?? 30;
   if (gun < 0 || gun > 30) throw new DefterHatasi('GUN', 'Gün 0-30 arası olmalı');
   const notlar: string[] = [];
-  const yemekIstisna = BigInt(gun) * p.yemekGunluk;
-  const yemekFazla = (g.yemekNakit ?? 0n) > yemekIstisna ? (g.yemekNakit ?? 0n) - yemekIstisna : 0n;
-  if (yemekFazla) notlar.push('Nakit yemek bedelinin istisnayı aşan kısmı ücrete eklendi');
-  const brut = oranla(g.brut, BigInt(gun), 30n) + (g.ek ?? 0n) + yemekFazla;
+  // Nakit yemek bedeli: gelir vergisi (GVK 23/8) ve SGK (5510 md. 80) istisnaları ayrı tutarlarla hesaplanır.
+  const asan = (gunluk: Kurus) => { const ist = BigInt(gun) * gunluk, y = g.yemekNakit ?? 0n; return y > ist ? y - ist : 0n; };
+  const yemekFazla = asan(p.yemekGunluk), sgkYemekFazla = asan(p.sgkYemekGunluk);
+  if (yemekFazla) notlar.push('Nakit yemek bedelinin gelir vergisi istisnasını aşan kısmı ücrete eklendi');
+  if (sgkYemekFazla) notlar.push('Nakit yemek bedelinin SGK istisnasını aşan kısmı prime esas kazanca eklendi');
+  const esas = oranla(g.brut, BigInt(gun), 30n) + (g.ek ?? 0n);
+  const brut = esas + yemekFazla, sgkBrut = esas + sgkYemekFazla;
   const tavan = oranla(p.asgariBrut * BigInt(p.tavanKat), BigInt(gun), 30n);
-  const sgkMatrahi = brut < tavan ? brut : tavan;
-  if (brut > tavan) notlar.push('SGK prime esas kazanç tavanı uygulandı');
+  const sgkMatrahi = sgkBrut < tavan ? sgkBrut : tavan;
+  if (sgkBrut > tavan) notlar.push('SGK prime esas kazanç tavanı uygulandı');
   const sgkIsci = yuzde(sgkMatrahi, p.sgkIsci), issizlikIsci = yuzde(sgkMatrahi, p.issizlikIsci);
   const gvMatrahi = brut - sgkIsci - issizlikIsci;
   const kum = g.kumulatifMatrah ?? 0n;
@@ -85,35 +152,108 @@ export function nettenBrute(net: Kurus, g: Omit<BordroGirdisi, 'brut'>): Kurus {
   return alt;
 }
 
-export interface AylikBordro { donem: string; satirlar: { personel: string; ad: string; s: BordroSatiri }[]; yevmiyeNo: number }
+/** Ayın kişi başı ekleri. `eksikGunNedeni` SGK eksik gün nedeni kodu (MUHSGK listesi, ör. "21" diğer ücretsiz izin, "1" istirahat). */
+export interface BordroEki { gun?: number; ek?: Kurus; yemekNakit?: Kurus; eksikGunNedeni?: string }
+export interface BordroKisi { personel: string; ad: string; s: BordroSatiri; gun?: number; eksikGunNedeni?: string; prim?: Kurus }
+export interface AylikBordro { donem: string; satirlar: BordroKisi[]; yevmiyeNo: number }
 export const bordrolar = (depo: TamDepo) => depo.kartlar<AylikBordro>(BORDRO_KART);
+export const bordroOku = (depo: TamDepo, donem: string) => depo.kart<AylikBordro>(BORDRO_KART, donem);
 
-/** Ayın bordrosunu hesaplar, tahakkuk fişini ve stopaj kayıtlarını yazar. Mali müşavir. */
-export function bordroKaydet(depo: TamDepo, defter: Defter, donem: string, kim: Kullanici, ekler: Record<string, { gun?: number; ek?: Kurus; yemekNakit?: Kurus }> = {}): { bordro: AylikBordro; fis: Fis } {
-  if (kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Bordroyu mali müşavir kesinleştirir');
-  if (depo.kart(BORDRO_KART, donem)) throw new DefterHatasi('TEKRAR', `${donem} bordrosu zaten var`);
+/**
+ * Ayın bordrosunu kaydetmeden hesaplar (önizleme): o ay çalışan personel, yılbaşından kümülatif matrahlarla.
+ * bordroKaydet aynı hesabı kullanır; ekranda görülen ile deftere yazılan aynıdır.
+ */
+export function bordroOnizle(depo: TamDepo, donem: string, ekler: Record<string, BordroEki> = {}) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(donem)) throw new DefterHatasi('DONEM', `Dönem YYYY-AA olmalı: ${donem}`);
   const [y, a] = donem.split('-').map(Number);
   const sonGun = `${donem}-${String(new Date(Date.UTC(y!, a!, 0)).getUTCDate()).padStart(2, '0')}`;
   const aktif = personeller(depo).filter(p => p.giris <= sonGun && (!p.cikis || p.cikis >= `${donem}-01`));
-  if (!aktif.length) throw new DefterHatasi('PERSONEL', 'Bu ayda çalışan personel yok');
   const onceki = bordrolar(depo).filter(b => b.donem.startsWith(`${y}-`) && b.donem < donem);
+  const ilkGun = `${donem}-01`, ayGun = Number(sonGun.slice(8));
   const satirlar = aktif.map(p => {
     const kum = onceki.flatMap(b => b.satirlar).filter(x => x.personel === p.kod);
     const son = kum.at(-1)?.s;
-    const s = bordroHesapla({ brut: p.brut, tarih: sonGun, ...(p.imalat ? { imalat: true } : {}), ...(son ? { kumulatifMatrah: son.yeniKumulatifMatrah, kumulatifAsgariMatrah: son.yeniKumulatifAsgariMatrah } : {}), ...ekler[p.kod] });
-    return { personel: p.kod, ad: p.ad, s };
+    // Ay içinde giren/çıkan: tam ay 30 gün (SGK), kısmi ayda fiilen çalışılan takvim günü (en çok 30); ekler gun verirse o geçerli
+    const bas = p.giris > ilkGun ? p.giris : ilkGun, bit = p.cikis && p.cikis < sonGun ? p.cikis : sonGun;
+    const fiili = Math.round((Date.parse(bit) - Date.parse(bas)) / 86_400_000) + 1;
+    const varsayilanGun = fiili >= ayGun ? 30 : Math.min(fiili, 30);
+    const { eksikGunNedeni, ...e } = ekler[p.kod] ?? {};
+    const gun = e.gun ?? varsayilanGun;
+    const s = bordroHesapla({ brut: p.brut, tarih: sonGun, ...(p.imalat ? { imalat: true } : {}), ...(son ? { kumulatifMatrah: son.yeniKumulatifMatrah, kumulatifAsgariMatrah: son.yeniKumulatifAsgariMatrah } : {}), ...e, gun });
+    const r: BordroKisi = { personel: p.kod, ad: p.ad, s, gun, ...(eksikGunNedeni ? { eksikGunNedeni } : {}), ...(e.ek ? { prim: e.ek } : {}) };
+    return r;
   });
+  // İşe giriş bildirgesi verildi işareti olmayan personel: bordro hesaplanır ama uyarılır.
+  const sgkUyarilari = aktif.filter(p => !p.sgkGiris).map(p => `${p.ad}: işe giriş bildirgesinin SGK'ya verildiği işaretlenmemiş (son gün ${sgkSonGun(p, 'giris')})`);
+  return { sonGun, aktif, satirlar, sgkUyarilari };
+}
+
+/**
+ * SGK işe giriş ve işten ayrılış bekçisi (hizmet: bordro.sgk-bildirim; 5510 md. 8, 9, 102).
+ * İşe giriş bildirgesi işe başlamadan en geç bir gün önce (inşaat, tarım, balıkçılıkta en geç başladığı gün), işten ayrılış
+ * bildirgesi ayrılışı izleyen 10 gün içinde verilir. Geç ya da hiç verilmezse işe girişte sigortalı başına asgari ücret
+ * tutarında idari para ceza doğar; 30 gün içinde kendiliğinden verilir ve ceza 15 günde ödenirse dörtte bire iner.
+ * Program bildirgeyi SGK'ya göndermez; son günü söyler, verildi işareti konana kadar hatırlatır.
+ */
+export interface SgkBildirimDurumu { personel: string; ad: string; tur: 'giris' | 'cikis'; sonGun: string; verildi?: string; durum: 'bekliyor' | 'gecikti' | 'zamaninda' | 'gec-verildi'; ceza?: Kurus; metin: string }
+
+export function sgkSonGun(p: Personel, tur: 'giris' | 'cikis'): string {
+  const k = SGK_BILDIRIM.gecerli(tur === 'giris' ? p.giris : p.cikis!).deger;
+  const ekle = (t: string, n: number) => new Date(Date.parse(t) + n * 86_400_000).toISOString().slice(0, 10);
+  if (tur === 'cikis') return ekle(p.cikis!, k.ayrilisGun);
+  return p.sektor && k.ayniGunSektorler.includes(p.sektor) ? p.giris : ekle(p.giris, -k.iseGirisOnceGun);
+}
+
+export function sgkBildirimleri(depo: TamDepo, bugun: string): SgkBildirimDurumu[] {
+  const r: SgkBildirimDurumu[] = [];
+  for (const p of personeller(depo)) for (const tur of ['giris', 'cikis'] as const) {
+    if (tur === 'cikis' && !p.cikis) continue;
+    const sonGun = sgkSonGun(p, tur), verildi = tur === 'giris' ? p.sgkGiris : p.sgkCikis;
+    const durum = verildi ? (verildi <= sonGun ? 'zamaninda' : 'gec-verildi') : bugun > sonGun ? 'gecikti' : 'bekliyor';
+    if (durum === 'zamaninda') continue;
+    const tarih = tur === 'giris' ? p.giris : p.cikis!;
+    const ceza = tur === 'giris' && durum !== 'bekliyor' ? BORDRO.gecerli(tarih).deger.asgariBrut * BigInt(SGK_BILDIRIM.gecerli(tarih).deger.iseGirisCezaKat) : undefined;
+    const ad = tur === 'giris' ? 'İşe giriş bildirgesi' : 'İşten ayrılış bildirgesi';
+    const metin = durum === 'bekliyor' ? `${p.ad}: ${ad} en geç ${sonGun} günü SGK'ya verilmeli` :
+      durum === 'gecikti' ? `${p.ad}: ${ad} süresi ${sonGun} günü doldu; hemen verin${ceza ? ` (ceza ${tlYaz(ceza)} TL; 30 gün içinde kendiliğinden verilir ve 15 günde ödenirse dörtte bire iner)` : ''}` :
+      `${p.ad}: ${ad} ${verildi} günü geç verildi${ceza ? `; ${tlYaz(ceza)} TL idari para cezası gelebilir` : ''}`;
+    r.push({ personel: p.kod, ad: p.ad, tur, sonGun, ...(verildi ? { verildi } : {}), durum, ...(ceza ? { ceza } : {}), metin });
+  }
+  return r.sort((a, b) => a.sonGun.localeCompare(b.sonGun));
+}
+
+/** Bildirgenin SGK'ya verildiğini işaretler. */
+export function sgkBildirimiIsaretle(depo: TamDepo, kod: string, tur: 'giris' | 'cikis', tarih: string, kim: Kullanici): Personel {
+  if (kim.rol !== 'sahip' && kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'SGK bildirimini işletme sahibi veya mali müşavir işaretler');
+  const p = depo.kart<Personel>(PER, kod);
+  if (!p) throw new DefterHatasi('BULUNAMADI', `Personel yok: ${kod}`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tarih)) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${tarih}`);
+  if (tur === 'cikis' && !p.cikis) throw new DefterHatasi('CIKIS', 'Personelin çıkış tarihi yok');
+  const y: Personel = { ...p, ...(tur === 'giris' ? { sgkGiris: tarih } : { sgkCikis: tarih }) };
+  depo.kartYaz(PER, kod, y);
+  return y;
+}
+
+/** Ayın bordrosunu hesaplar, tahakkuk fişini ve stopaj kayıtlarını yazar. Mali müşavir. */
+export function bordroKaydet(depo: TamDepo, defter: Defter, donem: string, kim: Kullanici, ekler: Record<string, BordroEki> = {}): { bordro: AylikBordro; fis: Fis } {
+  if (kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Bordroyu mali müşavir kesinleştirir');
+  if (depo.kart(BORDRO_KART, donem)) throw new DefterHatasi('TEKRAR', `${donem} bordrosu zaten var`);
+  const { sonGun, aktif, satirlar } = bordroOnizle(depo, donem, ekler);
+  if (!aktif.length) throw new DefterHatasi('PERSONEL', 'Bu ayda çalışan personel yok');
+  // Bütün ay ücretsiz izinli (gün 0) personelin ödemesi yok: fişe ve muhtasara girmez, bordroda kümülatif için kalır
+  const odenen = satirlar.filter(r => r.s.brut > 0n);
+  if (!odenen.length) throw new DefterHatasi('PERSONEL', 'Bu ay ödenecek ücret yok');
   const top = (f: (s: BordroSatiri) => Kurus) => satirlar.reduce((x, r) => x + f(r.s), 0n);
   const brut = top(s => s.brut), isveren = top(s => s.sgkIsveren + s.issizlikIsveren - s.hazineIndirimi);
   const sgk = top(s => s.sgkIsci + s.issizlikIsci) + isveren, vergi = top(s => s.gv + s.damga), net = top(s => s.net);
   return depo.islemde(() => {
-    const fis = defter.kaydet({ tarih: sonGun, aciklama: `${donem} ücret tahakkuku (${satirlar.length} kişi)`, kaynakBelge: `BORDRO-${donem}`, satirlar: [
+    const fis = defter.kaydet({ tarih: sonGun, aciklama: `${donem} ücret tahakkuku (${odenen.length} kişi)`, kaynakBelge: `BORDRO-${donem}`, satirlar: [
       { hesap: '770', borc: brut + isveren, alacak: 0n, aciklama: 'Ücret ve işveren SGK payı' },
       { hesap: '335', borc: 0n, alacak: net, aciklama: 'Net ücretler' },
       ...(vergi ? [{ hesap: '360', borc: 0n, alacak: vergi, aciklama: 'Ücret gelir ve damga vergisi' }] : []),
       { hesap: '361', borc: 0n, alacak: sgk, aciklama: 'SGK primleri' },
     ] }, kim);
-    for (const r of satirlar) { const p = aktif.find(x => x.kod === r.personel)!; stopajKaydet(depo, { tarih: sonGun, tur: 'ucret', aliciAd: p.ad, aliciVkn: p.tckn, brut: r.s.brut, stopaj: r.s.gv, damga: r.s.damga, yevmiyeNo: fis.yevmiyeNo }); }
+    for (const r of odenen) { const p = aktif.find(x => x.kod === r.personel)!; stopajKaydet(depo, { tarih: sonGun, tur: 'ucret', aliciAd: p.ad, aliciVkn: p.tckn, brut: r.s.brut, stopaj: r.s.gv, damga: r.s.damga, yevmiyeNo: fis.yevmiyeNo }); }
     const b: AylikBordro = { donem, satirlar, yevmiyeNo: fis.yevmiyeNo };
     depo.kartYaz(BORDRO_KART, donem, b);
     return { bordro: b, fis };

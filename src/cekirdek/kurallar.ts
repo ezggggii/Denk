@@ -1,3 +1,5 @@
+import { DefterHatasi } from './defter.ts';
+
 /**
  * Yürürlük tarihli kural tablosu. Hiçbir oran veya sınır koda gömülmez;
  * bir kural her zaman "hangi tarihte geçerliydi?" sorusuyla okunur.
@@ -14,6 +16,11 @@ export interface Kural<T> {
   mevzuat?: string;
   /** Resmî metinle karşılaştırılıp danışman SMMM tarafından onaylandı mı? */
   dogrulandi: boolean;
+  /**
+   * Değer resmî metnin kendisiyle (Resmî Gazete) karşılaştırıldı ve tuttu: hangi metin, ne zaman okundu.
+   * SMMM onayı ayrıdır; bu alan dolu olsa da dogrulandi ancak SMMM incelemesinden sonra açılır.
+   */
+  resmiMetin?: { kaynak: string; okundu: string };
 }
 
 export class KuralTablosu<T> {
@@ -37,7 +44,8 @@ export class KuralTablosu<T> {
   /** Verilen tarihte geçerli kuralı döndürür; yoksa hata verir (sessizce varsayılan kullanılmaz). */
   gecerli(tarih: string): Kural<T> {
     const k = this.kurallar.find(r => r.baslangic <= tarih && (!r.bitis || tarih <= r.bitis));
-    if (!k) throw new Error(`${this.ad}: ${tarih} için geçerli kural yok`);
+    // DefterHatasi: HTTP katmanı bunu 500 değil kullanıcı hatası olarak döndürsün.
+    if (!k) throw new DefterHatasi('KURAL', `${this.ad}: ${tarih} için geçerli kural yok`);
     return k;
   }
 }
@@ -47,7 +55,8 @@ export class KuralTablosu<T> {
  * DURUM: Bilgi amaçlı derlendi, resmî karar metniyle doğrulanacak (araştırma kuyruğu madde 1).
  */
 export const KDV_ORANLARI = new KuralTablosu<readonly bigint[]>('KDV oranları', [
-  { baslangic: '2023-07-10', deger: [1n, 10n, 20n], kaynak: 'Cumhurbaşkanı Kararı (doğrulanacak)', mevzuat: 'KDVK-28', dogrulandi: false },
+  { baslangic: '2023-07-10', deger: [1n, 10n, 20n], kaynak: 'CBK 7346 (RG 07.07.2023/32241), 2007/13033 sayılı BKK 1. madde', mevzuat: 'KDVK-28', dogrulandi: false,
+    resmiMetin: { kaynak: 'RG 07.07.2023/32241, CBK 7346: %18→%20, %8→%10; yayımını izleyen üçüncü gün (10.07.2023) yürürlük. %1 oranı 2007/13033 sayılı BKK\'da değişmedi (BKK tam metni ayrıca okunacak)', okundu: '2026-12-10' } },
 ]);
 
 /**
@@ -55,7 +64,10 @@ export const KDV_ORANLARI = new KuralTablosu<readonly bigint[]>('KDV oranları',
  * Kaynak: VUK Genel Tebliği Sıra No 588 (RG 31.12.2025); ikincil kaynaktan okundu, resmî metinle doğrulanacak.
  */
 export const VUK_TUTARLARI = new KuralTablosu<{ faturaSiniri: bigint; dogrudanGiderSiniri: bigint; supheliAlacakSiniri: bigint }>('VUK tutarları', [
-  { baslangic: '2026-01-01', bitis: '2026-12-31', deger: { faturaSiniri: 1_200_000n, dogrudanGiderSiniri: 1_200_000n, supheliAlacakSiniri: 2_500_000n }, kaynak: 'VUK GT 588 (PwC ve muhasebetr üzerinden)', mevzuat: 'VUK-GT-588', dogrulandi: false },
+  // 2026-12-11: 2025 satırı eklendi. Yoksa Ocak 2026'da girilen Aralık 2025 tarihli alış faturası "geçerli kural yok" hatası veriyordu.
+  { baslangic: '2025-01-01', bitis: '2025-12-31', deger: { faturaSiniri: 990_000n, dogrudanGiderSiniri: 990_000n, supheliAlacakSiniri: 2_000_000n }, kaynak: 'VUK GT 577 (RG 30.12.2024/32768 2. mük.); KPMG Vergi bülteni üzerinden okundu 2026-12-11', mevzuat: 'VUK-GT-588', dogrulandi: false },
+  { baslangic: '2026-01-01', bitis: '2026-12-31', deger: { faturaSiniri: 1_200_000n, dogrudanGiderSiniri: 1_200_000n, supheliAlacakSiniri: 2_500_000n }, kaynak: 'VUK GT 588 (RG 31.12.2025/33124 5. mük.)', mevzuat: 'VUK-GT-588', dogrulandi: false,
+    resmiMetin: { kaynak: 'RG 31.12.2025/33124 5. mük., VUK GT 588 eki liste: md. 232 fatura 12.000 TL, md. 313 doğrudan gider 12.000 TL, md. 323 şüpheli alacak 25.000 TL', okundu: '2026-12-10' } },
 ]);
 
 /** Verilen tarihte KDV oranının geçerli olup olmadığını kontrol eder. */
@@ -71,10 +83,13 @@ export function kdvOraniGecerliMi(tarih: string, oran: bigint): boolean {
 // ───────────────────────────────────────────────────────────────────────────
 
 const Y2026 = '2026-01-01';
+const Y2025 = '2025-01-01';
 
 /** Fatura düzenleme süresi (gün). Sayma yöntemi tartışmalı (araştırma kuyruğu madde 3). */
 export const FATURA_SURESI = new KuralTablosu<{ gun: number; uyariGunu: number }>('Fatura düzenleme süresi', [
-  { baslangic: Y2026, deger: { gun: 7, uyariGunu: 5 }, kaynak: 'VUK 231/5 (alomaliye 08.01.2026)', mevzuat: 'VUK-231-5', dogrulandi: false },
+  // 7 günlük süre yıllardır değişmedi; geçmiş yıl kaydı da kontrol edilebilsin diye 2025 başından tanımlı.
+  { baslangic: Y2025, deger: { gun: 7, uyariGunu: 5 }, kaynak: 'VUK 231/5 (alomaliye 08.01.2026)', mevzuat: 'VUK-231-5', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin VUK 231/5: fatura teslim veya hizmetten itibaren azami yedi gün içinde; süresinde düzenlenmeyen fatura hiç düzenlenmemiş sayılır', okundu: '2026-12-10' } },
 ]);
 
 /**
@@ -84,37 +99,66 @@ export const FATURA_SURESI = new KuralTablosu<{ gun: number; uyariGunu: number }
  */
 export const BILANCO_SINIRLARI = new KuralTablosu<{ alis: bigint; satis: bigint; hizmet: bigint | null; karma: bigint | null }>('Bilanço esası sınırları', [
   { baslangic: '2025-01-01', bitis: '2025-12-31', deger: { alis: 200_000_000n, satis: 280_000_000n, hizmet: 99_000_000n, karma: 200_000_000n }, kaynak: 'VUK 177, VUK GT 577 (PwC had ve tutarlar tablosu, okundu 2026-12-09)', mevzuat: 'VUK-177', dogrulandi: false },
-  { baslangic: Y2026, bitis: '2026-12-31', deger: { alis: 250_000_000n, satis: 350_000_000n, hizmet: 120_000_000n, karma: 250_000_000n }, kaynak: 'VUK 177, VUK GT 588 (RG 31.12.2025/33124 5. mük.; alomaliye tebliğ metni, PwC ve muhasebetr ile tutarlı, okundu 2026-12-09)', mevzuat: 'VUK-177', dogrulandi: false },
+  { baslangic: Y2026, bitis: '2026-12-31', deger: { alis: 250_000_000n, satis: 350_000_000n, hizmet: 120_000_000n, karma: 250_000_000n }, kaynak: 'VUK 177, VUK GT 588 (RG 31.12.2025/33124 5. mük.)', mevzuat: 'VUK-177', dogrulandi: false,
+    resmiMetin: { kaynak: 'RG 31.12.2025/33124 5. mük., VUK GT 588 eki liste md. 177: alış 2.500.000, satış 3.500.000, iş hasılatı 1.200.000, hasılatın beş katı + satış 2.500.000 TL', okundu: '2026-12-10' } },
 ]);
 
 /** Saklama süreleri (yıl). Amortismana tabi varlık belgesi: itfadan sonra ayrıca 5 yıl. */
 export const SAKLAMA_SURELERI = new KuralTablosu<{ vuk: number; ttk: number; sgk: number; amortismanSonrasi: number }>('Saklama süreleri', [
-  { baslangic: Y2026, deger: { vuk: 5, ttk: 10, sgk: 10, amortismanSonrasi: 5 }, kaynak: 'VUK 253, TTK 82, 5510 (TÜRMOB)', mevzuat: 'VUK-253', dogrulandi: false },
+  { baslangic: Y2026, deger: { vuk: 5, ttk: 10, sgk: 10, amortismanSonrasi: 5 }, kaynak: 'VUK 253, TTK 82, 5510 (TÜRMOB)', mevzuat: 'VUK-253', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin VUK 253 (izleyen yıldan başlayarak beş yıl) ve TTK 82/5 (on yıl). SGK 10 yıl ve amortisman sonrası süre henüz karşılaştırılmadı', okundu: '2026-12-10' } },
 ]);
 
-/** e-Belge eşikleri (kuruş). Kâğıt fatura istisnası yalnız basit usul ve işletme esası için, 31.12.2026'ya kadar. */
-export const EBELGE_ESIKLERI = new KuralTablosu<{ kagitFaturaIstisnasi: bigint | null; eIrsaliyeHasilat: bigint; eIrsaliyeBaslangic: string }>('e-Belge eşikleri', [
-  { baslangic: Y2026, bitis: '2026-12-31', deger: { kagitFaturaIstisnasi: 300_000n, eIrsaliyeHasilat: 1_000_000_000n, eIrsaliyeBaslangic: '2026-07-01' }, kaynak: 'VUK GT 509 değişiklikleri (Sovos 2026 takvimi)', mevzuat: 'VUK-GT-509', dogrulandi: false },
+/**
+ * e-Belge eşikleri (kuruş). Kâğıt fatura istisnası yalnız basit usul ve işletme esası için, 31.12.2026'ya kadar.
+ * e-İrsaliye: bir yılın brüt satış hasılatı eIrsaliyeHasilat ve üstüyse izleyen yılın eIrsaliyeGecisAyi'nci ayı başından zorunlu.
+ * e-Fatura: bir yılın brüt satış hasılatı eFaturaHasilat (internetten satışta eTicaretHasilat) ve üstüyse izleyen yılın
+ * eFaturaGecisAyi'nci ayı başından; e-Fatura'ya geçen izleyen yılbaşından e-Defter'e geçer. 3 milyon ve 500 bin TL sınırları
+ * ikincil kaynaktan (alomaliye 25.06.2024, Faturaport 2026); GT 509 birleştirilmiş metniyle doğrulanacak.
+ */
+export const EBELGE_ESIKLERI = new KuralTablosu<{ kagitFaturaIstisnasi: bigint | null; eIrsaliyeHasilat: bigint; eIrsaliyeGecisAyi: number; eFaturaHasilat: bigint; eTicaretHasilat: bigint; eFaturaGecisAyi: number }>('e-Belge eşikleri', [
+  { baslangic: Y2026, bitis: '2026-12-31', deger: { kagitFaturaIstisnasi: 300_000n, eIrsaliyeHasilat: 1_000_000_000n, eIrsaliyeGecisAyi: 7, eFaturaHasilat: 300_000_000n, eTicaretHasilat: 50_000_000n, eFaturaGecisAyi: 7 }, kaynak: 'VUK GT 509 IV.2.4.3 (GT 573 ve 589 değişiklikleriyle); e-İrsaliye IV.3.5-6', mevzuat: 'VUK-GT-509', dogrulandi: false,
+    resmiMetin: { kaynak: 'Kâğıt fatura sınırı: RG 12.11.2024/32720 VUK GT 573 md. 2 (2025\'te vergiler dahil 3 Bin TL, 2026\'dan itibaren tutarına bakılmaksızın e-Arşiv) ve RG 31.12.2025/33124 5. mük. VUK GT 589 (basit usul ve işletme esası için 2025 kuralı 31.12.2026\'ya kadar, 1.1.2027\'den tutarsız). e-İrsaliye: mevzuat.gov.tr birleştirilmiş VUK GT 509 IV.3.5-7 (2021 ve sonrası hesap dönemlerinde brüt satış hasılatı 10 Milyon TL ve üzeri olanlar müteakip hesap döneminin 7. ayı başından; ÖTV, maden, demir-çelik, şeker, gübre, hal ve inşaat demiri izleme kapsamındakiler için ayrı başlangıç; GİB yazılı bildirimle de zorunlu tutabilir) tuttu', okundu: '2026-12-10' } },
   // 01.01.2027'den itibaren tutardan bağımsız e-belge bekleniyor; kesin metin araştırma kuyruğu madde 4.
-  { baslangic: '2027-01-01', deger: { kagitFaturaIstisnasi: null, eIrsaliyeHasilat: 1_000_000_000n, eIrsaliyeBaslangic: '2026-07-01' }, kaynak: 'Beklenen düzenleme (Sovos), kesin metin bekleniyor', mevzuat: 'VUK-GT-509', dogrulandi: false },
+  // 01.01.2027: e-Arşiv'e dahil olmayanlar faturayı GİB portalı, Güvenli Mobil Ödeme (GT 507), Taksi Mali Cihaz (GT 591) ya da
+  // e-Belge izinli YN ÖKC (GT 593) üzerinden e-Arşiv olarak düzenleyebilir; ÖKC fatura bilgi fişi kalkar (VUK GT 598, RG 24.11.2026/33440).
+  { baslangic: '2027-01-01', deger: { kagitFaturaIstisnasi: null, eIrsaliyeHasilat: 1_000_000_000n, eIrsaliyeGecisAyi: 7, eFaturaHasilat: 300_000_000n, eTicaretHasilat: 50_000_000n, eFaturaGecisAyi: 7 }, kaynak: 'VUK GT 509 IV.2.4.3 (GT 589 ile basit usul ve işletme esası 1.1.2027\'den tutarsız); VUK GT 598', mevzuat: 'VUK-GT-509', dogrulandi: false,
+    resmiMetin: { kaynak: 'RG 31.12.2025/33124 5. mük. VUK GT 589 md. 1; RG 24.11.2026/33440 VUK GT 598 md. 2, 7, 15 (1.1.2027 yürürlük)', okundu: '2026-12-10' } },
 ]);
 
-/** KDV kısmi tevkifat oranları (pay/10). Rehberdeki örnekler; tam tablo KDV GUT I/C-2.1.3'ten yüklenecek (kuyruk madde 2). */
+/**
+ * KDV kısmi tevkifat oranları (pay/10), KDV GUT I/C-2.1.3.2 hizmetleri. Anahtarlar ubl.ts TEVKIFAT_KODLARI ile aynı.
+ * Teslimler (I/C-2.1.3.3: hurda, metal, demir-çelik, ağaç vb.) henüz eklenmedi; eklenene kadar faturada seçilemez.
+ */
 export const TEVKIFAT_ORANLARI = new KuralTablosu<ReadonlyMap<string, number>>('KDV tevkifat oranları', [
   // Düzeltme 2026-12-06: önceki 7/10 ve 3/10 değerleri 2020 tarihli tablodan alınmıştı; 1.3.2021'den beri temizlik 9/10, yapım 4/10.
   // Yapım işlerinde belirlenmiş alıcı dışındaki alıcılar için tevkifat yalnız KDV dahil 5 milyon TL ve üzeri işlerde (kullanıcı seçer).
-  { baslangic: Y2026, deger: new Map([['temizlik', 9], ['isgucu', 9], ['yapim', 4]]), kaynak: 'KDV GUT I/C-2.1.3 (vergimerkezi.com.tr 25.11.2026 tablosu: 2025 ve 2026\'da değişmedi), okundu 2026-12-06', mevzuat: 'KDV-GUT', dogrulandi: false },
+  // Güvenlik ve koruma hizmetleri GUT'ta işgücü temini kapsamında (9/10). Taşımacılık: yük 2/10, servis 5/10.
+  // 2026-12-11: başlangıç 2025'e çekildi (2025'te bu oranlarda değişiklik bilinmiyor; SMMM teyidi listede). 2026 başlangıçlı tablo,
+  // 2025 tarihli her alış ve satış faturasını "geçerli kural yok" hatasıyla durduruyordu.
+  { baslangic: Y2025, deger: new Map([
+      ['yapim', 4], ['etut-plan', 9], ['makine-bakim', 7], ['yemek', 5], ['organizasyon', 5], ['isgucu', 9], ['ozel-guvenlik', 9],
+      ['yapi-denetim', 9], ['fason-tekstil', 7], ['turistik-magaza', 9], ['spor-kulubu', 9], ['temizlik', 9],
+      ['yuk-tasimaciligi', 2], ['servis-tasimaciligi', 5], ['baski-basim', 7], ['diger-hizmet', 5], ['ticari-reklam', 3],
+    ]), kaynak: 'KDV GUT I/C-2.1.3.2.1-15 (mevzuat.gov.tr birleştirilmiş metin, Tebliğ no 19631)', mevzuat: 'KDV-GUT', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr KDV Genel Uygulama Tebliği güncel birleştirilmiş metni (RG 26.04.2014/28983 ve değişiklikleri) I/C-2.1.3.2.1-15: yapım 4/10, etüt-proje-danışmanlık 9/10, makine bakım-onarım 7/10, yemek ve organizasyon 5/10, işgücü temini ve özel güvenlik 9/10, yapı denetim 9/10, fason tekstil-ayakkabı 7/10, turistik mağaza 9/10, spor kulübü 9/10, temizlik-çevre-bahçe 9/10, yük taşıma 2/10, servis taşıma 5/10, baskı-basım 7/10, diğer hizmetler 5/10, ticari reklam 3/10. Seri 35 (RG 16.02.2021/31397) değişiklikleri işlenmiş', okundu: '2026-12-10' } },
 ]);
 
 /** Cezalar (kuruş). 110.000 TL'nin 352 mi 353 mü olduğu araştırma kuyruğu madde 5. */
 export const CEZALAR = new KuralTablosu<{ hesapPlaniUyumsuzlugu: bigint }>('Cezalar', [
-  { baslangic: Y2026, bitis: '2026-12-31', deger: { hesapPlaniUyumsuzlugu: 11_000_000n }, kaynak: 'VUK 353/6 (muhasebetr)', mevzuat: 'VUK-353', dogrulandi: false },
+  { baslangic: '2025-01-01', bitis: '2025-12-31', deger: { hesapPlaniUyumsuzlugu: 9_000_000n }, kaynak: 'VUK 353/6, VUK GT 577 (RG 30.12.2024/32768 2. mük.); KPMG Vergi bülteni üzerinden okundu 2026-12-11', mevzuat: 'VUK-353', dogrulandi: false },
+  { baslangic: Y2026, bitis: '2026-12-31', deger: { hesapPlaniUyumsuzlugu: 11_000_000n }, kaynak: 'VUK 353/6, VUK GT 588 (RG 31.12.2025/33124 5. mük.)', mevzuat: 'VUK-353', dogrulandi: false,
+    resmiMetin: { kaynak: 'RG 31.12.2025/33124 5. mük., VUK GT 588 eki liste md. 353 bent 6: muhasebe standartları, tek düzen hesap planı ve mali tablolara uymayanlara 110.000 TL (353, 352 değil)', okundu: '2026-12-10' } },
 ]);
 
 /** Tüm kural tabloları, adlarıyla. Bilgi katmanı yükümlülükleri bu adlarla tablolara bağlar. */
 /** KDVK 29/3: indirim hakkı, vergiyi doğuran olayın olduğu takvim yılını izleyen yılın sonuna kadar kullanılabilir. */
 export const KDV_INDIRIM_SURESI = new KuralTablosu<{ izleyenYil: number }>('KDV indirim hakkı süresi', [
-  { baslangic: Y2026, deger: { izleyenYil: 1 }, kaynak: 'KDVK 29/3 (7104 sayılı Kanunla değişik metin, doğrulanacak)', mevzuat: 'KDVK-29-34', dogrulandi: false },
+  // 2026-12-11: tablo 2026'dan başlıyordu; 2025 tarihli alış faturası kaydedilemiyordu. 7104 sayılı Kanunla (RG 06.04.2018) "izleyen
+  // takvim yılı" kuralı 1.1.2018'den itibaren; öncesinde "ilgili takvim yılı aşılmamak şartıyla" (izleyenYil 0). Yürürlük günü SMMM listesinde.
+  { baslangic: '1985-01-01', bitis: '2017-12-31', deger: { izleyenYil: 0 }, kaynak: 'KDVK 29/3 (7104 öncesi metin)', mevzuat: 'KDVK-29-34', dogrulandi: false },
+  { baslangic: '2018-01-01', deger: { izleyenYil: 1 }, kaynak: 'KDVK 29/3 (7104 sayılı Kanunla değişik metin, doğrulanacak)', mevzuat: 'KDVK-29-34', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin KDVK 29/3: vergiyi doğuran olayın vuku bulduğu takvim yılını takip eden takvim yılı aşılmamak şartıyla', okundu: '2026-12-10' } },
 ]);
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -122,12 +166,13 @@ export const KDV_INDIRIM_SURESI = new KuralTablosu<{ izleyenYil: number }>('KDV 
 // Kaynağı belirsiz değer null bırakılır; null değeri kullanan hesap "doğrulanamadı" der, tahmin yürütmez.
 // ───────────────────────────────────────────────────────────────────────────
 
-const Y2025 = '2025-01-01';
 
 /** Gelir vergisi stopaj oranları (yüzde), GVK 94. Anahtar: ödeme türü. */
 export const STOPAJ_ORANLARI = new KuralTablosu<ReadonlyMap<string, number>>('Stopaj oranları', [
-  { baslangic: Y2025, deger: new Map([['serbest-meslek', 20], ['kira-isyeri', 20], ['yillara-yaygin-insaat', 5], ['zirai-urun', 2], ['esnaf-muafiyeti', 2]]),
-    kaynak: 'GVK 94 ve 2009/14592 sayılı BKK (güncel hali doğrulanacak)', mevzuat: 'GVK-94', dogrulandi: false },
+  // 2026-12-10: kâr payı (2009/14592 1/1-6) CBK 9286 ile 22.12.2024'ten beri %15 (eskiden %10); KVK 15 ve 30'daki karşılıkları da %15.
+  // Kaynak ikincil (alomaliye.com, CBK 9286 metni, RG 22.12.2024/32760); resmî PDF okunmadı.
+  { baslangic: Y2025, deger: new Map([['serbest-meslek', 20], ['kira-isyeri', 20], ['yillara-yaygin-insaat', 5], ['zirai-urun', 2], ['esnaf-muafiyeti', 2], ['kar-payi', 15]]),
+    kaynak: 'GVK 94 ve 2009/14592 sayılı BKK (güncel hali doğrulanacak); kâr payı CBK 9286 (RG 22.12.2024/32760)', mevzuat: 'GVK-94', dogrulandi: false },
 ]);
 
 /**
@@ -153,12 +198,14 @@ export const GELIR_VERGISI_TARIFESI = new KuralTablosu<{ ucretDisi: readonly Tar
   { baslangic: Y2026, bitis: '2026-12-31', deger: {
     ucretDisi: [{ sinir: 19_000_000n, oran: 15 }, { sinir: 40_000_000n, oran: 20 }, { sinir: 100_000_000n, oran: 27 }, { sinir: 530_000_000n, oran: 35 }, { sinir: null, oran: 40 }],
     ucret: [{ sinir: 19_000_000n, oran: 15 }, { sinir: 40_000_000n, oran: 20 }, { sinir: 150_000_000n, oran: 27 }, { sinir: 530_000_000n, oran: 35 }, { sinir: null, oran: 40 }],
-  }, kaynak: 'GVK GT 332, RG 31.12.2025/32124 5. mük. (PwC Vergi Bülteni 2026/02, okundu 2026-12-01)', mevzuat: 'GVK-103', dogrulandi: false },
+  }, kaynak: 'GVK GT 332 md. 3/3, RG 31.12.2025/33124 5. mük.', mevzuat: 'GVK-103', dogrulandi: false,
+    resmiMetin: { kaynak: 'RG 31.12.2025/33124 5. mük., GVK GT 332 md. 3/3: 190.000 / 400.000 / 1.000.000 (ücrette 1.500.000) / 5.300.000 TL; %15, 20, 27, 35, 40', okundu: '2026-12-10' } },
 ]);
 
 /** Kurumlar vergisi oranı (yüzde), KVK 32. */
 export const KURUMLAR_VERGISI_ORANI = new KuralTablosu<{ genel: number }>('Kurumlar vergisi oranı', [
-  { baslangic: '2023-01-01', deger: { genel: 25 }, kaynak: 'KVK 32 (7456 sayılı Kanunla %25)', mevzuat: 'KVK', dogrulandi: false },
+  { baslangic: '2023-01-01', deger: { genel: 25 }, kaynak: 'KVK 32 (7456 sayılı Kanunla %25)', mevzuat: 'KVK', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin KVK 32/1: kurum kazancı üzerinden %25 (banka, finans ve sigorta kurumları için ayrı oran)', okundu: '2026-12-10' } },
 ]);
 
 /**
@@ -167,12 +214,18 @@ export const KURUMLAR_VERGISI_ORANI = new KuralTablosu<{ genel: number }>('Kurum
  */
 export const BINEK_OTO = new KuralTablosu<{ giderOrani: number; aylikKira: bigint; otvKdvGider: bigint; amortismanOtvKdvHaric: bigint; amortismanOtvKdvDahil: bigint }>('Binek otomobil kısıtlaması', [
   { baslangic: Y2025, bitis: '2025-12-31', deger: { giderOrani: 70, aylikKira: 3_700_000n, otvKdvGider: 99_000_000n, amortismanOtvKdvHaric: 110_000_000n, amortismanOtvKdvDahil: 210_000_000n }, kaynak: 'GVK GT 324 (PwC binek oto tablosu)', mevzuat: 'GVK-40', dogrulandi: false },
-  { baslangic: Y2026, bitis: '2026-12-31', deger: { giderOrani: 70, aylikKira: 4_600_000n, otvKdvGider: 120_000_000n, amortismanOtvKdvHaric: 138_000_000n, amortismanOtvKdvDahil: 260_000_000n }, kaynak: 'GVK GT 332 (PwC Vergi Bülteni 2026/02, okundu 2026-12-01)', mevzuat: 'GVK-40', dogrulandi: false },
+  { baslangic: Y2026, bitis: '2026-12-31', deger: { giderOrani: 70, aylikKira: 4_600_000n, otvKdvGider: 120_000_000n, amortismanOtvKdvHaric: 138_000_000n, amortismanOtvKdvDahil: 260_000_000n }, kaynak: 'GVK GT 332 md. 3/2-e ve ğ (RG 31.12.2025/33124 5. mük.); %70 oranı GVK 40/5', mevzuat: 'GVK-40', dogrulandi: false,
+    resmiMetin: { kaynak: 'RG 31.12.2025/33124 5. mük., GVK GT 332 md. 3/2-e: aylık kira 46.000 TL, ÖTV+KDV gideri 1.200.000 TL, amortisman 1.380.000 TL (vergiler hariç) / 2.600.000 TL (vergiler maliyette ya da ikinci el). %70 gider oranı mevzuat.gov.tr GVK 40/5 güncel metniyle tuttu', okundu: '2026-12-10' } },
 ]);
 
-/** Ba-Bs bildirim sınırı (KDV hariç, kuruş), VUK GT 396. */
-export const BA_BS_SINIRI = new KuralTablosu<{ sinir: bigint; eBelgelerDahil: boolean | null }>('Ba-Bs sınırı', [
-  { baslangic: '2019-01-01', deger: { sinir: 500_000n, eBelgelerDahil: null }, kaynak: 'VUK GT 396 ve değişiklikleri', mevzuat: 'VUK-GT-396', dogrulandi: false },
+/**
+ * Ba-Bs bildirim sınırı (KDV hariç, kuruş), VUK GT 396. Form Ba ve Bs, Eylül 2024 ve sonraki dönemler için
+ * VUK GT 565 ile kaldırıldı (kaldirildi: true); bilgi artık e-Belgelerden alınıyor. Eski dönemler için tablo duruyor.
+ */
+export const BA_BS_SINIRI = new KuralTablosu<{ sinir: bigint; eBelgelerDahil: boolean | null; kaldirildi: boolean }>('Ba-Bs sınırı', [
+  { baslangic: '2019-01-01', bitis: '2024-08-31', deger: { sinir: 500_000n, eBelgelerDahil: null, kaldirildi: false }, kaynak: 'VUK GT 396 ve değişiklikleri', mevzuat: 'VUK-GT-396', dogrulandi: false },
+  { baslangic: '2024-09-01', deger: { sinir: 0n, eBelgelerDahil: null, kaldirildi: true }, kaynak: 'VUK GT 565 (RG 25.09.2024/32673): Eylül 2024 ve sonrası dönemler için Form Ba ve Bs verilmez; GT 362, 381 ve 396 bu dönemler için yürürlükten kalktı', mevzuat: 'VUK-GT-565', dogrulandi: false,
+    resmiMetin: { kaynak: 'RG 25.09.2024/32673, VUK GT 565 tam metni (Resmî Gazete sayfası, okundu)', okundu: '2026-12-10' } },
 ]);
 
 /**
@@ -184,12 +237,11 @@ export const VERGI_TAKVIMI_KURALLARI = new KuralTablosu<readonly TakvimKurali[]>
   { baslangic: Y2025, deger: [
     { ad: 'KDV beyannamesi ve ödemesi', donem: 'aylik', ayOfset: 1, gun: 28, kimler: ['hepsi'], mevzuat: 'KDVK' },
     { ad: 'Muhtasar ve prim hizmet beyannamesi', donem: 'aylik', ayOfset: 1, gun: 26, kimler: ['isveren'], mevzuat: 'MUHSGK' },
-    { ad: 'Ba-Bs formları', donem: 'aylik', ayOfset: 1, gun: 0, kimler: ['bilanco', 'kurum'], mevzuat: 'VUK-GT-396' },
     { ad: 'Geçici vergi beyannamesi', donem: 'ceyrek', ayOfset: 2, gun: 17, kimler: ['bilanco', 'isletme', 'serbest-meslek', 'kurum'], mevzuat: 'GVK' },
     { ad: 'Yıllık gelir vergisi beyannamesi', donem: 'yillik', ayOfset: 3, gun: 31, kimler: ['gercek-kisi'], mevzuat: 'GVK' },
     { ad: 'Kurumlar vergisi beyannamesi', donem: 'yillik', ayOfset: 4, gun: 30, kimler: ['kurum'], mevzuat: 'KVK' },
     { ad: 'Defter Beyan Sistemi kayıtları', donem: 'aylik', ayOfset: 1, gun: 26, kimler: ['isletme', 'serbest-meslek'], mevzuat: 'DBS' },
-  ], kaynak: 'GİB vergi takvimi (ikincil); geçici vergi 4. dönem kaldırıldı (7338), doğrulanacak', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false },
+  ], kaynak: 'GİB vergi takvimi (ikincil); geçici vergi 4. dönem kaldırıldı (7338); Ba-Bs Eylül 2024\'ten itibaren kaldırıldı (VUK GT 565), doğrulanacak', mevzuat: 'VERGI-TAKVIMI', dogrulandi: false },
 ]);
 
 /** Amortisman (VUK 313-321). Faydalı ömür (yıl) GİB listesinden; burada sık kullanılanlar. */
@@ -202,19 +254,32 @@ export const AMORTISMAN = new KuralTablosu<{ azalanKatsayi: number; azalanAzamiO
 
 /** Gecikme zammı aylık oranı (yüzde, ondalık metin), 6183 sayılı Kanun 51. madde. */
 export const GECIKME_ZAMMI = new KuralTablosu<{ aylik: string }>('Gecikme zammı', [
-  { baslangic: '2023-11-14', bitis: '2024-05-20', deger: { aylik: '3.5' }, kaynak: 'CBK 7782 (13.11.2023); PwC Vergi Bülteni 2025/33 üzerinden', mevzuat: 'AATUHK-51', dogrulandi: false },
-  { baslangic: '2024-05-21', bitis: '2025-11-12', deger: { aylik: '4.5' }, kaynak: 'CBK 8484 (20.05.2024); PwC Vergi Bülteni 2025/33 üzerinden', mevzuat: 'AATUHK-51', dogrulandi: false },
-  { baslangic: '2025-11-13', bitis: '2026-11-26', deger: { aylik: '3.7' }, kaynak: 'CBK 10556 (RG 13.11.2025, 33076); PwC Vergi Bülteni 2025/33 üzerinden', mevzuat: 'AATUHK-51', dogrulandi: false },
-  { baslangic: '2026-11-27', deger: { aylik: '3.2' }, kaynak: 'CBK 12028 (RG 27.11.2026, 33443; ayrı yürürlük maddesi yok, yayım günü); hukukcularevi ve Cottgroup üzerinden, okundu 2026-12-06', mevzuat: 'AATUHK-51', dogrulandi: false },
+  { baslangic: '2023-11-14', bitis: '2024-05-20', deger: { aylik: '3.5' }, kaynak: 'CBK 7782 (RG 14.11.2023)', mevzuat: 'AATUHK-51', dogrulandi: false,
+    resmiMetin: { kaynak: 'RG 14.11.2023 içindekiler: 6183 s.K. 51/1 gecikme zammı her ay için %3,5 (CBK 7782)', okundu: '2026-12-10' } },
+  { baslangic: '2024-05-21', bitis: '2025-11-12', deger: { aylik: '4.5' }, kaynak: 'CBK 8484 (RG 21.05.2024)', mevzuat: 'AATUHK-51', dogrulandi: false,
+    resmiMetin: { kaynak: 'RG 21.05.2024 içindekiler: 6183 s.K. 51/1 gecikme zammı her ay için %4,5 (CBK 8484)', okundu: '2026-12-10' } },
+  { baslangic: '2025-11-13', bitis: '2026-11-26', deger: { aylik: '3.7' }, kaynak: 'CBK 10556 (RG 13.11.2025/33076)', mevzuat: 'AATUHK-51', dogrulandi: false,
+    resmiMetin: { kaynak: 'RG 13.11.2025/33076 içindekiler: 6183 s.K. 51/1 gecikme zammı her ay için %3,7 (CBK 10556)', okundu: '2026-12-10' } },
+  { baslangic: '2026-11-27', deger: { aylik: '3.2' }, kaynak: 'CBK 12028 (RG 27.11.2026/33443)', mevzuat: 'AATUHK-51', dogrulandi: false,
+    resmiMetin: { kaynak: 'RG 27.11.2026/33443 içindekiler: 6183 s.K. 51/1 gecikme zammı her ay için %3,2 (CBK 12028); kararın tam metni okundu, ayrı yürürlük maddesi yok (yayım günü)', okundu: '2026-12-10' } },
 ]);
 
 /** Bordro parametreleri (kuruş, yüzde). Asgari ücret ve SGK. */
 export const BORDRO = new KuralTablosu<{
   asgariBrut: bigint; sgkIsci: number; issizlikIsci: number; sgkIsveren: number; issizlikIsveren: number;
   hazineIndirimi: number; imalatIndirimi: number; damgaBinde: string; tavanKat: number; yemekGunluk: bigint; yolGunluk: bigint;
+  /** Nakit yemek bedelinde SGK prime esas kazanç istisnası (günlük); gelir vergisi istisnasından (yemekGunluk) ayrıdır. */
+  sgkYemekGunluk: bigint;
 }>('Bordro parametreleri', [
-  { baslangic: Y2026, bitis: '2026-12-31', deger: { asgariBrut: 3_303_000n, sgkIsci: 14, issizlikIsci: 1, sgkIsveren: 21.75, issizlikIsveren: 2, hazineIndirimi: 2, imalatIndirimi: 5, damgaBinde: '7.59', tavanKat: 9, yemekGunluk: 30_000n, yolGunluk: 15_800n },
-    kaynak: 'Asgari Ücret Tespit Komisyonu 2026 kararı (brüt 33.030 TL); 5510 s.K. 81-82; 7566 (tavan 9 kat); 7577 (yemek 300 TL) — Kolay İK 2026 bordro parametreleri, okundu 2026-12-01', mevzuat: 'SGK-5510', dogrulandi: false },
+  { baslangic: Y2026, bitis: '2026-04-16', deger: { asgariBrut: 3_303_000n, sgkIsci: 14, issizlikIsci: 1, sgkIsveren: 21.75, issizlikIsveren: 2, hazineIndirimi: 2, imalatIndirimi: 5, damgaBinde: '7.59', tavanKat: 9, yemekGunluk: 30_000n, yolGunluk: 15_800n, sgkYemekGunluk: 15_800n },
+    kaynak: 'Asgari Ücret Tespit Komisyonu 2026 kararı (brüt 33.030 TL); 5510 s.K. 81-82; 7566 (tavan 9 kat); 7577 (yemek 300 TL) — Kolay İK 2026 bordro parametreleri, okundu 2026-12-01', mevzuat: 'SGK-5510', dogrulandi: false,
+    resmiMetin: { kaynak: 'Asgari ücret: RG 26.12.2025/33119 Asgari Ücret Tespit Komisyonu Kararı 2025/1 (günlük 1.101 TL × 30 = 33.030 TL, 1.1.2026 yürürlük). Yemek 300 TL ve yol 158 TL: RG 31.12.2025/33124 5. mük. GVK GT 332 md. 3/2-c, ç. mevzuat.gov.tr güncel metin 5510 md. 81 (MYÖ işçi %9 + işveren %12, kısa vade işveren %2,25, GSS işçi %5 + işveren %7,5; Hazine 2 puan), md. 82 (tavan 9 kat) ve 4447 md. 49 (işsizlik işçi %1, işveren %2) tuttu. Hazine indirimi 7566 sayılı Kanunla 1.1.2026\'dan 4 puandan 2 puana indi; imalat sektöründe 5 puan (5510 geçici md. 108, 31.12.2026\'ya kadar, Cumhurbaşkanı 2027 sonuna uzatabilir). Damga vergisi ücret binde 7,59: 488 sayılı DVK (1) sayılı tablo IV-1-b. Hepsi tuttu', okundu: '2026-12-10' } },
+  // 2026-12-11: nakit yemek bedelinin SGK istisnası gelir vergisinden ayrı. 16.04.2026'ya kadar günlük 158 TL (SGK Genelgesi 2026/2,
+  // PwC 23.01.2026 köşe yazısı); 17.04.2026'dan itibaren 5510 md. 80/b-9 ile günlük 300 TL (SGK Genelgesi 2026/12, alomaliye 08.05.2026).
+  // İkincil kaynaktan; resmî genelge metni okunmadı (SMMM listesinde).
+  { baslangic: '2026-04-17', bitis: '2026-12-31', deger: { asgariBrut: 3_303_000n, sgkIsci: 14, issizlikIsci: 1, sgkIsveren: 21.75, issizlikIsveren: 2, hazineIndirimi: 2, imalatIndirimi: 5, damgaBinde: '7.59', tavanKat: 9, yemekGunluk: 30_000n, yolGunluk: 15_800n, sgkYemekGunluk: 30_000n },
+    kaynak: 'Asgari Ücret Tespit Komisyonu 2026 kararı (brüt 33.030 TL); 5510 s.K. 81-82; 7566 (tavan 9 kat); 7577 (yemek 300 TL) — Kolay İK 2026 bordro parametreleri, okundu 2026-12-01', mevzuat: 'SGK-5510', dogrulandi: false,
+    resmiMetin: { kaynak: 'Asgari ücret: RG 26.12.2025/33119 Asgari Ücret Tespit Komisyonu Kararı 2025/1 (günlük 1.101 TL × 30 = 33.030 TL, 1.1.2026 yürürlük). Yemek 300 TL ve yol 158 TL: RG 31.12.2025/33124 5. mük. GVK GT 332 md. 3/2-c, ç. mevzuat.gov.tr güncel metin 5510 md. 81 (MYÖ işçi %9 + işveren %12, kısa vade işveren %2,25, GSS işçi %5 + işveren %7,5; Hazine 2 puan), md. 82 (tavan 9 kat) ve 4447 md. 49 (işsizlik işçi %1, işveren %2) tuttu. Hazine indirimi 7566 sayılı Kanunla 1.1.2026\'dan 4 puandan 2 puana indi; imalat sektöründe 5 puan (5510 geçici md. 108, 31.12.2026\'ya kadar, Cumhurbaşkanı 2027 sonuna uzatabilir). Damga vergisi ücret binde 7,59: 488 sayılı DVK (1) sayılı tablo IV-1-b. Hepsi tuttu', okundu: '2026-12-10' } },
 ]);
 
 /**
@@ -242,7 +307,18 @@ export const ASGARI_KURUMLAR_VERGISI = new KuralTablosu<AsgariKvKurali>('Asgari 
 
 /** Geçici vergi oranları: gerçek kişilerde tarifenin ilk dilimi (GVK 120), kurumlarda kurumlar vergisi oranı (KVK 32). */
 export const GECICI_VERGI = new KuralTablosu<{ gercekKisi: number; kurum: number }>('Geçici vergi oranları', [
-  { baslangic: '2023-01-01', deger: { gercekKisi: 15, kurum: 25 }, kaynak: 'GVK 120, KVK 32', mevzuat: 'GVK-120', dogrulandi: false },
+  { baslangic: '2023-01-01', deger: { gercekKisi: 15, kurum: 25 }, kaynak: 'GVK 120, KVK 32', mevzuat: 'GVK-120', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin GVK 120/1: tarifenin ilk gelir dilimi oranında (%15); KVK 32/8: cari dönemin kurumlar vergisi oranında', okundu: '2026-12-10' } },
+]);
+
+/**
+ * Geçici vergi beyannamesinde maktu damga vergisi (488 sayılı DVK (1) sayılı tablo IV): beyanname + her ek (gelir tablosu,
+ * bilanço, işletme hesabı özeti, serbest meslek). Yıl, beyannamenin verildiği yıldır (BDP "sistem yılı"). Gelir ve kurumlar
+ * geçici vergide tutarlar aynı. Yeniden değerleme oranıyla her yıl değişir.
+ */
+export const GECICI_VERGI_DAMGA = new KuralTablosu<{ beyanname: bigint; gelirTablosu: bigint; bilanco: bigint; ek: bigint }>('Geçici vergi beyannamesi damga vergisi', [
+  { baslangic: Y2025, bitis: '2025-12-31', deger: { beyanname: 66_500n, gelirTablosu: 24_740n, bilanco: 51_820n, ek: 24_740n }, kaynak: 'GİB e-Beyanname Uygulama Hazırlama Kılavuzu GELIRVERGISI_Kodlar.xml damgaVergisiBilgileri yil=2025: GGECICI ve KGECICI 665,00; _EK_GT 247,40; _EK_BIL 518,20; _EK_IHO 247,40 (okundu 2026-12-11)', mevzuat: 'DAMGA', dogrulandi: false },
+  { baslangic: Y2026, bitis: '2026-12-31', deger: { beyanname: 79_100n, gelirTablosu: 29_420n, bilanco: 61_630n, ek: 29_420n }, kaynak: 'GİB e-Beyanname Uygulama Hazırlama Kılavuzu GELIRVERGISI_Kodlar.xml damgaVergisiBilgileri yil=2026: GGECICI ve KGECICI 791,00; _EK_GT 294,20; _EK_BIL 616,30; _EK_IHO 294,20 (okundu 2026-12-11). Resmî Gazete DVK tarifesiyle karşılaştırılmadı', mevzuat: 'DAMGA', dogrulandi: false },
 ]);
 
 export const ENFLASYON_UYGULAMASI = new KuralTablosu<{ uygulanir: boolean }>('Enflasyon düzeltmesi uygulaması', [
@@ -261,9 +337,77 @@ export const NACE_KDV_KONTROLU = new KuralTablosu<{ yururlukte: boolean; eslesme
   { baslangic: Y2026, deger: { yururlukte: false, eslesmeler: [] }, kaynak: 'GİB e-Belge duyuruları 16.03.2026 ve 27.03.2026 (erteleme; Narcon 2026/24 üzerinden)', mevzuat: 'NACE-KDV', dogrulandi: false },
 ]);
 
+/**
+ * Tahsilat ve ödemelerin banka, ödeme kuruluşu ya da PTT ile belgelendirilmesi (tevsik) zorunluluğu, VUK GT 459 (GT 575 ile
+ * değişik). Sınır KDV dahil, aynı gün aynı kişiyle yapılan işlemlerin toplamına ve taksitli işlemde toplam bedele bakılır;
+ * nihai tüketiciye satış da kapsamda. Konut ve iş yeri kirası tutara bakılmaksızın bankadan ödenir. Ceza (VUK mük. 355):
+ * her işlem için tutarın orani'ı, en az sınıfına göre asgari tutar; yıllık üst sınır var. Ödemeyi yapan, ödemeyi izleyen
+ * bildirimIsGunu iş günü içinde kendiliğinden haber verirse ödeyen adına ceza kesilmez. Kuruş.
+ */
+export interface TevsikKurali { sinir: bigint; oran: number; asgari: { birinci: bigint; ikinci: bigint; diger: bigint }; yillikUst: bigint; bildirimIsGunu: number }
+export const TEVSIK_ZORUNLULUGU = new KuralTablosu<TevsikKurali>('Tahsilat ve ödemelerde tevsik zorunluluğu', [
+  // GT 575 (RG 30.11.2024/32738) sınırı 7.000 TL'den 30.000 TL'ye çıkardı; yürürlük 1.1.2025 olarak alındı (tebliğ metniyle doğrulanacak).
+  { baslangic: Y2025, bitis: '2025-12-31', deger: { sinir: 3_000_000n, oran: 10, asgari: { birinci: 2_800_000n, ikinci: 1_400_000n, diger: 700_000n }, yillikUst: 2_800_000_000n, bildirimIsGunu: 5 },
+    kaynak: 'VUK GT 459 (GT 575, RG 30.11.2024/32738); VUK mük. 355, VUK GT 577 (KPMG 2025 ceza tutarları, okundu 2026-12-11)', mevzuat: 'VUK-MUK-355', dogrulandi: false },
+  { baslangic: Y2026, bitis: '2026-12-31', deger: { sinir: 3_000_000n, oran: 10, asgari: { birinci: 3_500_000n, ikinci: 1_700_000n, diger: 870_000n }, yillikUst: 3_500_000_000n, bildirimIsGunu: 5 },
+    kaynak: 'VUK GT 459 (GT 575); VUK mük. 355, VUK GT 588 (KPMG 2026 ceza tutarları ve MuhasebeNews 2026 nakit sınırı, okundu 2026-12-11)', mevzuat: 'VUK-MUK-355', dogrulandi: false },
+]);
+
+/**
+ * SGK bildirim süreleri (5510 md. 8 ve 9) ve geç bildirim cezası (md. 102/1-a: sigortalı başına asgari ücret katı).
+ * İşe giriş bildirgesi işe başlamadan en geç iseGirisOnceGun gün önce; inşaat, tarım ve balıkçılıkta en geç başladığı gün.
+ * İşten ayrılış bildirgesi ayrılışı izleyen ayrilisGun gün içinde. Ceza 30 gün içinde kendiliğinden verilip 15 günde ödenirse dörtte bire iner.
+ */
+export const SGK_BILDIRIM = new KuralTablosu<{ iseGirisOnceGun: number; ayniGunSektorler: readonly string[]; ayrilisGun: number; iseGirisCezaKat: number }>('SGK bildirim süreleri', [
+  { baslangic: Y2025, deger: { iseGirisOnceGun: 1, ayniGunSektorler: ['insaat', 'tarim', 'balikcilik'], ayrilisGun: 10, iseGirisCezaKat: 1 },
+    kaynak: '5510 md. 8/1, 9/1, 102/1-a (ekonomim: işverenin bildirim yükümlülükleri; alomaliye 2026 SGK idari para cezaları, okundu 2026-12-11)', mevzuat: 'SGK-5510-8', dogrulandi: false },
+]);
+
+/**
+ * Tebligat ve itiraz süreleri (gün). e-Tebligat kutuya düştüğü günü izleyen 5. günün sonunda tebliğ edilmiş sayılır (VUK 107/A).
+ * Tebliğden sonra: vergi mahkemesinde dava 30 gün (İYUK 7), tarhiyat sonrası uzlaşma başvurusu 30 gün (VUK ek md. 1),
+ * cezada indirim için ödeme 30 gün (VUK 376), ödeme emrine dava ya da ödeme 15 gün (6183 md. 58), SGK idari para cezasında
+ * itiraz ve indirimli ödeme 15 gün (5510 md. 102).
+ */
+export const TEBLIGAT_SURELERI = new KuralTablosu<{ eTebligatGun: number; davaGun: number; uzlasmaGun: number; indirimGun: number; odemeEmriGun: number; sgkGun: number }>('Tebligat ve itiraz süreleri', [
+  { baslangic: '2016-01-01', deger: { eTebligatGun: 5, davaGun: 30, uzlasmaGun: 30, indirimGun: 30, odemeEmriGun: 15, sgkGun: 15 },
+    kaynak: 'VUK 107/A ve VUK GT 596 (Faturaport özeti, okundu 2026-12-11); İYUK 7; VUK ek md. 1 ve 376; 6183 md. 58; 5510 md. 102', mevzuat: 'VUK-107-A', dogrulandi: false },
+]);
+
+/**
+ * Ticari e-Faturaya kabul ya da red yanıtı süresi (gün). Süre geçince fatura kabul edilmiş sayılır; temel faturada ret sistemden
+ * değil, noter, KEP ya da iadeli taahhütlü mektupla itirazla yapılır (TTK 21/2: 8 gün).
+ */
+export const TICARI_FATURA_YANIT = new KuralTablosu<{ gun: number }>('Ticari fatura yanıt süresi', [
+  { baslangic: '2014-01-01', deger: { gun: 8 }, kaynak: 'TTK 21/2; GİB e-Fatura uygulaması iptal, ihtar ve itiraz bildirim kılavuzu (Paraşüt ve alomaliye özetleri, okundu 2026-12-11)', mevzuat: 'TTK-21', dogrulandi: false },
+]);
+
+/**
+ * Kanunen kabul edilmeyen giderler (KKEG) için açıklamadan tanınan kalemler. Gider kaydında eşleşen kalem 689'a yazılır ve
+ * geçici ile yıllık beyanda matraha eklenir. desen: büyük-küçük harf duyarsız düzenli ifade.
+ */
+export const KKEG_KALEMLERI = new KuralTablosu<readonly { tur: string; ad: string; desen: string; mevzuat: string }[]>('KKEG kalemleri', [
+  { baslangic: Y2025, deger: [
+    { tur: 'para-cezasi', ad: 'Para cezası (trafik, idari para cezası, belediye, SGK)', desen: '(trafik|idari para|belediye|sgk|zabıta|otoyol|köprü)\\s*(ceza|cezası)|para cezası|ceza ihbarnamesi', mevzuat: 'KVK-11' },
+    { tur: 'vergi-cezasi', ad: 'Vergi cezası (vergi ziyaı, usulsüzlük, özel usulsüzlük)', desen: 'vergi ziyaı|usulsüzlük cezası|vergi cezası', mevzuat: 'KVK-11' },
+    { tur: 'gecikme', ad: 'Vergi ve SGK gecikme zammı ve faizi', desen: 'gecikme (zammı|faizi|cezası)', mevzuat: 'KVK-11' },
+  ], kaynak: 'KVK 11/1-d; GVK 41 (para cezaları, vergi cezaları, gecikme zammı ve faizleri)', mevzuat: 'KVK-11', dogrulandi: false },
+]);
+
+/**
+ * KDV iadesi (hizmet: vergi.kdv-iade). genelOran: ihracatta iade edilebilecek KDV, istisna bedeline genel oran uygulanarak
+ * bulunan tutarı aşamaz. talepSuresiYil: iade talebi, iade hakkı doğan takvim yılını izleyen 2. yılın sonuna kadar.
+ * iadeKodlari: iade hakkı doğuran tam istisna kodları (yalnız program tarafından tanınanlar; diğerleri elle).
+ */
+export const KDV_IADE = new KuralTablosu<{ genelOran: bigint; talepSuresiYil: number; iadeKodlari: readonly string[] }>('KDV iadesi', [
+  { baslangic: Y2025, deger: { genelOran: 20n, talepSuresiYil: 2, iadeKodlari: ['301', '302'] },
+    kaynak: 'KDVK 29/2 ve 32; KDV GUT IV/A (iade edilecek KDV, devreden KDV ve istisna bedeli × genel oran ile sınırlı); talep süresi GUT IV/A-1 (faturaport özeti, okundu 2026-12-11)', mevzuat: 'KDVK-29-34', dogrulandi: false },
+]);
+
 export const KURAL_TABLOLARI = {
   KDV_INDIRIM_SURESI, KDV_ORANLARI, VUK_TUTARLARI, FATURA_SURESI, BILANCO_SINIRLARI, SAKLAMA_SURELERI, EBELGE_ESIKLERI, TEVKIFAT_ORANLARI, CEZALAR,
   STOPAJ_ORANLARI, MUSTAHSIL_STOPAJ, GELIR_VERGISI_TARIFESI, KURUMLAR_VERGISI_ORANI, BINEK_OTO, BA_BS_SINIRI, VERGI_TAKVIMI_KURALLARI, AMORTISMAN, GECIKME_ZAMMI, BORDRO, ENFLASYON_UYGULAMASI,
-  ASGARI_KURUMLAR_VERGISI, GECICI_VERGI, NACE_KDV_KONTROLU,
+  ASGARI_KURUMLAR_VERGISI, GECICI_VERGI, GECICI_VERGI_DAMGA, NACE_KDV_KONTROLU,
+  TEVSIK_ZORUNLULUGU, SGK_BILDIRIM, TEBLIGAT_SURELERI, TICARI_FATURA_YANIT, KKEG_KALEMLERI, KDV_IADE,
 } as const;
 export type KuralTablosuAdi = keyof typeof KURAL_TABLOLARI;

@@ -10,6 +10,7 @@ import { cariler, cariBakiyesi } from '../kartlar/cari.ts';
 import { nakitHesaplar } from '../kartlar/nakit.ts';
 import { stoklar, stokDurumu, envanterYontemi } from '../stok/stok.ts';
 import { faturalanmamisIrsaliyeler } from '../satis/siparis.ts';
+import { tevsikIhlalleri, tevsikMetni } from '../vergi/tevsik.ts';
 
 /**
  * Dijital denetim (hizmet: rapor.dijital-denetim). Vergi incelemesinde ilk bakılan noktaları program kendisi tarar ve
@@ -30,13 +31,18 @@ export function dijitalDenetim(depo: TamDepo, bugun: string): Bulgu[] {
 
   for (const h of nakitHesaplar(depo, true).filter(x => x.tur === 'kasa')) {
     const e = hesapEkstresi(fisler, h.hesap);
-    const eksi = e.satirlar.find(s => s.bakiye < 0n);
+    // Gün içi kayıt sırası önemsiz (satıştan önce girilen gider); yalnız gün sonu bakiyesine bakılır.
+    const eksi = e.satirlar.find((s, i) => s.bakiye < 0n && e.satirlar[i + 1]?.tarih !== s.tarih);
     if (eksi) ekle('KASA_EKSI', 'kritik', `${h.ad} kasası eksiye düşmüş`, `${eksi.tarih} tarihinde ${tlYaz(eksi.bakiye)} TL`, 'banka.hesap');
   }
   const kasa = hesapBakiyesi(fisler, '100', bugun), ortak = hesapBakiyesi(fisler, '131', bugun);
   if (ortak > 0n) ekle('ADAT_131', 'uyari', 'Ortaklardan alacak var', `131 bakiyesi ${tlYaz(ortak)} TL; adat (faiz) hesaplanmazsa örtülü kazanç riski (KVK 13)`, 'rapor.dijital-denetim');
-  const ciro = fisler.filter(f => f.tarih.startsWith(yil)).flatMap(f => f.satirlar).filter(s => s.hesap.startsWith('600')).reduce((a, s) => a + s.alacak - s.borc, 0n);
+  // Kapanış fişi 600'ü sıfırlar; yıllık satış ondan önceki kayıtlardan okunur.
+  const ciro = fisler.filter(f => f.tarih.startsWith(yil) && !f.kaynakBelge?.startsWith('KAPANIS-')).flatMap(f => f.satirlar).filter(s => s.hesap.startsWith('600')).reduce((a, s) => a + s.alacak - s.borc, 0n);
   if (kasa > 0n && ciro > 0n && kasa * 10n > ciro) ekle('KASA_YUKSEK', 'uyari', 'Kasa bakiyesi yüksek', `Kasa ${tlYaz(kasa)} TL, yıllık satışın %10'undan fazla; incelemede gerçek dışı kasa sorgulanır`, 'banka.hesap');
+
+  // Nakit sınırı (VUK GT 459): yılbaşından bugüne kasadan sınırı aşan ya da kasadan ödenen kira
+  for (const i of tevsikIhlalleri(depo, { bas: `${yil}-01-01`, bit: bugun, fisler })) ekle('TEVSIK', 'kritik', `${i.tarih} nakit ${i.yon === 'tahsilat' ? 'tahsilat' : 'ödeme'}: ${i.taraf}`, tevsikMetni(i), 'banka.tevsik');
 
   for (const [hesap, ad] of [['120', 'Alıcılar'], ['320', 'Satıcılar']] as const) {
     for (const c of cariler(depo, true)) {

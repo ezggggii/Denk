@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { Defter, DefterHatasi, dovizTL, type Kullanici } from '../src/cekirdek/defter.ts';
 import { bakiyeleriCikar } from '../src/cekirdek/bakiyeler.ts';
@@ -23,7 +24,7 @@ const firmaGirdisi: Omit<Firma, 'kimlikTuru'> = {
   subeler: [{ kod: 'MRK', ad: 'Merkez' }],
 };
 
-test('kimlik: VKN, TCKN ve IBAN kontrol haneleri', () => {
+ornek(['vergi-kimligi'], 'kimlik: VKN, TCKN ve IBAN kontrol haneleri', () => {
   assert.ok(vknGecerli('1234567890'));
   assert.ok(vknGecerli('0000000019'));
   assert.ok(!vknGecerli('1234567891'));
@@ -97,7 +98,7 @@ test('firma: bilanço sınırı ve sınıf değiştirme (VUK 177, 179, 180), do�
 });
 
 for (const [ad, yeni] of [['sqlite', () => new SqliteDepo(':memory:')], ['bellek', () => new BellekKartDepo()]] as const) {
-  test(`cari (${ad}): otomatik alt hesap, tekrar engeli, bakiye ve ekstre defterden`, () => {
+  ornek(['cari.hesap', 'vergi-kimligi'], `cari (${ad}): otomatik alt hesap, tekrar engeli, bakiye ve ekstre defterden`, () => {
     const depo: TamDepo = yeni();
     const defter = new Defter(depo, saat);
     const musteri = cariAc(depo, { tur: 'musteri', unvan: 'Yıldız Kafe', vergiNo: '9876543217', vadeGun: 30 }, kasiyer, saat());
@@ -144,7 +145,7 @@ for (const [ad, yeni] of [['sqlite', () => new SqliteDepo(':memory:')], ['bellek
   });
 }
 
-test('kasa/banka: IBAN zorunlu, alt hesap otomatik, fiş serisi atlamaz, kasa eksiye düşmez', () => {
+ornek(['banka.hesap', 'kasa-alacak-bakiye', 'belge-numarasi'], 'kasa/banka: IBAN zorunlu, alt hesap otomatik, fiş serisi atlamaz, kasa eksiye düşmez', () => {
   const depo = new SqliteDepo(':memory:');
   const defter = new Defter(depo, saat);
   assert.throws(() => nakitHesapAc(depo, { tur: 'kasa', ad: 'Kasa' }, kasiyer), hata('YETKI'));
@@ -174,7 +175,7 @@ test('kasa/banka: IBAN zorunlu, alt hesap otomatik, fiş serisi atlamaz, kasa ek
   assert.equal(defter.dogrula(), null);
 });
 
-test('kasa/banka: döviz hesabında her hareket döviz tutarı ve kurla, TL tutarı kurla tutmalı', () => {
+ornek(['banka.hesap', 'dovizli-islem'], 'kasa/banka: döviz hesabında her hareket döviz tutarı ve kurla, TL tutarı kurla tutmalı', () => {
   const depo = new SqliteDepo(':memory:');
   const defter = new Defter(depo, saat);
   const usd = nakitHesapAc(depo, { tur: 'banka', ad: 'Vadesiz USD', paraBirimi: 'usd', iban: IBAN_B }, selin, saat());
