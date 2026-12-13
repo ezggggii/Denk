@@ -38,7 +38,8 @@ export function ilkIsGunu(t: string): string {
 
 export interface TakvimSatiri { ad: string; donem: string; sonGun: string; asilSonGun: string; mevzuat: string; uzatildi?: string }
 
-const GERCEK_KISI = ['sahis', 'serbest-meslek', 'adi-ortaklik'];
+// Kollektif şirket kurumlar vergisi mükellefi değil; kazanç ortaklar adına gelir vergisine tabi (GVK 37, KVK 2)
+const GERCEK_KISI = ['sahis', 'serbest-meslek', 'adi-ortaklik', 'kollektif'];
 
 /**
  * e-Defter ve berat dosyalarının yükleme son günü (e-Defter Genel Tebliği Sıra No: 1, 4.3.4; Sıra No: 5 ile değişik,

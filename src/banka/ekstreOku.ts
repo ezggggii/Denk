@@ -30,6 +30,8 @@ export interface OkunanEkstre {
   bicim: EkstreBicimi;
   banka?: string;
   iban?: string;
+  /** Dosyada geçen bütün geçerli IBAN'lar (açıklamalardaki karşı taraf IBAN'ları dahil) */
+  ibanlar?: string[];
   paraBirimi?: string;
   hareketler: OkunanHareket[];
   acilisBakiyesi?: Kurus;
@@ -62,16 +64,22 @@ const BANKA_ADLARI: [RegExp, string][] = [
   [/turkiye finans/, 'Türkiye Finans'], [/anadolubank/, 'Anadolubank'], [/alternatif ?bank/, 'Alternatifbank'], [/burgan/, 'Burgan Bank'],
 ];
 
-const IBAN_RE = /\bTR\s?\d{2}(?:\s?\d{4}){5}\s?\d{2}\b/;
+const IBAN_RE = /\bTR\s?\d{2}(?:\s?\d{4}){5}\s?\d{2}\b/g;
+const ibanlarBul = (m: string) => [...new Set([...m.matchAll(IBAN_RE)].map(x => x[0]).filter(ibanGecerli).map(ibanDuzelt))];
 
-function bankaTani(metin: string): { banka?: string; iban?: string } {
-  const ibanHam = IBAN_RE.exec(metin)?.[0];
-  const iban = ibanHam && ibanGecerli(ibanHam) ? ibanDuzelt(ibanHam) : undefined;
+/**
+ * Banka ve hesap IBAN'ı. `ust`: başlık satırının üstü (hesap bilgisi); hesap IBAN'ı yalnız oradan alınır, çünkü hareket
+ * açıklamalarında karşı tarafın IBAN'ı geçer. `genis`: banka adını ve dosyadaki bütün IBAN'ları bulmak için.
+ */
+function bankaTani(ust: string, genis = ''): { banka?: string; iban?: string; ibanlar?: string[] } {
+  const iban = ibanlarBul(ust)[0];
+  const ibanlar = ibanlarBul(`${ust}\n${genis}`);
+  const metin = `${ust}\n${genis}`;
   const koddan = iban ? BANKA_KODLARI[ibanBankaKodu(iban) ?? ''] : undefined;
   const sade = sadelestir(metin.slice(0, 5000));
   const addan = BANKA_ADLARI.find(([re]) => re.test(sade))?.[1];
   const banka = koddan ?? addan;
-  return { ...(banka ? { banka } : {}), ...(iban ? { iban } : {}) };
+  return { ...(banka ? { banka } : {}), ...(iban ? { iban } : {}), ...(ibanlar.length ? { ibanlar } : {}) };
 }
 
 // ───────────────────────── Tutar ve sütunlar ─────────────────────────
@@ -272,16 +280,19 @@ function devamlariBirlestir(satirlar: { y: number; satir: string[] }[], baslik: 
  * PDF ekstreyi tabloya çevirir. Her sayfada başlık satırı aranır; hücreler başlık sütunlarına yatay örtüşmeyle
  * (yoksa en yakın merkezle) atanır. Sayılar sağa, metinler sola yaslı olabildiği için örtüşme önce denenir.
  */
-async function pdfTablosu(veri: Uint8Array): Promise<{ tablo: string[][]; ust: string }> {
+async function pdfTablosu(veri: Uint8Array): Promise<{ tablo: string[][]; ust: string; genis: string }> {
   const sayfalar = await pdfMetinOgeleri(veri);
   const tablo: string[][] = [];
-  let ust = '', baslik: { x: number; son: number }[] | undefined, baslikMetni: string[] | undefined;
+  let ust = '', genis = '', baslik: { x: number; son: number }[] | undefined, baslikMetni: string[] | undefined;
   for (const sayfa of sayfalar) {
     const satirlar = pdfSatirlari(sayfa);
     const sayfaSatirlari: { y: number; satir: string[] }[] = [];
-    if (!baslik) ust += satirlar.slice(0, 25).map(s => s.hucreler.map(h => h.s).join(' ')).join('\n') + '\n';
+    let ustSayisi = 0, genisSayfa = '';
     for (const s of satirlar) {
       const adlar = s.hucreler.map(h => h.s);
+      // Başlık satırı bulunana kadarki (en çok 25) satır hesap bilgisidir; hareket satırları buraya girmez.
+      if (!baslik && !sutunlarCikar(adlar) && ustSayisi++ < 25) ust += adlar.join(' ') + '\n';
+      if (baslik) genisSayfa += adlar.join(' ') + '\n';
       if (sutunlarCikar(adlar)) {
         baslik = s.hucreler.map((h, i, l) => ({ x: i === 0 ? -Infinity : (l[i - 1]!.son + h.x) / 2, son: i === l.length - 1 ? Infinity : (h.son + l[i + 1]!.x) / 2 }));
         baslikMetni = adlar;
@@ -298,12 +309,13 @@ async function pdfTablosu(veri: Uint8Array): Promise<{ tablo: string[][]; ust: s
       sayfaSatirlari.push({ y: s.y, satir });
     }
     if (baslikMetni) tablo.push(...devamlariBirlestir(sayfaSatirlari, baslikMetni));
+    if (genis.length < 5000) genis += genisSayfa;
   }
   if (!baslikMetni) {
     const metin = sayfalar.flat().length;
     throw new DefterHatasi('EKSTRE', metin ? 'PDF ekstrede sütun başlıkları bulunamadı; bankanın Excel ya da CSV çıktısını deneyin' : 'PDF\'te metin yok (taranmış belge); bankanın internet şubesinden PDF, Excel ya da CSV ekstre indirin');
   }
-  return { tablo, ust };
+  return { tablo, ust, genis: genis.slice(0, 5000) };
 }
 
 // ───────────────────────── MT940 ve camt.053 ─────────────────────────
@@ -332,7 +344,16 @@ export function mt940Oku(metin: string): Omit<OkunanEkstre, 'bicim' | 'uyarilar'
       // C alacak (giriş), D borç (çıkış); RC/RD iptal: C'nin iptali çıkış, D'nin iptali giriş.
       const giris = m[5] === 'C' || m[5] === 'RD';
       const ek = a.deger.split('\n').slice(1).join(' ').trim();
-      hareketler.push({ tarih: `20${m[1]}-${m[2]}-${m[3]}`, aciklama: ek, tutar: giris ? k : -k });
+      // İlk tarih valör, isteğe bağlı AAGG kayıt (işlem) tarihi. Defter ve diğer biçimler (camt BookgDt, PDF, Excel) kayıt
+      // tarihini kullanır. Kayıt tarihinin yılı valörden çıkarılır: Aralık sonu kaydın Ocak valörü olabilir (ve tersi).
+      let tarih = `20${m[1]}-${m[2]}-${m[3]}`;
+      if (m[4]) {
+        let yil = 2000 + Number(m[1]);
+        const kayitAy = Number(m[4].slice(0, 2)), valorAy = Number(m[2]);
+        if (kayitAy - valorAy > 6) yil--; else if (valorAy - kayitAy > 6) yil++;
+        tarih = `${yil}-${m[4].slice(0, 2)}-${m[4].slice(2)}`;
+      }
+      hareketler.push({ tarih, aciklama: ek, tutar: giris ? k : -k });
     } else if (a.etiket === '86' && hareketler.length) {
       const h = hareketler.at(-1)!;
       // Yapılandırılmış alt alanlar (?20, ?32...) düz metne çevrilir.
@@ -344,11 +365,24 @@ export function mt940Oku(metin: string): Omit<OkunanEkstre, 'bicim' | 'uyarilar'
   return { ...(banka ? { banka } : {}), ...(iban ? { iban } : {}), ...(para ? { paraBirimi: para } : {}), hareketler, ...(acilis !== undefined ? { acilisBakiyesi: acilis } : {}), ...(kapanis !== undefined ? { kapanisBakiyesi: kapanis } : {}), uyarilar };
 }
 
+/**
+ * camt.053 tutarı: XML şeması gereği her zaman nokta ondalıklı ve binlik ayırıcısız ("1500.000" bin beş yüzdür).
+ * bankaTutari biçimi tahmin ettiğinden burada kullanılmaz. Kuruştan sonraki haneler yarım yukarı yuvarlanır.
+ */
+export function camtTutari(ham: string): Kurus | undefined {
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(ham.trim());
+  if (!m) return undefined;
+  const kesir = m[2] ?? '';
+  let k = BigInt(m[1]!) * 100n + BigInt((kesir + '00').slice(0, 2));
+  if (kesir.length > 2 && Number(kesir[2]) >= 5) k += 1n;
+  return k;
+}
+
 /** ISO 20022 camt.053: Ntry (Amt, CdtDbtInd, BookgDt, açıklama alanları) ve Bal (OPBD/CLBD). */
 export function camt053Oku(xml: string): Omit<OkunanEkstre, 'bicim' | 'uyarilar'> & { uyarilar: string[] } {
   const x = xml.replace(/<(\/?)[A-Za-z0-9]+:/g, '<$1'); // ad alanı önekleri atılır
   const ic = (s: string, et: string) => new RegExp(`<${et}(?:\\s[^>]*)?>([\\s\\S]*?)</${et}>`).exec(s)?.[1]?.trim();
-  const tutar = (s: string) => { const a = ic(s, 'Amt'); if (!a) return undefined; const k = bankaTutari(a); const yon = ic(s, 'CdtDbtInd'); return k === undefined ? undefined : yon === 'DBIT' ? -k : k; };
+  const tutar = (s: string) => { const a = ic(s, 'Amt'); if (!a) return undefined; const k = camtTutari(a); const yon = ic(s, 'CdtDbtInd'); return k === undefined ? undefined : yon === 'DBIT' ? -k : k; };
   const uyarilar: string[] = [];
   let acilis: Kurus | undefined, kapanis: Kurus | undefined;
   for (const b of x.matchAll(/<Bal>([\s\S]*?)<\/Bal>/g)) {
@@ -392,11 +426,11 @@ export async function ekstreDosyasiOku(veri: Uint8Array, dosyaAdi = ''): Promise
     let tablo: string[][];
     try { tablo = xlsxOku(veri); } catch (x) { throw new DefterHatasi('EKSTRE', `Excel dosyası okunamadı: ${(x as Error).message}`); }
     const t = tablodanHareketler(tablo, uyarilar, 'xlsx');
-    e = { bicim: 'xlsx', ...bankaTani(t.ozet + '\n' + tablo.flat().join(' ').slice(0, 5000)), hareketler: t.hareketler, uyarilar };
+    e = { bicim: 'xlsx', ...bankaTani(t.ozet, tablo.flat().join(' ').slice(0, 5000)), hareketler: t.hareketler, uyarilar };
   } else if (bas.toString('latin1').startsWith('%PDF')) {
-    const { tablo, ust } = await pdfTablosu(veri);
+    const { tablo, ust, genis } = await pdfTablosu(veri);
     const t = tablodanHareketler(tablo, uyarilar, 'pdf');
-    e = { bicim: 'pdf', ...bankaTani(ust), hareketler: t.hareketler, uyarilar };
+    e = { bicim: 'pdf', ...bankaTani(ust, genis), hareketler: t.hareketler, uyarilar };
   } else {
     const metin = metinCoz(veri);
     if (/<Document[\s>][\s\S]*camt\.053|<BkToCstmrStmt>/.test(metin.slice(0, 4000)) || /camt\.053/.test(metin.slice(0, 1000))) {
@@ -406,7 +440,7 @@ export async function ekstreDosyasiOku(veri: Uint8Array, dosyaAdi = ''): Promise
     } else {
       const tablo = csvOku(metin);
       const t = tablodanHareketler(tablo, uyarilar, 'csv');
-      e = { bicim: 'csv', ...bankaTani(t.ozet + '\n' + metin.slice(0, 5000)), hareketler: t.hareketler, uyarilar };
+      e = { bicim: 'csv', ...bankaTani(t.ozet, metin.slice(0, 5000)), hareketler: t.hareketler, uyarilar };
     }
   }
   if (!e.hareketler.length) e.uyarilar.push('Ekstrede hareket bulunamadı');
@@ -432,6 +466,8 @@ export async function ekstreDosyasiYukle(depo: TamDepo, hesapKodu: string, veri:
   const h = nakitHesapOku(depo, hesapKodu);
   if (!h || h.tur !== 'banka') throw new DefterHatasi('BULUNAMADI', `Banka hesabı yok: ${hesapKodu}`);
   const e = await ekstreDosyasiOku(veri, dosyaAdi);
+  // Hesabın IBAN'ı dosyada geçiyorsa (başlıkta ya da sütunda) doğru hesaptır; geçmiyor ve başlıkta başka IBAN varsa yanlış hesap.
+  if (h.iban && e.ibanlar?.includes(ibanDuzelt(h.iban))) e.iban = ibanDuzelt(h.iban);
   if (e.iban && h.iban && ibanDuzelt(h.iban) !== e.iban) throw new DefterHatasi('EKSTRE', `Ekstredeki IBAN (${e.iban}) bu hesabın IBAN'ı değil (${ibanDuzelt(h.iban)}); doğru hesabı seçin`);
   if (e.paraBirimi && e.paraBirimi !== h.paraBirimi && !(e.paraBirimi === 'TRY' && h.paraBirimi === 'TL')) throw new DefterHatasi('EKSTRE', `Ekstre ${e.paraBirimi}, hesap ${h.paraBirimi}`);
   if (!e.iban && h.iban) e.uyarilar.push('Ekstrede IBAN bulunamadı; doğru hesaba yüklediğinizi kontrol edin');

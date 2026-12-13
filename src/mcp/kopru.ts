@@ -27,6 +27,8 @@ export function mcpKopruCalistir(veri: string): void {
     if (!satir.trim()) return;
     let m: Parameters<typeof mcpIsle>[0];
     try { m = JSON.parse(satir); } catch { yaz({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON okunamadı' } }); return; }
-    void mcpIsle(m, oku).then(c => { if (c) yaz(c); });
+    // Beklenmeyen hata da JSON-RPC hatası olarak döner; yakalanmayan söz süreci düşürmesin.
+    const id = typeof m === 'object' && m !== null && !Array.isArray(m) && (typeof m.id === 'string' || typeof m.id === 'number') ? m.id : null;
+    void mcpIsle(m, oku).then(c => { if (c) yaz(c); }).catch((e: unknown) => yaz({ jsonrpc: '2.0', id, error: { code: -32603, message: e instanceof Error ? e.message : 'İç hata' } }));
   }).on('close', () => process.exit(0));
 }

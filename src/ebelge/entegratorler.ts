@@ -50,10 +50,12 @@ export function entegratorKur(b: Pick<Baglanti, 'tur' | 'acik' | 'ayarlar'>, ana
  * (bağlayıcı tahmin eder; birden çok aday varsa kullanıcıya postaKutusuSec ile seçtirilmeli).
  */
 export function cariEtiketSecici(depo: TamDepo) {
-  return (vkn: string, adaylar: EtiketAdayi[]): string | undefined => {
+  return (vkn: string, adaylar: EtiketAdayi[], tur: 'fatura' | 'irsaliye' = 'fatura'): string | undefined => {
     const c = cariBul(depo, vkn);
     if (!c) return undefined;
-    return [c.ebelgeEtiketi, c.irsaliyeEtiketi].find(e => e && adaylar.some(a => a.etiket === e));
+    // e-İrsaliye ve e-Fatura posta kutuları ayrıdır: her belge türü yalnız kendi seçimine bakar.
+    const e = tur === 'irsaliye' ? c.irsaliyeEtiketi : c.ebelgeEtiketi;
+    return e && adaylar.some(a => a.etiket === e) ? e : undefined;
   };
 }
 

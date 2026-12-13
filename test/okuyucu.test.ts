@@ -1,4 +1,5 @@
 import { test, after } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ortam, mert, asistan, simdi, hata } from './yardim/ortam.ts';
@@ -79,7 +80,7 @@ test('XML ve bozuk dosya', async () => {
   assert.equal(r.okunan, undefined); assert.match(r.uyarilar[0]!, /açılamadı/);
 });
 
-test('belgeYukle: kuyruğa okunmuş girer, yetkisiz rol yükleyemez, mükerrer yakalanır', async () => {
+ornek(['belge.yukle', 'mukerrer-belge'], 'belgeYukle: kuyruğa okunmuş girer, yetkisiz rol yükleyemez, mükerrer yakalanır', async () => {
   const { depo } = ortam();
   const a = await belgeYukle(depo, { dosyaAdi: 'fatura.pdf', veri: dosya('fatura-metin.pdf') }, mert, simdi);
   assert.equal(a.belge.durum, 'okundu'); assert.equal(a.kaynak, 'pdf-metin');

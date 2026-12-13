@@ -38,6 +38,7 @@ export function virmanYap(depo: TamDepo, defter: Defter, g: VirmanGirdisi, kim: 
 
   // Çıkış ucu: TL hesapta tutar; dövizde defter değeri (ortalama TL / döviz)
   let cikisTL: Kurus;
+  let cikisKuru: string | undefined;
   if (c.paraBirimi === 'TRY') {
     cikisTL = g.cikisTutari;
     if (c.tur === 'kasa' && nakitBakiyesi(fisler, c, g.tarih).tl < cikisTL) throw new DefterHatasi('KASA_EKSI', `${c.kod} kasasında yeterli para yok`);
@@ -46,6 +47,11 @@ export function virmanYap(depo: TamDepo, defter: Defter, g: VirmanGirdisi, kim: 
     if (dv < g.cikisTutari) throw new DefterHatasi('KASA_EKSI', `${c.kod} hesabında yeterli ${c.paraBirimi} yok`);
     const tl = hesapBakiyesi(fisler, c.hesap, g.tarih);
     cikisTL = g.cikisTutari === dv ? tl : oranla(tl, g.cikisTutari, dv);
+    // Kur 8 ondalıkla sınırlı; büyük tutarda döviz × kur defter değerinden 1 kuruştan fazla sapabilir.
+    // O durumda TL, yazılan kurla hesaplanan tutara çekilir (kalan birkaç kuruş değerlemede kapanır).
+    cikisKuru = kurYaz(cikisTL, g.cikisTutari, '1', true);
+    const hesaplanan = dovizTL({ birim: c.paraBirimi, tutar: g.cikisTutari, kur: cikisKuru });
+    if (hesaplanan - cikisTL > 1n || cikisTL - hesaplanan > 1n) cikisTL = hesaplanan;
   }
   // Giriş ucu
   const girisMiktari = ayni ? g.cikisTutari : g.girisTutari!;
@@ -54,8 +60,8 @@ export function virmanYap(depo: TamDepo, defter: Defter, g: VirmanGirdisi, kim: 
     : dovizTL({ birim: gi.paraBirimi, tutar: girisMiktari, kur: g.kur!.kur });
 
   const satirlar: FisSatiri[] = [
-    { hesap: gi.hesap, borc: girisTL, alacak: 0n, ...(gi.paraBirimi !== 'TRY' ? { doviz: { birim: gi.paraBirimi, tutar: girisMiktari, kur: kurYaz(girisTL, girisMiktari, g.kur!.kur, c.paraBirimi === gi.paraBirimi), ...kaynak } } : {}) },
-    { hesap: c.hesap, borc: 0n, alacak: cikisTL, ...(c.paraBirimi !== 'TRY' ? { doviz: { birim: c.paraBirimi, tutar: g.cikisTutari, kur: kurYaz(cikisTL, g.cikisTutari, g.kur?.kur ?? '1', true) } } : {}) },
+    { hesap: gi.hesap, borc: girisTL, alacak: 0n, ...(gi.paraBirimi !== 'TRY' ? { doviz: { birim: gi.paraBirimi, tutar: girisMiktari, kur: c.paraBirimi === gi.paraBirimi ? cikisKuru! : g.kur!.kur, ...kaynak } } : {}) },
+    { hesap: c.hesap, borc: 0n, alacak: cikisTL, ...(c.paraBirimi !== 'TRY' ? { doviz: { birim: c.paraBirimi, tutar: g.cikisTutari, kur: cikisKuru! } } : {}) },
   ];
   const fark = girisTL - cikisTL;
   if (fark > 0n) satirlar.push({ hesap: '646', borc: 0n, alacak: fark, aciklama: 'Kur farkı (virman)' });

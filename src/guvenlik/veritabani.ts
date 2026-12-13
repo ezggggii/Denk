@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, renameSync, rmSync } from 'node:fs';
 import { DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
 import { SqliteDepo, sifresizMi, veritabaniSifrele, AnahtarHatasi } from '../depo/sqlite.ts';
 import {
@@ -23,6 +23,9 @@ export interface GuvenlikDurumu {
   kasaYok: boolean;
 }
 
+/** Kasa yokken yenilenen, henüz onaylanmamış kurtarma kodunun anahtar dosyası */
+const bekleyenYolu = (yol: string) => `${anahtarDosyasiYolu(yol)}.bekleyen`;
+
 interface KurtarmaKarti { onaylandi: boolean; tarih?: string; kim?: string; parmakIzi: string }
 const KART = 'guvenlik', KURTARMA = 'kurtarma';
 
@@ -34,7 +37,9 @@ const KART = 'guvenlik', KURTARMA = 'kurtarma';
  *    işletme sahibi kurtarma anahtarını yazıp onaylayınca yapılır. Sıra her zaman: önce anahtar dosyası, sonra şifreleme.
  *  - Kasada anahtar yok ya da uymuyorsa program kilitli açılır; kurtarma anahtarıyla açılır ve anahtar kasaya yeniden yazılır.
  *  - Kurtarma anahtarı yalnız bellekte durur ve yalnız işletme sahibine gösterilir; onaylanmadan program kapanırsa sonraki
- *    açılışta yeni kod üretilir (eski kod geçersiz olur). İşletme sahibi kodu istediği an yenileyebilir.
+ *    açılışta yeni kod üretilir. İşletme sahibi kodu istediği an yenileyebilir.
+ *  - Kasa yoksa yenilenen kod önce ".anahtar.bekleyen" dosyasına yazılır, onaylanınca ".anahtar"ın yerine geçer: kod
+ *    görülmeden program kapanırsa onaylı eski kod geçerli kalır (tek açılış yolu o koddur).
  */
 export class GuvenliVeritabani {
   depo: SqliteDepo | null = null;
@@ -51,15 +56,25 @@ export class GuvenliVeritabani {
   static async ac(yol: string, kasadakiAnahtar: Buffer | undefined, kasa: AnahtarKasasi, saat: () => Date = () => new Date()): Promise<GuvenliVeritabani> {
     const v = new GuvenliVeritabani(yol, kasa, saat);
     const dosyaYolu = anahtarDosyasiYolu(yol);
+    // Onaylanmamış yenileme artığı: geçerli kod hâlâ .anahtar'daki
+    rmSync(bekleyenYolu(yol), { force: true });
     if (!existsSync(yol)) {
       // Yeni kurulum
       const anahtar = veriAnahtariUret(), kod = kurtarmaAnahtariUret();
       anahtarDosyasiYaz(dosyaYolu, anahtarSar(anahtar, kod, saat()));
       v.kasaYok = !(await kasa.kaydet(anahtar));
       v.anahtar = anahtar; v.gosterilecekKod = kod;
-      v.depo = new SqliteDepo(yol, { anahtar });
-      v.kurtarmaKartiYaz(false);
-      v.denetim('Sistem', 'veritabanı şifreli oluşturuldu', `parmak izi ${parmakIzi(anahtar)}`);
+      if (!v.kasaYok) {
+        v.depo = new SqliteDepo(yol, { anahtar });
+        v.kurtarmaKartiYaz(false);
+        v.denetim('Sistem', 'veritabanı şifreli oluşturuldu', `parmak izi ${parmakIzi(anahtar)}`);
+      } else {
+        // Kasa yok: tek açılış yolu henüz görülmemiş kod. Kod onaylanmadan kapanırsa kilitlenmesin diye eski şifresiz dosya
+        // gibi davranılır; şifreleme onayda yapılır, sonraki açılışta onaylanmamışsa yeni anahtar ve kod üretilir.
+        v.depo = new SqliteDepo(yol);
+        v.sifrelemeBekliyor = true;
+        v.kurtarmaKartiYaz(false);
+      }
       return v;
     }
     if (sifresizMi(yol)) {
@@ -120,6 +135,8 @@ export class GuvenliVeritabani {
   kurtarmaOnayla(kim: Kullanici): void {
     if (kim.rol !== 'sahip') throw new DefterHatasi('YETKI', 'Kurtarma anahtarını yalnız işletme sahibi onaylar');
     if (!this.depo || !this.anahtar || !this.gosterilecekKod) throw new DefterHatasi('KURTARMA', 'Onaylanacak kurtarma anahtarı yok');
+    // Kasa yokken yenilenen kod: onaylanınca eskisinin yerine geçer
+    if (existsSync(bekleyenYolu(this.yol))) renameSync(bekleyenYolu(this.yol), anahtarDosyasiYolu(this.yol));
     if (this.sifrelemeBekliyor) {
       this.depo.kapat();
       veritabaniSifrele(this.yol, this.anahtar);
@@ -132,7 +149,10 @@ export class GuvenliVeritabani {
     this.denetim(`${kim.ad} (${kim.rol})`, 'kurtarma anahtarı onaylandı', '');
   }
 
-  /** Yeni kurtarma anahtarı üretir (eskisi geçersiz olur). İşletme sahibi; kod onaylanana kadar uyarı sürer. */
+  /**
+   * Yeni kurtarma anahtarı üretir; bu veritabanı için eski kodun yerine geçer (kasa yoksa onaylanınca). Eski yedekler
+   * yanlarındaki anahtar dosyasıyla eski kodla açılmaya devam eder. İşletme sahibi; kod onaylanana kadar uyarı sürer.
+   */
   kurtarmaYenile(kim: Kullanici): string {
     if (kim.rol !== 'sahip') throw new DefterHatasi('YETKI', 'Kurtarma anahtarını yalnız işletme sahibi yeniler');
     return this.yeniKodUret(`${kim.ad} (${kim.rol})`);
@@ -153,10 +173,11 @@ export class GuvenliVeritabani {
   private yeniKodUret(kim: string): string {
     if (!this.anahtar || !this.depo) throw new DefterHatasi('ANAHTAR', 'Veritabanı açık değil');
     const kod = kurtarmaAnahtariUret();
-    anahtarDosyasiYaz(anahtarDosyasiYolu(this.yol), anahtarSar(this.anahtar, kod, this.saat()));
+    // Kasa yoksa veritabanı yalnız onaylı kodla açılır; yeni kod onaylanana kadar eskisinin yerine yazılmaz.
+    anahtarDosyasiYaz(this.kasaYok ? bekleyenYolu(this.yol) : anahtarDosyasiYolu(this.yol), anahtarSar(this.anahtar, kod, this.saat()));
     this.gosterilecekKod = kod;
     this.kurtarmaKartiYaz(false);
-    this.denetim(kim, 'kurtarma anahtarı yenilendi', 'eski kod geçersiz');
+    this.denetim(kim, 'kurtarma anahtarı yenilendi', this.kasaYok ? 'eski kod yeni kod onaylanana kadar geçerli; eski yedekler eski kodla açılır' : 'eski kod bu veritabanında geçersiz; eski yedekler eski kodla açılır');
     return kod;
   }
   private kurtarmaKartiYaz(onaylandi: boolean, kim?: Kullanici) {

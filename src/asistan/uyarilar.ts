@@ -8,19 +8,24 @@ import { vergiTakvimi, yaklasanlar } from '../vergi/takvim.ts';
 import { stopajKayitlari } from '../vergi/muhtasar.ts';
 import { vadeListesi } from '../banka/cekSenet.ts';
 import { faturalanmamisIrsaliyeler } from '../satis/siparis.ts';
-import { stoklar, stokDurumu } from '../stok/stok.ts';
+import { lotDurumu, miktarYaz, stoklar, stokDurumu } from '../stok/stok.ts';
 import { kuyruk } from '../belge/kuyruk.ts';
 import { ebelgeler } from '../ebelge/entegrator.ts';
 import { arsivBelgeleri } from '../belge/arsiv.ts';
 import { dijitalDenetim } from '../rapor/denetim.ts';
 import { kvkkUyarilari } from '../guvenlik/kvkk.ts';
 import { gunAyYil } from '../genel/tarih.ts';
+import { eFaturaGecisi } from '../vergi/ebelgeGecis.ts';
+import { sgkBildirimleri } from '../bordro/bordro.ts';
+import { gelenFaturaKontrolleri } from '../ebelge/gelenKontrol.ts';
+import { tebligatUyarilari } from '../vergi/tebligat.ts';
+import { hesapBakiyesi } from '../cekirdek/ekstre.ts';
 
 /**
  * Süre ve mevzuat uyarıları (hizmet: asistan.mevzuat-uyari). Program her açılışta ve günde bir kez uyarilariUret'i çalıştırır;
  * çıkan uyarılar bildirim kutusuna düşer (aynı uyarı iki kez üretilmez, anahtar sabittir).
  *
- * Kaynaklar: vergi takvimi (beyan ve ödeme günleri), çek-senet vadeleri, faturalanmamış irsaliyeler (7 gün), kritik stok,
+ * Kaynaklar: vergi takvimi (beyan ve ödeme günleri), çek-senet vadeleri, faturalanmamış irsaliyeler (7 gün), kritik stok, son kullanma tarihi,
  * okunamayan belgeler, reddedilen ya da hatalı e-belgeler, arşivdeki sözleşme tarihleri, dijital denetimin kritik bulguları ve KVKK
  * süreleri (başvuruya 30 gün, veri ihlalinde Kurul'a 72 saat).
  *
@@ -59,6 +64,13 @@ export function uyarilariUret(depo: TamDepo, bugun: string): UyariOzeti {
     const d = stokDurumu(depo, s.kod, bugun);
     if (d.miktar <= s.kritikSeviye) ekle(`stok:${s.kod}:${bugun.slice(0, 7)}`, 'kritik-stok', `${s.ad} kritik seviyede`, 'Sipariş verme zamanı', 'uyari', 'stok.kart');
   }
+  // Son kullanma tarihi: elde kalan lot 30 gün içinde dolacaksa uyarı, dolmuşsa kritik (satılmamalı, fire ya da iade).
+  for (const s of stoklar(depo).filter(x => x.takip === 'lot')) for (const l of lotDurumu(depo, s.kod, undefined, bugun)) {
+    if (!l.skt) continue;
+    const g = gunFarki(l.skt);
+    if (g < 0) ekle(`lot:${s.kod}:${l.no}:gecti`, 'son-kullanma', `${s.ad} ${l.no} son kullanma tarihi geçti`, `Eldeki miktar ${miktarYaz(l.miktar)}; satılmamalı, fire ya da iade olarak kaydedin`, 'kritik', 'stok.lot', l.skt);
+    else if (g <= 30) ekle(`lot:${s.kod}:${l.no}:yaklasti`, 'son-kullanma', `${s.ad} ${l.no} son kullanma tarihi yaklaşıyor`, `${gunAyYil(l.skt)} (${g} gün kaldı); eldeki miktar ${miktarYaz(l.miktar)}`, g <= 7 ? 'kritik' : 'uyari', 'stok.lot', l.skt);
+  }
   for (const b of kuyruk(depo, 'okunamadi')) ekle(`belge:${b.id}:okunamadi`, 'belge', 'Belge okunamadı', `${b.dosyaAdi ?? b.id} yeniden çekilmeli ya da elle girilmeli`, 'uyari', 'belge.durum');
   for (const e of ebelgeler(depo, 'belirsiz')) ekle(`ebelge:${e.faturaNo}:belirsiz`, 'e-belge', `${e.faturaNo} gönderim sonucu belirsiz`, 'Bağlantı koptu; program entegratöre sorup gerekirse aynı belge numarasıyla yeniden gönderecek. Faturayı yeniden kesmeyin.', 'uyari', 'ebelge.gonder-al');
   for (const e of [...ebelgeler(depo, 'red'), ...ebelgeler(depo, 'hata').filter(x => !x.geciciHata || !x.sonrakiDeneme)]) ekle(`ebelge:${e.faturaNo}:${e.durum}`, 'e-belge', `${e.faturaNo} e-belge ${e.durum === 'red' ? 'reddedildi' : 'gönderilemedi'}`, e.durum === 'red' ? 'Alıcı faturayı reddetti; iptal ya da düzeltme gerekir' : 'Entegratör hatası; yeniden gönderin', 'kritik', 'ebelge.gonder-al');
@@ -67,6 +79,28 @@ export function uyarilariUret(depo: TamDepo, bugun: string): UyariOzeti {
     if (g >= 0 && g <= 30) ekle(`arsiv:${a.no}:${t.tarih}`, 'belge-tarihi', `${a.ad}: ${t.aciklama}`, `${t.tarih} (${g} gün kaldı)`, g <= 7 ? 'kritik' : 'uyari', 'belge.diger', t.tarih);
   }
   for (const b of dijitalDenetim(depo, bugun).filter(x => x.seviye === 'kritik')) ekle(`denetim:${b.kod}:${b.baslik}`, 'denetim', b.baslik, b.ayrinti, 'kritik', b.hizmet);
+  // e-Fatura / e-Defter geçiş eşiği (hizmet: ebelge.tur-kontrolu)
+  if (firma) {
+    const g = eFaturaGecisi(depo, bugun);
+    if (g.durum !== 'gerekmez') ekle(`efatura-gecis:${bugun.slice(0, 4)}:${g.durum}`, 'e-belge', g.durum === 'yaklasiyor' ? 'e-Fatura eşiğine yaklaşıyorsunuz' : 'e-Fatura ve e-Defter zorunlu hâle geliyor', g.neden, g.durum === 'yaklasiyor' ? 'uyari' : 'kritik', 'ebelge.tur-kontrolu', g.eFaturaBaslangic);
+  }
+  // SGK işe giriş ve işten ayrılış bildirimleri (hizmet: bordro.sgk-bildirim)
+  for (const b of sgkBildirimleri(depo, bugun)) {
+    if (b.durum === 'zamaninda') continue;
+    const kalan = gunFarki(b.sonGun);
+    if (b.durum === 'bekliyor' && kalan > 3) continue;
+    ekle(`sgk:${b.personel}:${b.tur}:${b.durum}`, 'sgk', `${b.ad}: SGK ${b.tur === 'giris' ? 'işe giriş' : 'işten ayrılış'} bildirgesi`, b.metin, b.durum === 'bekliyor' && kalan > 0 ? 'uyari' : 'kritik', 'bordro.sgk-bildirim', b.sonGun);
+  }
+  // Gelen e-Faturada sorun varsa 8 günlük yanıt süresi dolmadan (hizmet: ebelge.gelen-kontrol)
+  for (const k of gelenFaturaKontrolleri(depo, bugun)) {
+    ekle(`gelen-kontrol:${k.ettn}`, 'e-belge', `${k.satici} faturası ${k.no}: kontrol edin`, `${k.bulgular.map(b => b.metin).join(' ')} ${k.yol}`, k.bulgular.some(b => b.ciddi) ? 'kritik' : 'uyari', 'ebelge.gelen-kontrol', k.sonGun);
+  }
+  // Ortaklara borç (131) dönem sonunda bakiye veriyorsa adat faizi faturası hatırlatması (hizmet: rapor.adat)
+  if (firma && /-(03|06|09|12)-(2[5-9]|3[01])$/.test(bugun)) {
+    const b = hesapBakiyesi(depo.fisler(), '131', bugun);
+    if (b > 0n) ekle(`adat:${bugun.slice(0, 7)}`, 'adat', 'Ortaklara borç hesabında bakiye var', `131 hesabı ${tlYaz(b)} TL borç bakiyesi veriyor. Dönem sonunda adat faizi hesaplayıp ortağa fatura kesin (KVK 13, örtülü kazanç); yoksa vergi incelemesinde faiz ve KDV cezalı istenir.`, 'uyari', 'rapor.adat');
+  }
+  const tb = tebligatUyarilari(depo, bugun); uretilen += tb; toplam += tb;
   const kvkk = kvkkUyarilari(depo, bugun);
   uretilen += kvkk; toplam += kvkk;
   return { uretilen, toplam };

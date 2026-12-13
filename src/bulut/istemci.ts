@@ -77,6 +77,13 @@ export class BulutIstemci {
     const r = await this.istek<{ goruntu: (Omit<Goruntu, 'veri'> & { veri: string }) | null }>('GET', '/v1/goruntu');
     return r.goruntu ? { ...r.goruntu, veri: Buffer.from(r.goruntu.veri, 'base64') } : undefined;
   }
+  waAyar() { return this.istek<{ biber: string }>('GET', '/v1/whatsapp/ayar'); }
+  waNumaraYaz(ozetler: string[]) { return this.istek<{ cakisan: string[] }>('PUT', '/v1/whatsapp/numaralar', { ozetler }); }
+  async waGelenler() {
+    const r = await this.istek<{ gelenler: { id: string; zaman: string; veri: string; zarf: string }[] }>('GET', '/v1/whatsapp/gelen');
+    return r.gelenler.map(g => ({ id: g.id, zaman: g.zaman, veri: Buffer.from(g.veri, 'base64'), zarf: Buffer.from(g.zarf, 'base64') }));
+  }
+  waGelenSil(id: string) { return this.istek<{ tamam: true }>('DELETE', `/v1/whatsapp/gelen/${id}`); }
   kurtarmaYaz(vknOzeti: string, anahtarDosyasi: string, girisAnahtari: Buffer) {
     return this.istek<{ tamam: true }>('PUT', '/v1/kurtarma', { vknOzeti, anahtarDosyasi, girisAnahtari: girisAnahtari.toString('base64') });
   }

@@ -42,6 +42,8 @@ export interface Firma {
    */
   testFirmasi?: boolean;
   ticaretSicilNo?: string;
+  /** SGK işyeri sicil numarası (26 hane: mahiyet 1, işkolu 4, ünite yeni 2 ve eski 2, sıra 7, il 3, ilçe 2, kontrol 2, aracı 3). Muhtasar ve SGK bildirgelerinde. */
+  sgkSicil?: string;
   eFatura: boolean; eArsiv: boolean; eDefter: boolean; eIrsaliye: boolean;
   /**
    * e-Defter ve berat dosyalarının yükleme tercihi (e-Defter GT Sıra No: 1, 4.3.4; GİB duyurusu 20.01.2026).
@@ -75,6 +77,7 @@ export function firmaHatalari(f: Omit<Firma, 'kimlikTuru'> & { kimlikTuru?: Verg
   if (f.defterTuru === 'ciftci-isletme' && f.faaliyet !== 'tarim') h.push('Çiftçi işletme defteri yalnız tarımsal faaliyette tutulur');
   if (f.nace !== undefined && !/^\d{2}\.\d{2}(\.\d{2})?$/.test(f.nace)) h.push(`NACE kodu biçimi hatalı: ${f.nace} (örnek: 47.11.01)`);
   for (const n of f.ekNaceKodlari ?? []) if (!/^\d{2}\.\d{2}(\.\d{2})?$/.test(n)) h.push(`Ek NACE kodu biçimi hatalı: ${n} (örnek: 47.11.01)`);
+  if (f.sgkSicil !== undefined && !/^\d{26}$/.test(f.sgkSicil.replace(/\s/g, ''))) h.push('SGK işyeri sicil numarası 26 hane olmalı');
   if (f.mersisNo !== undefined && !/^\d{16}$/.test(f.mersisNo)) h.push('MERSİS numarası 16 hane olmalı');
   if (f.eDefter && f.defterTuru !== 'bilanco') h.push('e-Defter bilanço esasında tutulur; işletme ve serbest meslek defterleri DBS üzerinden');
   if (f.eDefter && !f.eFatura) h.push('e-Defter kullanan e-Fatura kullanıcısı olmalıdır');

@@ -6,7 +6,9 @@ import type { TamDepo } from '../depo/sqlite.ts';
 import { cariAc, cariBul } from '../kartlar/cari.ts';
 import { vergiKimligi } from '../kartlar/kimlik.ts';
 import { alisFaturasiKaydet, faturaOku } from './fatura.ts';
-import { ublCoz, karekodCoz } from '../ebelge/ubl.ts';
+import { ublCoz, karekodCoz, ublOku } from '../ebelge/ubl.ts';
+import { merkezOku, satirEtiketle } from '../rapor/masrafMerkezi.ts';
+import { firmaKartlari, poslar } from '../banka/krediKarti.ts';
 
 /**
  * Belge kuyruğu (hizmetler: belge.yukle, belge.kanallar, belge.onay, belge.durum, belge.cop).
@@ -34,12 +36,29 @@ export interface OkunanBelge {
   /** Alan bazında güven (0-100); okuyucu verir. Yapılandırılmış veride 100. */
   guven: number;
   tevkifat?: Kurus;
+  /** TRY dışındaki belge para birimi; kuyruktan onaylanmaz (kur/döviz kaydı alış faturası ekranında). */
+  paraBirimi?: string;
+  /** İade gibi olağan alış dışındaki fatura tipi; kuyruktan onaylanmaz. */
+  faturaTipi?: string;
+  /** Perakende fişte ödeme şekli (fişteki NAKİT / KREDİ KARTI satırından) */
+  odeme?: 'nakit' | 'kart';
+  /** Z raporunda tahsilat dağılımı (raporun NAKİT ve KREDİ KARTI satırlarından); kartlı kısım POS alacağına yazılır */
+  zOdeme?: { nakit?: Kurus; kart?: Kurus };
 }
+
+/** Kuyruktan doğrudan kaydı engelleyen belge özellikleri (onay reddi ve uyarı için ortak). */
+function kuyruktanKaydedilemez(o: OkunanBelge): { kod: string; mesaj: string } | undefined {
+  if (o.tevkifat) return { kod: 'TEVKIFAT', mesaj: 'Tevkifatlı belge kuyruktan onaylanamaz; tevkifat türü seçilerek alış faturası olarak girin' };
+  if (o.paraBirimi && !TL.has(o.paraBirimi.toUpperCase())) return { kod: 'DOVIZ', mesaj: `${o.paraBirimi} cinsinden belge kuyruktan onaylanamaz; kur girilerek alış faturası olarak girin` };
+  if (o.faturaTipi && /IADE/i.test(o.faturaTipi)) return { kod: 'IADE', mesaj: 'İade faturası alış olarak kaydedilemez; iade kaydını yevmiye fişiyle elle girin' };
+  return undefined;
+}
+const TL = new Set(['TRY', 'TL']);
 
 export interface KuyrukBelgesi {
   id: string; kanal: Kanal; geldi: string; dosyaAdi: string; gonderen?: string;
   durum: KuyrukDurumu; okunan?: OkunanBelge; hata?: string;
-  oneri?: { giderHesabi: string; neden: string };
+  oneri?: Oneri;
   mukerrerOlan?: string; yevmiyeNo?: number; onaylayan?: string; silindi?: string; uyarilar: string[];
 }
 
@@ -54,32 +73,59 @@ export function yapilandirilmisOku(icerik: string): OkunanBelge | undefined {
     const o = ublCoz(s);
     const g = new Map<bigint, KdvGrubu>();
     for (const k of o.kalemler) { const x = g.get(k.kdvOrani) ?? { oran: k.kdvOrani, matrah: 0n, kdv: 0n }; x.matrah += k.matrah; x.kdv += k.kdv; g.set(k.kdvOrani, x); }
-    return { tur: 'alis-faturasi', vkn: o.satici.vkn, unvan: o.satici.unvan, no: o.no, tarih: o.tarih, ettn: o.ettn, kdvGruplari: [...g.values()], toplam: o.toplam.odenecek, guven: o.uyarilar.length ? 70 : 100, ...(o.toplam.tevkifat ? { tevkifat: o.toplam.tevkifat } : {}) };
+    return { tur: 'alis-faturasi', vkn: o.satici.vkn, unvan: o.satici.unvan, no: o.no, tarih: o.tarih, ettn: o.ettn, kdvGruplari: [...g.values()], toplam: o.toplam.odenecek, guven: o.uyarilar.length ? 70 : 100, ...(o.toplam.tevkifat ? { tevkifat: o.toplam.tevkifat } : {}),
+      ...(o.paraBirimi && !TL.has(o.paraBirimi.toUpperCase()) ? { paraBirimi: o.paraBirimi } : {}), ...(/IADE/i.test(o.tip) ? { faturaTipi: o.tip } : {}) };
   }
   if (s.startsWith('{')) {
     const q = karekodCoz(s);
-    const kdvGruplari = [...q.kdvler.entries()].map(([oran, kdv]) => ({ oran, kdv, matrah: oran ? (kdv * 100n) / oran : 0n }));
-    // Karekod yalnız toplam matrahı verir; oranlara bölüştürme KDV'den yapılır, kalan kuruş ilk gruba.
+    // karekodCoz oran bazında matrahı, para birimini ve tipi vermez; ham JSON'dan okunur (karekodCoz JSON'u doğruladı).
+    const j = JSON.parse(s) as Record<string, unknown>;
+    const matrahlar = new Map<bigint, Kurus>();
+    for (const [k, v] of Object.entries(j)) { const m = /^kdvmatrah\((\d+(?:[.,]\d+)?)\)$/.exec(k); if (m) matrahlar.set(BigInt(Math.round(Number(m[1]!.replace(',', '.')))), ublOku(String(v))); }
+    const turetilen = new Set<bigint>();
+    const kdvGruplari: KdvGrubu[] = [...q.kdvler.entries()].map(([oran, kdv]) => {
+      const mq = matrahlar.get(oran);
+      if (mq === undefined) turetilen.add(oran);
+      return { oran, kdv, matrah: mq ?? (oran ? (kdv * 100n) / oran : 0n) };
+    });
+    for (const [oran, matrah] of matrahlar) if (!q.kdvler.has(oran)) kdvGruplari.push({ oran, matrah, kdv: 0n });
+    // kdvmatrah(X) yoksa bölüştürme KDV'den yapılır; kalan kuruş KDV'den türetilen ilk gruba (karekodun verdiği matrah değişmez).
     const fark = q.matrah - kdvGruplari.reduce((a, x) => a + x.matrah, 0n);
-    if (kdvGruplari[0]) kdvGruplari[0].matrah += fark; else kdvGruplari.push({ oran: 0n, matrah: q.matrah, kdv: 0n });
-    return { tur: 'alis-faturasi', vkn: q.vkn, no: q.no, tarih: q.tarih, ...(q.ettn ? { ettn: q.ettn } : {}), kdvGruplari, toplam: q.odenecek, guven: 95 };
+    const hedef = kdvGruplari.find(x => turetilen.has(x.oran));
+    if (hedef) hedef.matrah += fark; else if (!kdvGruplari.length) kdvGruplari.push({ oran: 0n, matrah: q.matrah, kdv: 0n });
+    const pb = typeof j.parabirimi === 'string' ? j.parabirimi.trim() : '', tip = typeof j.tip === 'string' ? j.tip.trim() : '';
+    return { tur: 'alis-faturasi', vkn: q.vkn, no: q.no, tarih: q.tarih, ...(q.ettn ? { ettn: q.ettn } : {}), kdvGruplari, toplam: q.odenecek, guven: 95,
+      ...(pb && !TL.has(pb.toUpperCase()) ? { paraBirimi: pb } : {}), ...(/IADE/i.test(tip) ? { faturaTipi: tip } : {}) };
   }
   return undefined;
 }
 
-function mukerrerMi(depo: TamDepo, o: OkunanBelge, haric?: string): string | undefined {
+/** `yalnizOnayli`: onay anında yalnız kaydedilmiş belgelere bakılır (bekleyen kopya ilkini kilitlemesin). */
+function mukerrerMi(depo: TamDepo, o: OkunanBelge, haric?: string, yalnizOnayli = false): string | undefined {
   if (!o.vkn || !o.no) return undefined;
-  const d = kuyruk(depo).find(b => b.id !== haric && b.durum !== 'silindi' && b.durum !== 'mukerrer' && b.okunan?.vkn === o.vkn && b.okunan?.no === o.no);
+  // Fatura numarası büyük/küçük harf ve boşluk farkıyla aynı sayılır (alış faturası kaydı da büyük harfe çevirir).
+  const no = o.no.trim().toUpperCase();
+  const d = kuyruk(depo).find(b => b.id !== haric && b.durum !== 'silindi' && b.durum !== 'mukerrer' && (!yalnizOnayli || b.durum === 'onaylandi') && b.okunan?.vkn === o.vkn && b.okunan?.no?.trim().toUpperCase() === no);
   if (d) return d.id;
-  if (faturaOku(depo, `alis:${o.vkn}:${o.no}`)) return `alis:${o.vkn}:${o.no}`;
+  if (faturaOku(depo, `alis:${o.vkn}:${no}`)) return `alis:${o.vkn}:${no}`;
   return undefined;
 }
 
-function oneriBul(depo: TamDepo, o: OkunanBelge): { giderHesabi: string; neden: string } {
-  const og = o.vkn ? depo.kart<{ hesap: string; adet: number }>(OGRENME, o.vkn) : undefined;
-  if (og) return { giderHesabi: og.hesap, neden: `Bu satıcının önceki ${og.adet} belgesi ${og.hesap} hesabına onaylandı` };
+/** Satıcı başına öğrenilen seçimler: gider hesabı, masraf merkezi, kartla ödenen fişin karşı hesabı. */
+interface Ogrenme { hesap: string; adet: number; merkez?: string; kartHesabi?: string }
+export interface Oneri { giderHesabi: string; neden: string; merkez?: string; karsiHesap?: string }
+
+function oneriBul(depo: TamDepo, o: OkunanBelge): Oneri {
+  const og = o.vkn ? depo.kart<Ogrenme>(OGRENME, o.vkn) : undefined;
+  // Fişte nakit ödeme kasadan; kartla ödemede kartın bağlı olduğu hesap satıcıdan öğrenilmiş olmalı.
+  // Tek firma kartı tanımlıysa kartla ödenen fiş ona yazılır.
+  const kartlar = o.odeme === 'kart' ? firmaKartlari(depo) : [];
+  const karsi = o.tur === 'perakende-fis' ? (o.odeme === 'kart' ? og?.kartHesabi ?? (kartlar.length === 1 ? kartlar[0]!.hesap : undefined) : '100') : undefined;
+  const m = og?.merkez ? merkezOku(depo, og.merkez) : undefined;
+  const ek = { ...(m && !m.pasif ? { merkez: m.kod } : {}), ...(karsi ? { karsiHesap: karsi } : {}) };
+  if (og) return { giderHesabi: og.hesap, neden: `Bu satıcının önceki ${og.adet} belgesi ${og.hesap} hesabına onaylandı`, ...ek };
   if (o.tur === 'z-raporu') return { giderHesabi: '600', neden: 'Z raporu satış hasılatıdır' };
-  return { giderHesabi: '770', neden: 'Varsayılan genel yönetim gideri; hesap seçin' };
+  return { giderHesabi: '770', neden: 'Varsayılan genel yönetim gideri; hesap seçin', ...ek };
 }
 
 export interface BelgeGirdisi { kanal: Kanal; dosyaAdi: string; icerik?: string; gonderen?: string; /** Görüntü okuyucunun (yapay zekâ) sonucu */ okunan?: OkunanBelge }
@@ -100,6 +146,8 @@ export function belgeEkle(depo: TamDepo, g: BelgeGirdisi, zaman = new Date()): K
       const t = o.kdvGruplari.reduce((a, x) => a + x.matrah + x.kdv, 0n) - (o.tevkifat ?? 0n);
       if (t !== o.toplam) b.uyarilar.push(`KDV grupları toplamı (${tlYaz(t)}) belge toplamıyla (${tlYaz(o.toplam)}) tutmuyor`);
       if (o.guven < 80) b.uyarilar.push(`Okuma güveni düşük (%${o.guven}); alanları kontrol edin`);
+      const engel = kuyruktanKaydedilemez(o);
+      if (engel) b.uyarilar.push(engel.mesaj);
     }
   } catch (e) { b.hata = (e as Error).message; }
   depo.kartYaz(KART, id, b);
@@ -119,7 +167,15 @@ export function belgeDuzelt(depo: TamDepo, id: string, okunan: OkunanBelge, kim:
   return yeni;
 }
 
-export interface OnayGirdisi { giderHesabi?: string; /** Fiş ve Z raporunda ödeme/tahsil hesabı (100, 102.01...) */ karsiHesap?: string }
+export interface OnayGirdisi {
+  giderHesabi?: string;
+  /** Fiş ve Z raporunda ödeme/tahsil hesabı (100, 102.01...) */
+  karsiHesap?: string;
+  /** Z raporunda kartlı satışların yazılacağı POS (birden çok POS varsa zorunlu) */
+  posKodu?: string;
+  /** Gider (ya da Z raporunda gelir) satırlarının masraf merkezi; boş metin öğrenilmiş merkezi kullanmaz */
+  merkez?: string;
+}
 
 /** Belgeyi onaylar ve kaydeder. Asistan onaylayamaz. */
 export function belgeOnayla(depo: TamDepo, defter: Defter, id: string, g: OnayGirdisi, kim: Kullanici, simdi = new Date()): { belge: KuyrukBelgesi; fis: Fis; uyarilar: string[] } {
@@ -127,7 +183,13 @@ export function belgeOnayla(depo: TamDepo, defter: Defter, id: string, g: OnayGi
   const b = kuyrukOku(depo, id);
   if (!b) throw new DefterHatasi('BULUNAMADI', `Belge yok: ${id}`);
   if (b.durum !== 'okundu') throw new DefterHatasi('DURUM', `${id} onaylanamaz: ${b.durum}`);
-  const o = b.okunan!;
+  // Çöp temizliğinde içeriği silinmiş (eski veride okundu kalmış) belge
+  if (!b.okunan) throw new DefterHatasi('ALAN', `${id} belgesinin okunan alanları yok; belgeyi düzeltin ya da yeniden yükleyin`);
+  const o = b.okunan;
+  const engel = kuyruktanKaydedilemez(o);
+  if (engel) throw new DefterHatasi(engel.kod, engel.mesaj);
+  const mk = mukerrerMi(depo, o, id, true);
+  if (mk) throw new DefterHatasi('MUKERRER', `Aynı belge daha önce kaydedildi: ${mk}`);
   const tarih = o.tarih;
   if (!tarih) throw new DefterHatasi('ALAN', 'Belge tarihi okunmadı; düzeltin');
   for (const x of o.kdvGruplari) if (!kdvOraniGecerliMi(tarih, x.oran)) throw new DefterHatasi('KDV_ORANI', `%${x.oran} KDV oranı geçerli değil; düzeltin`);
@@ -149,19 +211,43 @@ export function belgeOnayla(depo: TamDepo, defter: Defter, id: string, g: OnayGi
       uyarilar.push(...r.uyarilar);
       fis = r.fis;
     } else if (o.tur === 'perakende-fis' || o.tur === 'z-raporu') {
-      const karsi = g.karsiHesap ?? '100';
+      const karsi = g.karsiHesap ?? (o.tur === 'perakende-fis' ? b.oneri?.karsiHesap ?? (o.odeme === 'kart' ? undefined : '100') : '100');
+      if (!karsi) throw new DefterHatasi('ALAN', 'Fiş kartla ödenmiş; ödemenin çıktığı hesabı seçin (kredi kartı ya da banka hesabı)');
+      if (!anaHesap(karsi.slice(0, 3))) throw new DefterHatasi('HESAP', `Hesap planında yok: ${karsi}`);
       const satis = o.tur === 'z-raporu';
+      // Z raporu tahsilatı: kartlı kısım POS alacağına (108.xx), kalanı kasaya. Karşı hesap elle seçildiyse tamamı ona.
+      const tahsil: FisSatiri[] = [];
+      const kart = satis && g.karsiHesap === undefined ? o.zOdeme?.kart ?? 0n : 0n;
+      if (kart > 0n && kart <= o.toplam) {
+        const ps = poslar(depo);
+        const pos = g.posKodu ? ps.find(x => x.kod === g.posKodu) : ps.length === 1 ? ps[0] : undefined;
+        if (!pos) throw new DefterHatasi('ALAN', ps.length ? 'Z raporunda kartlı satış var; hangi POS\'a yazılacağını seçin' : 'Z raporunda kartlı satış var; önce Kasa ve Banka\'da POS tanımlayın ya da tahsil hesabını elle seçin');
+        tahsil.push({ hesap: pos.hesap, borc: kart, alacak: 0n, aciklama: `Kartlı satış (${pos.ad})` });
+        if (o.toplam > kart) tahsil.push({ hesap: karsi, borc: o.toplam - kart, alacak: 0n, aciklama: 'Nakit satış' });
+        const nakit = o.zOdeme?.nakit;
+        if (nakit !== undefined && nakit + kart !== o.toplam) uyarilar.push(`Z raporunda nakit (${tlYaz(nakit)}) + kart (${tlYaz(kart)}) toplamı ${tlYaz(o.toplam)} TL etmiyor; fark kasaya yazıldı, kontrol edin.`);
+      } else if (kart > o.toplam) uyarilar.push('Z raporundaki kart tutarı toplamdan büyük okundu; tamamı kasaya yazıldı, kontrol edin.');
       const satirlar: FisSatiri[] = [];
       for (const x of o.kdvGruplari) {
         satirlar.push({ hesap: satis ? '600' : hesap, borc: satis ? 0n : x.matrah, alacak: satis ? x.matrah : 0n });
         if (x.kdv) satirlar.push({ hesap: `${satis ? '391' : '191'}.${x.oran.toString().padStart(2, '0')}`, borc: satis ? 0n : x.kdv, alacak: satis ? x.kdv : 0n, kdvMatrahi: x.matrah });
       }
-      satirlar.push({ hesap: karsi, borc: satis ? o.toplam : 0n, alacak: satis ? 0n : o.toplam });
-      fis = defter.kaydet({ tarih, aciklama: `${satis ? 'Z raporu' : 'Gider fişi'} ${o.no ?? b.dosyaAdi}`, kaynakBelge: o.no ?? b.id, satirlar: satis ? [satirlar.at(-1)!, ...satirlar.slice(0, -1)] : satirlar, ...(b.okunan!.guven < 100 ? { asistanGuveni: b.okunan!.guven } : {}) }, kim);
+      if (tahsil.length) satirlar.unshift(...tahsil);
+      else if (satis) satirlar.unshift({ hesap: karsi, borc: o.toplam, alacak: 0n });
+      else satirlar.push({ hesap: karsi, borc: 0n, alacak: o.toplam });
+      fis = defter.kaydet({ tarih, aciklama: `${satis ? 'Z raporu' : 'Gider fişi'} ${o.no ?? b.dosyaAdi}`, kaynakBelge: o.no ?? b.id, satirlar, ...(b.okunan!.guven < 100 ? { asistanGuveni: b.okunan!.guven } : {}) }, kim);
     } else throw new DefterHatasi('TUR', `${o.tur} belgesi bu ekrandan kaydedilmez (dekont: Kasa ve Banka > Hareketler)`);
-    if (o.vkn && o.tur === 'alis-faturasi') {
-      const og = depo.kart<{ hesap: string; adet: number }>(OGRENME, o.vkn);
-      depo.kartYaz(OGRENME, o.vkn, { hesap, adet: og?.hesap === hesap ? og.adet + 1 : 1 });
+    // Masraf merkezi: gelir tablosu satırlarına (6/7, kapanış 69 hariç) tek merkez olarak yazılır.
+    const merkez = g.merkez === undefined ? b.oneri?.merkez : g.merkez || undefined;
+    if (merkez) fis.satirlar.forEach((s, i) => { if (/^[67]/.test(s.hesap) && !/^69/.test(s.hesap)) satirEtiketle(depo, fis.yevmiyeNo, i + 1, [{ merkez, pay: 10000 }], kim, simdi); });
+    if (o.vkn && (o.tur === 'alis-faturasi' || o.tur === 'perakende-fis')) {
+      const og = depo.kart<Ogrenme>(OGRENME, o.vkn);
+      const kartHesabi = o.tur === 'perakende-fis' && o.odeme === 'kart' ? (g.karsiHesap ?? b.oneri?.karsiHesap) : og?.kartHesabi;
+      depo.kartYaz(OGRENME, o.vkn, {
+        hesap, adet: og?.hesap === hesap ? og.adet + 1 : 1,
+        ...(merkez ? { merkez } : g.merkez === '' ? {} : og?.merkez ? { merkez: og.merkez } : {}),
+        ...(kartHesabi ? { kartHesabi } : {}),
+      } satisfies Ogrenme);
     }
     const yeni: KuyrukBelgesi = { ...b, durum: 'onaylandi', yevmiyeNo: fis.yevmiyeNo, onaylayan: kim.id, uyarilar: [...b.uyarilar, ...uyarilar] };
     depo.kartYaz(KART, id, yeni);
@@ -192,7 +278,8 @@ export function otomatikOnayla(depo: TamDepo, defter: Defter, simdi = new Date()
   if (!a?.acik) return { onaylanan, atlanan };
   const sistem: Kullanici = { id: 'sistem', ad: 'Otomatik onay', rol: 'sistem' };
   for (const b of kuyruk(depo, 'okundu')) {
-    const o = b.okunan!;
+    const o = b.okunan;
+    if (!o) { atlanan.push({ id: b.id, neden: 'okunan alan yok' }); continue; }
     const neden = !a.turler.includes(o.tur) ? 'belge türü kapsam dışı'
       : o.guven < a.enAzGuven ? `güven %${o.guven}` : o.toplam > a.azamiTutar ? 'tutar limit üstünde'
       : b.uyarilar.length ? 'uyarı var' : !b.oneri?.neden.startsWith('Bu satıcının') && o.tur !== 'z-raporu' ? 'hesap henüz öğrenilmedi' : undefined;
@@ -217,8 +304,13 @@ export function belgeSil(depo: TamDepo, id: string, kim: Kullanici, zaman = new 
 export function copuGeriAl(depo: TamDepo, id: string) {
   const b = kuyrukOku(depo, id) as (KuyrukBelgesi & { onceki?: KuyrukDurumu }) | undefined;
   if (!b || b.durum !== 'silindi') throw new DefterHatasi('DURUM', `${id} çöpte değil`);
-  const yeni: KuyrukBelgesi = { ...b, durum: b.onceki ?? 'okundu' };
+  // İçeriği temizlenmiş belge onaylanabilir durumda geri gelmez; içerik varsa mükerrer kontrolü yeniden yapılır.
+  const yeni: KuyrukBelgesi = { ...b, durum: !b.okunan ? 'okunamadi' : b.onceki ?? 'okundu' };
   delete yeni.silindi;
+  if (b.okunan && yeni.durum !== 'mukerrer') {
+    const m = mukerrerMi(depo, b.okunan, id);
+    if (m) { yeni.durum = 'mukerrer'; yeni.mukerrerOlan = m; yeni.uyarilar = [...(b.uyarilar ?? []), `Aynı belge daha önce geldi: ${m}`]; }
+  }
   depo.kartYaz(KART, id, yeni);
   return yeni;
 }

@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
+Toplam 83 hizmet: 47 temel muhasebe işlevi, 36 Denk farkı.
 
 ### Defter
 
@@ -192,7 +192,7 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Amaç:** Tevkifata tabi işlerde KDV'nin doğru kısmını ayırmak ve sorumlu sıfatıyla beyanını sağlamak.
 - **Kim kullanır:** işletme sahibi, mali müşavir
 - **Ne için:** Tevkifatlı satış faturası kesmek; Tevkifatlı alışı 2 No.lu KDV'ye yansıtmak
-- **Otomasyon:** İş türüne göre tevkifat oranını tablodan bulur; Satışta 120 ve 391'i, alışta 320 ve 360'ı tevkifata göre ayırır; Fatura sınırının altındaki işlemde tevkifatı uygulamaz ve söyler
+- **Otomasyon:** İş türüne göre tevkifat oranını tablodan bulur; Satışta 120 ve 391'i, alışta 320 ve 360'ı tevkifata göre ayırır; Fatura sınırının altındaki işlemde tevkifatı uygulamaz ve söyler; Cari kartındaki varsayılan iş türünü o cariye kesilen satış faturasının kalemlerine getirir (kalemde değiştirilebilir ya da kaldırılabilir); Belirlenmiş alıcı dışındaki yapım işinde 5 milyon TL sınırını, vergi numarasız alıcıda kapsamı hatırlatır
 - **Yapay zekâ:** Fatura içeriğinden tevkifata tabi olabilecek işi fark eder ve uyarır.
 - **Kurallar:** Oran iş türüne göre KDV GUT tablosundan; Tevkifat sınırının altındaki işlemde uygulanmaz
 - **Mevzuat:** KDVK 9, KDV GUT
@@ -243,6 +243,28 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Nasıl çalışır:** Belgeler aynı satırları taşır, dönüşümde yeniden giriş yok (Logo'daki döngü).
 - **Yeri:** Faturalar > Teklif, Sipariş, İrsaliye · Faz 2 · çalışıyor
 
+#### Pazaryeri bağlantısı (Trendyol, Hepsiburada, n11, Amazon) (fark)
+
+- **Amaç:** Pazaryerindeki siparişleri elle girmeden faturaya, stoğa ve hakediş kaydına çevirmek.
+- **Kim kullanır:** işletme sahibi, çalışan
+- **Ne için:** Trendyol siparişlerini faturalamak; Satılan ürünü stoktan düşmek; Trendyol ödemesini komisyon ve kesintileriyle bankaya eşlemek
+- **Otomasyon:** Siparişleri belirli aralıklarla çeker, aynı paketi iki kez yazmaz; İstenirse hazırlanan paketin faturasını kendiliğinden keser (yalnız sahip açar); Alacağı alıcıdan pazaryeri carisine aktarır; İptal ve iade gelen faturalı paketi dikkat listesine alır; Ödeme talimatı başına brüt, komisyon, kesinti ve net hesaplar
+- **Kurallar:** Fatura tutarı: brüt − satıcı indirimi (pazaryerinin karşıladığı indirim düşülmez; SMMM onayı bekliyor); Banka tutarı ekstre netiyle tutmazsa ödeme kaydedilmez; Anahtarlar veritabanına yazılmaz, bilgisayarın kasasında durur
+- **Mevzuat:** VUK 231/5, UBL-TR
+- **Nasıl çalışır:** Trendyol satıcı API (Basic kimlik, User-Agent zorunlu, 2 haftalık sipariş, 15 günlük ekstre aralığı); Hepsiburada (Basic satıcı:servis anahtarı, 24 saatlik pencere), n11 REST (appkey/appsecret, 15 gün), Amazon SP-API (LWA belirteci, Orders v0). Her istemci ortak paket biçimine çevirir; paket kartı pazaryeri-paket. Hakediş şimdilik yalnız Trendyol.
+- **Yeri:** Faturalar > Pazaryeri · Faz 2 · çalışıyor
+
+#### Kur farkı faturası (fark)
+
+- **Amaç:** Dövizli faturanın tahsilatı ya da ödemesi farklı kurdan olunca kur farkını hesaplayıp kimin fatura keseceğini söylemek ve faturayı hazırlamak.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Dövizli satışta tahsilattan sonra kur farkı faturası kesmek; Karşı taraftan kur farkı faturası beklendiğini bilmek
+- **Otomasyon:** Tahsilat ya da ödeme kaydında dövizli faturası olan cariyi tanır ve hatırlatır; Farkı KDV oranlarına göre böler, matrah ve KDV'yi çıkarır; Tek tıkla 646 hesabına kur farkı faturası keser
+- **Kurallar:** Kur farkı KDV matrahına girer, aslın oranıyla; Lehine fark çıkan taraf fatura keser
+- **Mevzuat:** KDVK 24/c
+- **Nasıl çalışır:** src/belge/kurFarki.ts; kesilen fatura olağan satış faturası (seri, e-belge, defter aynı yol).
+- **Yeri:** Faturalar > Dövizli fatura · Faz 5 · çalışıyor
+
 ### Giderler ve Fişler
 
 #### Belge yükleme ve okuma (fark)
@@ -250,7 +272,7 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Amaç:** Fiş, fatura, Z raporu, dekont ve ekstreyi elle yazmadan kayda çevirmek.
 - **Kim kullanır:** işletme sahibi, çalışan, müşavir ofis çalışanı
 - **Ne için:** Akaryakıt veya market fişini telefonla çekip atmak; Mali müşavire belge göndermek
-- **Otomasyon:** Belge türünü kendisi tanır; Tarih, VKN, tutar, KDV oranlarını okur; JPG, PNG, PDF ve XML kabul eder; Fotoğraftaki ya da PDF'teki GİB karekodunu bulup alanları kesin okur; Karekod yoksa Türkçe OCR ile bilgisayarda okur; belge internete ya da yurt dışına gönderilmez; Taranmış PDF'i görüntüden okur
+- **Otomasyon:** Belge türünü kendisi tanır; Tarih, VKN, tutar, KDV oranlarını okur; JPG, PNG, PDF ve XML kabul eder; Fotoğraftaki ya da PDF'teki GİB karekodunu bulup alanları kesin okur; Karekod yoksa Türkçe OCR ile bilgisayarda okur; belge internete ya da yurt dışına gönderilmez; Taranmış PDF'i görüntüden okur; Z raporunda nakit ve kartlı satışı ayırır; kartlı kısmı POS alacağına yazar, banka yatırınca komisyonla kapanır
 - **Yapay zekâ:** Okuma bilgisayarda yapılır (Tesseract OCR, pdf.js); her belgeye güven puanı verir, tutarlar tutmazsa puan düşer ve kullanıcıya sorulur.
 - **Kurallar:** Okunan KDV oranı geçerli oranlardan biri olmalı; Doğrudan gider sınırı üstündeki demirbaş gider yazılmaz
 - **Mevzuat:** VUK 229-232, KDVK 29, 34, VUK GT 588, VUK 313
@@ -262,8 +284,8 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Amaç:** Belgenin işletmeden programa hangi yoldan olursa olsun kaybolmadan gelmesi.
 - **Kim kullanır:** işletme sahibi, çalışan
 - **Ne için:** Telefondan QR ile yüklemek; Belgeyi özel e-posta adresine iletmek; WhatsApp'tan atmak; Bilgisayardaki bir klasörü izletmek
-- **Otomasyon:** Her kanaldan gelen belgeyi aynı onay kuyruğuna düşürür; Gece gelen e-Faturaları çeker
-- **Kurallar:** Belge orijinaliyle saklanır
+- **Otomasyon:** Her kanaldan gelen belgeyi aynı onay kuyruğuna düşürür; Gece gelen e-Faturaları çeker; Firmanın belge posta kutusunu (IMAP) okur, PDF, fotoğraf ve XML eklerini kuyruğa alır; aynı e-postayı iki kez almaz, istenirse yalnız izinli gönderenlerden kabul eder; WhatsApp'tan gelen fiş ve fatura fotoğrafını ya da PDF'ini Meta imzasını doğrulayıp indirir; yalnız işletme sahibinin kaydettiği numaralardan kabul eder (numara sunucuda özetle durur), belgeyi firmanın cihaz anahtarlarına mühürleyip şifreli gelen kutusuna koyar; bilgisayar ya da bulut çalışanı açıp onay kuyruğuna alır, sunucudan siler
+- **Kurallar:** Belge orijinaliyle saklanır; E-postayla gelen belge onaysız deftere yazılmaz; posta kutusu şifresi bilgisayarın kasasında durur
 - **Mevzuat:** VUK 253, KVKK
 - **Nasıl çalışır:** Kanallar yalnızca giriş kapısı; işleme tek merkezde yapılır.
 - **Yeri:** Giderler ve Fişler > Belge yükle · Faz 2 · demoda, kodu yazılacak
@@ -359,6 +381,17 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Nasıl çalışır:** Vade + ödeme geçmişi; mesaj asla onaysız gönderilmez.
 - **Yeri:** Ana Sayfa > Geciken tahsilat · Faz 3 · çalışıyor
 
+#### Cari ve ürün kartından akıllı varsayılanlar (fark)
+
+- **Amaç:** Faturada her seferinde aynı seçimi (tevkifat, istisna kodu, döviz, senaryo, stopaj) elle yapmayı kaldırmak ve hatayı önlemek.
+- **Kim kullanır:** işletme sahibi, çalışan, mali müşavir
+- **Ne için:** İhracat müşterisine istisna kodunu otomatik koymak; Kira ödenen kişiye stopajı hatırlatmak; Ürün kartındaki KDV oranından farklı oran girilince uyarı almak
+- **Otomasyon:** Cari kartındaki istisna kodu, para birimi, e-Fatura senaryosu ve stopaj türünü faturaya taşır; Kartta varsayılan yoksa faturadaki seçimi karta kaydetmeyi önerir
+- **Kurallar:** Varsayılan yalnız boş alanı doldurur; kullanıcının girdiği değer ezilmez
+- **Mevzuat:** KDVK, GVK 94
+- **Nasıl çalışır:** Uygulama fatura.ts varsayilanlariUygula; öneriler FaturaSonucu.oneriler ile ekrana gelir.
+- **Yeri:** Cari Hesaplar > Kart · Faz 5 · çalışıyor
+
 ### Kasa ve Banka
 
 #### Banka hareketleri ve eşleştirme (fark)
@@ -439,6 +472,17 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Nasıl çalışır:** Kart bir banka hesabı gibi; ödeme günü virmanla kapanır.
 - **Yeri:** Kasa ve Banka > Kredi kartı · Faz 2 · çalışıyor
 
+#### Nakit sınırı bekçisi (30.000 TL) (fark)
+
+- **Amaç:** Sınırı aşan nakit tahsilat ve ödemeyi, kiranın kasadan ödenmesini kayıt anında yakalayıp özel usulsüzlük cezasını önlemek.
+- **Kim kullanır:** işletme sahibi, çalışan, mali müşavir
+- **Ne için:** Büyük tutarlı nakit ödemeden önce uyarı almak; Ödemeyi yaptıysa 5 iş günü içinde vergi dairesine bildirerek cezadan kurtulmak
+- **Otomasyon:** Kasa fişlerini aynı gün, aynı kişi ve yön için toplar; Faturada ödeme şekli nakit ve tutar sınırı aşıyorsa uyarır; Tahmini cezayı ve kendiliğinden bildirim son gününü yazar; Dijital denetimde yıl içindeki ihlalleri listeler
+- **Kurallar:** 2026: KDV dahil 30.000 TL üstü tahsilat ve ödeme banka, ödeme kuruluşu ya da PTT ile; Kira her tutarda bankadan; Ceza %10, sınıfa göre asgari tutardan az olamaz
+- **Mevzuat:** VUK mük. 355
+- **Nasıl çalışır:** Kaydı engellemez (para el değiştirmiş olabilir); bildirim kutusuna kritik yazar. Tutarlar TEVSIK_ZORUNLULUGU tablosunda.
+- **Yeri:** Kasa ve Banka > Kasa · Faz 5 · çalışıyor
+
 ### Stok
 
 #### Stok takibi
@@ -469,7 +513,7 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Amaç:** Satılan cihazın seri numarasını, gıda ve ilacın parti ve son kullanma tarihini izlemek.
 - **Kim kullanır:** işletme sahibi, çalışan
 - **Ne için:** Garantide hangi cihazın kime satıldığını bulmak; Son kullanma tarihi yaklaşan partiyi önce satmak; Geri çağırmada partiyi bulmak
-- **Otomasyon:** Lotta son kullanma tarihi en yakın parti önce çıkar (FEFO); Aynı seri numarası iki kez stoğa giremez; Fatura iptali aynı seri numarasını geri koyar
+- **Otomasyon:** Lotta son kullanma tarihi en yakın parti önce çıkar (FEFO); Aynı seri numarası iki kez stoğa giremez; Fatura iptali aynı seri numarasını geri koyar; Son kullanma tarihine 30 gün kala uyarı, geçince kritik uyarı
 - **Kurallar:** Seri numarası yalnız adetli üründe, her numara bir birim
 - **Nasıl çalışır:** Lot/seri stok hareketine bağlı; eldeki lotlar hareketlerden hesaplanır, ayrı tablo tutulmaz.
 - **Yeri:** Stok > Seri ve lot · Faz 2 · çalışıyor
@@ -539,6 +583,17 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Nasıl çalışır:** Kontroller kural tablosundan çalışır; her kontrolün mevzuat kaynağı gösterilir.
 - **Yeri:** Raporlar > Dijital denetim · Faz 3 · çalışıyor
 
+#### Ortak borcu adat faizi (fark)
+
+- **Amaç:** Ortağın şirketten çektiği paranın faizini gün gün hesaplayıp faturasını kesmek; örtülü kazanç cezasını önlemek.
+- **Kim kullanır:** mali müşavir, işletme sahibi
+- **Ne için:** Dönem sonunda 131 hesabına faiz hesaplamak; Faiz faturasını kesmek
+- **Otomasyon:** Günlük bakiyeden adat çıkarır; Faizi ve faturayı (642, KDV dahil) hazırlar; Çeyrek sonunda 131 bakiyesi varsa hatırlatır
+- **Kurallar:** Ortaklara faizsiz borç örtülü kazanç dağıtımı sayılabilir; Faiz oranı emsal (ör. TCMB avans faizi) seçilir
+- **Mevzuat:** KVK 13
+- **Nasıl çalışır:** src/rapor/adat.ts; oran kullanıcı ya da mali müşavir tarafından girilir.
+- **Yeri:** Raporlar > Adat · Faz 5 · çalışıyor
+
 ### Vergi
 
 #### KDV hesabı ve listeleri
@@ -579,8 +634,8 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Amaç:** Yasal defterleri GİB'e uygun biçimde oluşturmak ve süresinde beratlamak.
 - **Kim kullanır:** mali müşavir
 - **Ne için:** Aylık e-Defter berat yüklemesi; İşletme defteri tutanlarda DBS kaydı
-- **Otomasyon:** Yevmiye ve büyük defteri mali mühürle (XAdES) imzalar, imza değerini berata yazar, beratı imzalar ve GİB kurallarına göre denetler; GİB'in onay mührüyle dönen beratın bizim imzamızı taşıdığını kontrol eder; Berat takvimini izler ve uyarır; Berat sonrası dönemi kilitlemeyi önerir; DBS'ye işletme, çiftçi işletme, serbest meslek, amortisman, envanter ve damga vergisi defter kayıtlarını matrah, KDV, stopaj ve tevkifat satırlarıyla gönderir; onaysız gönderim yok; Fatura, perakende satış fişi, Z raporu ve günlük hasılatı DBS'ye toplu aktarır; DBS alt kullanıcılarını ve mükellef bazlı yetkileri izler
-- **Kurallar:** Berat yükleme süreleri ve uzatmalar; Defter türü (işletme / bilanço) sınırlara göre
+- **Otomasyon:** Takılı mali mühür kartını ve sertifikasını bulur, kartı dener; Yevmiye ve büyük defteri mali mühürle (XAdES) imzalar, imza değerini berata yazar, beratı imzalar ve GİB kurallarına göre denetler; GİB'in onay mührüyle dönen beratın bizim imzamızı taşıdığını kontrol eder; Berat takvimini izler ve uyarır; Berat sonrası dönemi kilitlemeyi önerir; DBS'ye işletme, çiftçi işletme, serbest meslek, amortisman, envanter ve damga vergisi defter kayıtlarını matrah, KDV, stopaj ve tevkifat satırlarıyla gönderir; onaysız gönderim yok; Fatura, perakende satış fişi, Z raporu ve günlük hasılatı DBS'ye toplu aktarır; DBS alt kullanıcılarını ve mükellef bazlı yetkileri izler
+- **Kurallar:** Berat yükleme süreleri ve uzatmalar; Defter türü (işletme / bilanço) sınırlara göre; İmza mali mühür kartında atılır (PKCS#11); özel anahtar kartı terk etmez, PIN saklanmaz; Süresi geçmiş sertifikayla ya da sertifikayla doğrulanamayan imzayla defter imzalanmaz
 - **Mevzuat:** e-Defter GT, DBS, VUK GT 532, VUK 177, VUK sirküler
 - **Nasıl çalışır:** Doğrudan veya mali müşavirin programı üzerinden; çift yükleme engellenir.
 - **Yeri:** Mali Müşavirim ve Müşavir Paneli > Dönem kontrol · Faz 4 · çalışıyor
@@ -590,7 +645,7 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Amaç:** Kira, serbest meslek gibi ödemelerdeki stopajı hesaplayıp muhtasar beyannamesine hazırlamak.
 - **Kim kullanır:** mali müşavir, işletme sahibi
 - **Ne için:** Kira ödemesinde stopaj hesabı; Aylık muhtasar listesi
-- **Otomasyon:** Ödeme türüne göre stopaj oranını uygular; Muhtasar ve prim hizmet listesini çıkarır
+- **Otomasyon:** Ödeme türüne göre stopaj oranını uygular; Muhtasar ve prim hizmet listesini çıkarır; Her stopaj kaydına muhtasar ödeme tür kodunu ve belge türünü yazar (kira 041, serbest meslek 022, müstahsil 091-096)
 - **Kurallar:** Stopaj oranları yıllık kararlardan; Kesilen vergi 360 hesabında izlenir
 - **Mevzuat:** GVK 94, KVK 15, MUHSGK
 - **Nasıl çalışır:** Stopaj oranı tablosu kural motorunda; liste beyanname alanlarıyla.
@@ -612,11 +667,44 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Amaç:** KDV, muhtasar ve prim hizmet, geçici vergi, yıllık gelir ve kurumlar vergisi, damga vergisi, ÖTV (IV sayılı liste) ve GEKAP beyannamelerini hazırlayıp mali müşavirin onayıyla gönderime hazır hale getirmek.
 - **Kim kullanır:** mali müşavir
 - **Ne için:** Beyannameyi defterden doldurmak; e-Beyanname dosyası almak; Defter Beyan Sistemi üzerinden beyan
-- **Otomasyon:** Beyanname alanlarını defterden doldurur; Tutarsızlığı göndermeden önce gösterir
-- **Kurallar:** Beyanname mali müşavir onayı olmadan gönderilmez
+- **Otomasyon:** Beyanname alanlarını defterden doldurur; Tutarsızlığı göndermeden önce gösterir; KDV1 e-Beyanname XML dosyasını ve yükleme paketini (ZIP) GİB şemasına (KDV1_45) uygun üretir: vergi dairesi kodu, kısmi tevkifat kodları (601-627) ve fatura bazında tevkifat eki dahil; Geçici vergi beyannamesi dosyasını (gerçek kişi GGECICI_25, kurum KGECICI_39) bilanço esasında üretir: kümülatif kâr + KKEG, önceki dönem ve stopaj mahsubu, kurumda yurt içi asgari geçici vergi, damga vergisi; ayrıntılı bilanço ve gelir tablosu Tek Düzen hesaplardan GİB kodlarına eşlenir; Muhtasar ve prim hizmet beyannamesi dosyasını (MUHSGK_22) kesinleşmiş bordro ve stopaj kayıtlarından üretir: ödeme tür kodları, damga vergisi 302 satırı, ücret dışı ödemelerin alıcı bildirimi, işçi sayısı ve sigortalı başına SGK bildirimi
+- **Kurallar:** Beyanname mali müşavir onayı olmadan gönderilmez; e-Beyanname dosyası ISO-8859-9, tutarlar noktalı ve eksisiz, tarih GGAAYYYY (GİB Uygulama Hazırlama Kılavuzu)
 - **Mevzuat:** KDVK, MUHSGK, VUK, GVK, KVK, DVK, ÖTVK, GEKAP, DBS
 - **Nasıl çalışır:** Önce dosya üretimi, doğrudan gönderim sonraki aşamada (Luca'da tek tıkla gönderim var).
 - **Yeri:** Raporlar > Vergi > Beyanname hazırlığı · Faz 4 · çalışıyor
+
+#### Kanunen kabul edilmeyen giderleri otomatik ayırma (fark)
+
+- **Amaç:** Trafik cezası, vergi cezası, gecikme zammı gibi gider yazılamayan kalemleri kayıt anında 689'a ayırmak, beyanda matraha eklemek.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Ceza ödemesini doğru hesaba yazmak; Yıl sonunda KKEG dökümünü almak
+- **Otomasyon:** Gider faturası ve kasa/banka ödemesinde açıklamadan tanır; 689 hesabına yazar ve uyarır; Geçici ve yıllık beyanda matraha ekler
+- **Kurallar:** Para ve vergi cezaları, gecikme zammı ve faizi gider yazılamaz
+- **Mevzuat:** KVK 11
+- **Nasıl çalışır:** src/vergi/kkeg.ts; tanınan kalemler KKEG_KALEMLERI tablosunda. Binek oto kısıtları ayrıca hesap şablonunda.
+- **Yeri:** Giderler ve Fişler · Faz 5 · çalışıyor
+
+#### Tebligat ve itiraz süresi takvimi (fark)
+
+- **Amaç:** e-Tebligatla gelen ceza, ödeme emri ve SGK cezalarının itiraz, uzlaşma ve indirim sürelerini kaçırmamak.
+- **Kim kullanır:** işletme sahibi, mali müşavir, müşavir ofis çalışanı
+- **Ne için:** Ceza ihbarnamesinde indirim ve dava süresini görmek; Ödeme emrinin 15 gününü takip etmek
+- **Otomasyon:** Kutuya düşme tarihinden tebliğ gününü (5. gün) çıkarır; Son günleri tatile göre kaydırır; 7 gün kala uyarır, 2 gün kala ve geçince kritik yazar
+- **Kurallar:** e-Tebligat kutuya düştüğü günü izleyen 5. gün tebliğ sayılır; Dava, uzlaşma ve ceza indirimi 30 gün; ödeme emri 15 gün; SGK idari para cezası 15 gün
+- **Mevzuat:** VUK 107/A
+- **Nasıl çalışır:** src/vergi/tebligat.ts; süreler TEBLIGAT_SURELERI tablosunda.
+- **Yeri:** Vergi > Tebligatlar · Faz 5 · çalışıyor
+
+#### KDV iade hazırlığı (fark)
+
+- **Amaç:** Tevkifatlı satış ve ihracattan doğan KDV iade hakkını kaçırmamak, tutarı ve son günü göstermek, listeleri hazırlamak.
+- **Kim kullanır:** mali müşavir, işletme sahibi
+- **Ne için:** Dönemin iade edilebilir KDV'sini görmek; İndirilecek KDV ve satış faturaları listelerini indirmek
+- **Otomasyon:** Tevkif edilen KDV ve ihracat bedelini faturalardan toplar; Devreden KDV ve genel oran sınırını uygular; Talep son gününü (2 yıl) yazar; Listeleri CSV olarak hazırlar
+- **Kurallar:** İade edilecek KDV devreden KDV'yi aşamaz; İhracatta istisna bedeli × genel oranı aşamaz; Talep izleyen 2. yılın sonuna kadar
+- **Mevzuat:** KDVK 29, 34
+- **Nasıl çalışır:** src/vergi/kdvIade.ts; oran ve süre KDV_IADE tablosunda. Yüklenilen KDV dağıtımı ve YMM/teminat sınırları mali müşavirde.
+- **Yeri:** Vergi > KDV iadesi · Faz 5 · çalışıyor
 
 ### e-Belgeler
 
@@ -630,6 +718,28 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Mevzuat:** VUK GT 509, VUK mük. 242, UBL-TR, Özel entegratör
 - **Nasıl çalışır:** Entegratörden bağımsız tek arayüz; birincil Nilvera, yedek NES (müşterinin mevcut entegratörü de seçilebilir); birden fazla entegratörden çekim; her belge GİB şemasıyla doğrulanır.
 - **Yeri:** e-Belgeler · Faz 2 · çalışıyor
+
+#### Gelen faturada 8 gün itiraz bekçisi (fark)
+
+- **Amaç:** Gelen e-Faturadaki yanlışları (yanlış alıcı, KDV, oran, toplam, mükerrer, fiyat sıçraması) 8 günlük itiraz süresi dolmadan yakalamak.
+- **Kim kullanır:** işletme sahibi, çalışan, mali müşavir
+- **Ne için:** Hatalı faturayı süresinde reddetmek; Temel faturada KEP ya da noter itirazı taslağı almak
+- **Otomasyon:** Gelen her faturayı okuyup denetler; Sorunluysa son günü bildirim kutusuna yazar; Ticari faturada red yanıtını gönderir, temel faturada itiraz yazısı taslağı hazırlar
+- **Kurallar:** Ticari faturada 8 gün içinde yanıt verilmezse kabul sayılır; Temel faturaya itiraz TTK 21/2 ile 8 gün içinde
+- **Mevzuat:** TTK 21/2
+- **Nasıl çalışır:** src/ebelge/gelenKontrol.ts; süre TICARI_FATURA_YANIT tablosunda.
+- **Yeri:** e-Belgeler > Gelen · Faz 5 · çalışıyor
+
+#### e-Belge türü son kontrolü ve e-Fatura eşiği (fark)
+
+- **Amaç:** Faturanın yanlış türde (e-Arşiv yerine e-Fatura) gitmesini önlemek ve satışlar e-Fatura eşiğine yaklaşınca geçişi zamanında başlatmak.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Alıcı yeni e-Fatura kullanıcısı olduysa gönderimden önce yakalamak; Geçiş tarihini ve e-Defter başlangıcını bilmek
+- **Otomasyon:** e-Arşiv göndermeden hemen önce alıcıyı GİB listesinde sorgular, kayıtlıysa durdurur ve cari kartını düzeltir; Brüt satışı izler: %90'da uyarı, aşınca geçiş ve e-Defter tarihlerini yazar
+- **Kurallar:** e-Fatura kullanıcısına e-Arşiv fatura düzenlenemez; Brüt satış eşiği aşılınca izleyen yılın 1 Temmuz'unda e-Fatura, sonraki yılın başında e-Defter
+- **Mevzuat:** VUK GT 509
+- **Nasıl çalışır:** src/vergi/ebelgeGecis.ts ve entegrator.ts ebelgeGonder; eşik EBELGE_ESIKLERI tablosunda.
+- **Yeri:** e-Belgeler · Faz 5 · çalışıyor
 
 ### Mali Müşavir
 
@@ -647,9 +757,9 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 
 - **Amaç:** Mali müşavirin tüm mükelleflerini tek ekrandan yönetmesi.
 - **Kim kullanır:** mali müşavir, müşavir ofis çalışanı
-- **Ne için:** Mükellef eklemek; Mükellef × ay durumunu görmek; Toplu rapor almak; Ofis çalışanına mükellef atamak
-- **Otomasyon:** Excel'den toplu mükellef ekler; TÜRMOB KPS ile bilgileri günceller; Hangi mükellefin hangi ayı eksik gösterir
-- **Kurallar:** Mükellef sayısı sınırsız; Çalışan yalnız atandığı mükellefi görür
+- **Ne için:** Mükellef eklemek; Mükellef × ay durumunu görmek; Toplu rapor almak; Ofis çalışanına mükellef atamak; Mükellefin defterini davet koduyla bilgisayara getirmek; Tablodan bir mükellefin defterine geçip çalışmak; Mükellefin izniyle onun adına e-Belge göndermek
+- **Otomasyon:** Excel'den toplu mükellef ekler; TÜRMOB KPS ile bilgileri günceller; Hangi mükellefin hangi ayı eksik gösterir; Mükellef defterini uçtan uca şifreli bulut eşitlemesiyle getirir; müşavirin kaydı mükellefe kendiliğinden döner
+- **Kurallar:** Mükellef sayısı sınırsız; Çalışan yalnız atandığı mükellefi görür; Her mükellefin defteri ayrı, şifreli dosyada; anahtarı bilgisayarın kasasında; Defter, mükellef müşavirin bilgisayarını parmak iziyle onaylamadan gelmez; Mükellef adına e-Belge yalnız mükellefin izniyle ve mükellefin kendi entegratör hesabıyla gider; ofisin anahtarı kullanılmaz; Bırakılan mükellefin eşitlemesi durur, dosyası silinmez (VUK 253)
 - **Mevzuat:** KVKK
 - **Nasıl çalışır:** Ofis = çalışanlar + atamalar + şubeler; yetki rol bazlı.
 - **Yeri:** Müşavir Paneli > Mükellefler, Dönem kontrol, Ofis · Faz 3 · çalışıyor
@@ -761,12 +871,34 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Nasıl çalışır:** Yerel öncelikli: her iş önce yerel veritabanında; bulut uçtan uca şifreli değişiklik günlüğü. Yalnız standart PostgreSQL, sağlayıcı değiştirilebilir.
 - **Yeri:** Ayarlar > Bulut ve cihazlar · Faz 2 · çalışıyor
 
+#### Bilgisayar kapalıyken çalışma (bulut çalışanı) (fark)
+
+- **Amaç:** İşletme sahibinin bilgisayarı kapalıyken de zamanlanmış işlerin yapılması: gelen e-Faturalar gece çekilsin, gönderilemeyen e-Belgeler yeniden gönderilsin, kur ve hatırlatmalar hazır olsun.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Bilgisayarı akşam kapatıp sabah gelen faturaları hazır bulmak; Tatildeyken e-Belge işlerinin aksamaması; Müşavirin, mükellefin bilgisayarı kapalıyken de güncel veri görmesi
+- **Otomasyon:** Tek tuşla açılır: bulut çalışanı firmaya davetle katılan bir cihaz olur; Çalışanın anahtarı iki ayrı kanaldan karşılaştırılıp otomatik onaylanır; Entegratör API anahtarı yalnız çalışanın açabileceği biçimde mühürlenip doğrudan ona gider; Gece e-Fatura çekimi, e-Belge yeniden gönderimi, TCMB kuru ve süre hatırlatmaları bulutta yapılır; sonuç eşitlemeyle gelir; Bilgisayar açıkken aynı işleri yapmaz; bulut çalışanına ulaşılamazsa bilgisayar yedek olarak yapar; Kapatınca çalışanın kopyası silinir ve yeni firma anahtarına geçilir
+- **Kurallar:** Varsayılan kapalı; yalnız işletme sahibi açar ve kapatır; Eşitleme sunucusu veriyi açamaz; bulut çalışanı ayrı sunucuda ve Türkiye'de; Bulut çalışanı yevmiye fişi yazan iş yapmaz (numara çakışmasını önlemek için); Mali mühürle imza ve cihaz onayı gibi işler bilgisayarda kalır (src/bulut/gorevler.ts CIHAZDA_KALANLAR)
+- **Mevzuat:** KVKK, Özel entegratör
+- **Nasıl çalışır:** Bulut çalışanı, müşavir bilgisayarıyla aynı davet ve şifreleme yolunu kullanan bir cihazdır; ayrı bir güven modeli yoktur. İş listesi ve cihazda kalanlar tek dosyada (gorevler.ts).
+- **Yeri:** Ayarlar > Bulut ve cihazlar · Faz 2 · çalışıyor
+
+#### Web ve mobil uygulama
+
+- **Amaç:** İşletme sahibinin, çalışanının ve mali müşavirinin bilgisayar başında olmadan telefondan ve tarayıcıdan aynı defterle çalışabilmesi.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Yoldayken fatura kesmek, tahsilat girmek; Fişin fotoğrafını çekip belge kuyruğuna göndermek; Kasa, banka, alacak ve KDV durumuna telefondan bakmak; Muhasebecinin ofis dışından mükellefin defterine bakması
+- **Otomasyon:** Masaüstündeki motor ve arayüzün aynısı çalışır; masaüstünde düzeltilen her kural web ve mobilde de aynı anda geçerli olur; Webde yazılan kayıt bulut bölgesinde numaralanır ve eşitlemeyle masaüstüne kendiliğinden gelir; Telefona uygulama olarak kurulur (ana ekrana ekle); mağaza paketleri aynı kabuğu sarar; Belge fotoğrafı Türkiye'deki sunucuda yerel okuyucuyla okunur; Web erişimi kapatılınca firma kodu geçersiz olur, açık oturumlar düşer
+- **Kurallar:** Kullanıcı "yürürlüğe geçir" diyene kadar hiçbir gerçek firmaya açılmaz (src/web/yururluk.ts); Yalnız işletme sahibi açar; önce "bilgisayarım kapalıyken de çalışsın" açık olmalı (veri o sunucudaki kopyadan gelir); Web hesapları masaüstündeki hesaplardan ayrıdır; sahibin bilgisayarından mühürlenerek açılır, parola eşitleme sunucusundan geçmez; Kurulum, kurtarma anahtarı, bulut ve cihaz yönetimi, kullanıcı yönetimi, API anahtarları, mali mühür ve ofis kipi masaüstünde kalır; Muhasebe verisi telefonda ve tarayıcıda saklanmaz; yalnız uygulama kabuğu önbelleğe alınır; Firma kodu ve giriş denemeleri hız sınırlı; 5 yanlış parolada hesap kilitlenir; Sunucu Türkiye'de (Huawei Cloud İstanbul)
+- **Mevzuat:** KVKK
+- **Nasıl çalışır:** Web ve mobil ayrı bir program değil, kapıdır (src/web/kapi.ts): bulut çalışanındaki firma kopyası üzerinde masaüstündeki motoru (src/arayuz/motor.ts) açar, tarayıcıya ortak arayüzü (masaustu/arayuz) verir. Kopya iş mantığı yoktur. Telefona özel ekranlar arayüz çalışmasında tasarlanacak.
+- **Yeri:** Ayarlar > Bulut ve cihazlar > Web ve mobil · Faz 2 · çalışıyor
+
 #### Bağlantılar ve uygulamalar (fark)
 
 - **Amaç:** Programı entegratör, banka, muhasebe programı ve diğer araçlarla bağlamak; her cihazdan erişmek.
 - **Kim kullanır:** işletme sahibi, mali müşavir
 - **Ne için:** Entegratör bağlamak; Banka bağlamak; API anahtarı almak; Telefona uygulamayı kurmak
-- **Otomasyon:** Bağlantı koptuğunda veya entegratör / program şifresi hatalı olduğunda uyarır, şifre güncelleme ekranı açar; Masaüstü çevrimdışı çalışır, bağlanınca eşitler; Masaüstü Windows, Mac ve Linux için imzalı kurulum paketiyle dağıtılır; yeni sürüm imzası doğrulanarak kullanıcı onayıyla kurulur; Mobil iOS, Android ve Huawei AppGallery için dağıtılır (planlı); Web uygulaması güncel tarayıcılarda çalışır
+- **Otomasyon:** Bağlantı koptuğunda veya entegratör / program şifresi hatalı olduğunda uyarır, şifre güncelleme ekranı açar; Masaüstü çevrimdışı çalışır, bağlanınca eşitler; Masaüstü Windows, Mac ve Linux için imzalı kurulum paketiyle dağıtılır; yeni sürüm imzası doğrulanarak kullanıcı onayıyla kurulur; Web ve mobil uygulama ayrı hizmette (ayar.web-mobil)
 - **Kurallar:** Belge numarası ve yevmiye sırası bulutta kesinleşir
 - **Mevzuat:** Özel entegratör, KVKK
 - **Nasıl çalışır:** Masaüstü ana ürün (yerel veritabanı), bulut eşitleme; mobil ve web ek kanal.
@@ -788,10 +920,10 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Amaç:** Personel maaş, SGK ve vergi kesintilerini hesaplamak.
 - **Kim kullanır:** mali müşavir, işletme sahibi
 - **Ne için:** Aylık maaş bordrosu; SGK bildirgesi
-- **Otomasyon:** Brütten nete ve netten brüte hesaplar; Asgari ücret gelir ve damga vergisi istisnasını uygular; Kümülatif vergi matrahını ay ay taşır; Tahakkuk fişini ve muhtasar stopaj kaydını kendisi yazar; Asgari ücret, SGK tavanı ve oranları kural tablosundan alır
+- **Otomasyon:** Brütten nete ve netten brüte hesaplar; Asgari ücret gelir ve damga vergisi istisnasını uygular; Kümülatif vergi matrahını ay ay taşır; Tahakkuk fişini ve muhtasar stopaj kaydını kendisi yazar; Asgari ücret, SGK tavanı ve oranları kural tablosundan alır; SGK işe giriş ve işten ayrılış bildirgesini toplu yükleme XML'i olarak hazırlar (uyg.sgk.gov.tr 4A), bildirim son gününü gösterir; Aylık prim ve hizmet bildirimini muhtasar ve prim hizmet beyannamesinin içinde sigortalı başına üretir (gün, eksik gün nedeni, giriş/çıkış, meslek kodu, belge türü, kanun no)
 - **Kurallar:** Brüt ücret asgari ücretin altında olamaz; SGK primi tavanla sınırlı; Hazine indirimi primlerin süresinde ödenmesi şartıyla; Bordroyu mali müşavir kesinleştirir
 - **Mevzuat:** 5510, GVK 94, GVK 103, MUHSGK, DVK
-- **Nasıl çalışır:** Hesap motoru hazır (kural tablosundan); SGK bildirgesi ve teşvikler kapsam kararıyla genişletilecek (araştırma 13).
+- **Nasıl çalışır:** Hesap motoru hazır (kural tablosundan). SGK bildirimleri dosya olarak üretilir, yüklemeyi işveren ya da mali müşavir yapar. Teşvikler (6111, 7103, 14857 vb.) şimdilik personel kartında kanun koduyla seçilir, uygunluk hesabı sonra (araştırma 13).
 - **Yeri:** Personel > Bordro · Faz 5 · çalışıyor
 
 #### Excel içe ve dışa aktarım
@@ -856,6 +988,17 @@ Toplam 70 hizmet: 46 temel muhasebe işlevi, 24 Denk farkı.
 - **Nasıl çalışır:** Sık sorulan sorular bu katalogdan üretilir; her hizmetin "nasıl" cevabı hazır.
 - **Yeri:** Asistan ve Ayarlar > Destek · Faz 3 · çalışıyor
 
+#### SGK işe giriş ve çıkış bekçisi (fark)
+
+- **Amaç:** İşe giriş bildirgesini işe başlamadan önce, ayrılışı 10 gün içinde vermeyi unutturmamak.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Yeni personelin bildirgesini zamanında vermek; Ayrılan personelin bildirgesini takip etmek
+- **Otomasyon:** Personel kaydında son günü çıkarır; Son güne 3 gün kala ve geçince bildirim yazar; Bordro önizlemede eksik bildirgeyi gösterir; Geç verilen bildirgede tahmini idari para cezasını yazar
+- **Kurallar:** İşe giriş en geç bir gün önce (inşaat, tarım, balıkçılıkta aynı gün); Ayrılış 10 gün içinde; Geç işe giriş cezası bir asgari ücret
+- **Mevzuat:** 5510 m. 8-9
+- **Nasıl çalışır:** bordro.ts sgkBildirimleri; süreler SGK_BILDIRIM tablosunda.
+- **Yeri:** Personel > Bordro · Faz 5 · çalışıyor
+
 ## Yasal yükümlülükler
 
 Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural tablolarında durur; hepsi ikincil kaynaktan, teyit bekliyor.
@@ -895,6 +1038,15 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 | Kira, serbest meslek ve benzeri ödemelerde vergi kesintisi yapılır ve muhtasarla beyan edilir. | Ödeme türüne göre stopaj oranı tablodan; muhtasar listesi. | Stopaj ve muhtasar listesi, Gider şablonları |  | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda (araştırma 8) |
 | Şartları oluştuğunda mali tablolar Yİ-ÜFE ile enflasyon düzeltmesine tabi tutulur. | Katsayılar referans veride; düzeltme fişi ayrı. | Enflasyon düzeltmesi |  | [TÜİK (Yİ-ÜFE endeksleri, NACE)](https://www.tuik.gov.tr) | kodda (araştırma 6) |
 | Program, mali müşavirin hazırladığı örnek işlem setinden kuruşu kuruşuna geçmeden yayına çıkmaz; ilk yayından önce SMMM kapsamlı inceleme yapar. | Sınav düzeni kodda (src/dogrulama/ornekSet.ts, npm run ornek-set): mali müşavir ornek-set/ klasörüne işlemleri ve elle hesapladığı hesap bakiyeleri, KDV ve bordro sonuçlarını yazar; program bunları boş defterde uygular, tek kuruş farkı gösterir, her test çalışmasında tekrarlanır. Yayın şartı: en az bir mali müşavir onaylı set ve bütün setlerin geçmesi. Şu an yalnız bizim elle hesapladığımız set var, onaylı set bekleniyor. Her kuralın dogrulandi işareti ancak resmî metin ve SMMM onayıyla açılır. | Yürürlük tarihli kural tabloları |  | [Resmî Gazete](https://www.resmigazete.gov.tr), [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
+| Belirli tutarı (2026: KDV dahil 30.000 TL) aşan tahsilat ve ödemeler banka, ödeme kuruluşu ya da PTT ile yapılır; kira her tutarda. Aykırılıkta tutarın %10'u, sınıfa göre asgari tutardan az olmayan özel usulsüzlük cezası; ödeyen 5 iş günü içinde bildirirse ceza kesilmez. | Kasa fişleri gün, kişi ve yöne göre toplanır; sınır aşılırsa kritik bildirim, tahmini ceza ve bildirim son günü; faturada nakit ödeme seçilince uyarı; dijital denetimde liste. | Nakit sınırı bekçisi (30.000 TL), Dijital denetim | TEVSIK_ZORUNLULUGU | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat), [Resmî Gazete](https://www.resmigazete.gov.tr) | kodda |
+| İşe giriş bildirgesi işe başlamadan en geç bir gün önce (inşaat, tarım, balıkçılıkta aynı gün), işten ayrılış 10 gün içinde verilir; geç işe girişte bir asgari ücret idari para cezası. | Personel kaydında son gün hesaplanır, 3 gün kala ve geçince bildirim, bordro önizlemede eksik bildirge uyarısı, geç verilende tahmini ceza. | SGK işe giriş ve çıkış bekçisi, Bordro | SGK_BILDIRIM | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
+| e-Tebligat kutuya düştüğü günü izleyen 5. günün sonunda tebliğ sayılır. Vergi/ceza ihbarnamesinde dava, uzlaşma ve VUK 376 indirim başvurusu 30 gün; ödeme emrinde 15 gün; SGK idari para cezasında itiraz ve indirimli ödeme 15 gün. | Kaydedilen her tebligat için tebliğ günü ve son günler çıkarılır (tatilde izleyen iş günü), bildirim kutusuna 7 gün kala uyarı, 2 gün kala kritik. | Tebligat ve itiraz süresi takvimi, Süre ve mevzuat uyarıları | TEBLIGAT_SURELERI | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
+| Faturaya 8 gün içinde itiraz edilmezse içeriği kabul edilmiş sayılır; ticari e-Faturada red yanıtı da 8 gün içinde verilir. | Gelen fatura denetlenir; sorun varsa son gün bildirilir, ticari faturada red yanıtı, temel faturada itiraz yazısı taslağı. Yanıtlanmış fatura ikinci kez yanıtlanamaz. | Gelen faturada 8 gün itiraz bekçisi, e-Fatura, e-Arşiv ve diğer e-belgeler | TICARI_FATURA_YANIT | [GİB e-Belge portalı (UBL-TR paketi, kod listeleri, kılavuzlar)](https://ebelge.gib.gov.tr) | kodda |
+| Para ve vergi cezaları, gecikme zammı ve faizleri kurum kazancından indirilemez (kanunen kabul edilmeyen gider). | Gider ve ödeme kaydında açıklamadan tanınan kalemler 689'a yazılır, geçici ve yıllık beyanda matraha eklenir; yıl sonu dökümü. | Kanunen kabul edilmeyen giderleri otomatik ayırma, Alış ve gider faturası, Beyanname hazırlığı ve gönderimi | KKEG_KALEMLERI | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
+| Ortaklara faizsiz ya da emsalin altında faizle borç verilmesi örtülü kazanç dağıtımı sayılabilir; dönem sonunda faiz hesaplanıp fatura edilir. | 131 hesabının günlük bakiyesinden adat ve faiz çıkarılır, faiz faturası kesilir; çeyrek sonunda bakiye varsa hatırlatma, dijital denetimde uyarı. | Ortak borcu adat faizi, Dijital denetim |  | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
+| Dövizli işlemde tahsilat ya da ödemede doğan kur farkı KDV matrahına girer; lehine fark doğan taraf, asıl işlemin oranıyla fatura düzenler. | Tahsilat/ödeme kaydında dövizli faturası olan cariye hatırlatma, farkın oranlara bölünmesi, 646 hesabına kur farkı faturası. | Kur farkı faturası, Dövizli fatura |  | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
+| Brüt satış hasılatı eşiği (2025 ve sonrası 3 milyon TL, internetten satışta 500 bin TL) aşılırsa izleyen yılın 1 Temmuz'unda e-Fatura, ertesi yıl başında e-Defter zorunlu; e-Fatura kullanıcısına e-Arşiv düzenlenemez. | Brüt satış izlenir, %90'da uyarı, aşınca geçiş tarihleri; e-Arşiv göndermeden hemen önce alıcı GİB listesinde sorgulanır. | e-Belge türü son kontrolü ve e-Fatura eşiği, e-Fatura, e-Arşiv ve diğer e-belgeler | EBELGE_ESIKLERI | [GİB e-Belge portalı (UBL-TR paketi, kod listeleri, kılavuzlar)](https://ebelge.gib.gov.tr) | kodda |
+| Kısmi tevkifat ve ihracattan doğan, indirimle giderilemeyen KDV iade edilir; tutar devreden KDV'yi, ihracatta istisna bedeli × genel oranı aşamaz; talep iade hakkının doğduğu yılı izleyen 2. yılın sonuna kadar yapılır. | Dönem için tevkifat ve ihracat bedeli toplanır, sınırlar uygulanır, talep tutarı ve son günü gösterilir; indirilecek KDV ve satış faturaları listeleri CSV hazırlanır. | KDV iade hazırlığı, KDV hesabı ve listeleri | KDV_IADE | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
 
 ## Referans veriler
 
@@ -1008,9 +1160,9 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Mihsap | Hesap planı çakışma kontrolü | Muhasebe programına aktarım, Tekdüzen hesap planı |
 | Mihsap | Sınırsız mükellef | Müşavir paneli ve mükellefler |
 | Mihsap | Sınırsız kullanıcı | Kullanıcılar ve roller |
-| Mihsap | Mükellefe özel mobil ve web uygulama | Bağlantılar ve uygulamalar |
+| Mihsap | Mükellefe özel mobil ve web uygulama | Web ve mobil uygulama |
 | Mihsap | Mükellef bildirimleri | Bildirimler, Mali Müşavirim |
-| Mihsap | Mobil, tablet ve masaüstü erişimi | Bağlantılar ve uygulamalar |
+| Mihsap | Mobil, tablet ve masaüstü erişimi | Web ve mobil uygulama |
 | Mihsap | Dijital evrak arşivi (10 yıl) | Diğer belgeler arşivi, Güvenlik, yedek ve KVKK |
 | Mihsap | Toplu mükellef ekleme ve senkronizasyon | Müşavir paneli ve mükellefler |
 | Mihsap | Mükellefe özel varsayılan hesap ve stok tanımları | Tekdüzen hesap planı, Stok takibi |
@@ -1031,7 +1183,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Mihsap (Fiyat karşılaştırma tablosu) | Fiş, fatura, Z raporu otomatik muhasebeleştirme (OCR/IDP) | Belge yükleme ve okuma, Onay bekleyen belgeler |
 | Mihsap (Fiyat karşılaştırma tablosu) | GİB e-Arşiv / satış entegrasyonu | e-Fatura, e-Arşiv ve diğer e-belgeler |
 | Mihsap (Fiyat karşılaştırma tablosu) | e-Fatura / e-Arşiv entegrasyonu | e-Fatura, e-Arşiv ve diğer e-belgeler |
-| Mihsap (Fiyat karşılaştırma tablosu) | Mükellefe özel mobil ve web uygulama | Bağlantılar ve uygulamalar |
+| Mihsap (Fiyat karşılaştırma tablosu) | Mükellefe özel mobil ve web uygulama | Web ve mobil uygulama |
 | Mihsap (Fiyat karşılaştırma tablosu) | Mükellef bildirim özelliği | Bildirimler |
 | Mihsap (Fiyat karşılaştırma tablosu) | Mali müşavir yazılımları entegrasyonu | Muhasebe programına aktarım |
 | Mihsap (Fiyat karşılaştırma tablosu) | Sınırsız mükellef ekleme | Müşavir paneli ve mükellefler |
@@ -1065,7 +1217,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Mihsap (Ana sayfa) | Web sitesinde canlı demo (belge okutma) | Ücretsiz deneme ve canlı demo |
 | Mihsap (Entegrasyonlar sayfası) | Mevcut muhasebe programını değiştirmeden otomasyon | Muhasebe programına aktarım |
 | Mihsap (Entegrasyonlar sayfası) | Masaüstü uygulamasıyla programa doğrudan veri aktarımı | Muhasebe programına aktarım, Bağlantılar ve uygulamalar |
-| Mihsap (Entegrasyonlar sayfası) | Mobil uygulama (App Store, Google Play, AppGallery) | Bağlantılar ve uygulamalar |
+| Mihsap (Entegrasyonlar sayfası) | Mobil uygulama (App Store, Google Play, AppGallery) | Web ve mobil uygulama |
 | Mihsap (Entegrasyonlar sayfası) | Masaüstü uygulama (Mac App Store, Microsoft Store) | Bağlantılar ve uygulamalar |
 | Mihsap (Entegrasyonlar sayfası) | 3 gün ücretsiz deneme | Ücretsiz deneme ve canlı demo |
 | Mihsap (Defter-Beyan Sistemi sayfası) | Tüm entegratörlerden ve mobil / web kanalından faturaları tek yerde toplama | e-Fatura, e-Arşiv ve diğer e-belgeler, Belge gönderme kanalları |
@@ -1319,3 +1471,10 @@ Hiçbiri henüz resmî metinle doğrulanmadı.
 | MSUGT | Muhasebe Sistemi Uygulama Genel Tebliği (Tekdüzen Hesap Planı) | Hesap planı ve hesapların işleyişi |
 | TCMB kuru | TCMB gösterge niteliğindeki döviz kurları | Dövizli işlemlerde ve değerlemede kullanılan kur |
 | Özel entegratör | GİB özel entegrasyon izni kılavuzu | e-Belge entegratörlerinin teknik ve güvenlik şartları |
+| VUK mük. 355 | VUK mükerrer madde 355 ve VUK Genel Tebliği Sıra No 459 (GT 575 ile değişik) | Tahsilat ve ödemelerin banka ya da PTT ile belgelendirilmesi; 30.000 TL sınırı ve özel usulsüzlük cezası |
+| 5510 m. 8-9 | 5510 sayılı Kanun madde 8, 9 ve 102 | İşe giriş ve işten ayrılış bildirgesi süreleri, geç bildirimin idari para cezası |
+| VUK 107/A | VUK madde 107/A, İYUK madde 7, VUK ek madde 1 ve 376, 6183 madde 58 | Elektronik tebligatın tebliğ sayıldığı gün; dava, uzlaşma, ceza indirimi ve ödeme emri süreleri |
+| TTK 21/2 | TTK madde 21/2 | Faturaya 8 gün içinde itiraz edilmezse içeriği kabul edilmiş sayılır |
+| KVK 11 | KVK madde 11/1-d ve GVK madde 41 | Para ve vergi cezaları, gecikme zammı ve faizlerinin gider yazılamaması (KKEG) |
+| KVK 13 | KVK madde 13 (transfer fiyatlandırması yoluyla örtülü kazanç dağıtımı) | Ortaklara faizsiz borç verilmesinin örtülü kazanç sayılması; emsal faiz (adat) hesabı |
+| KDVK 24/c | KDVK madde 24/c ve KDV Genel Uygulama Tebliği (kur farkı) | Dövizli işlemde tahsilatta doğan kur farkının KDV matrahına girmesi ve kur farkı faturası |

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { ortam, mert, asistan, simdi, hata } from './yardim/ortam.ts';
 import { cariAc } from '../src/kartlar/cari.ts';
@@ -31,7 +32,7 @@ function irsaliyeOrtami(eIrsaliye = true) {
   return { ...o, c, irs };
 }
 
-test('e-İrsaliye: GİB kurallarına uygun DespatchAdvice üretilir', () => {
+ornek(['e-irsaliye', 'E-IRSALIYE'], 'e-İrsaliye: GİB kurallarına uygun DespatchAdvice üretilir', () => {
   const { depo, irs } = irsaliyeOrtami();
   const k = eIrsaliyeHazirla(depo, irs.no, sevk, mert, simdi);
   assert.equal(eIrsaliyeHazirla(depo, irs.no, sevk, mert, simdi).ettn, k.ettn, 'ETTN bir kez verilir');
@@ -99,7 +100,7 @@ test('e-İrsaliye gönderimi: alıcı kayıtlı değilse kâğıt irsaliye, beli
   await assert.rejects(ekBelgeGonder(depo, ent, 'e-irsaliye', irs.no, mert, simdi), hata('GONDERILDI'));
 });
 
-test('müstahsil makbuzu: kesinti oranı, kayıt, muhtasar, e-Defter belge türü', () => {
+ornek(['belge.mustahsil', 'MUSTAHSIL_STOPAJ', 'GVK-94'], 'müstahsil makbuzu: kesinti oranı, kayıt, muhtasar, e-Defter belge türü', () => {
   const { depo, defter } = ortam();
   const ciftci = cariAc(depo, { tur: 'tedarikci', unvan: 'Hasan Kaya', vergiNo: '10000000146', il: 'Niğde', ilce: 'Merkez' }, mert, simdi);
   const firma = cariAc(depo, { tur: 'tedarikci', unvan: 'Tarım Ltd.', vergiNo: '9876543217' }, mert, simdi);

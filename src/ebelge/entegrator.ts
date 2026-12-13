@@ -1,3 +1,4 @@
+import { TICARI_FATURA_YANIT } from '../cekirdek/kurallar.ts';
 import { randomUUID } from 'node:crypto';
 import { DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
@@ -39,7 +40,8 @@ export interface EBelgeKaydi {
   geciciHata?: boolean;
 }
 
-export interface GelenBelge { ettn: string; xml: string; geldi: string }
+/** `hata`: belgenin XML'i indirilemedi (xml boş); liste sürer, belge sonraki çekimde yeniden istenir. */
+export interface GelenBelge { ettn: string; xml: string; geldi: string; hata?: string }
 
 /** Özel entegratör bağlantı arayüzü. */
 export interface Entegrator {
@@ -116,14 +118,16 @@ export function ebelgeHazirla(depo: TamDepo, faturaNo: string, kim: Kullanici, z
   if (f.belgeTuru === 'e-fatura' && !firma.eFatura) throw new DefterHatasi('FIRMA', 'Firma e-Fatura mükellefi olarak tanımlı değil');
   const alici = cariOku(depo, f.cariKodu)!;
   const ettn = randomUUID();
-  const kayit: EBelgeKaydi = { faturaNo, ettn, belgeTuru: f.belgeTuru, durum: 'hazir', xml: ublUret(f, firma, alici, { ettn, saat: turkiyeSaati(zaman) }), gecmis: [{ zaman: zaman.toISOString(), durum: 'hazir' }] };
+  const kayit: EBelgeKaydi = { faturaNo, ettn, belgeTuru: f.belgeTuru, durum: 'hazir', xml: ublUret(f, firma, alici, { ettn, saat: turkiyeSaati(zaman), ...(f.senaryo ? { senaryo: f.senaryo } : {}) }), gecmis: [{ zaman: zaman.toISOString(), durum: 'hazir' }] };
   depo.kartYaz(KART, faturaNo, kayit);
   depo.denetimEkle({ zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: 'e-belge hazırlandı', ayrinti: `${faturaNo} · ETTN ${ettn}` });
   return kayit;
 }
 
 function durumYaz(depo: TamDepo, k: EBelgeKaydi, durum: EBelgeDurumu, zaman: Date, aciklama?: string) {
-  const yeni = { ...k, durum, gecmis: [...k.gecmis, { zaman: zaman.toISOString(), durum, ...(aciklama ? { aciklama } : {}) }] };
+  const yeni: EBelgeKaydi = { ...k, durum, gecmis: [...k.gecmis, { zaman: zaman.toISOString(), durum, ...(aciklama ? { aciklama } : {}) }] };
+  // Eski geçici hata işaretleri yalnız 'hata' durumunda anlamlı; kalırlarsa sonradan gelen kalıcı hata her gece yeniden gönderilir.
+  if (durum !== 'hata') { delete yeni.geciciHata; delete yeni.sonrakiDeneme; }
   depo.kartYaz(KART, k.faturaNo, yeni);
   return yeni;
 }
@@ -158,10 +162,26 @@ export async function ebelgeGonder(depo: TamDepo, ent: Entegrator, faturaNo: str
       const d = await ent.durum(k.ettn);
       if (d) return durumYaz(depo, k, d, zaman, 'Önceki gönderim entegratöre ulaşmış; yeniden gönderilmedi');
     }
+    // Belge hazırlandıktan sonra fatura iptal edildiyse yeni gönderim yapılmaz (belirsizse önce yukarıda entegratöre soruldu).
+    if (faturaIptali(depo, faturaNo)) {
+      durumYaz(depo, k, 'iptal', zaman, 'Fatura iptal edildi; e-belge gönderilmedi');
+      throw new DefterHatasi('IPTAL', `${faturaNo} iptal edilmiş; gönderilemez`);
+    }
     const f = faturaOku(depo, faturaNo)!;
     if (f.belgeTuru === 'e-fatura' && f.cariVergiNo) {
       const ku = await ent.kayitliKullanici(f.cariVergiNo);
       if (!ku.kayitli) return hataYaz(depo, k, zaman, 'Alıcı e-Fatura kayıtlı kullanıcısı değil; cari kartı e-Arşiv olarak düzeltilip yeni fatura kesilmeli', false);
+    }
+    // e-Fatura kullanıcısına e-Arşiv kesilirse fatura düzenlenmemiş sayılır ve iki tarafa özel usulsüzlük cezası doğar (VUK 353/1).
+    // Alıcı faturayı kestikten sonra e-Fatura'ya geçmiş olabilir: göndermeden hemen önce yeniden sorulur (hizmet: ebelge.tur-kontrolu).
+    if (f.belgeTuru === 'e-arsiv' && f.cariVergiNo) {
+      let kayitli = false;
+      try { kayitli = (await ent.kayitliKullanici(f.cariVergiNo)).kayitli; } catch { /* sorgu yapılamazsa gönderim cari kartındaki bilgiyle sürer */ }
+      if (kayitli) {
+        const c = cariOku(depo, f.cariKodu);
+        if (c && !c.eFatura) depo.kartYaz('cari', c.kod, { ...c, eFatura: true });
+        return hataYaz(depo, k, zaman, 'Alıcı artık e-Fatura kayıtlı kullanıcısı: e-Arşiv gönderilmedi (gönderilseydi fatura düzenlenmemiş sayılır, iki tarafa ceza). Cari kartı e-Fatura olarak güncellendi; bu faturayı iptal edip yeniden kesin.', false);
+      }
     }
     let r;
     try { r = await ent.gonder(k.xml, k.ettn, k.belgeTuru); }
@@ -183,9 +203,11 @@ export async function ebelgeGonder(depo: TamDepo, ent: Entegrator, faturaNo: str
  * Otomatik yeniden deneme: belirsiz belgeler ve zamanı gelmiş geçici hatalar. Program açıkken periyodik çalışır.
  * Program gönderim sırasında kapandıysa "gonderiliyor" kalan belge belirsiz sayılır (açılışta çağrılır).
  */
-export async function yenidenDene(depo: TamDepo, ent: Entegrator, kim: Kullanici, zaman = new Date()): Promise<{ denenen: number; basarili: number }> {
+export async function yenidenDene(depo: TamDepo, ent: Entegrator, kim: Kullanici, zaman = new Date(), takiliSureMs?: number): Promise<{ denenen: number; basarili: number }> {
   let denenen = 0, basarili = 0;
-  for (const b of ebelgeler(depo, 'gonderiliyor')) durumYaz(depo, b, 'belirsiz', zaman, 'Program gönderim sırasında kapandı');
+  // takiliSureMs verilirse (zamanlanmış iş) yalnız o süredir "gönderiliyor"da kalanlar belirsiz sayılır; o an süren gönderime dokunulmaz.
+  for (const b of ebelgeler(depo, 'gonderiliyor').filter(x => takiliSureMs === undefined || zaman.getTime() - Date.parse(x.gecmis.at(-1)?.zaman ?? '1970-01-01') >= takiliSureMs))
+    durumYaz(depo, b, 'belirsiz', zaman, 'Program gönderim sırasında kapandı');
   const adaylar = [...ebelgeler(depo, 'belirsiz'), ...ebelgeler(depo, 'hata').filter(b => b.geciciHata && b.sonrakiDeneme && b.sonrakiDeneme <= zaman.toISOString())];
   for (const b of adaylar) {
     denenen++;
@@ -209,27 +231,40 @@ export async function durumlariGuncelle(depo: TamDepo, ent: Entegrator, zaman = 
  * Gelen e-Faturaları çeker ve okur; tekrar gelen ETTN atlanır. Kayıt belge kuyruğu modülünce yapılır.
  * `sonra` verilirse yalnız o andan sonra gelenler istenir (gece işleri son başarılı çekimi verir).
  */
-export async function gelenleriCek(depo: TamDepo, ent: Entegrator, sonra?: string): Promise<{ yeni: OkunanFatura[]; hatali: { ettn: string; hata: string }[]; xmller: { ettn: string; xml: string }[] }> {
+/**
+ * Gelen faturaları çeker. Okunamayan XML kaybolmaz: kartı ve XML'i saklanır, belge kuyruğuna "okunamadı" olarak düşer.
+ * XML'i indirilemeyen belge `indirilemeyen`de döner (kart yazılmaz; sonraki çekimde yeniden istenir).
+ * `kuyruga`: verilirse her yeni belge, gelen kartıyla aynı işlemde kuyruğa eklenir (yarıda kesilirse ikisi de yazılmaz).
+ */
+export async function gelenleriCek(depo: TamDepo, ent: Entegrator, sonra?: string, kuyruga?: (g: { ettn: string; xml: string; okunan?: OkunanFatura }) => void): Promise<{ yeni: OkunanFatura[]; hatali: { ettn: string; hata: string }[]; xmller: { ettn: string; xml: string }[]; indirilemeyen: { ettn: string; geldi: string; hata: string }[] }> {
   const yeni: OkunanFatura[] = [], hatali: { ettn: string; hata: string }[] = [], xmller: { ettn: string; xml: string }[] = [];
+  const indirilemeyen: { ettn: string; geldi: string; hata: string }[] = [];
   for (const g of await ent.gelenler(sonra)) {
     if (depo.kart(GELEN, g.ettn)) continue;
-    try {
-      const o = ublCoz(g.xml);
-      depo.kartYaz(GELEN, g.ettn, { ettn: g.ettn, geldi: g.geldi, okunan: o, xml: g.xml });
-      yeni.push(o); xmller.push({ ettn: g.ettn, xml: g.xml });
-    } catch (e) { hatali.push({ ettn: g.ettn, hata: (e as Error).message }); }
+    if (g.hata !== undefined) { indirilemeyen.push({ ettn: g.ettn, geldi: g.geldi, hata: g.hata }); continue; }
+    let o: OkunanFatura | undefined, hata: string | undefined;
+    try { o = ublCoz(g.xml); } catch (e) { hata = (e as Error).message; }
+    depo.islemde(() => {
+      depo.kartYaz(GELEN, g.ettn, { ettn: g.ettn, geldi: g.geldi, xml: g.xml, ...(o ? { okunan: o } : { hata }) });
+      kuyruga?.({ ettn: g.ettn, xml: g.xml, ...(o ? { okunan: o } : {}) });
+    });
+    if (o) { yeni.push(o); xmller.push({ ettn: g.ettn, xml: g.xml }); } else hatali.push({ ettn: g.ettn, hata: hata! });
   }
-  return { yeni, hatali, xmller };
+  return { yeni, hatali, xmller, indirilemeyen };
 }
 
-/** Ticari faturaya kabul/red yanıtı (süre: kural tablosu; varsayılan 8 gün, doğrulanacak). */
-export async function ticariYanit(depo: TamDepo, ent: Entegrator, ettn: string, kabul: boolean, gerekce: string | undefined, kim: Kullanici, zaman = new Date(), sureGun = 8) {
-  const g = depo.kart<{ ettn: string; geldi: string; okunan: OkunanFatura }>(GELEN, ettn);
+/** Ticari faturaya kabul/red yanıtı (süre TICARI_FATURA_YANIT tablosundan: 8 gün, TTK 21/2). */
+export async function ticariYanit(depo: TamDepo, ent: Entegrator, ettn: string, kabul: boolean, gerekce: string | undefined, kim: Kullanici, zaman = new Date(), sureGun?: number) {
+  const g = depo.kart<{ ettn: string; geldi: string; okunan?: OkunanFatura; yanit?: string }>(GELEN, ettn);
+  sureGun ??= TICARI_FATURA_YANIT.gecerli(g ? g.geldi.slice(0, 10) : zaman.toISOString().slice(0, 10)).deger.gun;
   if (!g) throw new DefterHatasi('BULUNAMADI', `Gelen belge yok: ${ettn}`);
+  if (!g.okunan) throw new DefterHatasi('OKUNAMADI', 'Belgenin XML\'i okunamadı; yanıtı entegratörün ekranından verin');
   if (g.okunan.senaryo !== 'TICARIFATURA') throw new DefterHatasi('SENARYO', 'Yalnız ticari faturaya kabul/red yanıtı verilir');
   if (!kabul && !gerekce?.trim()) throw new DefterHatasi('GEREKCE', 'Red için gerekçe zorunlu');
   const gecen = (zaman.getTime() - Date.parse(g.geldi)) / 86_400_000;
   if (gecen > sureGun) throw new DefterHatasi('SURE', `${sureGun} günlük yanıt süresi geçti; fatura kabul edilmiş sayılır`);
+  if (g.yanit) throw new DefterHatasi('YANITLANDI', `Bu faturaya zaten yanıt verildi (${g.yanit})`);
   await ent.yanit(ettn, kabul, gerekce);
+  depo.kartYaz(GELEN, ettn, { ...g, yanit: kabul ? 'kabul' : 'red' });
   depo.denetimEkle({ zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem: kabul ? 'e-fatura kabul' : 'e-fatura red', ayrinti: `${g.okunan.no} · ${gerekce ?? ''}` });
 }

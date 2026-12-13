@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { ortam, mert, mm, simdi, hata } from './yardim/ortam.ts';
 import { cariAc } from '../src/kartlar/cari.ts';
@@ -22,7 +23,7 @@ function kur(firma = {}) {
   return { ...o, c };
 }
 
-test('e-Defter: kilitsiz dönem reddedilir, yevmiye ve kebir GİB kurallarına uygun üretilir, mühür ve berat akışı', async () => {
+ornek(['vergi.edefter', 'E-DEFTER', 'e-defter-uyumluluk', 'VUK-186'], 'e-Defter: kilitsiz dönem reddedilir, yevmiye ve kebir GİB kurallarına uygun üretilir, mühür ve berat akışı', async () => {
   const { depo, defter, c } = kur({ binaNo: '1', postaKodu: '34710', telefon: '02160000000', eposta: 'info@lezzet.test', nace: '56.10.01', musavir: { ad: 'SMMM Deneme', sozlesme: 'SMMM sözleşmesi, 2026-01-01' } });
   const yaz: YazilimKimligi = { ureticiNo: '11111111110', uretici: 'Deneme Üretici', uygulama: 'Denk', surum: '1.0' };
   defter.kaydet({ tarih: '2026-09-01', aciklama: 'Eylül açılış', satirlar: [{ hesap: '102', borc: 500_000n, alacak: 0n }, { hesap: '500', borc: 0n, alacak: 500_000n }] }, mert);
@@ -74,11 +75,12 @@ test('e-Defter: kilitsiz dönem reddedilir, yevmiye ve kebir GİB kurallarına u
   // GİB yazılım uyumluluk onayı yokken gönderim reddedilir
   await assert.rejects(edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi), hata('UYUMLULUK'));
   const onay = { onayli: true, yazilim: yaz };
-  const r = await edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi, onay);
+  // Test mührü 2026-12-09'dan geçerli: imza zamanı sertifika geçerliliği içinde olmalı
+  const r = await edefterGonder(depo, '2026-10', muhur, gonderici, mm, new Date('2026-12-10T09:00:00Z'), onay);
   assert.equal(r.durum, 'berat-alindi');
   assert.deepEqual(r.dosyalar.map(d => d.dosyaAdi.replace(/\d{10,11}-/, '')), ['202610-Y-000000.xml', '202610-K-000000.xml', '202610-YB-000000.xml', '202610-KB-000000.xml', 'GIB-202610-YB-000000.xml', 'GIB-202610-KB-000000.xml']);
   for (const d of r.dosyalar) assert.ok(imzaDogrula(d.xml).gecerli, d.dosyaAdi);
-  assert.equal(edefterKaydi(depo, '2026-10')!.yevmiyeOzet, y.ozet);
+  assert.equal(edefterKaydi(depo, '2026-10')!.yevmiyeOzet, xbrlGlUret(depo, '2026-10', 'Y', new Date('2026-12-10T09:00:00Z'), yaz).ozet);
   await assert.rejects(edefterGonder(depo, '2026-10', muhur, gonderici, mm, simdi, onay), hata('TEKRAR'));
   const env = envanterDefteri(depo, 2026);
   assert.ok(env.bilanco.dengede);
@@ -158,10 +160,10 @@ test('enflasyon düzeltmesi: hesap ve şart; ertelenen yılda kayıt reddedilir,
   assert.equal(bakiyeleriCikar(defter.fisler(), '2024-01-01', '2024-12-31').dengede, true);
   assert.throws(() => enflasyonDuzeltmesiKaydet(depo, defter, '2026-06-30', endeks, mm), hata('ENFLASYON'));
   assert.match(enflasyonDuzeltmesiHesapla(defter.fisler(), '2026-06-30', endeks).notlar[0]!, /7571/);
-  assert.throws(() => enflasyonDuzeltmesiHesapla(defter.fisler(), '2024-12-31', new Map([['2024-12', '1']])), hata('ENDEKS'));
+  assert.throws(() => enflasyonDuzeltmesiHesapla(defter.fisler(), '2025-12-31', new Map([['2025-12', '1']])), hata('ENDEKS')); // kayıtlı 2024 düzeltmesinden sonra taban ay 2024-12
 });
 
-test('aktarım: Luca dosyası, aktarılan tekrar gelmez, eksik hesap raporu, günlük birleştirme, geri alma', () => {
+ornek(['musavir.aktarim'], 'aktarım: Luca dosyası, aktarılan tekrar gelmez, eksik hesap raporu, günlük birleştirme, geri alma', () => {
   const { depo, defter, c } = kur();
   satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-11-02', kalemler: [kalem(100_000n)] }, mert, simdi);
   satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-11-02', kalemler: [kalem(50_000n)] }, mert, simdi);

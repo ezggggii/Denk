@@ -26,7 +26,7 @@ export function denemeVerisiKur(depo: TamDepo, simdi = new Date('2026-11-30T09:0
   if (depo.fisler().length || firmaOku(depo)) throw new DefterHatasi('DENEME', 'Deneme verisi yalnız boş veritabanına kurulur');
   const defter = new Defter(depo, () => simdi);
   return depo.islemde(() => {
-    firmaKaydet(depo, { vergiNo: '1234567890', unvan: 'Lezzet Durağı Gıda Ltd. Şti. (DENEME)', vergiDairesi: 'Kadıköy', hukukiYapi: 'limited', faaliyet: 'alim-satim', defterTuru: 'bilanco', nace: '56.10.03', adres: 'Moda Cd. 1', il: 'İstanbul', ilce: 'Kadıköy', eFatura: true, eArsiv: true, eDefter: true, eIrsaliye: false, subeler: [{ kod: 'MRK', ad: 'Moda' }] }, SISTEM, simdi);
+    firmaKaydet(depo, { vergiNo: '1234567890', unvan: 'Lezzet Durağı Gıda Ltd. Şti. (DENEME)', vergiDairesi: 'Kadıköy', hukukiYapi: 'limited', faaliyet: 'alim-satim', defterTuru: 'bilanco', nace: '56.10.03', adres: 'Moda Cd. 1', il: 'İstanbul', ilce: 'Kadıköy', telefon: '0216 555 00 00', eFatura: true, eArsiv: true, eDefter: true, eIrsaliye: false, subeler: [{ kod: 'MRK', ad: 'Moda' }] }, SISTEM, simdi);
     const kasa = nakitHesapAc(depo, { tur: 'kasa', ad: 'Merkez kasa' }, SISTEM, simdi);
     const banka = nakitHesapAc(depo, { tur: 'banka', ad: 'İş yeri hesabı', iban: 'TR330006100519786457841326' }, SISTEM, simdi);
     const sirket = cariAc(depo, { tur: 'musteri', unvan: 'Yıldız Yazılım A.Ş.', vergiNo: '9876543217', eFatura: true, vadeGun: 30 }, SISTEM, simdi);
@@ -40,7 +40,7 @@ export function denemeVerisiKur(depo: TamDepo, simdi = new Date('2026-11-30T09:0
       satisFaturasiKes(depo, defter, { cariKodu: sirket.kod, tarih: `2026-${ay}-05`, vadeTarihi: `2026-${ay}-28`, kalemler: [{ aciklama: 'Ofis kahvaltı ikramı', miktar: '1', birim: 'C62', birimFiyat: tutar, kdvOrani: 10n }] }, SISTEM, simdi);
       satisFaturasiKes(depo, defter, { cariKodu: kisi.kod, tarih: `2026-${ay}-12`, kalemler: [{ aciklama: 'Doğum günü pastası', miktar: '1', birim: 'C62', birimFiyat: 180_000n, kdvOrani: 10n }] }, SISTEM, simdi);
       alisFaturasiKaydet(depo, defter, { no: `AGT2026${ay}0001`, cariKodu: toptanci.kod, tarih: `2026-${ay}-03`, kalemler: [{ aciklama: 'Mutfak malzemesi', miktar: '1', birim: 'C62', birimFiyat: 420_000n, kdvOrani: 1n, hesap: '770' }] }, SISTEM, simdi);
-      sablonlaKaydet(depo, defter, { sablon: 'KIRA', tarih: `2026-${ay}-01`, tutar: 4_000_000n, karsiHesap: banka.hesap, belgeNo: `${ay}. ay kira`, alici: { ad: 'Hasan Kaya', vkn: '10000000146' } } as any, MM);
+      sablonlaKaydet(depo, defter, { sablon: 'KIRA', tarih: `2026-${ay}-01`, tutar: 4_000_000n, karsiHesap: banka.hesap, belgeNo: `${ay}. ay kira`, alici: { ad: 'Hasan Kaya', vkn: '10000000146', adres: 'Bahariye Cd. 10 Kadıköy İstanbul' } } as any, MM);
       sablonlaKaydet(depo, defter, { sablon: 'ELEKTRIK', tarih: `2026-${ay}-20`, tutar: 360_000n, karsiHesap: banka.hesap, belgeNo: `EL-${ay}` } as any, SISTEM);
       faturalar += 3;
     }

@@ -1,5 +1,5 @@
 import { DefterHatasi } from '../cekirdek/defter.ts';
-import type { Kurus } from '../cekirdek/para.ts';
+import { oranla, type Kurus } from '../cekirdek/para.ts';
 import type { Fatura } from '../belge/fatura.ts';
 import type { Firma } from '../kartlar/firma.ts';
 import type { Cari } from '../kartlar/cari.ts';
@@ -21,6 +21,10 @@ export type FaturaTipi = 'SATIS' | 'IADE' | 'TEVKIFAT' | 'ISTISNA' | 'OZELMATRAH
 export const TEVKIFAT_KODLARI: ReadonlyMap<string, string> = new Map([
   ['yapim', '601'], ['etut-plan', '602'], ['makine-bakim', '603'], ['yemek', '604'], ['organizasyon', '605'], ['isgucu', '606'],
   ['ozel-guvenlik', '607'], ['yapi-denetim', '608'], ['fason-tekstil', '609'], ['temizlik', '612'],
+  // 2026-12-10: GİB kod listesindeki 610-625 hizmet kodları (ikincil kaynak: mdpgroup.com tevkifat kodları tablosu, oranlar
+  // kurallar.ts ile tutuyor; GİB UBL-TR kod listesinden doğrulanacak, SORULACAKLAR).
+  ['turistik-magaza', '610'], ['spor-kulubu', '611'], ['servis-tasimaciligi', '614'], ['baski-basim', '615'], ['diger-hizmet', '616'],
+  ['yuk-tasimaciligi', '624'], ['ticari-reklam', '625'],
 ]);
 
 /** Kuruşu UBL tutarına çevirir: 12345n → "123.45" */
@@ -34,10 +38,12 @@ export function ublOku(s: string | undefined): Kurus {
 }
 
 function taraf(ad: 'cac:AccountingSupplierParty' | 'cac:AccountingCustomerParty', vkn: string | undefined, unvan: string, adres: { il?: string | undefined; ilce?: string | undefined; adres?: string | undefined; ulke?: string | undefined }, vergiDairesi?: string) {
-  const kimlik = vkn && vkn.length === 11 ? 'TCKN' : 'VKN';
+  // Vergi numarası olmayan alıcıda GİB kuralı 11111111111 (TCKN); şema son değerden seçilir, yoksa VKN etiketli 11 hane yazılırdı.
+  const no = vkn ?? '11111111111';
+  const kimlik = no.length === 11 ? 'TCKN' : 'VKN';
   const kisi = kimlik === 'TCKN' ? unvan.trim().split(/\s+/) : null;
   return e(ad, null, e('cac:Party', null,
-    e('cac:PartyIdentification', null, t('cbc:ID', vkn ?? '11111111111', { schemeID: kimlik })),
+    e('cac:PartyIdentification', null, t('cbc:ID', no, { schemeID: kimlik })),
     kisi ? '' : e('cac:PartyName', null, t('cbc:Name', unvan)),
     e('cac:PostalAddress', null, t('cbc:StreetName', adres.adres ?? '-'), t('cbc:CitySubdivisionName', adres.ilce ?? '-'), t('cbc:CityName', adres.il ?? '-'), e('cac:Country', null, t('cbc:Name', adres.ulke ?? 'Türkiye'))),
     vergiDairesi ? e('cac:PartyTaxScheme', null, e('cac:TaxScheme', null, t('cbc:Name', vergiDairesi))) : '',
@@ -52,6 +58,23 @@ export interface UblSecenek {
    * Eksikse entegratör şematron denetiminde reddeder; NES test ortamında 2026-12-09 doğrulandı. Varsayılan ELEKTRONIK.
    */
   gonderimSekli?: 'ELEKTRONIK' | 'KAGIT';
+}
+
+/** "2.5" gibi yüzde metnini UBL çarpanına çevirir: "0.025" (kayan nokta hatası olmadan, metin üzerinde). */
+function yuzdeCarpan(yuzde: string): string {
+  const [tam, kes = ''] = yuzde.split('.');
+  const olcek = kes.length + 2;
+  const rakam = BigInt(tam! + kes).toString().padStart(olcek + 1, '0');
+  const kesir = rakam.slice(-olcek).replace(/0+$/, '');
+  return kesir ? `${rakam.slice(0, -olcek)}.${kesir}` : rakam.slice(0, -olcek);
+}
+
+/** Kalem iskontosu: brüt (miktar × birim fiyat) ile matrah farkı; fatura.ts kalemleriHesapla ile aynı yuvarlama. */
+function kalemIskonto(k: Fatura['kalemler'][number]): { oran: string; tutar: Kurus; brut: Kurus } | undefined {
+  if (k.iskonto === undefined || !/^\d+(\.\d+)?$/.test(k.iskonto) || !/^\d+(\.\d+)?$/.test(k.miktar) || Number(k.iskonto) === 0) return undefined;
+  const [mt, mk = ''] = k.miktar.split('.');
+  const brut = oranla(k.birimFiyat, BigInt(mt! + mk), 10n ** BigInt(mk.length));
+  return { oran: yuzdeCarpan(k.iskonto), tutar: brut - k.matrah, brut };
 }
 
 /** Kesinleşmiş satış faturasından imzasız UBL-TR Invoice XML'i üretir. */
@@ -75,11 +98,14 @@ export function ublUret(f: Fatura, firma: Firma, alici: Cari, s: UblSecenek): st
   const brut = f.kalemler.reduce((a, k) => a + k.matrah, 0n);
   const satirlar = f.kalemler.map((k, i) => {
     const tevKod = k.tevkifatIsTuru ? TEVKIFAT_KODLARI.get(k.tevkifatIsTuru) : undefined;
+    const isk = kalemIskonto(k);
     return e('cac:InvoiceLine', null,
       t('cbc:ID', i + 1), t('cbc:InvoicedQuantity', k.miktar, { unitCode: k.birim }), tutar('cbc:LineExtensionAmount', k.matrah),
+      // Satır tutarı net, birim fiyat brüt: iskonto yazılmazsa miktar × fiyat satır tutarını tutmaz. UBL 2.1 sırası: … AllowanceCharge, TaxTotal …
+      isk ? e('cac:AllowanceCharge', null, t('cbc:ChargeIndicator', 'false'), t('cbc:MultiplierFactorNumeric', isk.oran), tutar('cbc:Amount', isk.tutar), tutar('cbc:BaseAmount', isk.brut)) : '',
       e('cac:TaxTotal', null, tutar('cbc:TaxAmount', k.kdv), vergiAlt({ matrah: k.matrah, kdv: k.kdv, oran: k.kdvOrani, istisna: k.istisnaKodu })),
       k.tevkifat > 0n ? e('cac:WithholdingTaxTotal', null, tutar('cbc:TaxAmount', k.tevkifat), e('cac:TaxSubtotal', null, tutar('cbc:TaxableAmount', k.kdv), tutar('cbc:TaxAmount', k.tevkifat),
-        e('cac:TaxCategory', null, e('cac:TaxScheme', null, t('cbc:Name', 'KDV Tevkifat'), t('cbc:TaxTypeCode', tevKod ?? '')))) ) : '',
+        e('cac:TaxCategory', null, e('cac:TaxScheme', null, t('cbc:Name', 'KDV Tevkifat'), t('cbc:TaxTypeCode', tevKod ?? (() => { throw new DefterHatasi('TEVKIFAT', `Tevkifat türünün GİB kodu yok: ${k.tevkifatIsTuru}`); })())))) ) : '',
       e('cac:Item', null, t('cbc:Name', k.aciklama), k.stokKodu ? e('cac:SellersItemIdentification', null, t('cbc:ID', k.stokKodu)) : ''),
       e('cac:Price', null, tutar('cbc:PriceAmount', k.birimFiyat)),
     );
@@ -123,29 +149,47 @@ function tarafOku(d: XmlDugum | undefined) {
   return { vkn, unvan, ...(vd ? { vergiDairesi: vd } : {}) };
 }
 
+/**
+ * TaxTotal içinden yalnız KDV'yi (TaxTypeCode 0015) ayırır. Konaklama vergisi (0059), ÖTV (0071…) gibi vergiler aynı
+ * TaxTotal'da olur; TaxTotal/TaxAmount hepsinin toplamıdır, KDV sayılırsa indirilecek KDV şişer.
+ * Hiçbir alt toplamda vergi türü kodu yoksa eski davranış (ilk alt toplam, TaxAmount) sürer.
+ */
+function kdvOku(tt: XmlDugum | undefined): { kdv: Kurus; sub: XmlDugum | undefined; diger: { kod: string; tutar: Kurus }[] } {
+  const subs = hepsi(tt, 'TaxSubtotal');
+  const kod = (s: XmlDugum) => metin(s, 'TaxCategory/TaxScheme/TaxTypeCode');
+  if (!subs.some(kod)) return { kdv: ublOku(metin(tt, 'TaxAmount') ?? '0'), sub: subs[0], diger: [] };
+  const kdvler = subs.filter(s => kod(s) === '0015');
+  return {
+    kdv: kdvler.reduce((a, s) => a + ublOku(metin(s, 'TaxAmount') ?? '0'), 0n), sub: kdvler[0],
+    diger: subs.filter(s => kod(s) !== '0015').map(s => ({ kod: kod(s) ?? '?', tutar: ublOku(metin(s, 'TaxAmount') ?? '0') })),
+  };
+}
+
 /** Gelen e-Fatura / e-Arşiv XML'ini okur. Toplamlar kalemlerle tutmazsa uyarı verir (belge reddedilmez, onaya düşer). */
 export function ublCoz(xml: string): OkunanFatura {
   const d = xmlOku(xml);
   if (d.ad !== 'Invoice') throw new DefterHatasi('UBL', `UBL Invoice belgesi değil: ${d.ad}`);
-  const kalemler = hepsi(d, 'InvoiceLine').map(l => {
-    const sub = bul(l, 'TaxTotal/TaxSubtotal');
+  const uyarilar: string[] = [];
+  const kalemler = hepsi(d, 'InvoiceLine').map((l, i) => {
+    const kv = kdvOku(bul(l, 'TaxTotal'));
+    const sub = kv.sub;
+    if (kv.diger.length) uyarilar.push(`${i + 1}. kalemde KDV dışı vergi var (${kv.diger.map(v => `${v.kod} ${ublTutar(v.tutar)}`).join(', ')}); KDV'ye katılmadı, elle kontrol edin`);
     const miktarD = bul(l, 'InvoicedQuantity');
     const ist = metin(sub, 'TaxCategory/TaxExemptionReasonCode');
     return {
       aciklama: metin(l, 'Item/Name') ?? '', miktar: miktarD?.metin.trim() ?? '1', birim: miktarD?.nitelik.unitCode ?? 'C62',
       birimFiyat: ublOku(metin(l, 'Price/PriceAmount')), matrah: ublOku(metin(l, 'LineExtensionAmount')),
-      kdvOrani: BigInt(Math.round(Number(metin(sub, 'Percent') ?? '0'))), kdv: ublOku(metin(l, 'TaxTotal/TaxAmount') ?? '0'),
+      kdvOrani: BigInt(Math.round(Number(metin(sub, 'Percent') ?? '0'))), kdv: kv.kdv,
       tevkifat: bul(l, 'WithholdingTaxTotal') ? ublOku(metin(l, 'WithholdingTaxTotal/TaxAmount')) : 0n,
       ...(ist ? { istisnaKodu: ist } : {}),
     };
   });
   const toplam = {
     matrah: ublOku(metin(d, 'LegalMonetaryTotal/TaxExclusiveAmount')),
-    kdv: ublOku(metin(d, 'TaxTotal/TaxAmount') ?? '0'),
+    kdv: kdvOku(bul(d, 'TaxTotal')).kdv,
     tevkifat: bul(d, 'WithholdingTaxTotal') ? ublOku(metin(d, 'WithholdingTaxTotal/TaxAmount')) : kalemler.reduce((a, k) => a + k.tevkifat, 0n),
     odenecek: ublOku(metin(d, 'LegalMonetaryTotal/PayableAmount')),
   };
-  const uyarilar: string[] = [];
   const km = kalemler.reduce((a, k) => a + k.matrah, 0n), kk = kalemler.reduce((a, k) => a + k.kdv, 0n);
   if (km !== toplam.matrah) uyarilar.push(`Kalem matrahları (${ublTutar(km)}) toplam matrahla (${ublTutar(toplam.matrah)}) tutmuyor`);
   if (kk !== toplam.kdv) uyarilar.push(`Kalem KDV'leri (${ublTutar(kk)}) toplam KDV ile (${ublTutar(toplam.kdv)}) tutmuyor`);

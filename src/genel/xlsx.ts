@@ -55,8 +55,11 @@ export function xlsxOku(veri: Uint8Array): string[][] {
   // Biçimler: hangi stil numarası tarih?
   const stil = oku('xl/styles.xml') ?? '';
   const ozel = new Map([...stil.matchAll(/<numFmt\s[^>]*numFmtId="(\d+)"[^>]*formatCode="([^"]*)"/g)].map(m => [Number(m[1]), varlik(m[2]!)]));
-  const tarihMi = (id: number) => (id >= 14 && id <= 22) || (id >= 45 && id <= 47) || /[dy]/i.test((ozel.get(id) ?? '').replace(/"[^"]*"|\[[^\]]*\]/g, ''));
-  const xfler = [...(/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/.exec(stil)?.[1] ?? '').matchAll(/<xf\s[^>]*?numFmtId="(\d+)"/g)].map(m => tarihMi(Number(m[1])));
+  // Tırnaklı metin, [renk/koşul], kaçışlı karakter (\x), boşluk dolgusu (_x) ve tekrar dolgusu (*x) tarih harfi sayılmaz:
+  // muhasebe biçimi "_-* #,##0.00\ _Y_T_L_-" içindeki Y tarih değildir.
+  const tarihMi = (id: number) => (id >= 14 && id <= 22) || (id >= 45 && id <= 47) || /[dy]/i.test((ozel.get(id) ?? '').replace(/"[^"]*"|\[[^\]]*\]|[\\_*]./g, ''));
+  // numFmtId yazılmamış <xf> da bir stil numarası kaplar (varsayılan 0, Genel); atlanırsa sonraki stiller kayar.
+  const xfler = [...(/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/.exec(stil)?.[1] ?? '').matchAll(/<xf\b([^>]*)>/g)].map(m => tarihMi(Number(/\bnumFmtId="(\d+)"/.exec(m[1]!)?.[1] ?? 0)));
   // İlk sayfa: çalışma kitabındaki ilk sheet'in ilişkisi
   const kitap = oku('xl/workbook.xml') ?? '';
   const rid = /<sheet\s[^>]*r:id="([^"]+)"/.exec(kitap)?.[1];

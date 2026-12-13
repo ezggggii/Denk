@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { ortam, mert, mm, calisan, asistan, simdi, hata } from './yardim/ortam.ts';
 import { SqliteDepo } from '../src/depo/sqlite.ts';
@@ -31,7 +32,7 @@ test('arşiv: saklama süresi en uzun kanuna göre, süre dolmadan çıkarılama
   arsivdenCikar(depo, b.no, mert, '2037-01-01');
 });
 
-test('asistan: KDV ve tahsilat sorusu yerelden, yapay zekâya yurt dışı onayı olmadan gidilmez, kişisel veri maskelenir', async () => {
+ornek(['asistan.sohbet', 'KVKK'], 'asistan: KDV ve tahsilat sorusu yerelden, yapay zekâya yurt dışı onayı olmadan gidilmez, kişisel veri maskelenir', async () => {
   const { depo, defter } = ortam();
   const c = cariAc(depo, { tur: 'musteri', unvan: 'Yıldız Ltd.', vergiNo: '9876543217', eFatura: true }, mert, simdi);
   satisFaturasiKes(depo, defter, { cariKodu: c.kod, tarih: '2026-11-02', vadeTarihi: '2026-11-10', kalemler: [kalem(100_000n)] }, mert, simdi);
@@ -59,7 +60,7 @@ test('asistan: KDV ve tahsilat sorusu yerelden, yapay zekâya yurt dışı onay�
   assert.ok(asistanGunlugu(depo).every(g => !g.soru.includes('10000000146')));
 });
 
-test('uyarılar: vergi günü, çek vadesi, okunamayan belge, sözleşme tarihi; ikinci çalıştırmada tekrar yok', () => {
+ornek(['asistan.mevzuat-uyari'], 'uyarılar: vergi günü, çek vadesi, okunamayan belge, sözleşme tarihi; ikinci çalıştırmada tekrar yok', () => {
   const { depo, defter } = ortam();
   const c = cariAc(depo, { tur: 'musteri', unvan: 'Yıldız Ltd.', vergiNo: '9876543217', eFatura: true }, mert, simdi);
   evrakGir(depo, defter, { tur: 'alinan-cek', seriNo: 'C-1', cariKodu: c.kod, tutar: 50_000n, vade: '2026-12-03', tarih: '2026-11-01', banka: 'Ziraat' }, mert);
@@ -76,7 +77,7 @@ test('uyarılar: vergi günü, çek vadesi, okunamayan belge, sözleşme tarihi;
   assert.ok(v.uretilen > 0 && bildirimler(depo).some(b => b.tur === 'vergi-gunu'));
 });
 
-test('kural önerisi: resmî kaynak zorunlu, kararı mali müşavir verir', () => {
+ornek(['defter.kural-motoru', 'kayit-dogrulama'], 'kural önerisi: resmî kaynak zorunlu, kararı mali müşavir verir', () => {
   const { depo } = ortam();
   assert.throws(() => kuralOnerisiEkle(depo, { tablo: 'BA_BS_SINIRI', ozet: 'x', kaynak: 'forum', yururluk: '2027-01-01', bulan: 'izleme' }, '2026-11-30'), hata('KAYNAK'));
   assert.throws(() => kuralOnerisiEkle(depo, { tablo: 'YOK' as any, ozet: 'x', kaynak: 'https://gib.gov.tr', yururluk: '2027-01-01', bulan: 'izleme' }, '2026-11-30'), hata('TABLO'));
@@ -86,7 +87,7 @@ test('kural önerisi: resmî kaynak zorunlu, kararı mali müşavir verir', () =
   assert.equal(kuralOnerileri(depo, 'bekliyor').length, 0);
 });
 
-test('müşavir paneli: toplu ekleme, çalışan yalnız atanan mükellefi görür, dönem tablosu, hatalı dosya satırı', () => {
+ornek(['musavir.panel'], 'müşavir paneli: toplu ekleme, çalışan yalnız atanan mükellefi görür, dönem tablosu, hatalı dosya satırı', () => {
   const ofis = new SqliteDepo(':memory:');
   const a = ortam(), b = ortam({ vergiNo: '9876543217', unvan: 'Yıldız Ltd.' });
   const dosyalar = new Map([['a.db', a.depo], ['b.db', b.depo]]);
@@ -110,7 +111,7 @@ test('müşavir paneli: toplu ekleme, çalışan yalnız atanan mükellefi gör�
   assert.equal(tablo.find(x => x.vkn === '4567890128')!.hata, 'Dosya bulunamadı');
 });
 
-test('Mali Müşavirim: talep bildirime düşer, işletme belgeyle yanıtlar, müşavir kapatır; mesajlaşma', () => {
+ornek(['musavir.isletme-tarafi'], 'Mali Müşavirim: talep bildirime düşer, işletme belgeyle yanıtlar, müşavir kapatır; mesajlaşma', () => {
   const { depo } = ortam();
   assert.throws(() => talepAc(depo, { tur: 'bilgi', baslik: 'x', ayrinti: '' }, mert), hata('YETKI'));
   const t = talepAc(depo, { tur: 'eksik-belge', baslik: 'Ekim akaryakıt fişleri', ayrinti: '3 fiş eksik', sonTarih: '2026-12-05' }, mm, simdi);
@@ -125,7 +126,7 @@ test('Mali Müşavirim: talep bildirime düşer, işletme belgeyle yanıtlar, m�
   assert.equal(mesajlar(depo).length, 1);
 });
 
-test('destek: SSS her hizmeti kapsar, hata kodu açıklanır, destek erişimi izinsiz olmaz', () => {
+ornek(['genel.destek'], 'destek: SSS her hizmeti kapsar, hata kodu açıklanır, destek erişimi izinsiz olmaz', () => {
   const { depo } = ortam();
   const s = sss();
   assert.equal(s.length, HIZMETLER.length * 3);

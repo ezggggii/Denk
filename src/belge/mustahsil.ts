@@ -1,4 +1,5 @@
 import { DefterHatasi, type Defter, type Fis, type Kullanici } from '../cekirdek/defter.ts';
+import { turkiyeGunu } from '../genel/tarih.ts';
 import { MUSTAHSIL_STOPAJ, type MustahsilKalemTuru } from '../cekirdek/kurallar.ts';
 import { oranla, type Kurus } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
@@ -53,14 +54,20 @@ export const mustahsiller = (depo: TamDepo) => depo.kartlar<Mustahsil>(KART);
 
 const OLCEK = 10_000n;
 function kalemTutari(k: MustahsilKalemi): Kurus {
-  if (!/^\d+(\.\d{1,4})?$/.test(k.miktar) || k.miktar === '0') throw new DefterHatasi('MIKTAR', `Miktar hatalı: ${k.miktar}`);
+  if (!/^\d+(\.\d{1,4})?$/.test(k.miktar)) throw new DefterHatasi('MIKTAR', `Miktar hatalı: ${k.miktar}`);
   if (k.birimFiyat <= 0n) throw new DefterHatasi('TUTAR', 'Birim fiyat pozitif olmalı');
   const [t, kes = ''] = k.miktar.split('.');
   const m = BigInt(t!) * OLCEK + BigInt((kes + '0000').slice(0, 4));
+  // "00", "0.0" gibi yazımlar da sıfırdır; sıfır tutarlı kalem oluşmasın.
+  if (m === 0n) throw new DefterHatasi('MIKTAR', `Miktar hatalı: ${k.miktar}`);
   return (m * k.birimFiyat + OLCEK / 2n) / OLCEK;
 }
 
 /** Brüt tutardan kesintileri ve çiftçiye ödenecek net tutarı hesaplar. */
+/** Muhtasar ödeme tür kodu: [borsada tescilli, tescilsiz] (MUHSGK_22_Kodlar 091-096; GVK 94/11). */
+export const MUHTASAR_ZIRAI_KODU: Readonly<Record<MustahsilKalemTuru, readonly [string, string]>> = {
+  hayvansal: ['091', '092'], bitkisel: ['093', '094'], 'orman-hizmeti': ['095', '095'], 'zirai-hizmet': ['096', '096'],
+};
 export function mustahsilHesapla(g: Pick<MustahsilGirdisi, 'kalemler' | 'tur' | 'borsaTescili' | 'kesintiler' | 'tarih'>) {
   if (!g.kalemler.length) throw new DefterHatasi('KALEM', 'Makbuzda en az bir kalem olmalı');
   const kalemler = g.kalemler.map(k => ({ ...k, tutar: kalemTutari(k) }));
@@ -77,7 +84,10 @@ export function mustahsilHesapla(g: Pick<MustahsilGirdisi, 'kalemler' | 'tur' | 
   return { kalemler, brut, stopajOrani, stopaj, meraFonu, borsaTescilUcreti, sgkPrim, net };
 }
 
-export function mustahsilDuzenle(depo: TamDepo, defter: Defter, g: MustahsilGirdisi, kim: Kullanici): { makbuz: Mustahsil; fis: Fis } {
+export function mustahsilDuzenle(depo: TamDepo, defter: Defter, g: MustahsilGirdisi, kim: Kullanici, simdi = new Date()): { makbuz: Mustahsil; fis: Fis } {
+  // Satış faturasındaki kurallar: geçerli biçim, ileri tarih yok.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(g.tarih)) throw new DefterHatasi('TARIH', `Geçersiz tarih: ${g.tarih}`);
+  if (g.tarih > turkiyeGunu(simdi)) throw new DefterHatasi('TARIH', 'İleri tarihli makbuz düzenlenemez');
   const cari = cariOku(depo, g.cariKodu);
   if (!cari) throw new DefterHatasi('BULUNAMADI', `Cari yok: ${g.cariKodu}`);
   if (!cari.vergiNo || cari.vergiNo.length !== 11) throw new DefterHatasi('KIMLIK', 'Müstahsil makbuzu gerçek kişi çiftçiye düzenlenir; T.C. kimlik numarası zorunlu');
@@ -96,6 +106,9 @@ export function mustahsilDuzenle(depo: TamDepo, defter: Defter, g: MustahsilGird
   const seri = g.seri ?? 'MMK';
   if (!/^[A-Z0-9]{3}$/.test(seri)) throw new DefterHatasi('SERI', 'Seri 3 büyük harf ya da rakam olmalı');
   const yil = g.tarih.slice(0, 4);
+  // Tarih sırası: sonraki numaralı makbuz önceki tarihi taşıyamaz.
+  const son = mustahsiller(depo).filter(m => m.no.startsWith(seri + yil)).sort((a, b) => a.no.localeCompare(b.no)).at(-1);
+  if (son && g.tarih < son.tarih) throw new DefterHatasi('TARIH_SIRASI', `${seri} serisinin son makbuzu ${son.no} ${son.tarih} tarihli; daha önceki tarihe makbuz düzenlenemez`);
   return depo.islemde(() => {
     const no = `${seri}${yil}${String(depo.seriSonraki(`mustahsil-${seri}-${yil}`)).padStart(9, '0')}`;
     const satirlar = [
@@ -107,7 +120,7 @@ export function mustahsilDuzenle(depo: TamDepo, defter: Defter, g: MustahsilGird
       { hesap: alacakHesabi, borc: 0n, alacak: h.net, aciklama: `${no} ${cari.unvan}` },
     ];
     const fis = defter.kaydet({ tarih: g.tarih, aciklama: `Müstahsil makbuzu ${no} · ${cari.unvan}`, kaynakBelge: no, satirlar }, kim);
-    if (h.stopaj) stopajKaydet(depo, { tarih: g.tarih, tur: 'zirai-urun', aliciAd: cari.unvan, aliciVkn: cari.vergiNo!, brut: h.brut, stopaj: h.stopaj, yevmiyeNo: fis.yevmiyeNo });
+    if (h.stopaj) stopajKaydet(depo, { tarih: g.tarih, tur: 'zirai-urun', aliciAd: cari.unvan, aliciVkn: cari.vergiNo!, brut: h.brut, stopaj: h.stopaj, yevmiyeNo: fis.yevmiyeNo, muhtasarKodu: MUHTASAR_ZIRAI_KODU[g.tur][g.borsaTescili ? 0 : 1], belgeTuru: '2', belgeNo: no });
     const makbuz: Mustahsil = {
       no, cariKodu: cari.kod, ciftci: cari.unvan, tckn: cari.vergiNo!, tarih: g.tarih, tur: g.tur, borsaTescili: g.borsaTescili, kalemler: h.kalemler,
       brut: h.brut, stopajOrani: h.stopajOrani, stopaj: h.stopaj, meraFonu: h.meraFonu, borsaTescilUcreti: h.borsaTescilUcreti, sgkPrim: h.sgkPrim, net: h.net,

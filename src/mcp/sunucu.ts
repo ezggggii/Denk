@@ -78,6 +78,8 @@ type Cevap = { jsonrpc: '2.0'; id: string | number | null; result?: unknown; err
  * Taşıyıcıdan (stdio ya da başka) bağımsızdır.
  */
 export async function mcpIsle(m: JsonRpc, oku: (yol: string) => Promise<unknown>): Promise<Cevap | undefined> {
+  // 'null', sayı ya da dizi satırı geçerli JSON'dur ama JSON-RPC iletisi değildir; köprüyü düşürmesin.
+  if (typeof m !== 'object' || m === null || Array.isArray(m)) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Geçersiz istek' } };
   const id = m.id ?? null;
   const hata = (code: number, message: string): Cevap => ({ jsonrpc: '2.0', id, error: { code, message } });
   if (m.jsonrpc !== '2.0' || typeof m.method !== 'string') return m.id === undefined ? undefined : hata(-32600, 'Geçersiz istek');

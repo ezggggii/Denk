@@ -31,20 +31,38 @@ export interface DuzeltmeSatiri { hesap: string; tarihiDeger: Kurus; duzeltilmis
 export interface DuzeltmeSonucu { tarih: string; uygulanir: boolean; satirlar: DuzeltmeSatiri[]; fark698: Kurus; notlar: string[] }
 
 /**
- * Bilanço tarihi itibarıyla düzeltme farklarını hesaplar. Her parasal olmayan satır kendi işlem ayının endeksiyle taşınır;
- * önceki düzeltme kayıtları (kaynak ENFLASYON-) zaten bugünkü değerde sayılmaz, kendi tarihinden taşınır.
+ * Bilanço tarihi itibarıyla düzeltme farklarını hesaplar. Hesap bazında satırlar tarih sırasıyla işlenir: bakiyeyi
+ * artıran (giriş) satır kendi işlem ayının endeksiyle taşınır; bakiyeyi azaltan (çıkış) satır düzeltilmiş bakiyeden
+ * tarihi bakiyedeki payı kadar düşer (ortalama yöntem). Böylece satış, stok çıkışı ve ters kayıt kendi ayından
+ * yeniden endekslenmez. Bakiye yönü hesabın o anki bakiye işaretinden okunur; borç ve alacak karakterli hesaplar aynı
+ * kuralla işlenir. Kayıtlı son düzeltme fişi (kaynak ENFLASYON-) ve öncesindeki satırlar o fişin ayından taşınır:
+ * o tarihte bakiyeler zaten o günün değerindedir, aksi halde fark iki kez sayılır.
  */
 export function enflasyonDuzeltmesiHesapla(fisler: readonly Fis[], tarih: string, endeks: Endeks): DuzeltmeSonucu {
   const son = endeksOku(endeks, tarih.slice(0, 7));
+  // İptal edilmiş düzeltmeler ve onların ters kayıtları (kaynakBelge'yi taşır) taban sayılmaz
+  const sonDuzeltme = fisler
+    .filter(f => f.tarih <= tarih && f.kaynakBelge?.startsWith('ENFLASYON-') && !f.iptalEdenFis && !f.tersKayitOlduguFis)
+    .reduce<string | undefined>((a, f) => (!a || f.tarih > a ? f.tarih : a), undefined);
+  const tabanAy = sonDuzeltme?.slice(0, 7);
+  const sirali = fisler.filter(f => f.tarih <= tarih).map((f, i) => ({ f, i }))
+    .sort((a, b) => (a.f.tarih < b.f.tarih ? -1 : a.f.tarih > b.f.tarih ? 1 : a.i - b.i));
   const m = new Map<string, { t: Kurus; d: Kurus }>();
-  for (const f of fisler) {
-    if (f.tarih > tarih) continue;
+  const mutlak = (v: bigint) => (v < 0n ? -v : v);
+  for (const { f } of sirali) {
+    const ay = tabanAy && f.tarih.slice(0, 7) < tabanAy ? tabanAy : f.tarih.slice(0, 7);
     for (const s of f.satirlar) {
       if (!parasalOlmayanMi(s.hesap)) continue;
-      const net = s.borc - s.alacak;
+      let net = s.borc - s.alacak;
+      if (!net) continue;
       const x = m.get(s.hesap) ?? { t: 0n, d: 0n };
-      x.t += net;
-      x.d += oranla(net, son, endeksOku(endeks, f.tarih.slice(0, 7)));
+      if (x.t && (net < 0n) !== (x.t < 0n)) {
+        // Çıkış: düzeltilmiş bakiyeden tarihi bakiyedeki payı kadar düşülür
+        if (mutlak(net) >= mutlak(x.t)) { net += x.t; x.t = 0n; x.d = 0n; }
+        else { x.d -= oranla(x.d, mutlak(net), mutlak(x.t)); x.t += net; net = 0n; }
+      }
+      // Giriş (ya da sıfırı geçen çıkışın kalanı): işlem ayından taşınır
+      if (net) { x.t += net; x.d += oranla(net, son, endeksOku(endeks, ay)); }
       m.set(s.hesap, x);
     }
   }
@@ -59,7 +77,7 @@ export function enflasyonDuzeltmesiKaydet(depo: TamDepo, defter: Defter, tarih: 
   if (kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Enflasyon düzeltmesini mali müşavir kaydeder');
   const r = enflasyonDuzeltmesiHesapla(depo.fisler(), tarih, endeks);
   if (!r.uygulanir) throw new DefterHatasi('ENFLASYON', r.notlar[0]!);
-  if (depo.fisler().some(f => f.kaynakBelge === `ENFLASYON-${tarih}` && !f.iptalEdenFis)) throw new DefterHatasi('TEKRAR', `${tarih} düzeltmesi zaten yapıldı`);
+  if (depo.fisler().some(f => f.kaynakBelge === `ENFLASYON-${tarih}` && !f.iptalEdenFis && !f.tersKayitOlduguFis)) throw new DefterHatasi('TEKRAR', `${tarih} düzeltmesi zaten yapıldı`);
   const satirlar: FisSatiri[] = [];
   let k698 = 0n;
   for (const s of r.satirlar) {

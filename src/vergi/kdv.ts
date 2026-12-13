@@ -15,7 +15,7 @@ import { TEVKIFAT_ORANLARI } from '../cekirdek/kurallar.ts';
  * Ay sonu mahsup fişi: 391 / 191 / 190 / 360 hesapları kapatılır. Fişi mali müşavir kaydeder; dönem sonra kilitlenir.
  */
 export interface OranSatiri { oran: bigint; matrah: Kurus; kdv: Kurus }
-export interface TevkifatSatiri { isTuru: string; pay: number; matrah: Kurus; kdv: Kurus; tevkifat: Kurus }
+export interface TevkifatSatiri { isTuru: string; pay: number; oran: bigint; matrah: Kurus; kdv: Kurus; tevkifat: Kurus }
 export interface KdvBeyani {
   donem: string;
   hesaplanan: OranSatiri[];
@@ -65,17 +65,35 @@ export function kdvBeyani(depo: TamDepo, donem: string): KdvBeyani {
   }
   // Kısmi tevkifatlı satışlar faturalardan
   const tev = new Map<string, TevkifatSatiri>();
+  const tevFaturalari: Fatura[] = [];
   for (const fa of faturalar(depo, 'satis').filter(x => x.tarih >= bas && x.tarih <= bit && !faturaIptali(depo, x.no))) {
+    if (fa.kalemler.some(k => k.tevkifatTL > 0n && k.tevkifatIsTuru)) tevFaturalari.push(fa);
     for (const k of fa.kalemler) if (k.tevkifatTL > 0n && k.tevkifatIsTuru) {
       const pay = TEVKIFAT_ORANLARI.gecerli(fa.tarih).deger.get(k.tevkifatIsTuru) ?? 0;
-      const a = `${k.tevkifatIsTuru}-${pay}`;
-      const x = tev.get(a) ?? { isTuru: k.tevkifatIsTuru, pay, matrah: 0n, kdv: 0n, tevkifat: 0n };
+      const a = `${k.tevkifatIsTuru}-${pay}-${k.kdvOrani}`;
+      const x = tev.get(a) ?? { isTuru: k.tevkifatIsTuru, pay, oran: k.kdvOrani, matrah: 0n, kdv: 0n, tevkifat: 0n };
       x.matrah += k.matrahTL; x.kdv += k.kdvTL; x.tevkifat += k.tevkifatTL; tev.set(a, x);
+    }
+  }
+  const hesaplananToplam = [...h.values()].reduce((a, x) => a + x.kdv, 0n);
+  // Kısmi tevkifatlı kalemler yalnız tevkifatlı tabloda yer alır; 391 satırı (matrah tam, KDV tevkifat düşülmüş) oran tablosundan çıkarılır.
+  for (const fa of tevFaturalari) {
+    const oranlar = new Map<bigint, { net: Kurus; matrah: Kurus; kdv: Kurus }>();
+    for (const k of fa.kalemler) {
+      const x = oranlar.get(k.kdvOrani) ?? { net: 0n, matrah: 0n, kdv: 0n };
+      x.net += k.kdvTL - k.tevkifatTL;
+      if (k.tevkifatTL > 0n && k.tevkifatIsTuru) { x.matrah += k.matrahTL; x.kdv += k.kdvTL - k.tevkifatTL; }
+      oranlar.set(k.kdvOrani, x);
+    }
+    for (const [o, x] of oranlar) {
+      const r = h.get(o);
+      if (x.net <= 0n || !r || !x.matrah) continue; // net KDV yoksa faturada 391 satırı da yoktur
+      r.matrah -= x.matrah; r.kdv -= x.kdv;
+      if (!r.matrah && !r.kdv) h.delete(o);
     }
   }
   const hesaplanan = [...h.values()].sort((a, b) => Number(a.oran - b.oran));
   const indirilecek = [...ind.values()].sort((a, b) => Number(a.oran - b.oran));
-  const hesaplananToplam = hesaplanan.reduce((a, x) => a + x.kdv, 0n);
   const indirilecekToplam = indirilecek.reduce((a, x) => a + x.kdv, 0n);
   const onceki = new Date(Date.parse(bas) - 86_400_000).toISOString().slice(0, 10);
   const oncekiDevreden = hesapBakiyesi(fisler, '190', onceki);

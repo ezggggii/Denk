@@ -2,7 +2,7 @@ import { DefterHatasi, type Defter, type Fis, type FisSatiri, type Kullanici } f
 import { oranla, type Kurus } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { cariOku } from '../kartlar/cari.ts';
-import { nakitHesapOku } from '../kartlar/nakit.ts';
+import { nakitHesapOku, tlNakitDenetle } from '../kartlar/nakit.ts';
 import { hesapBakiyesi } from '../cekirdek/ekstre.ts';
 
 /**
@@ -22,6 +22,8 @@ export function posTanimla(depo: TamDepo, g: Omit<Pos, 'kod' | 'hesap'>, kim: Ku
   if (kim.rol !== 'sahip' && kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'POS tanımını işletme sahibi veya mali müşavir yapar');
   const b = nakitHesapOku(depo, g.bankaHesabi);
   if (!b || b.tur !== 'banka') throw new DefterHatasi('BULUNAMADI', 'POS bir banka hesabına bağlı olmalı');
+  // POS geçişi TL satır yazar; dövizli ya da pasif banka hesabına bağlanamaz.
+  tlNakitDenetle(depo, b);
   if (!/^\d{1,2}(\.\d{1,4})?$/.test(g.komisyonYuzde)) throw new DefterHatasi('POS', 'Komisyon yüzdesi hatalı');
   const n = depo.seriSonraki('alt-hesap-108');
   const p: Pos = { ...g, kod: `P${String(n).padStart(2, '0')}`, hesap: `108.${String(n).padStart(2, '0')}` };
@@ -57,6 +59,8 @@ export function posHesabaGecis(depo: TamDepo, defter: Defter, g: { posKodu: stri
   const [t, k = ''] = p.komisyonYuzde.split('.');
   const komisyon = g.komisyon ?? oranla(g.brut, BigInt(t! + k), 100n * 10n ** BigInt(k.length));
   const banka = nakitHesapOku(depo, p.bankaHesabi)!;
+  // Eski tanımlarda dövizli/pasif banka kalmış olabilir; TL satır yalnız TL hesaba yazılır.
+  tlNakitDenetle(depo, banka);
   const satirlar: FisSatiri[] = [{ hesap: banka.hesap, borc: g.brut - komisyon, alacak: 0n }];
   if (komisyon) satirlar.push({ hesap: '653', borc: komisyon, alacak: 0n, aciklama: 'POS komisyonu' });
   satirlar.push({ hesap: p.hesap, borc: 0n, alacak: g.brut });
@@ -79,6 +83,8 @@ export function kartEkstreOdemesi(depo: TamDepo, defter: Defter, g: { kartKodu: 
   const k = firmaKartlari(depo).find(x => x.kod === g.kartKodu);
   const b = nakitHesapOku(depo, g.bankaHesabi);
   if (!k || !b) throw new DefterHatasi('BULUNAMADI', 'Kart veya banka hesabı yok');
+  // Ödeme kasadan yapılıyorsa kasa eksiye düşmemeli; dövizli/pasif hesap kabul edilmez.
+  tlNakitDenetle(depo, b, { tarih: g.tarih, tutar: g.tutar });
   return defter.kaydet({ tarih: g.tarih, aciklama: `${k.ad} ekstre ödemesi`, kaynakBelge: `${k.kod}-${g.tarih}`, satirlar: [
     { hesap: k.hesap, borc: g.tutar, alacak: 0n }, { hesap: b.hesap, borc: 0n, alacak: g.tutar }] }, kim);
 }

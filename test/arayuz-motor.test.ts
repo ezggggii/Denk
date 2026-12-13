@@ -179,7 +179,7 @@ test('motor: mali müşavirim ekranı talepleri, mesajları ve aktarımı yönet
   // Aktarım: dosya hazırlanır, işaretlenen fiş bir daha gelmez.
   const a = (await iste('/api/musavir/aktarim?hedef=luca&bas=2026-01-01&bit=2026-11-30', { baslik: B })).v;
   assert.ok(a.fisler > 0 && a.dosya.split('\n')[0].includes('Fiş No;Fiş Tarihi'), a.dosya.slice(0, 40));
-  assert.equal((await P('/api/aktarim/isaretle', { hedef: 'luca', bas: '2026-01-01', bit: '2026-11-30' }, 'musavir-aktar-0001')).v.fisler, a.fisler);
+  assert.equal((await P('/api/aktarim/isaretle', { hedef: 'luca', bas: '2026-01-01', bit: '2026-11-30', nolar: a.nolar }, 'musavir-aktar-0001')).v.fisler, a.fisler);
   const b = (await iste('/api/musavir/aktarim?hedef=luca&bas=2026-01-01&bit=2026-11-30', { baslik: B })).v;
   assert.equal(b.fisler, 0); assert.equal(b.atlanan, a.fisler);
   assert.equal((await iste('/api/musavir/aktarim?hedef=yok', { baslik: B })).kod, 400);
@@ -228,4 +228,15 @@ test('motor: hesap bakiyeleri alt hesap adlarıyla ve hesap hareketleri (muavin)
   assert.equal(e.ad, 'Alıcılar');
   assert.equal(BigInt(e.bakiye), BigInt(e.devir) + BigInt(e.toplamBorc) - BigInt(e.toplamAlacak));
   assert.equal((await iste('/api/hesap-ekstresi?hesap=../x', { baslik: B })).kod, 400);
+});
+
+test('motor: tebligat kaydedilir, otomasyon özeti son günleri ve e-Fatura durumunu verir', async () => {
+  const J = { ...B, 'content-type': 'application/json' };
+  const t = await iste('/api/tebligat', { yontem: 'POST', baslik: { ...J, 'x-denk-istek': 'tebligat-istek-1' }, govde: JSON.stringify({ tur: 'odeme-emri', kutuTarihi: '2026-11-02', kurum: 'Kadıköy VD', konu: 'Ödeme emri' }) });
+  assert.equal(t.kod, 200, JSON.stringify(t.v));
+  const o = (await iste('/api/otomasyon', { baslik: B })).v;
+  const kayit = o.tebligatlar.find((x: { no: string }) => x.no === t.v.no);
+  assert.equal(kayit.tebligGunu, '2026-11-07');
+  assert.equal(kayit.sureler[0].sonGun, '2026-11-23');
+  assert.ok(Array.isArray(o.tevsik) && Array.isArray(o.sgk) && Array.isArray(o.gelenKontrol) && Array.isArray(o.kkeg));
 });

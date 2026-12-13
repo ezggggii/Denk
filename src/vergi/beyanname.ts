@@ -14,7 +14,7 @@ import { muhtasarListesi } from './muhtasar.ts';
  *
  * KDV-1: kdvBeyani + satış ve indirilecek KDV listeleri. Muhtasar: stopaj kayıtları. Geçici vergi: yılbaşından çeyrek sonuna
  * kümülatif kâr + kanunen kabul edilmeyen giderler (689), oran GECICI_VERGI tablosundan; önceki çeyreklerde hesaplanan geçici
- * vergi ve dönemde kesilen peşin vergiler (193) mahsup edilir. Yıllık: kâr + KKEG − istisna − geçmiş yıl zararı; kurumda asgari
+ * vergi (ödenecek çıkan) ve yılbaşından kesilen peşin vergiler (193.02) mahsup edilir. Yıllık: kâr + KKEG − istisna − geçmiş yıl zararı; kurumda asgari
  * kurumlar vergisi (KVK 32/C) ile karşılaştırılır. İstisna ve zarar tutarları defterden çıkmaz, mali müşavir girer.
  */
 export interface GeciciVergiTaslagi {
@@ -71,15 +71,23 @@ export function geciciVergiTaslagi(depo: TamDepo, yil: number, ceyrek: 1 | 2 | 3
   const t = GECICI_VERGI.gecerli(bit).deger;
   const oran = kurum ? t.kurum : t.gercekKisi;
   const hesaplanan = oranla(matrah, BigInt(oran), 100n);
-  const onceki = depo.kartlar<GeciciKaydi>(KART).filter(x => x.donem.startsWith(`${yil}-Ç`) && Number(x.donem.slice(-1)) < ceyrek).reduce((a, x) => a + x.hesaplanan, 0n);
+  // Kaydedilen 'hesaplanan' zaten yılbaşından kümülatif; önceki çeyreklerde ödenecek çıkan tutarlar düşülür (stopaj da kümülatif, bir kez).
+  const onceki = depo.kartlar<GeciciKaydi>(KART).filter(x => x.donem.startsWith(`${yil}-Ç`) && Number(x.donem.slice(-1)) < ceyrek).reduce((a, x) => a + x.odenen, 0n);
   const { kesinti: pesin, belirsiz } = pesinVergi(depo, bas, bit);
   const net = hesaplanan - onceki - (pesin > 0n ? pesin : 0n);
-  const notlar = ['Kümülatif matrah; önceki çeyreklerin geçici vergisi mahsup edildi.'];
+  const notlar = ['Kümülatif matrah; önceki çeyreklerde ödenecek çıkan geçici vergi ve yılbaşından kesilen stopaj mahsup edildi.'];
   if (belirsiz) notlar.push(belirsizNot(belirsiz));
   if (donemKari < 0n) notlar.push('Dönem zararı: geçici vergi çıkmaz; zarar yıllık beyanda dikkate alınır.');
   if (!kurum) notlar.push('Gerçek kişide matraha diğer kazanç unsurları eklenmez; yalnız ticari/mesleki kazanç.');
   else notlar.push('Asgari kurumlar vergisi geçici vergi dönemlerinde de uygulanır; bu taslakta istisna ve zarar düşülmediği için asgari tutar hesaplanandan yüksek olamaz. İstisna düşülecekse yıllık taslaktaki asgari hesap esas alınır.');
   return { donem: `${yil}-Ç${ceyrek}`, donemKari, kkeg: k, matrah, oran, hesaplanan, oncekiGeciciVergi: onceki, pesinOdenenVergi: pesin > 0n ? pesin : 0n, odenecek: net > 0n ? net : 0n, notlar };
+}
+
+/** Aynı yılın önceki çeyreklerinde kaydedilen geçici vergi beyanları: en yüksek hesaplanan (GİB "önceki dönemlerde hesaplanan"), toplam ödenen, eksik çeyrekler. */
+export function oncekiGeciciBeyanlar(depo: TamDepo, yil: number, ceyrek: 1 | 2 | 3): { hesaplanan: Kurus; odenen: Kurus; eksik: number[] } {
+  const k = depo.kartlar<GeciciKaydi>(KART).filter(x => x.donem.startsWith(`${yil}-Ç`) && Number(x.donem.slice(-1)) < ceyrek);
+  const eksik = [1, 2].filter(c => c < ceyrek && !k.some(x => x.donem === `${yil}-Ç${c}`));
+  return { hesaplanan: k.reduce((a, x) => (x.hesaplanan > a ? x.hesaplanan : a), 0n), odenen: k.reduce((a, x) => a + x.odenen, 0n), eksik };
 }
 
 /** Verilen geçici vergi beyanını kaydeder (sonraki çeyrek mahsubu için). Mali müşavir. */
@@ -153,7 +161,8 @@ export function yillikBeyanTaslagi(depo: TamDepo, yil: number, g: { istisnalar?:
     notlar.push('Yalnız bu işletmenin kazancı; ücret, kira, menkul sermaye gibi diğer gelirler beyannameye ayrıca eklenir.');
   }
   const tahakkukEden = asgari !== undefined && asgari > hesaplanan ? asgari : hesaplanan;
-  const gecici = depo.kartlar<GeciciKaydi>(KART).filter(x => x.donem.startsWith(`${yil}-Ç`)).reduce((a, x) => a + x.hesaplanan, 0n);
+  // Kümülatif 'hesaplanan' toplanırsa çift sayılır; beyanlarda ödenecek çıkan geçici vergi mahsup edilir.
+  const gecici = depo.kartlar<GeciciKaydi>(KART).filter(x => x.donem.startsWith(`${yil}-Ç`)).reduce((a, x) => a + x.odenen, 0n);
   const { kesinti: pesin, belirsiz } = pesinVergi(depo, bas, bit);
   const p = pesin > 0n ? pesin : 0n;
   if (belirsiz) notlar.push(belirsizNot(belirsiz));

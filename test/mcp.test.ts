@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { ortam, mert, calisan, simdi, hata } from './yardim/ortam.ts';
 import { mcpAc, mcpKapat, mcpAnahtariGecerli, mcpErisimi, mcpIsle, ARACLAR, MCP_SURUMU } from '../src/mcp/sunucu.ts';
@@ -6,7 +7,7 @@ import { vknSorgula } from '../src/kartlar/vknSorgu.ts';
 import { TestEntegratoru } from '../src/ebelge/entegrator.ts';
 import { cariAc } from '../src/kartlar/cari.ts';
 
-test('MCP erişimi: varsayılan kapalı, yalnız sahip ve KVKK onayıyla açılır, anahtar yalnız özetiyle saklanır, kapatınca geçersiz', () => {
+ornek(['asistan.mcp', 'KVKK'], 'MCP erişimi: varsayılan kapalı, yalnız sahip ve KVKK onayıyla açılır, anahtar yalnız özetiyle saklanır, kapatınca geçersiz', () => {
   const { depo } = ortam();
   assert.equal(mcpErisimi(depo).acik, false);
   assert.throws(() => mcpAc(depo, calisan, true, simdi), hata('YETKI'));
@@ -43,7 +44,7 @@ test('MCP protokolü: initialize, tools/list salt okunur, tools/call motor ucunu
   assert.equal((await mcpIsle({ jsonrpc: '2.0', id: 7, method: 'resources/list' }, oku) as any).error.code, -32601);
 });
 
-test('vergi numarası sorgulama: kontrol hanesi, mevcut cari, entegratörden e-Fatura kaydı ve unvan', async () => {
+ornek(['cari.vkn-sorgu'], 'vergi numarası sorgulama: kontrol hanesi, mevcut cari, entegratörden e-Fatura kaydı ve unvan', async () => {
   const { depo } = ortam();
   await assert.rejects(vknSorgula(depo, '12345'), hata('VKN'));
   const yanlis = await vknSorgula(depo, '1234567891');
@@ -71,6 +72,10 @@ test('motor: MCP anahtarı yalnız izinli GET uçlarını okur, yazamaz, her oku
     const r = await sahip('/mcp/ac', { kvkkOnayi: true });
     assert.equal(r.status, 200);
     const { anahtar } = await r.json() as any;
+    // Anahtar tekrar koruması kaydında (motor-istek) saklanmaz; o kayıt eşitlenmez
+    assert.ok(!depo.kartlar<{ sonuc: string }>('motor-istek').some(k => k.sonuc.includes(anahtar)), 'anahtar kayıtta yok');
+    const { YEREL_KART_TURLERI } = await import('../src/bulut/gunluk.ts');
+    assert.ok((YEREL_KART_TURLERI as readonly string[]).includes('motor-istek'));
     const m = { 'x-denk-mcp': anahtar };
     assert.equal((await fetch(url('/cariler'), { headers: m })).status, 200);
     assert.equal((await fetch(url('/vkn-sorgu?no=9876543217'), { headers: m })).status, 200);

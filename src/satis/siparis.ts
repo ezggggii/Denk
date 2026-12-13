@@ -123,7 +123,8 @@ export function teklifSonuclandir(depo: TamDepo, no: string, kabul: boolean, kim
 export function sonrakiBelge(depo: TamDepo, kaynakNo: string, tur: 'siparis' | 'irsaliye', tarih: string, kim: Kullanici, miktarlar?: string[], sevkTarihi?: string, defter?: Defter): SatisBelgesi {
   const k = satisBelgesi(depo, kaynakNo);
   if (!k) throw new DefterHatasi('BULUNAMADI', `Belge yok: ${kaynakNo}`);
-  if (tur === 'siparis' && !(k.tur === 'teklif' && k.durum === 'kabul')) throw new DefterHatasi('DURUM', 'Siparişe yalnız kabul edilmiş teklif dönüşür');
+  // Kısmen siparişe dönüşmüş teklifin kalanı da dönüşebilir.
+  if (tur === 'siparis' && !(k.tur === 'teklif' && (k.durum === 'kabul' || k.durum === 'kismi'))) throw new DefterHatasi('DURUM', 'Siparişe yalnız kabul edilmiş teklif dönüşür');
   if (tur === 'irsaliye' && !(k.tur === 'siparis' && (k.durum === 'acik' || k.durum === 'kismi'))) throw new DefterHatasi('DURUM', 'İrsaliye açık siparişten kesilir');
   const { kalemler, aktarilan, indeksler } = aktar(k, miktarlar);
   return depo.islemde(() => {
