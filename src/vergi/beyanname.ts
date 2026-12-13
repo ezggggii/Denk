@@ -83,6 +83,13 @@ export function geciciVergiTaslagi(depo: TamDepo, yil: number, ceyrek: 1 | 2 | 3
   return { donem: `${yil}-Ç${ceyrek}`, donemKari, kkeg: k, matrah, oran, hesaplanan, oncekiGeciciVergi: onceki, pesinOdenenVergi: pesin > 0n ? pesin : 0n, odenecek: net > 0n ? net : 0n, notlar };
 }
 
+/** Aynı yılın önceki çeyreklerinde kaydedilen geçici vergi beyanları: en yüksek hesaplanan (GİB "önceki dönemlerde hesaplanan"), toplam ödenen, eksik çeyrekler. */
+export function oncekiGeciciBeyanlar(depo: TamDepo, yil: number, ceyrek: 1 | 2 | 3): { hesaplanan: Kurus; odenen: Kurus; eksik: number[] } {
+  const k = depo.kartlar<GeciciKaydi>(KART).filter(x => x.donem.startsWith(`${yil}-Ç`) && Number(x.donem.slice(-1)) < ceyrek);
+  const eksik = [1, 2].filter(c => c < ceyrek && !k.some(x => x.donem === `${yil}-Ç${c}`));
+  return { hesaplanan: k.reduce((a, x) => (x.hesaplanan > a ? x.hesaplanan : a), 0n), odenen: k.reduce((a, x) => a + x.odenen, 0n), eksik };
+}
+
 /** Verilen geçici vergi beyanını kaydeder (sonraki çeyrek mahsubu için). Mali müşavir. */
 export function geciciVergiKaydet(depo: TamDepo, t: GeciciVergiTaslagi, kim: Kullanici) {
   if (kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Geçici vergi beyanını mali müşavir kaydeder');

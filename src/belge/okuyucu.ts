@@ -182,8 +182,25 @@ export function metindenOku(metin: string, ocrGuveni = 100): OkunanBelge {
     odeme = kart && !nakit ? 'kart' : nakit && !kart ? 'nakit' : undefined;
   }
 
+  // Z raporu tahsilat dağılımı: "NAKİT *1.234,56", "KREDİ KARTI *2.000,00" (ilk tutarlı satır; ödeme sayısı/adet satırları atlanır).
+  let zOdeme: { nakit?: Kurus; kart?: Kurus } | undefined;
+  if (tur === 'z-raporu') {
+    const tutarBul = (re: RegExp) => {
+      for (const x of satirlar) {
+        const S = buyuk(x);
+        if (!re.test(S) || /ADET|SAYI|İPTAL|IPTAL|D[ÖO]N[ÜU]Ş|[İI]ADE/.test(S)) continue;
+        const t = tutarlar(x).at(-1);
+        if (t !== undefined) return t;
+      }
+      return undefined;
+    };
+    const nakit = tutarBul(/NAK[İI]T(?!\s*(?:D[ÖO]N|[ÜU]ST|PARA\s*[ÜU]ST))/);
+    const kart = tutarBul(/KRED[İI]\s*KART|BANKA\s*KART|K\.\s*KART|(?<![A-ZÇĞİÖŞÜ])KART(?![A-Z])|(?<![A-ZÇĞİÖŞÜ])POS(?![A-Z])/);
+    if (nakit !== undefined || kart !== undefined) zOdeme = { ...(nakit !== undefined ? { nakit } : {}), ...(kart !== undefined ? { kart } : {}) };
+  }
+
   return {
-    tur, kdvGruplari, toplam, guven, ...(odeme ? { odeme } : {}),
+    tur, kdvGruplari, toplam, guven, ...(odeme ? { odeme } : {}), ...(zOdeme ? { zOdeme } : {}),
     ...(vkn ? { vkn } : {}), ...(unvan ? { unvan } : {}), ...(no ? { no } : {}), ...(tarih ? { tarih } : {}), ...(ettn ? { ettn } : {}),
     ...(tevkifat ? { tevkifat } : {}),
   };

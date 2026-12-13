@@ -40,7 +40,7 @@ export function denemeVerisiKur(depo: TamDepo, simdi = new Date('2026-11-30T09:0
       satisFaturasiKes(depo, defter, { cariKodu: sirket.kod, tarih: `2026-${ay}-05`, vadeTarihi: `2026-${ay}-28`, kalemler: [{ aciklama: 'Ofis kahvaltı ikramı', miktar: '1', birim: 'C62', birimFiyat: tutar, kdvOrani: 10n }] }, SISTEM, simdi);
       satisFaturasiKes(depo, defter, { cariKodu: kisi.kod, tarih: `2026-${ay}-12`, kalemler: [{ aciklama: 'Doğum günü pastası', miktar: '1', birim: 'C62', birimFiyat: 180_000n, kdvOrani: 10n }] }, SISTEM, simdi);
       alisFaturasiKaydet(depo, defter, { no: `AGT2026${ay}0001`, cariKodu: toptanci.kod, tarih: `2026-${ay}-03`, kalemler: [{ aciklama: 'Mutfak malzemesi', miktar: '1', birim: 'C62', birimFiyat: 420_000n, kdvOrani: 1n, hesap: '770' }] }, SISTEM, simdi);
-      sablonlaKaydet(depo, defter, { sablon: 'KIRA', tarih: `2026-${ay}-01`, tutar: 4_000_000n, karsiHesap: banka.hesap, belgeNo: `${ay}. ay kira`, alici: { ad: 'Hasan Kaya', vkn: '10000000146' } } as any, MM);
+      sablonlaKaydet(depo, defter, { sablon: 'KIRA', tarih: `2026-${ay}-01`, tutar: 4_000_000n, karsiHesap: banka.hesap, belgeNo: `${ay}. ay kira`, alici: { ad: 'Hasan Kaya', vkn: '10000000146', adres: 'Bahariye Cd. 10 Kadıköy İstanbul' } } as any, MM);
       sablonlaKaydet(depo, defter, { sablon: 'ELEKTRIK', tarih: `2026-${ay}-20`, tutar: 360_000n, karsiHesap: banka.hesap, belgeNo: `EL-${ay}` } as any, SISTEM);
       faturalar += 3;
     }

@@ -99,7 +99,7 @@ ornek(['bordro.sgk-bildirim', 'sgk-bildirge', 'SGK_BILDIRIM', 'SGK-5510-8'], 'SG
   const b2 = sgkBildirimleri(depo, '2026-12-03');
   assert.deepEqual(b2.map(b => [b.durum, b.ceza]), [['gec-verildi', 3_303_000n]]);
   // Çıkış 5 Aralık → son gün 15 Aralık; 16 Aralık'ta gecikti (ayrılışta bu tabloda ceza tutarı hesaplanmıyor).
-  personelCikis(depo, p.kod, '2026-12-05', mert);
+  personelCikis(depo, p.kod, '2026-12-05', '4', mert);
   const c = sgkBildirimleri(depo, '2026-12-16').find(b => b.tur === 'cikis')!;
   assert.deepEqual([c.sonGun, c.durum, c.ceza], ['2026-12-15', 'gecikti', undefined]);
   const ins = personelEkle(depo, { ad: 'Ayşe Demir', tckn: '10000000078', giris: '2026-12-10', brut: 5_000_000n, sektor: 'insaat' }, mert);

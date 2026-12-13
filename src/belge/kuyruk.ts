@@ -8,7 +8,7 @@ import { vergiKimligi } from '../kartlar/kimlik.ts';
 import { alisFaturasiKaydet, faturaOku } from './fatura.ts';
 import { ublCoz, karekodCoz, ublOku } from '../ebelge/ubl.ts';
 import { merkezOku, satirEtiketle } from '../rapor/masrafMerkezi.ts';
-import { firmaKartlari } from '../banka/krediKarti.ts';
+import { firmaKartlari, poslar } from '../banka/krediKarti.ts';
 
 /**
  * Belge kuyruğu (hizmetler: belge.yukle, belge.kanallar, belge.onay, belge.durum, belge.cop).
@@ -42,6 +42,8 @@ export interface OkunanBelge {
   faturaTipi?: string;
   /** Perakende fişte ödeme şekli (fişteki NAKİT / KREDİ KARTI satırından) */
   odeme?: 'nakit' | 'kart';
+  /** Z raporunda tahsilat dağılımı (raporun NAKİT ve KREDİ KARTI satırlarından); kartlı kısım POS alacağına yazılır */
+  zOdeme?: { nakit?: Kurus; kart?: Kurus };
 }
 
 /** Kuyruktan doğrudan kaydı engelleyen belge özellikleri (onay reddi ve uyarı için ortak). */
@@ -169,6 +171,8 @@ export interface OnayGirdisi {
   giderHesabi?: string;
   /** Fiş ve Z raporunda ödeme/tahsil hesabı (100, 102.01...) */
   karsiHesap?: string;
+  /** Z raporunda kartlı satışların yazılacağı POS (birden çok POS varsa zorunlu) */
+  posKodu?: string;
   /** Gider (ya da Z raporunda gelir) satırlarının masraf merkezi; boş metin öğrenilmiş merkezi kullanmaz */
   merkez?: string;
 }
@@ -211,13 +215,27 @@ export function belgeOnayla(depo: TamDepo, defter: Defter, id: string, g: OnayGi
       if (!karsi) throw new DefterHatasi('ALAN', 'Fiş kartla ödenmiş; ödemenin çıktığı hesabı seçin (kredi kartı ya da banka hesabı)');
       if (!anaHesap(karsi.slice(0, 3))) throw new DefterHatasi('HESAP', `Hesap planında yok: ${karsi}`);
       const satis = o.tur === 'z-raporu';
+      // Z raporu tahsilatı: kartlı kısım POS alacağına (108.xx), kalanı kasaya. Karşı hesap elle seçildiyse tamamı ona.
+      const tahsil: FisSatiri[] = [];
+      const kart = satis && g.karsiHesap === undefined ? o.zOdeme?.kart ?? 0n : 0n;
+      if (kart > 0n && kart <= o.toplam) {
+        const ps = poslar(depo);
+        const pos = g.posKodu ? ps.find(x => x.kod === g.posKodu) : ps.length === 1 ? ps[0] : undefined;
+        if (!pos) throw new DefterHatasi('ALAN', ps.length ? 'Z raporunda kartlı satış var; hangi POS\'a yazılacağını seçin' : 'Z raporunda kartlı satış var; önce Kasa ve Banka\'da POS tanımlayın ya da tahsil hesabını elle seçin');
+        tahsil.push({ hesap: pos.hesap, borc: kart, alacak: 0n, aciklama: `Kartlı satış (${pos.ad})` });
+        if (o.toplam > kart) tahsil.push({ hesap: karsi, borc: o.toplam - kart, alacak: 0n, aciklama: 'Nakit satış' });
+        const nakit = o.zOdeme?.nakit;
+        if (nakit !== undefined && nakit + kart !== o.toplam) uyarilar.push(`Z raporunda nakit (${tlYaz(nakit)}) + kart (${tlYaz(kart)}) toplamı ${tlYaz(o.toplam)} TL etmiyor; fark kasaya yazıldı, kontrol edin.`);
+      } else if (kart > o.toplam) uyarilar.push('Z raporundaki kart tutarı toplamdan büyük okundu; tamamı kasaya yazıldı, kontrol edin.');
       const satirlar: FisSatiri[] = [];
       for (const x of o.kdvGruplari) {
         satirlar.push({ hesap: satis ? '600' : hesap, borc: satis ? 0n : x.matrah, alacak: satis ? x.matrah : 0n });
         if (x.kdv) satirlar.push({ hesap: `${satis ? '391' : '191'}.${x.oran.toString().padStart(2, '0')}`, borc: satis ? 0n : x.kdv, alacak: satis ? x.kdv : 0n, kdvMatrahi: x.matrah });
       }
-      satirlar.push({ hesap: karsi, borc: satis ? o.toplam : 0n, alacak: satis ? 0n : o.toplam });
-      fis = defter.kaydet({ tarih, aciklama: `${satis ? 'Z raporu' : 'Gider fişi'} ${o.no ?? b.dosyaAdi}`, kaynakBelge: o.no ?? b.id, satirlar: satis ? [satirlar.at(-1)!, ...satirlar.slice(0, -1)] : satirlar, ...(b.okunan!.guven < 100 ? { asistanGuveni: b.okunan!.guven } : {}) }, kim);
+      if (tahsil.length) satirlar.unshift(...tahsil);
+      else if (satis) satirlar.unshift({ hesap: karsi, borc: o.toplam, alacak: 0n });
+      else satirlar.push({ hesap: karsi, borc: 0n, alacak: o.toplam });
+      fis = defter.kaydet({ tarih, aciklama: `${satis ? 'Z raporu' : 'Gider fişi'} ${o.no ?? b.dosyaAdi}`, kaynakBelge: o.no ?? b.id, satirlar, ...(b.okunan!.guven < 100 ? { asistanGuveni: b.okunan!.guven } : {}) }, kim);
     } else throw new DefterHatasi('TUR', `${o.tur} belgesi bu ekrandan kaydedilmez (dekont: Kasa ve Banka > Hareketler)`);
     // Masraf merkezi: gelir tablosu satırlarına (6/7, kapanış 69 hariç) tek merkez olarak yazılır.
     const merkez = g.merkez === undefined ? b.oneri?.merkez : g.merkez || undefined;

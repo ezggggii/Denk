@@ -64,6 +64,10 @@ function kalemTutari(k: MustahsilKalemi): Kurus {
 }
 
 /** Brüt tutardan kesintileri ve çiftçiye ödenecek net tutarı hesaplar. */
+/** Muhtasar ödeme tür kodu: [borsada tescilli, tescilsiz] (MUHSGK_22_Kodlar 091-096; GVK 94/11). */
+export const MUHTASAR_ZIRAI_KODU: Readonly<Record<MustahsilKalemTuru, readonly [string, string]>> = {
+  hayvansal: ['091', '092'], bitkisel: ['093', '094'], 'orman-hizmeti': ['095', '095'], 'zirai-hizmet': ['096', '096'],
+};
 export function mustahsilHesapla(g: Pick<MustahsilGirdisi, 'kalemler' | 'tur' | 'borsaTescili' | 'kesintiler' | 'tarih'>) {
   if (!g.kalemler.length) throw new DefterHatasi('KALEM', 'Makbuzda en az bir kalem olmalı');
   const kalemler = g.kalemler.map(k => ({ ...k, tutar: kalemTutari(k) }));
@@ -116,7 +120,7 @@ export function mustahsilDuzenle(depo: TamDepo, defter: Defter, g: MustahsilGird
       { hesap: alacakHesabi, borc: 0n, alacak: h.net, aciklama: `${no} ${cari.unvan}` },
     ];
     const fis = defter.kaydet({ tarih: g.tarih, aciklama: `Müstahsil makbuzu ${no} · ${cari.unvan}`, kaynakBelge: no, satirlar }, kim);
-    if (h.stopaj) stopajKaydet(depo, { tarih: g.tarih, tur: 'zirai-urun', aliciAd: cari.unvan, aliciVkn: cari.vergiNo!, brut: h.brut, stopaj: h.stopaj, yevmiyeNo: fis.yevmiyeNo });
+    if (h.stopaj) stopajKaydet(depo, { tarih: g.tarih, tur: 'zirai-urun', aliciAd: cari.unvan, aliciVkn: cari.vergiNo!, brut: h.brut, stopaj: h.stopaj, yevmiyeNo: fis.yevmiyeNo, muhtasarKodu: MUHTASAR_ZIRAI_KODU[g.tur][g.borsaTescili ? 0 : 1], belgeTuru: '2', belgeNo: no });
     const makbuz: Mustahsil = {
       no, cariKodu: cari.kod, ciftci: cari.unvan, tckn: cari.vergiNo!, tarih: g.tarih, tur: g.tur, borsaTescili: g.borsaTescili, kalemler: h.kalemler,
       brut: h.brut, stopajOrani: h.stopajOrani, stopaj: h.stopaj, meraFonu: h.meraFonu, borsaTescilUcreti: h.borsaTescilUcreti, sgkPrim: h.sgkPrim, net: h.net,
