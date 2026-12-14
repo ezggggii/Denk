@@ -128,7 +128,7 @@ export const EBELGE_ESIKLERI = new KuralTablosu<{ kagitFaturaIstisnasi: bigint |
 
 /**
  * KDV kısmi tevkifat oranları (pay/10), KDV GUT I/C-2.1.3.2 hizmetleri. Anahtarlar ubl.ts TEVKIFAT_KODLARI ile aynı.
- * Teslimler (I/C-2.1.3.3: hurda, metal, demir-çelik, ağaç vb.) henüz eklenmedi; eklenene kadar faturada seçilemez.
+ * 2026-12-14: teslimler (I/C-2.1.3.3: hurda, metal, demir-çelik, ağaç vb.; 2.1.3.4.1 diğer teslimler) ve ayrı çevre-bahçe kodu eklendi.
  */
 export const TEVKIFAT_ORANLARI = new KuralTablosu<ReadonlyMap<string, number>>('KDV tevkifat oranları', [
   // Düzeltme 2026-12-06: önceki 7/10 ve 3/10 değerleri 2020 tarihli tablodan alınmıştı; 1.3.2021'den beri temizlik 9/10, yapım 4/10.
@@ -139,9 +139,11 @@ export const TEVKIFAT_ORANLARI = new KuralTablosu<ReadonlyMap<string, number>>('
   { baslangic: Y2025, deger: new Map([
       ['yapim', 4], ['etut-plan', 9], ['makine-bakim', 7], ['yemek', 5], ['organizasyon', 5], ['isgucu', 9], ['ozel-guvenlik', 9],
       ['yapi-denetim', 9], ['fason-tekstil', 7], ['turistik-magaza', 9], ['spor-kulubu', 9], ['temizlik', 9],
-      ['yuk-tasimaciligi', 2], ['servis-tasimaciligi', 5], ['baski-basim', 7], ['diger-hizmet', 5], ['ticari-reklam', 3],
+      ['yuk-tasimaciligi', 2], ['servis-tasimaciligi', 5], ['baski-basim', 7], ['diger-hizmet', 5], ['ticari-reklam', 3], ['cevre-bahce', 9],
+      ['hurda-kulce', 7], ['metal-kulce', 7], ['metal-urun', 7], ['hurda-istisnadan-vazgecen', 7], ['hurda-hammadde', 9], ['pamuk-deri', 9],
+      ['agac-orman', 5], ['diger-teslim', 2], ['demir-celik', 5],
     ]), kaynak: 'KDV GUT I/C-2.1.3.2.1-15 (mevzuat.gov.tr birleştirilmiş metin, Tebliğ no 19631)', mevzuat: 'KDV-GUT', dogrulandi: false,
-    resmiMetin: { kaynak: 'mevzuat.gov.tr KDV Genel Uygulama Tebliği güncel birleştirilmiş metni (RG 26.04.2014/28983 ve değişiklikleri) I/C-2.1.3.2.1-15: yapım 4/10, etüt-proje-danışmanlık 9/10, makine bakım-onarım 7/10, yemek ve organizasyon 5/10, işgücü temini ve özel güvenlik 9/10, yapı denetim 9/10, fason tekstil-ayakkabı 7/10, turistik mağaza 9/10, spor kulübü 9/10, temizlik-çevre-bahçe 9/10, yük taşıma 2/10, servis taşıma 5/10, baskı-basım 7/10, diğer hizmetler 5/10, ticari reklam 3/10. Seri 35 (RG 16.02.2021/31397) değişiklikleri işlenmiş', okundu: '2026-12-10' } },
+    resmiMetin: { kaynak: 'mevzuat.gov.tr KDV Genel Uygulama Tebliği güncel birleştirilmiş metni (RG 26.04.2014/28983 ve değişiklikleri) I/C-2.1.3.2.1-15: yapım 4/10, etüt-proje-danışmanlık 9/10, makine bakım-onarım 7/10, yemek ve organizasyon 5/10, işgücü temini ve özel güvenlik 9/10, yapı denetim 9/10, fason tekstil-ayakkabı 7/10, turistik mağaza 9/10, spor kulübü 9/10, temizlik-çevre-bahçe 9/10, yük taşıma 2/10, servis taşıma 5/10, baskı-basım 7/10, diğer hizmetler 5/10, ticari reklam 3/10. Seri 35 (RG 16.02.2021/31397) değişiklikleri işlenmiş. 2026-12-14: GİB UBL-TR Kod Listeleri V1.43 (27.07.2026) Tevkifat Kodları Listesi 601-627 ile kod ve oran olarak karşılaştırıldı, hepsi tuttu (teslimler: hurda külçe, metal külçe, bakır-çinko-alüminyum ürünleri, istisnadan vazgeçenin hurdası 7/10; hurdadan hammadde, pamuk-yün-deri 9/10; ağaç-orman ve demir-çelik 5/10; diğer teslimler 2/10)', okundu: '2026-12-14' } },
 ]);
 
 /** Cezalar (kuruş). 110.000 TL'nin 352 mi 353 mü olduğu araştırma kuyruğu madde 5. */

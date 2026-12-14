@@ -38,6 +38,12 @@ export const KDV1_TEVKIFAT_KODLARI: ReadonlyMap<string, { kod: string; oran: str
   ['turistik-magaza', { kod: '610', oran: '9/10' }], ['spor-kulubu', { kod: '611', oran: '9/10' }], ['temizlik', { kod: '612', oran: '9/10' }],
   ['servis-tasimaciligi', { kod: '614', oran: '5/10' }], ['baski-basim', { kod: '615', oran: '7/10' }], ['diger-hizmet', { kod: '616', oran: '5/10' }],
   ['yuk-tasimaciligi', { kod: '624', oran: '2/10' }], ['ticari-reklam', { kod: '625', oran: '3/10' }],
+  // 2026-12-14: aşağıdakiler GİB UBL-TR tevkifat kod listesinden (V1.43); KDV1 kod dosyasında aynı kodla yer aldığı varsayıldı, ilk
+  // gerçek beyanname yüklemesinde KDV1_45_Kodlar.xml ile doğrulanacak (SORULACAKLAR).
+  ['cevre-bahce', { kod: '613', oran: '9/10' }], ['hurda-kulce', { kod: '617', oran: '7/10' }], ['metal-kulce', { kod: '618', oran: '7/10' }],
+  ['metal-urun', { kod: '619', oran: '7/10' }], ['hurda-istisnadan-vazgecen', { kod: '620', oran: '7/10' }], ['hurda-hammadde', { kod: '621', oran: '9/10' }],
+  ['pamuk-deri', { kod: '622', oran: '9/10' }], ['agac-orman', { kod: '623', oran: '5/10' }], ['diger-teslim', { kod: '626', oran: '2/10' }],
+  ['demir-celik', { kod: '627', oran: '5/10' }],
 ]);
 /** KDV1_45_Kodlar.xml "oranlar": beyannamede kullanılabilen KDV oranları. */
 export const KDV1_ORANLARI: ReadonlySet<bigint> = new Set([1n, 10n, 20n]);
