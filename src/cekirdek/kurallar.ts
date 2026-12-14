@@ -128,7 +128,7 @@ export const EBELGE_ESIKLERI = new KuralTablosu<{ kagitFaturaIstisnasi: bigint |
 
 /**
  * KDV kısmi tevkifat oranları (pay/10), KDV GUT I/C-2.1.3.2 hizmetleri. Anahtarlar ubl.ts TEVKIFAT_KODLARI ile aynı.
- * Teslimler (I/C-2.1.3.3: hurda, metal, demir-çelik, ağaç vb.) henüz eklenmedi; eklenene kadar faturada seçilemez.
+ * 2026-12-14: teslimler (I/C-2.1.3.3: hurda, metal, demir-çelik, ağaç vb.; 2.1.3.4.1 diğer teslimler) ve ayrı çevre-bahçe kodu eklendi.
  */
 export const TEVKIFAT_ORANLARI = new KuralTablosu<ReadonlyMap<string, number>>('KDV tevkifat oranları', [
   // Düzeltme 2026-12-06: önceki 7/10 ve 3/10 değerleri 2020 tarihli tablodan alınmıştı; 1.3.2021'den beri temizlik 9/10, yapım 4/10.
@@ -139,9 +139,11 @@ export const TEVKIFAT_ORANLARI = new KuralTablosu<ReadonlyMap<string, number>>('
   { baslangic: Y2025, deger: new Map([
       ['yapim', 4], ['etut-plan', 9], ['makine-bakim', 7], ['yemek', 5], ['organizasyon', 5], ['isgucu', 9], ['ozel-guvenlik', 9],
       ['yapi-denetim', 9], ['fason-tekstil', 7], ['turistik-magaza', 9], ['spor-kulubu', 9], ['temizlik', 9],
-      ['yuk-tasimaciligi', 2], ['servis-tasimaciligi', 5], ['baski-basim', 7], ['diger-hizmet', 5], ['ticari-reklam', 3],
+      ['yuk-tasimaciligi', 2], ['servis-tasimaciligi', 5], ['baski-basim', 7], ['diger-hizmet', 5], ['ticari-reklam', 3], ['cevre-bahce', 9],
+      ['hurda-kulce', 7], ['metal-kulce', 7], ['metal-urun', 7], ['hurda-istisnadan-vazgecen', 7], ['hurda-hammadde', 9], ['pamuk-deri', 9],
+      ['agac-orman', 5], ['diger-teslim', 2], ['demir-celik', 5],
     ]), kaynak: 'KDV GUT I/C-2.1.3.2.1-15 (mevzuat.gov.tr birleştirilmiş metin, Tebliğ no 19631)', mevzuat: 'KDV-GUT', dogrulandi: false,
-    resmiMetin: { kaynak: 'mevzuat.gov.tr KDV Genel Uygulama Tebliği güncel birleştirilmiş metni (RG 26.04.2014/28983 ve değişiklikleri) I/C-2.1.3.2.1-15: yapım 4/10, etüt-proje-danışmanlık 9/10, makine bakım-onarım 7/10, yemek ve organizasyon 5/10, işgücü temini ve özel güvenlik 9/10, yapı denetim 9/10, fason tekstil-ayakkabı 7/10, turistik mağaza 9/10, spor kulübü 9/10, temizlik-çevre-bahçe 9/10, yük taşıma 2/10, servis taşıma 5/10, baskı-basım 7/10, diğer hizmetler 5/10, ticari reklam 3/10. Seri 35 (RG 16.02.2021/31397) değişiklikleri işlenmiş', okundu: '2026-12-10' } },
+    resmiMetin: { kaynak: 'mevzuat.gov.tr KDV Genel Uygulama Tebliği güncel birleştirilmiş metni (RG 26.04.2014/28983 ve değişiklikleri) I/C-2.1.3.2.1-15: yapım 4/10, etüt-proje-danışmanlık 9/10, makine bakım-onarım 7/10, yemek ve organizasyon 5/10, işgücü temini ve özel güvenlik 9/10, yapı denetim 9/10, fason tekstil-ayakkabı 7/10, turistik mağaza 9/10, spor kulübü 9/10, temizlik-çevre-bahçe 9/10, yük taşıma 2/10, servis taşıma 5/10, baskı-basım 7/10, diğer hizmetler 5/10, ticari reklam 3/10. Seri 35 (RG 16.02.2021/31397) değişiklikleri işlenmiş. 2026-12-14: GİB UBL-TR Kod Listeleri V1.43 (27.07.2026) Tevkifat Kodları Listesi 601-627 ile kod ve oran olarak karşılaştırıldı, hepsi tuttu (teslimler: hurda külçe, metal külçe, bakır-çinko-alüminyum ürünleri, istisnadan vazgeçenin hurdası 7/10; hurdadan hammadde, pamuk-yün-deri 9/10; ağaç-orman ve demir-çelik 5/10; diğer teslimler 2/10)', okundu: '2026-12-14' } },
 ]);
 
 /** Cezalar (kuruş). 110.000 TL'nin 352 mi 353 mü olduğu araştırma kuyruğu madde 5. */
@@ -404,10 +406,56 @@ export const KDV_IADE = new KuralTablosu<{ genelOran: bigint; talepSuresiYil: nu
     kaynak: 'KDVK 29/2 ve 32; KDV GUT IV/A (iade edilecek KDV, devreden KDV ve istisna bedeli × genel oran ile sınırlı); talep süresi GUT IV/A-1 (faturaport özeti, okundu 2026-12-11)', mevzuat: 'KDVK-29-34', dogrulandi: false },
 ]);
 
+/**
+ * SGK prim teşvikleri (hizmet: bordro.tesvik). Metinler 2026-12-14'te mevzuat.gov.tr güncel metninden (kullanıcının tarayıcısıyla) ve
+ * SGK "Sigorta Primi Teşvikleri 2026" rehberinden okundu. Tutarlar kuruş, oranlar yüzde.
+ *
+ * 6111 (4447 geçici md. 10): özel sektörde işe alınan, işe alındığı tarihten önceki 6 ayda prim ve hizmet belgesinde kayıtlı
+ *  olmayan ve aynı 6 ayın sigortalı sayısı ortalamasına ilave olan kişi için, 5510 md. 81'deki primlerin işveren hissesi
+ *  (81/ı indirimi uygulandıktan sonra kalan kısım) İşsizlik Sigortası Fonundan karşılanır. Süre (ay):
+ *  a) 18-29 yaş erkek ve 18 yaşından büyük kadın: mesleki yeterlik belgesi 48, mesleki-teknik eğitim / İŞKUR kursu 36, diğer 24;
+ *  b) 29 yaşından büyük erkek, (a)'daki belgelerden biriyle 24; c) (a) ve (b) İŞKUR kayıtlı işsizse +6;
+ *  d) diğer 18 yaşından büyükler İŞKUR kayıtlı işsizse 6. Aynı kişi için bir kez; 31.12.2028'e kadar (7495, Cumhurbaşkanı 2029'a uzatabilir).
+ * 14857 (4857 md. 30): özel sektörde engelli sigortalı için prime esas kazanç alt sınırı üzerinden işveren hissesinin tamamı Hazineden;
+ *  81/ı önce uygulanır (5510 md. 81/ı: "diğer ... sigorta prim desteklerinin aynı dönem için birlikte uygulanması halinde, bu destek
+ *  öncelikle uygulanır").
+ */
+export const SGK_TESVIK_6111 = new KuralTablosu<{
+  kadinVeGencErkekYasUst: number; altYas: number;
+  sure: { yeterlik: number; teknik: number; belgesiz: number; yasliErkekBelgeli: number; iskurEk: number; yalnizIskur: number };
+}>('6111 genç, kadın ve mesleki belge sahibi istihdamı', [
+  { baslangic: '2011-03-01', bitis: '2028-12-31', deger: { kadinVeGencErkekYasUst: 29, altYas: 18, sure: { yeterlik: 48, teknik: 36, belgesiz: 24, yasliErkekBelgeli: 24, iskurEk: 6, yalnizIskur: 6 } },
+    kaynak: '4447 sayılı Kanun geçici md. 10 (6111/74; son fıkra 7495/2 ile 31.12.2028); SGK Sigorta Primi Teşvikleri 2026 rehberi', mevzuat: 'ISKUR-4447-G10', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr 4447 sayılı Kanun güncel metni, geçici md. 10 tam metin: süreler 48/36/24/24, İŞKUR +6 ve yalnız İŞKUR 6 ay, bir kez yararlanma, 81/ı sonrası kalan işveren hissesi, Fondan karşılanan tutar gider yazılmaz, 31.12.2028 (7495). Tuttu', okundu: '2026-12-14' } },
+]);
+
+/** 14857 engelli istihdamı: alt sınır üzerinden işveren hissesinin 81/ı sonrası kalan kısmı Hazineden. */
+export const SGK_TESVIK_ENGELLI = new KuralTablosu<{ altSinirUzerinden: boolean }>('14857 engelli istihdamı', [
+  { baslangic: '2008-07-01', deger: { altSinirUzerinden: true },
+    kaynak: '4857 sayılı İş Kanunu md. 30 (5763 ile); SGK Sigorta Primi Teşvikleri 2026 rehberi (kanun no 14857)', mevzuat: 'IS-4857-30', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr 4857 sayılı Kanun md. 30 güncel metni: özel sektör işverenlerinin engelli sigortalıları için prime esas kazanç alt sınırı üzerinden işveren hisselerinin tamamı Hazinece karşılanır; Hazinece karşılanan tutar gider yazılmaz. Tuttu', okundu: '2026-12-14' } },
+]);
+
+/**
+ * Asgari ücret desteği (5510 geçici md. 109 / 2025, geçici md. 112 / 2026). Cari ayda bildirilen toplam prim günü, bir önceki yılın
+ * aynı ayında günlük prime esas kazancı sınırın altında bildirilenlerin günü ile sınırlı; yıl içinde ilk kez kapsama alınan işyerinde
+ * bütün günler. Destek günlük tutar × gün, SGK primlerinden mahsup edilir. Önceki yılın en az sigortalı bildirilen ayının altında
+ * bildirim yapılan ayda uygulanmaz. Tutarı SGK hesaplar; program tahmin eder.
+ */
+export const ASGARI_UCRET_DESTEGI = new KuralTablosu<{ gunluk: bigint; pekSiniri: bigint; tisSiniri: bigint }>('Asgari ücret desteği', [
+  { baslangic: Y2025, bitis: '2025-12-31', deger: { gunluk: 3_333n, pekSiniri: 100_000n, tisSiniri: 200_000n },
+    kaynak: '5510 geçici md. 109 (7539/5)', mevzuat: 'SGK-5510-G112', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr 5510 güncel metni, geçici md. 109: günlük 33,33 TL, 2024 aynı ayında günlük PEK 1.000 TL (TİS 2.000 TL) ve altı. Tuttu', okundu: '2026-12-14' } },
+  { baslangic: Y2026, bitis: '2026-12-31', deger: { gunluk: 4_233n, pekSiniri: 130_000n, tisSiniri: 260_000n },
+    kaynak: '5510 geçici md. 112 (7573/8, RG 2026); SGK Sigorta Primi Teşvikleri 2026 rehberi', mevzuat: 'SGK-5510-G112', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr 5510 güncel metni, geçici md. 112: özel sektör, günlük 42,33 TL, 2025 aynı ayında günlük PEK 1.300 TL (TİS 2.600 TL, yer altı linyit/taşkömürü 3.467 TL) ve altı, 2026 yılında ilk kez kapsama alınan işyerinde bütün günler, 2025\'in en az bildirimli ayının altında bildirimde uygulanmaz. Tuttu', okundu: '2026-12-14' } },
+]);
+
 export const KURAL_TABLOLARI = {
   KDV_INDIRIM_SURESI, KDV_ORANLARI, VUK_TUTARLARI, FATURA_SURESI, BILANCO_SINIRLARI, SAKLAMA_SURELERI, EBELGE_ESIKLERI, TEVKIFAT_ORANLARI, CEZALAR,
   STOPAJ_ORANLARI, MUSTAHSIL_STOPAJ, GELIR_VERGISI_TARIFESI, KURUMLAR_VERGISI_ORANI, BINEK_OTO, BA_BS_SINIRI, VERGI_TAKVIMI_KURALLARI, AMORTISMAN, GECIKME_ZAMMI, BORDRO, ENFLASYON_UYGULAMASI,
   ASGARI_KURUMLAR_VERGISI, GECICI_VERGI, GECICI_VERGI_DAMGA, NACE_KDV_KONTROLU,
   TEVSIK_ZORUNLULUGU, SGK_BILDIRIM, TEBLIGAT_SURELERI, TICARI_FATURA_YANIT, KKEG_KALEMLERI, KDV_IADE,
+  SGK_TESVIK_6111, SGK_TESVIK_ENGELLI, ASGARI_UCRET_DESTEGI,
 } as const;
 export type KuralTablosuAdi = keyof typeof KURAL_TABLOLARI;

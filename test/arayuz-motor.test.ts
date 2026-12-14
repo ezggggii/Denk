@@ -139,6 +139,25 @@ test('motor: personel eklenir, kimlik no maskeli döner, bordro önizlenir; kesi
   assert.equal(nb.brut, '5000000');
 });
 
+test('motor: teşvik bilgileri kaydedilir, teşvik önerisi eksik bilgiyi sorar, uygun olunca 6111 önerir', async () => {
+  const J = { ...B, 'content-type': 'application/json' };
+  const p = await iste('/api/personel', { yontem: 'POST', baslik: { ...J, 'x-denk-istek': 'tesvik-ekran-istek-1' }, govde: JSON.stringify({ ad: 'Ayşe Demir', tckn: '20000000282', giris: '2026-10-01', brut: '3303000' }) });
+  assert.equal(p.kod, 200, JSON.stringify(p.v));
+  const once = (await iste('/api/bordro/tesvik?donem=2026-11', { baslik: B })).v;
+  const k0 = once.kisiler.find((k: any) => k.personel === p.v.kod);
+  assert.equal(k0.secenekler.find((s: any) => s.kanun === '06111').durum, 'belirsiz');
+  assert.ok(once.sorular.length > 0 && once.ortakSartlar.length > 0);
+  const g = await iste('/api/personel/guncelle', { yontem: 'POST', baslik: { ...J, 'x-denk-istek': 'tesvik-ekran-istek-2' }, govde: JSON.stringify({ kod: p.v.kod, dogumTarihi: '1990-05-01', cinsiyet: 'K', issizAltiAy: true, iskurKayitli: true, tesvik6111Kullanildi: false, ilaveIstihdam: true }) });
+  assert.equal(g.kod, 200, JSON.stringify(g.v));
+  const b = (await iste('/api/bordro?donem=2026-11', { baslik: B })).v;
+  const kisi = b.personel.find((x: any) => x.kod === p.v.kod);
+  assert.equal(kisi.cinsiyet, 'K'); assert.equal(kisi.issizAltiAy, true);
+  const sonra = (await iste('/api/bordro/tesvik?donem=2026-11', { baslik: B })).v;
+  const k1 = sonra.kisiler.find((k: any) => k.personel === p.v.kod);
+  assert.equal(k1.oneri, '06111', JSON.stringify(k1.secenekler));
+  assert.ok(BigInt(k1.ekKazanc) > 0n);
+});
+
 test('motor: cari ayrıntısı bakiye verir, kişinin kimlik no maskeli; yeni cari açılır', async () => {
   const l = (await iste('/api/cariler', { baslik: B })).v;
   const kisi = l.find((c: any) => c.kisiselVeri);

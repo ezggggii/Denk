@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 83 hizmet: 47 temel muhasebe işlevi, 36 Denk farkı.
+Toplam 84 hizmet: 47 temel muhasebe işlevi, 37 Denk farkı.
 
 ### Defter
 
@@ -999,6 +999,17 @@ Toplam 83 hizmet: 47 temel muhasebe işlevi, 36 Denk farkı.
 - **Nasıl çalışır:** bordro.ts sgkBildirimleri; süreler SGK_BILDIRIM tablosunda.
 - **Yeri:** Personel > Bordro · Faz 5 · çalışıyor
 
+#### SGK teşvik önerisi ve uygulaması (fark)
+
+- **Amaç:** Her çalışan için hangi SGK prim teşvikinin uygun olduğunu, işverene aylık etkisini ve en avantajlı kanun kodunu söylemek; asgari ücret desteğini tahmin etmek.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Yeni işe alınan genç, kadın ya da belgeli çalışan için 6111 teşvikini kaçırmamak; Engelli çalışanda 14857 teşvikini uygulamak; Asgari ücret desteğini önceden bilmek
+- **Otomasyon:** Doğum tarihi, cinsiyet, İŞKUR kaydı, işsizlik ve mesleki belgeden 6111 süresini (6-54 ay) ve bitiş gününü bulur; İlave istihdam şartını önceki 6 ayın bordrolarından denetler; Seçilen kanun kodu o ay uygun değilse 05510 ile hesaplar ve uyarır; Uygun teşvikler arasından işverene en çok kazandıranı önerir; Teşvik tutarını işveren maliyetinden ve SGK borcundan düşer (Fon ya da Hazine karşılar, gider yazılmaz); Asgari ücret desteğini önceki yılın aynı ayından tahmin eder; Eksik bilgiyi soru olarak listeler
+- **Kurallar:** 6111: önceki 6 ayda sigortalı olmayan, ortalamaya ilave, 18 yaşından büyük; kadın ve 18-29 erkek 24/36/48 ay, 29 üstü erkek belgeyle 24 ay, İŞKUR +6 ay ya da yalnız İŞKUR 6 ay; aynı kişi için bir kez; 31.12.2028'e kadar işe alınanlar; 14857: engelli sigortalıda alt sınır üzerinden kalan işveren hissesi Hazineden; 81/ı (2 ya da 5 puan) önce uygulanır, teşvik kalan işveren hissesine; Asgari ücret desteği 2026: günlük 42,33 TL, 2025 aynı ayında günlük kazancı 1.300 TL (TİS 2.600 TL) ve altı bildirilenlerin günü kadar; Ortak şart: beyan ve ödeme süresinde, SGK borcu yok, kayıt dışı tespiti yok
+- **Mevzuat:** 4447 geç. 10 (6111), 4857 m. 30, 5510 geç. 112, 5510
+- **Nasıl çalışır:** src/bordro/tesvikKurallari.ts (saf kurallar), tesvik.ts tesvikRaporu ve asgariUcretDestegi, bordro.ts bordroHesapla tesvik girdisi; oranlar SGK_TESVIK_6111, SGK_TESVIK_ENGELLI, ASGARI_UCRET_DESTEGI tablolarında. Diğer teşvikler (15921, 02828, 03294, yatırım, Ar-Ge, kültür) kanun kodu elle seçilerek gönderilir, tutarı hesaplanmaz.
+- **Yeri:** Personel > Bordro · Faz 5 · çalışıyor
+
 ## Yasal yükümlülükler
 
 Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural tablolarında durur; hepsi ikincil kaynaktan, teyit bekliyor.
@@ -1472,6 +1483,9 @@ Hiçbiri henüz resmî metinle doğrulanmadı.
 | TCMB kuru | TCMB gösterge niteliğindeki döviz kurları | Dövizli işlemlerde ve değerlemede kullanılan kur |
 | Özel entegratör | GİB özel entegrasyon izni kılavuzu | e-Belge entegratörlerinin teknik ve güvenlik şartları |
 | VUK mük. 355 | VUK mükerrer madde 355 ve VUK Genel Tebliği Sıra No 459 (GT 575 ile değişik) | Tahsilat ve ödemelerin banka ya da PTT ile belgelendirilmesi; 30.000 TL sınırı ve özel usulsüzlük cezası |
+| 4447 geç. 10 (6111) | 4447 sayılı İşsizlik Sigortası Kanunu geçici madde 10 (6111 sayılı Kanunla) | Genç, kadın ve mesleki belge sahibi istihdamında işveren hissesinin Fondan karşılanması, süreler |
+| 4857 m. 30 | 4857 sayılı İş Kanunu madde 30 | Engelli çalıştırma zorunluluğu ve engelli sigortalının işveren hissesinin alt sınır üzerinden Hazineden karşılanması (14857) |
+| 5510 geç. 112 | 5510 sayılı Kanun geçici madde 109 ve 112 | Asgari ücret desteği: prim gün sayısı başına günlük destek (2025: 33,33 TL, 2026: 42,33 TL) |
 | 5510 m. 8-9 | 5510 sayılı Kanun madde 8, 9 ve 102 | İşe giriş ve işten ayrılış bildirgesi süreleri, geç bildirimin idari para cezası |
 | VUK 107/A | VUK madde 107/A, İYUK madde 7, VUK ek madde 1 ve 376, 6183 madde 58 | Elektronik tebligatın tebliğ sayıldığı gün; dava, uzlaşma, ceza indirimi ve ödeme emri süreleri |
 | TTK 21/2 | TTK madde 21/2 | Faturaya 8 gün içinde itiraz edilmezse içeriği kabul edilmiş sayılır |
