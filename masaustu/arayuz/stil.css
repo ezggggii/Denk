@@ -9,6 +9,8 @@
   --ink:#8ea8f5;--ink-soft:#1b2546;--bg:#0f141b;--panel:#161d27;--side:#121821;--fg:#e6ebf2;--muted:#9aa6b6;--line:#263243;
   --ok:#5fc58f;--ok-bg:#12291e;--warn:#e2b04f;--warn-bg:#2c2312;--bad:#f0837b;--bad-bg:#2e1716;--ai:#a99cf2;--ai-bg:#211d38;color-scheme:dark;
 }
+/* Ad yazısı: Outfit 700, yalnız d-e-n-k harfleri (SIL Open Font License 1.1, Google Fonts). İnternetsiz çalışsın diye gömülü. */
+@font-face{font-family:"Denk Ad";font-weight:700;font-display:block;src:url(data:font/woff2;base64,d09GMgABAAAAAATQABAAAAAACOAAAAR1AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhwbgWAcKAZgP1NUQVQqAGQRCAqFRIQiCxYAATYCJAMoBCAFhA4HIAwHGxIHyMQH8ap/STNq1+hSnSVmQR4A9/Dlzoedn1+bGa/iGX4InTv/93BvIt6gVBKVqDOJ2pbmoS7EtS3UskV2D8YyG0EA2IDFlAoTMCash5Ehs68XEQwF1FJU0QC70b2Tx2IesJLsi5EeNThxLGVDxAQGmqUYDpGAWNjWVUiFAB1UP/+XKBMIoL2S9WmNJIBls7jdWEyPwoqpguEmooKhjwr+DfT8G+zZ/EcYQPj3oPx7CPx7MP49dFyDnmsw8U/npgtFqMyJJNn5UUGG1tHbYzfRlbTFVu6sRbqgkOD5zJHQk4Ym9g7DfsgYK3z5/7+A8CVhxSbyOVXjMkxzJTPAxerxAZ02bPhkEtgpMG6kt/cnCggguwAOM9QwUQc4ZJ0toxDlqMIgRmHs2KMyLAnpwA/wr/gdfp1f5Qf4br5zrMzozYRz2IOIYxccu3P4MUcTzNpQO00aIIyE3JcaMMaYh/mVzMB0TOfoYAg1MGcm6exZn61g01jfWNNe21AnEWmV1UoWaJooEmnVG2+8gfmvv/66aKOTmEQikdhiaMB2aJg0QAbt0u/SyGxHNo9oaNJJrHelppEFVmtdpS92/1bTqluXyIKLz4ornz6P+Ree6RVJc5MgQW7B/O0ePaS/Ye/Fm+LK5+nbXpBWPRfVePt126ZmqSWotfdLbIUFd8WV10+jrMZ3oDaCRAtUP/XYFLPV7LZv6IXnpzFxuqZNx9mV53K7FXNvQUFid5c59/KKqzVLlYGu5PlVlckL+juXmqt91T0qLOoeNWT5ouULQxf1LOp2XjZ3GX7wHedSq6aMzc3bOFbdk987NnZ1Utk+l9DTxnURq5P2qGCmwpF5mRNKS9E/MjKvUKkJScyPfCHSbKkNd1sR8O+lwMCDtrJs+zAg4JKv97yti9ymeE4ZtgMhYvXM3MJJpaWWiVPyykrGZGWPKbaNVg5iRC/yokxTvw0Mzn0uKurb+WHB21vq69MGIzDmxD/Hvzr1nL7qZd9vtB0aprmGfh/s2dDkeTotobElNjW5TomrV1Le/nzH5zjntxHPne3/b9nSbZ/5m1EQvkzLvPvOZ/87Z36Y7h7J5/0/ye4H4Y/3xEFr0DdhY/sQPu//YLsfzt9bifQICujPsNBhsNAHsNCPYaH18KDBcKOBSKaZSMbd3jcTcRl2qIS+DbtQIMz13MzE6I7jS0Rgg3fJt8T+OoYEROM4YnDDRqRDOlqQHm7It9ghGTYCac8ODIzYWc0YxAgMw3BMNronYzwmIR1x9EmT0I+JGIHxmEzgWMmKvexoxGIcJmIY4lCNIlSgGlMwGUMYgcmIQT7GYTQG0IRBTAR3j8NYyEhALI7j6WwGhmEIh3Gg7kloRzxikUasKkhBZ1sKearuboYwEb0Yhox+WWeqABfQ0fGYMRd6pn9JhoJ4KEiAjAYMxyDkfsM1mMjkR2IQ/VHIK4Dhc8eT8MXhqwXDap09HFPQh1j0YxzGrNFEi+RazEhEY1C0PuT6QsTbSHBL+W4ov1DtdcKXnGdrAAA=) format("woff2")}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:var(--panel);color:var(--fg);font-family:var(--f-ui);font-size:14px}
@@ -21,6 +23,7 @@ button{cursor:pointer}
 .app{display:flex;flex-direction:column;height:100%}
 .titlebar{height:40px;display:flex;align-items:center;gap:12px;padding:0 12px;background:var(--side);border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted)}
 .brand{display:flex;align-items:center;gap:8px;color:var(--fg);font-weight:600}
+#urun{font:700 20px "Denk Ad",var(--f-ui);letter-spacing:-.01em;color:var(--ink);line-height:1;text-transform:lowercase}
 .logo{width:20px;height:20px;border-radius:5px;background:var(--ink);display:grid;place-items:center;color:var(--panel);font-size:11px;font-weight:700}
 .company{padding:3px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
 .sp{flex:1}
