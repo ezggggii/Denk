@@ -161,7 +161,7 @@ const MENULER = {
   kucuk: [
     ['Genel', [['ana', 'Ana Sayfa'], ['belgeler', 'Belgeler'], ['musavir', 'Mali Müşavirim']]],
     ['Satış ve alış', [['faturalar', 'Faturalar'], ['cariler', 'Müşteriler ve Tedarikçiler']]],
-    ['Para', [['kasa', 'Kasa ve Banka']]],
+    ['Kasa ve Banka', [['kasa', 'Hesaplarım']]],
     ['Vergi', [['vergi', 'Vergiler ve Son Günler']]],
     ['Daha fazla', [['stok', 'Stok'], ['pazaryeri', 'Pazaryeri'], ['bordro', 'Personel'], ['bakiyeler', 'Hesap Bakiyeleri'], ['raporlar', 'Mali Tablolar ve Raporlar']]],
     ['Sistem', [['ayarlar', 'Ayarlar']]],
