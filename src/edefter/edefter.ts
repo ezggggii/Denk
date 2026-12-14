@@ -45,6 +45,8 @@ import { sertifikaOzeti } from './kart.ts';
  * diğer + açıklama); dönem hesap bakiyeleri dengede; dönem kilitli. Berat yükleme süresi vergi takviminden (e-Defter berat yükleme).
  */
 export type BelgeTuru = 'invoice' | 'check' | 'voucher' | 'receipt' | 'other';
+/** Başka programdan aktarılan alt hesap adları (anahtar: hesap kodu) ve fişlerin özgün belge bilgisi (anahtar: 10 haneli fiş no). */
+export const HESAP_ADI_KARTI = 'hesap-adi', GECIS_BELGE_KARTI = 'gecis-belge';
 export interface EDefterSatiri { yevmiyeNo: number; tarih: string; aciklama: string; belgeTuru: BelgeTuru; belgeNo: string; belgeTarihi: string; belgeAciklama?: string; hesap: string; hesapAdi: string; borc: bigint; alacak: bigint }
 
 export interface OnKontrol { gecti: boolean; hatalar: string[]; uyarilar: string[] }
@@ -57,6 +59,9 @@ const donemAraligi = (donem: string) => {
 
 /** Fişin kaynak belgesinden e-Defter belge türünü çıkarır. */
 export function belgeTuru(depo: TamDepo, f: Fis): { tur: BelgeTuru; no: string; tarih: string; aciklama?: string } {
+  // Başka programın e-Defter'inden aktarılan fişin belge bilgisi olduğu gibi korunur (genel.gecis).
+  const aktarilan = depo.kart<{ tur: BelgeTuru; no: string; tarih: string; aciklama?: string }>(GECIS_BELGE_KARTI, String(f.yevmiyeNo).padStart(10, '0'));
+  if (aktarilan) return { tur: aktarilan.tur, no: aktarilan.no, tarih: aktarilan.tarih, ...(aktarilan.aciklama ? { aciklama: aktarilan.aciklama } : {}) };
   const kb = f.kaynakBelge ?? '';
   if (kb && faturaOku(depo, kb)) return { tur: 'invoice', no: kb, tarih: faturaOku(depo, kb)!.tarih };
   if (/^alis:/.test(kb)) return { tur: 'invoice', no: kb.split(':').at(-1)!, tarih: f.tarih };
@@ -129,6 +134,8 @@ function hesapAdlari(depo: TamDepo): Map<string, string> {
   for (const c of cariler(depo, true)) { if (c.alacakHesabi) m.set(c.alacakHesabi, c.unvan); if (c.borcHesabi) m.set(c.borcHesabi, c.unvan); }
   for (const n of nakitHesaplar(depo, true)) m.set(n.hesap, n.ad);
   for (const k of stoklarHepsi(depo)) if (!m.has(k.stokHesabi)) m.set(k.stokHesabi, k.ad);
+  // Başka programdan aktarılan hesap planındaki adlar boşlukları doldurur (genel.gecis): alt hesap adı geçişte değişmesin.
+  for (const h of depo.kartlar<{ kod: string; ad: string }>(HESAP_ADI_KARTI)) if (!m.has(h.kod)) m.set(h.kod, h.ad);
   return m;
 }
 
@@ -138,8 +145,15 @@ function hesapAdlari(depo: TamDepo): Map<string, string> {
  */
 export function maddeNumaralari(depo: TamDepo, yil: number): Map<number, number> {
   const fisler = depo.fisler().filter(f => f.tarih.startsWith(`${yil}-`)).sort((a, b) => a.tarih.localeCompare(b.tarih) || a.yevmiyeNo - b.yevmiyeNo);
-  return new Map(fisler.map((f, i) => [f.yevmiyeNo, i + 1]));
+  // Yıl ortasında başka programdan geçildiyse o yılın ilk maddeleri eski programdadır; numara oradan sürer (genel.gecis).
+  const devir = devirMaddeNo(depo, yil);
+  return new Map(fisler.map((f, i) => [f.yevmiyeNo, devir + i + 1]));
 }
+
+/** Yıl ortası geçişte önceki programın o yıl verdiği son yevmiye madde numarası (yoksa 0). src/gecis/gecis.ts yazar. */
+export const DEVIR_KARTI = 'edefter-devir';
+export interface MaddeDeviri { yil: number; sonMaddeNo: number; gecisTarihi: string; kaynak: string; yazan: string; zaman: string }
+export const devirMaddeNo = (depo: TamDepo, yil: number) => depo.kart<MaddeDeviri>(DEVIR_KARTI, String(yil))?.sonMaddeNo ?? 0;
 
 const NS_EDEFTER = { 'xmlns:ds': 'http://www.w3.org/2000/09/xmldsig#', 'xmlns:xades': 'http://uri.etsi.org/01903/v1.3.2#', 'xmlns:xsi': 'http://www.w3.org/2001/XMLSchema-instance' };
 const NS_XBRL = {
@@ -591,6 +605,8 @@ export interface EDefterKaydi {
   berat?: { zaman: string; yevmiyeOzet: string; kebirOzet: string };
   /** Bölünmüş defterde her parçanın aralığı ve özetleri (ilk parçanınkiler yukarıda da durur) */
   parcalar?: { no: number; bas: string; bit: string; yevmiyeOzet: string; kebirOzet: string; berat?: { yevmiyeOzet: string; kebirOzet: string } }[];
+  /** Bu dönemin defteri ve beratı başka programda oluşturuldu, Denk'e aktarıldı (genel.gecis): Denk yeniden göndermez. */
+  disProgram?: string;
 }
 const KART = 'edefter';
 export const edefterKaydi = (depo: TamDepo, donem: string) => depo.kart<EDefterKaydi>(KART, donem);

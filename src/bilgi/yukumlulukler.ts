@@ -186,6 +186,16 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     hizmetler: ['fatura.alis', 'fatura.satis', 'belge.yukle'], mevzuat: ['VUK', 'KDVK-29-34'], kaynaklar: ['gib-mevzuat'], uygulama: 'kodda',
   },
   {
+    kimlik: 'yevmiye-madde-sirasi', kural: 'Yevmiye maddeleri hesap dönemi boyunca tarih sırasıyla, müteselsil numarayla kaydedilir; e-Defter\'de entryNumberCounter yıl içinde boşluksuz artar. Yıl ortasında program değişse de numara kaldığı yerden sürer.',
+    programdaKarsiligi: 'Madde numarası e-Defter ve dökümde tarih sırasıyla yeniden verilir (maddeNumaralari). Yıl ortası geçişte eski programın son madde numarası devir kaydı olarak tutulur ve Denk oradan sürer; aktarılan e-Defter dosyalarında boşluk ve tekrar aranır, aynı yılın sonraki beratlı ayından öncesine kayıt eklenmez (src/gecis/gecis.ts).',
+    hizmetler: ['vergi.edefter', 'genel.gecis'], mevzuat: ['VUK-215-219', 'E-DEFTER'], kaynaklar: ['gib-edefter'], uygulama: 'kodda',
+  },
+  {
+    kimlik: 'kayit-tasinabilirligi', kural: 'Defter ve belgeler saklama süresi boyunca (VUK 5 yıl, TTK 10 yıl) program değişse de okunabilir biçimde ibraz edilebilmelidir; elektronik kayıtlar incelemede istenen biçimde sunulur.',
+    programdaKarsiligi: 'Tam dışa aktarım paketi: CSV, UBL-TR XML, XBRL GL yevmiye, imzalı e-Defter ve beratlar, kayıpsız döküm; her dosyanın SHA-256 özeti (src/gecis/disa.ts). Başka programdan gelen kayıtlar ve özgün fatura XML\'leri Denk\'te saklanır (src/gecis/gecis.ts).',
+    hizmetler: ['genel.cikis', 'genel.gecis'], mevzuat: ['VUK-MUK-257', 'VUK-253', 'TTK-ARSIV'], kaynaklar: ['gib-edefter', 'gib-ebelge'], uygulama: 'kodda',
+  },
+  {
     kimlik: 'kvkk', kural: 'Müşteri TCKN, telefon, adres kişisel veridir; şifreli saklanır, aydınlatma metni ve VERBİS kaydı gerekir; yurt dışına aktarım şarta bağlıdır.',
     programdaKarsiligi: 'Kodda olan: kişisel veri envanteri (gerçek kişi cari, çalışan, asistan günlüğü; VERBİS ve aydınlatma metnine girdi), ilgili kişi başvurusu kaydı ve 30 gün süre uyarısı, çalışan ve cari silme talebinde yasal saklama süresi kontrolü ve süre dolunca anonimleştirme, veri ihlali kaydı ve Kurul\'a 72 saat uyarısı, yapay zekâya giden veride maskeleme (src/guvenlik/kvkk.ts, guvenlik.ts). Veritabanı dosyası baştan sona şifreli (SQLCipher 4, AES-256; anahtar bilgisayarın güvenli kasasında, 24 karakterlik kurtarma anahtarı; yedekler de şifreli; src/guvenlik/anahtar.ts, veritabani.ts; kullanıcı kararı 2026-12-06). Bulut: sunucu Türkiye\'de (Huawei Cloud Türkiye İstanbul, kullanıcı kararı 2026-12-07), veri bilgisayarda şifrelenip gönderilir, sunucu açamaz (src/bulut). Bekleyen: bulut veri işleyen sözleşmesi, aydınlatma metni ve yurt dışı aktarım sözleşmesi (avukat).',
     hizmetler: ['ayar.guvenlik', 'asistan.sohbet', 'cari.hesap'], mevzuat: ['KVKK'], kaynaklar: ['kvkk'], arastirma: [10], uygulama: 'planli',
