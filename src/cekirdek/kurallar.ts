@@ -376,8 +376,24 @@ export const TEVSIK_ZORUNLULUGU = new KuralTablosu<TevsikKurali>('Tahsilat ve ö
  * İşten ayrılış bildirgesi ayrılışı izleyen ayrilisGun gün içinde. Ceza 30 gün içinde kendiliğinden verilip 15 günde ödenirse dörtte bire iner.
  */
 export const SGK_BILDIRIM = new KuralTablosu<{ iseGirisOnceGun: number; ayniGunSektorler: readonly string[]; ayrilisGun: number; iseGirisCezaKat: number }>('SGK bildirim süreleri', [
-  { baslangic: Y2025, deger: { iseGirisOnceGun: 1, ayniGunSektorler: ['insaat', 'tarim', 'balikcilik'], ayrilisGun: 10, iseGirisCezaKat: 1 },
+  // 2026-12-14: başlangıç 5510'un yürürlüğüne (01.10.2008) çekildi; eski yıllarda işe girmiş personelin bordrosu "geçerli kural yok" hatası veriyordu.
+  { baslangic: '2008-10-01', deger: { iseGirisOnceGun: 1, ayniGunSektorler: ['insaat', 'tarim', 'balikcilik'], ayrilisGun: 10, iseGirisCezaKat: 1 },
     kaynak: '5510 md. 8/1, 9/1, 102/1-a (ekonomim: işverenin bildirim yükümlülükleri; alomaliye 2026 SGK idari para cezaları, okundu 2026-12-11)', mevzuat: 'SGK-5510-8', dogrulandi: false },
+]);
+
+/**
+ * Yıllık ücretli izin (4857 s.K. md. 53, 56). Bir yıl çalışan izne hak kazanır; süre hak doğduğu andaki kıdeme göre:
+ * kidemBesYilaKadar (1-5 yıl, 5 dahil), kidemOnbesYilaKadar (5'ten fazla 15'ten az), kidemOnbesVeUstu (15 ve fazla). 18 ve daha
+ * küçük ya da 50 ve daha büyük yaştakilere gencYasliAsgari'den az olamaz; yer altı işlerinde yeraltiEk gün fazla. Gün iş günüdür:
+ * izne rastlayan ulusal bayram, hafta tatili ve genel tatil izinden sayılmaz (md. 56). Sözleşmeyle artırılabilir.
+ */
+export const YILLIK_IZIN = new KuralTablosu<{ kidemBesYilaKadar: number; kidemOnbesYilaKadar: number; kidemOnbesVeUstu: number; gencYasliAsgari: number; gencYas: number; yasliYas: number; yeraltiEk: number }>('Yıllık ücretli izin', [
+  // 4857 yürürlüğünden (10.06.2003) 6552'ye kadar yer altı eki yoktu; eski hizmet yıllarının hakkı da hesaplanabilsin diye.
+  { baslangic: '2003-06-10', bitis: '2014-09-10', deger: { kidemBesYilaKadar: 14, kidemOnbesYilaKadar: 20, kidemOnbesVeUstu: 26, gencYasliAsgari: 20, gencYas: 18, yasliYas: 50, yeraltiEk: 0 },
+    kaynak: '4857 s.K. md. 53 (6552 öncesi metin)', mevzuat: 'IS-4857-53', dogrulandi: false },
+  { baslangic: '2014-09-11', deger: { kidemBesYilaKadar: 14, kidemOnbesYilaKadar: 20, kidemOnbesVeUstu: 26, gencYasliAsgari: 20, gencYas: 18, yasliYas: 50, yeraltiEk: 4 },
+    kaynak: '4857 s.K. md. 53 (yer altı eki 6552 s.K. md. 5) ve md. 56', mevzuat: 'IS-4857-53', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin 4857 md. 53: en az bir yıl çalışana; 1-5 yıl (5 dahil) 14, 5\'ten fazla 15\'ten az 20, 15 (dahil) ve fazla 26 gün; yer altında dörder gün fazla; 18 ve küçük, 50 ve yukarı yaşta 20 günden az olamaz', okundu: '2026-12-14' } },
 ]);
 
 /**
@@ -471,6 +487,6 @@ export const KURAL_TABLOLARI = {
   STOPAJ_ORANLARI, MUSTAHSIL_STOPAJ, GELIR_VERGISI_TARIFESI, KURUMLAR_VERGISI_ORANI, BINEK_OTO, BA_BS_SINIRI, VERGI_TAKVIMI_KURALLARI, AMORTISMAN, GECIKME_ZAMMI, BORDRO, ENFLASYON_UYGULAMASI,
   ASGARI_KURUMLAR_VERGISI, GECICI_VERGI, GECICI_VERGI_DAMGA, NACE_KDV_KONTROLU,
   TEVSIK_ZORUNLULUGU, SGK_BILDIRIM, TEBLIGAT_SURELERI, TICARI_FATURA_YANIT, KKEG_KALEMLERI, KDV_IADE,
-  SGK_TESVIK_6111, SGK_TESVIK_ENGELLI, ASGARI_UCRET_DESTEGI,
+  SGK_TESVIK_6111, SGK_TESVIK_ENGELLI, ASGARI_UCRET_DESTEGI, YILLIK_IZIN,
 } as const;
 export type KuralTablosuAdi = keyof typeof KURAL_TABLOLARI;

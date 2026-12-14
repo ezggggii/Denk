@@ -760,6 +760,15 @@ export const HIZMETLER: readonly Hizmet[] = [
     ekran: 'Personel > Bordro', faz: 5, durum: 'cekirdekte', anahtarKelimeler: ['teşvik', '6111', '14857', 'engelli', 'asgari ücret desteği', 'sgk indirimi', 'kanun kodu'],
   },
   {
+    kod: 'bordro.izin-avans', ad: 'İzin ve avans takibi', alan: 'Genel', tur: 'temel',
+    amac: 'Yıllık izin hakkını, kullanılan ve kalan izni izlemek; ücretsiz izin ve raporu SGK gününe, verilen avansı bordroya kendiliğinden işlemek.',
+    kimKullanir: [S, M], neIcinKullanilir: ['Çalışanın kaç gün yıllık izni kaldığını görmek', 'Ücretsiz izin ya da rapor günlerinin bordroda eksik gün olarak çıkması', 'Ay içinde verilen avansın maaştan düşülmesi'],
+    otomasyon: ['Kıdeme ve yaşa göre her hizmet yılında doğan yıllık izni hesaplar', 'İzin gününü pazar ve resmî tatilleri düşerek sayar', 'Ücretsiz izin, rapor, doğum ve yol izni, devamsızlık günlerini prim gününden düşer ve eksik gün nedeni kodunu (1, 15, 19, 20, 21; birden fazlaysa 12) yazar', 'Avansı 196 hesabına alır, bordroda net ücretten düşer, net yetmezse kalanı sonraki aya devreder', 'Çakışan izni ve kesinleşmiş aya düşen iznin silinmesini engeller'],
+    kurallar: ['En az bir yıl çalışana yıllık izin; 1-5 yıl 14, 5-15 yıl 20, 15 yıl ve üstü 26 gün; 18 yaş ve altı ile 50 yaş ve üstüne en az 20 gün; yer altında 4 gün fazla', 'İzne rastlayan hafta tatili, ulusal bayram ve genel tatil izinden sayılmaz', 'Yıllık izin ve mazeret izni ücretlidir, prim günü düşmez', 'Avans ücretin kendisidir; vergi ve SGK matrahını değiştirmez'],
+    mevzuat: ['IS-4857-53', 'IS-4857-32', 'SGK-5510', 'MUHSGK'], strateji: 'src/bordro/izin.ts (izin kayıtları, yillikIzinHakki, ayinIzinleri → bordroOnizle), src/bordro/avans.ts (avansVer, bordroKaydet içinde avansMahsupPlani); süreler YILLIK_IZIN tablosunda.',
+    ekran: 'Personel > İzin ve avans', faz: 5, durum: 'cekirdekte', anahtarKelimeler: ['izin', 'yıllık izin', 'ücretsiz izin', 'rapor', 'avans', 'maaş avansı', 'eksik gün'],
+  },
+  {
     kod: 'vergi.kkeg', ad: 'Kanunen kabul edilmeyen giderleri otomatik ayırma', alan: 'Vergi', tur: 'fark',
     amac: 'Trafik cezası, vergi cezası, gecikme zammı gibi gider yazılamayan kalemleri kayıt anında 689\'a ayırmak, beyanda matraha eklemek.',
     kimKullanir: [S, M], neIcinKullanilir: ['Ceza ödemesini doğru hesaba yazmak', 'Yıl sonunda KKEG dökümünü almak'],

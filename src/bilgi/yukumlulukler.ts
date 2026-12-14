@@ -211,6 +211,11 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     hizmetler: ['banka.tevsik', 'rapor.dijital-denetim'], mevzuat: ['VUK-MUK-355'], kaynaklar: ['gib-mevzuat', 'resmi-gazete'], kuralTablosu: 'TEVSIK_ZORUNLULUGU', uygulama: 'kodda',
   },
   {
+    kimlik: 'yillik-izin', kural: 'En az bir yıl çalışan işçiye yıllık ücretli izin verilir: 1-5 yıl 14, 5-15 yıl 20, 15 yıl ve üstü 26 gün; 18 yaş ve altı ile 50 yaş ve üstüne en az 20 gün. İzne rastlayan hafta tatili ve resmî tatiller izinden sayılmaz; kullanılmayan izin ayrılışta ücret olarak ödenir.',
+    programdaKarsiligi: 'Personel için hizmet yılı başına hak, kullanılan (iş günüyle) ve kalan izin hesaplanır; haktan fazla izinde uyarı; ücretsiz izin ve rapor bordroda eksik gün olur.',
+    hizmetler: ['bordro.izin-avans', 'genel.bordro'], mevzuat: ['IS-4857-53'], kaynaklar: ['mevzuat-gov'], kuralTablosu: 'YILLIK_IZIN', uygulama: 'kodda',
+  },
+  {
     kimlik: 'sgk-bildirge', kural: 'İşe giriş bildirgesi işe başlamadan en geç bir gün önce (inşaat, tarım, balıkçılıkta aynı gün), işten ayrılış 10 gün içinde verilir; geç işe girişte bir asgari ücret idari para cezası.',
     programdaKarsiligi: 'Personel kaydında son gün hesaplanır, 3 gün kala ve geçince bildirim, bordro önizlemede eksik bildirge uyarısı, geç verilende tahmini ceza.',
     hizmetler: ['bordro.sgk-bildirim', 'genel.bordro'], mevzuat: ['SGK-5510-8'], kaynaklar: ['mevzuat-gov'], kuralTablosu: 'SGK_BILDIRIM', uygulama: 'kodda',
