@@ -26,6 +26,7 @@ import { stopajKayitlari, muhtasarListesi } from '../vergi/muhtasar.ts';
 import { geciciVergiTaslagi } from '../vergi/beyanname.ts';
 import { beyannamePaketi, geciciVergiHazirla, kdv1Hazirla } from '../vergi/ebeyanname.ts';
 import { ImapIstemci, epostaBelgeleriniCek, epostaKasaAdi, type Baglayici, type ImapAyari } from '../belge/eposta.ts';
+import { tesvikRaporu, tesvikSorulari } from '../bordro/tesvik.ts';
 import { personeller, personelEkle, personelGuncelle, personelCikis, bordroOnizle, bordroOku, bordroKaydet, bordrolar, nettenBrute, CIKIS_NEDENLERI, sgkBildirimiIsaretle, sgkBildirimleri, sgkSonGun, type BordroEki, type Personel } from '../bordro/bordro.ts';
 import { iseGirisXml, istenCikisXml } from '../bordro/sgkBildirge.ts';
 import { muhsgkHazirla } from '../vergi/muhsgk.ts';
@@ -291,7 +292,8 @@ const tcknMaske = (t: string) => `${t.slice(0, 3)}******${t.slice(-2)}`;
 /** Personel ve bordro ekranı: personel listesi, seçilen ayın kayıtlı bordrosu ya da önizlemesi. */
 export function bordroOzeti(depo: TamDepo, donem: string) {
   const kayitli = bordroOku(depo, donem);
-  const satirlar = kayitli ? kayitli.satirlar : bordroOnizle(depo, donem).satirlar;
+  const onizleme = kayitli ? undefined : bordroOnizle(depo, donem);
+  const satirlar = kayitli ? kayitli.satirlar : onizleme!.satirlar;
   // Yılın önceki aylarında çalışıp bordrosu kaydedilmemiş personel varsa kümülatif gelir vergisi matrahı eksik başlar.
   const yil = donem.slice(0, 4), onceki = bordrolar(depo).filter(b => b.donem.startsWith(yil) && b.donem < donem);
   const kumulatifEksik = !kayitli && donem.slice(5) !== '01' && satirlar.some(r => {
@@ -300,9 +302,11 @@ export function bordroOzeti(depo: TamDepo, donem: string) {
   });
   return {
     donem, kayitli: !!kayitli, kumulatifEksik, ...(kayitli ? { yevmiyeNo: kayitli.yevmiyeNo } : {}),
-    personel: personeller(depo).map(p => ({ kod: p.kod, ad: p.ad, tckn: tcknMaske(p.tckn), giris: p.giris, cikis: p.cikis, cikisNedeni: p.cikisNedeni, brut: p.brut, imalat: !!p.imalat, engelli: !!p.engelli, soyad: p.soyad, meslekKodu: p.meslekKodu, belgeTuru: p.belgeTuru ?? '01', kanun: p.kanun ?? '05510' })),
+    personel: personeller(depo).map(p => ({ kod: p.kod, ad: p.ad, tckn: tcknMaske(p.tckn), giris: p.giris, cikis: p.cikis, cikisNedeni: p.cikisNedeni, brut: p.brut, imalat: !!p.imalat, engelli: !!p.engelli, soyad: p.soyad, meslekKodu: p.meslekKodu, belgeTuru: p.belgeTuru ?? '01', kanun: p.kanun ?? '05510',
+      dogumTarihi: p.dogumTarihi, cinsiyet: p.cinsiyet, meslekiBelge: p.meslekiBelge, issizAltiAy: p.issizAltiAy, iskurKayitli: p.iskurKayitli, tesvik6111Kullanildi: p.tesvik6111Kullanildi, ilaveIstihdam: p.ilaveIstihdam })),
     cikisNedenleri: CIKIS_NEDENLERI, sgkSicilVar: !!firmaOku(depo)?.sgkSicil,
     satirlar: satirlar.map(r => ({ personel: r.personel, ad: r.ad, ...r.s })),
+    ...(onizleme ? { tesvikUyarilari: onizleme.tesvikUyarilari } : {}),
   };
 }
 
@@ -349,7 +353,10 @@ function personelSgkAlanlari(b: Record<string, unknown>): Partial<Personel> {
   const m = (k: string) => (typeof b[k] === 'string' && (b[k] as string).trim() ? (b[k] as string).trim() : undefined);
   const n = (k: string) => (b[k] === undefined || b[k] === '' ? undefined : Number(b[k]));
   const a: Partial<Personel> = { soyad: m('soyad'), meslekKodu: m('meslekKodu'), belgeTuru: m('belgeTuru'), kanun: m('kanun'), mezuniyetBolumu: m('mezuniyetBolumu'),
-    ogrenim: n('ogrenim'), mezuniyetYili: n('mezuniyetYili'), gorev: n('gorev'), csgbIskolu: n('csgbIskolu'), ...(typeof b.eskiHukumlu === 'boolean' ? { eskiHukumlu: b.eskiHukumlu } : {}) };
+    ogrenim: n('ogrenim'), mezuniyetYili: n('mezuniyetYili'), gorev: n('gorev'), csgbIskolu: n('csgbIskolu'), ...(typeof b.eskiHukumlu === 'boolean' ? { eskiHukumlu: b.eskiHukumlu } : {}),
+    // SGK teşvik uygunluğu (bordro.tesvik)
+    dogumTarihi: m('dogumTarihi'), cinsiyet: m('cinsiyet') as Personel['cinsiyet'], meslekiBelge: m('meslekiBelge') as Personel['meslekiBelge'],
+    ...Object.fromEntries((['issizAltiAy', 'iskurKayitli', 'tesvik6111Kullanildi', 'ilaveIstihdam'] as const).filter(k => typeof b[k] === 'boolean').map(k => [k, b[k]])) };
   return Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined)) as Partial<Personel>;
 }
 /** Bordro kaydında kişi başı ekler: { P0001: { gun: 25, eksikGunNedeni: '21' } } */
@@ -606,6 +613,11 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         if (tur !== 'giris' && tur !== 'cikis') throw new DefterHatasi('ALAN', 'Bildirge türü giris ya da cikis olmalı');
         const d = tur === 'giris' ? iseGirisXml(depo, kodlar) : istenCikisXml(depo, kodlar);
         return gonder(200, { ...d, sonGun: personeller(depo).filter(p => kodlar.includes(p.kod)).map(p => ({ kod: p.kod, sonGun: sgkSonGun(p, tur) })) });
+      }
+      // SGK teşvik önerisi: kişi başı uygun teşvikler, aylık etkisi, önerilen kanun kodu ve asgari ücret desteği tahmini
+      if (req.method === 'GET' && yol === '/bordro/tesvik') {
+        const r = tesvikRaporu(depo, url.searchParams.get('donem') ?? g.slice(0, 7), { tis: url.searchParams.get('tis') === '1' });
+        return gonder(200, { ...r, sorular: tesvikSorulari(r) });
       }
       if (req.method === 'GET' && yol === '/bordro/netten-brute') return gonder(200, { brut: nettenBrute(sayi(url.searchParams.get('net') ?? undefined, 'Net ücret'), { tarih: metin(url.searchParams.get('tarih') ?? g, 'Tarih') }) });
       if (req.method === 'GET' && yol === '/cari') {

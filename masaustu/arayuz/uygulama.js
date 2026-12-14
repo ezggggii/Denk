@@ -298,8 +298,9 @@ const SAYFALAR = {
     const top = f => b.satirlar.reduce((a, r) => a + BigInt(r[f]), 0n);
     const aktif = b.personel.filter(p => !p.cikis);
     return `<div class="head"><div><h1>Personel & Bordro</h1><div class="sub">${aktif.length} çalışan · oranlar 2026 asgari ücret ve SGK tablolarından; bordroyu mali müşaviriniz kesinleştirir</div></div>
-      <div class="sp"></div><label class="yan">Dönem <input type="month" id="bordroDonem" value="${esc(b.donem)}"></label> <button class="btn ai" data-personel-yeni>Personel ekle</button></div>
+      <div class="sp"></div><label class="yan">Dönem <input type="month" id="bordroDonem" value="${esc(b.donem)}"></label> <button class="btn" data-tesvik>Teşvik önerisi</button> <button class="btn ai" data-personel-yeni>Personel ekle</button></div>
     <div id="bordroPanel"></div>
+    ${b.tesvikUyarilari?.length ? `<div class="err" style="margin-bottom:14px">${b.tesvikUyarilari.map(esc).join('<br>')}</div>` : ''}
     ${b.kumulatifEksik ? '<div class="err" style="margin-bottom:14px">Yılın önceki ayları için kaydedilmiş bordro yok; gelir vergisi bu ay ilk ay gibi hesaplandı. Önceki ayları sırayla kesinleştirin ya da mali müşavirinize yılbaşından kümülatif matrahı sorun.</div>' : ''}
     <div class="grid kpis">
       <div class="card kpi"><div class="l">Brüt ücretler</div><div class="v">${tl(top('brut'))}</div></div>
@@ -867,6 +868,21 @@ $('#sayfa').addEventListener('click', async e => {
     return;
   }
   if (e.target.closest('[data-bordro-kapat]')) { $('#bordroPanel').innerHTML = ''; return; }
+  if (e.target.closest('[data-tesvik]')) {
+    try {
+      const r = await api(`/bordro/tesvik?donem=${BORDRO.donem}`);
+      const DUR = { uygun: ['Uygun', 'p-ok'], 'uygun-degil': ['Uygun değil', 'p-ink'], belirsiz: ['Bilgi eksik', 'p-warn'] };
+      $('#bordroPanel').innerHTML = `<div class="card" style="margin-bottom:14px"><h2>${esc(r.donem)} · SGK teşvik önerisi</h2>
+        <p class="sub">Tutarlar işverene bu ayki tahmini prim indirimidir. Teşviki muhtasar ve prim hizmet beyannamesinde seçilen kanun kodu belirler; kesin tutarı SGK hesaplar, son kararı mali müşaviriniz verir.</p>
+        ${r.kisiler.length ? r.kisiler.map(k => `<div style="margin:10px 0"><b>${esc(k.ad)}</b> · şu an ${esc(k.secili)}, önerilen <b>${esc(k.oneri)}</b>${k.ekKazanc ? ` <span class="pill p-ok">ayda ${tl(k.ekKazanc)} fazla indirim</span>` : ''}
+          ${k.secenekler.map(s => `<div class="row"><div>${esc(s.kanun)} · ${esc(s.ad)}<small>${esc([...s.gerekce, ...s.eksik.map(x => 'Eksik bilgi: ' + x)].join(' · '))}${s.bitis ? ` · bitiş ${tarih(s.bitis)}` : ''}</small></div><span class="num">${s.aylikEtki ? tl(s.aylikEtki) : '–'}</span> <span class="pill ${DUR[s.durum][1]}">${DUR[s.durum][0]}</span></div>`).join('')}</div>`).join('') : '<div class="empty">Bu ayda çalışan yok.</div>'}
+        <div class="row"><div>Asgari ücret desteği<small>${esc(r.asgariUcret.gerekce.join(' · '))}</small></div><span class="num">${r.asgariUcret.tutar ? tl(r.asgariUcret.tutar) : '–'}</span></div>
+        <p class="sub"><b>Tüm teşviklerin ortak şartları:</b><br>${r.ortakSartlar.map(esc).join('<br>')}</p>
+        ${r.sorular.length ? `<p class="sub"><b>Netleştirilecekler:</b><br>${r.sorular.map(esc).join('<br>')}</p>` : ''}
+        <p class="sub">Önerilen kodu uygulamak için çalışanın "Bilgiler" ekranında kanun kodunu değiştirin.</p><button type="button" class="btn" data-bordro-kapat>Kapat</button></div>`;
+    } catch (er) { $('#bordroPanel').innerHTML = `<div class="err" style="margin-bottom:14px">${esc(er.message)}</div>`; }
+    return;
+  }
   const sb = e.target.closest('[data-sgk-bilgi]');
   if (sb) {
     const p = BORDRO.son.personel.find(x => x.kod === sb.dataset.sgkBilgi);
@@ -874,6 +890,11 @@ $('#sayfa').addEventListener('click', async e => {
       <label>Soyadı (birden çok kelimeyse)<input name="soyad" value="${esc(p.soyad ?? '')}"></label><label>Meslek kodu (İŞKUR, 9999.99)<input name="meslekKodu" value="${esc(p.meslekKodu ?? '')}" placeholder="5223.08"></label>
       <label>Belge türü<input name="belgeTuru" value="${esc(p.belgeTuru)}" maxlength="2"></label><label>Kanun (teşvik) kodu<input name="kanun" value="${esc(p.kanun)}" maxlength="5"></label>
       <label>Öğrenim (0 bilinmiyor … 7 doktora)<input name="ogrenim" inputmode="numeric"></label><label>Görev (1 işveren/vekili, 2 işçi, 5 çırak/stajyer, 6 diğer)<input name="gorev" inputmode="numeric"></label></div>
+      <h2 style="margin-top:12px">Teşvik için</h2><p class="sub">Bu bilgilerle program hangi SGK teşvikinin uygun olduğunu hesaplar. Bilmediğiniz alanı boş bırakın; o zaman teşvik önerilmez, sorulur.</p><div class="grid two">
+      <label>Doğum tarihi<input name="dogumTarihi" type="date" value="${esc(p.dogumTarihi ?? '')}"></label>
+      <label>Cinsiyet<select name="cinsiyet"><option value="">Belirtilmedi</option><option value="K"${p.cinsiyet === 'K' ? ' selected' : ''}>Kadın</option><option value="E"${p.cinsiyet === 'E' ? ' selected' : ''}>Erkek</option></select></label>
+      <label>Mesleki belge<select name="meslekiBelge"><option value="">Yok / bilinmiyor</option><option value="yeterlik"${p.meslekiBelge === 'yeterlik' ? ' selected' : ''}>Mesleki yeterlik belgesi</option><option value="teknik"${p.meslekiBelge === 'teknik' ? ' selected' : ''}>Meslek lisesi / meslek yüksekokulu</option></select></label>
+      ${[['issizAltiAy', 'İşe girmeden önceki 6 ay işsiz miydi?'], ['iskurKayitli', 'İŞKUR\'a kayıtlı işsiz miydi?'], ['tesvik6111Kullanildi', 'Daha önce 6111 teşvikinden yararlandı mı?'], ['ilaveIstihdam', 'İşe alındığında çalışan sayısı arttı mı? (program geçmiş bordrolardan kendisi de bakar)']].map(([k, a]) => `<label>${a}<select name="${k}"><option value="">Bilinmiyor</option><option value="evet"${p[k] === true ? ' selected' : ''}>Evet</option><option value="hayir"${p[k] === false ? ' selected' : ''}>Hayır</option></select></label>`).join('')}</div>
       <p class="sub">Belge türü çoğunlukla 01 (tüm sigorta kolları); emekli çalışan için 02. Kanun kodu 05510 beş puanlık hazine indirimidir; başka teşvikten yararlanılıyorsa mali müşaviriniz değiştirir.</p>
       <button class="btn pri" type="submit">Kaydet</button> <button type="button" class="btn" data-bordro-kapat>Vazgeç</button><div class="err" id="bordroHata" hidden></div></form>`;
     return;
@@ -920,6 +941,7 @@ $('#sayfa').addEventListener('submit', async e => {
   if (e.target.id === 'sgkBilgiFormu' || e.target.id === 'sgkCikisFormu') {
     e.preventDefault();
     const f = e.target, v = Object.fromEntries(new FormData(f));
+    for (const [k, x] of Object.entries(v)) if (x === 'evet' || x === 'hayir') v[k] = x === 'evet'; else if (x === '' && ['issizAltiAy', 'iskurKayitli', 'tesvik6111Kullanildi', 'ilaveIstihdam'].includes(k)) delete v[k];
     const d = f.querySelector('[type=submit]'); d.disabled = true;
     try { await api(f.id === 'sgkBilgiFormu' ? '/personel/guncelle' : '/personel/cikis', v); await git('bordro'); }
     catch (er) { const h = $('#bordroHata'); h.hidden = false; h.textContent = er.message; d.disabled = false; }
