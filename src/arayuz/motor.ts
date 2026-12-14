@@ -158,7 +158,7 @@ const MUKELLEFTE_KAPALI = /^\/ebelge\/gece(\/.*)?$/;
 const MUKELLEFTE_IZINLI = /^\/(ebelge\/baglanti(\/.*)?|cari\/posta-kutulari|cari\/posta-kutusu)$/;
 
 const IZINLI_KOKENLER = new Set(['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost']);
-const TURLER: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const TURLER: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
 const json = (v: unknown) => JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? x.toString() : x));
 const esit = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
