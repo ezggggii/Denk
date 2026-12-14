@@ -216,6 +216,11 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     hizmetler: ['bordro.izin-avans', 'genel.bordro'], mevzuat: ['IS-4857-53'], kaynaklar: ['mevzuat-gov'], kuralTablosu: 'YILLIK_IZIN', uygulama: 'kodda',
   },
   {
+    kimlik: 'sgk-ek-iptal', kural: 'Bildirilen prim günü ya da kazanç sonradan değişirse ek veya iptal aylık prim ve hizmet belgesi verilir; süresi dışında verilen ek belgede sigortalı başına asgari ücretin sekizde biri (işyeri başına en çok iki asgari ücret) idari para cezası uygulanır.',
+    programdaKarsiligi: 'sgkDuzeltmeHazirla fark satırlarını (E/I), tahakkuk nedenini (A, B, D), kanalı (düzeltme muhtasarı ya da e-Bildirge), prim farkını ve tahmini cezayı çıkarır.',
+    hizmetler: ['bordro.sgk-duzeltme', 'genel.bordro'], mevzuat: ['SGK-5510-102'], kaynaklar: ['mevzuat-gov'], kuralTablosu: 'SGK_APHB_CEZA', uygulama: 'kodda',
+  },
+  {
     kimlik: 'sgk-bildirge', kural: 'İşe giriş bildirgesi işe başlamadan en geç bir gün önce (inşaat, tarım, balıkçılıkta aynı gün), işten ayrılış 10 gün içinde verilir; geç işe girişte bir asgari ücret idari para cezası.',
     programdaKarsiligi: 'Personel kaydında son gün hesaplanır, 3 gün kala ve geçince bildirim, bordro önizlemede eksik bildirge uyarısı, geç verilende tahmini ceza.',
     hizmetler: ['bordro.sgk-bildirim', 'genel.bordro'], mevzuat: ['SGK-5510-8'], kaynaklar: ['mevzuat-gov'], kuralTablosu: 'SGK_BILDIRIM', uygulama: 'kodda',

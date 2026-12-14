@@ -769,6 +769,15 @@ export const HIZMETLER: readonly Hizmet[] = [
     ekran: 'Personel > İzin ve avans', faz: 5, durum: 'cekirdekte', anahtarKelimeler: ['izin', 'yıllık izin', 'ücretsiz izin', 'rapor', 'avans', 'maaş avansı', 'eksik gün'],
   },
   {
+    kod: 'bordro.sgk-duzeltme', ad: 'Ek ve iptal SGK bildirimi', alan: 'Genel', tur: 'temel',
+    amac: 'Kesinleşmiş bir ayda SGK\'ya eksik ya da fazla bildirilen gün ve kazancı ek (E) veya iptal (I) bildirimle düzeltmek.',
+    kimKullanir: [S, M], neIcinKullanilir: ['Sonradan ödenen primi ya da unutulan günü bildirmek', 'Fazla bildirilen günü iptal etmek', 'Belge türü ya da teşvik kanunu değişikliği'],
+    otomasyon: ['Asıl bildirimle doğru değerleri karşılaştırıp yalnız farkı ek ya da iptal satırı yapar; artış ve azalış karışıksa eskiyi tümden iptal edip yenisini ekler', 'Belge türü ya da kanun değişikliğinde tahakkuk nedeni D yazar', 'Beyannamenin son günü geçmediyse satırları düzeltme muhtasarına ekler (A), geçtiyse e-Bildirge yolunu ve B kodunu gösterir', 'Prim farkını tahmin eder, süre dışı ek bildirimde idari para cezasını ve peşin ödeme tutarını hesaplar'],
+    kurallar: ['Asıl bildirim silinmez, fark ek ya da iptal belgeyle bildirilir', 'Süre dışında verilen ek belgede sigortalı başına asgari ücretin sekizde biri ceza, işyeri başına iki asgari ücreti geçmez; 15 günde ödenirse dörtte üçü', 'Gecikme cezası ve zammını SGK tahakkuk ettirir'],
+    mevzuat: ['SGK-5510-102', 'SGK-5510', 'MUHSGK'], strateji: 'src/bordro/aphbDuzeltme.ts sgkDuzeltmeHazirla; muhsgkHazirla sgkDuzeltme seçeneğiyle satırları düzeltme beyannamesine ekler; ceza oranları SGK_APHB_CEZA tablosunda.',
+    ekran: 'Personel > SGK düzeltme', faz: 5, durum: 'cekirdekte', anahtarKelimeler: ['ek bildirge', 'iptal bildirge', 'APHB', 'ek belge', 'iptal belge', 'SGK düzeltme', 'eksik prim'],
+  },
+  {
     kod: 'vergi.kkeg', ad: 'Kanunen kabul edilmeyen giderleri otomatik ayırma', alan: 'Vergi', tur: 'fark',
     amac: 'Trafik cezası, vergi cezası, gecikme zammı gibi gider yazılamayan kalemleri kayıt anında 689\'a ayırmak, beyanda matraha eklemek.',
     kimKullanir: [S, M], neIcinKullanilir: ['Ceza ödemesini doğru hesaba yazmak', 'Yıl sonunda KKEG dökümünü almak'],

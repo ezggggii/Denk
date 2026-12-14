@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 85 hizmet: 48 temel muhasebe işlevi, 37 Denk farkı.
+Toplam 86 hizmet: 49 temel muhasebe işlevi, 37 Denk farkı.
 
 ### Defter
 
@@ -1021,6 +1021,17 @@ Toplam 85 hizmet: 48 temel muhasebe işlevi, 37 Denk farkı.
 - **Nasıl çalışır:** src/bordro/izin.ts (izin kayıtları, yillikIzinHakki, ayinIzinleri → bordroOnizle), src/bordro/avans.ts (avansVer, bordroKaydet içinde avansMahsupPlani); süreler YILLIK_IZIN tablosunda.
 - **Yeri:** Personel > İzin ve avans · Faz 5 · çalışıyor
 
+#### Ek ve iptal SGK bildirimi
+
+- **Amaç:** Kesinleşmiş bir ayda SGK'ya eksik ya da fazla bildirilen gün ve kazancı ek (E) veya iptal (I) bildirimle düzeltmek.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Sonradan ödenen primi ya da unutulan günü bildirmek; Fazla bildirilen günü iptal etmek; Belge türü ya da teşvik kanunu değişikliği
+- **Otomasyon:** Asıl bildirimle doğru değerleri karşılaştırıp yalnız farkı ek ya da iptal satırı yapar; artış ve azalış karışıksa eskiyi tümden iptal edip yenisini ekler; Belge türü ya da kanun değişikliğinde tahakkuk nedeni D yazar; Beyannamenin son günü geçmediyse satırları düzeltme muhtasarına ekler (A), geçtiyse e-Bildirge yolunu ve B kodunu gösterir; Prim farkını tahmin eder, süre dışı ek bildirimde idari para cezasını ve peşin ödeme tutarını hesaplar
+- **Kurallar:** Asıl bildirim silinmez, fark ek ya da iptal belgeyle bildirilir; Süre dışında verilen ek belgede sigortalı başına asgari ücretin sekizde biri ceza, işyeri başına iki asgari ücreti geçmez; 15 günde ödenirse dörtte üçü; Gecikme cezası ve zammını SGK tahakkuk ettirir
+- **Mevzuat:** 5510 m. 102/1-m, 5510, MUHSGK
+- **Nasıl çalışır:** src/bordro/aphbDuzeltme.ts sgkDuzeltmeHazirla; muhsgkHazirla sgkDuzeltme seçeneğiyle satırları düzeltme beyannamesine ekler; ceza oranları SGK_APHB_CEZA tablosunda.
+- **Yeri:** Personel > SGK düzeltme · Faz 5 · çalışıyor
+
 ## Yasal yükümlülükler
 
 Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural tablolarında durur; hepsi ikincil kaynaktan, teyit bekliyor.
@@ -1062,6 +1073,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 | Program, mali müşavirin hazırladığı örnek işlem setinden kuruşu kuruşuna geçmeden yayına çıkmaz; ilk yayından önce SMMM kapsamlı inceleme yapar. | Sınav düzeni kodda (src/dogrulama/ornekSet.ts, npm run ornek-set): mali müşavir ornek-set/ klasörüne işlemleri ve elle hesapladığı hesap bakiyeleri, KDV ve bordro sonuçlarını yazar; program bunları boş defterde uygular, tek kuruş farkı gösterir, her test çalışmasında tekrarlanır. Yayın şartı: en az bir mali müşavir onaylı set ve bütün setlerin geçmesi. Şu an yalnız bizim elle hesapladığımız set var, onaylı set bekleniyor. Her kuralın dogrulandi işareti ancak resmî metin ve SMMM onayıyla açılır. | Yürürlük tarihli kural tabloları |  | [Resmî Gazete](https://www.resmigazete.gov.tr), [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
 | Belirli tutarı (2026: KDV dahil 30.000 TL) aşan tahsilat ve ödemeler banka, ödeme kuruluşu ya da PTT ile yapılır; kira her tutarda. Aykırılıkta tutarın %10'u, sınıfa göre asgari tutardan az olmayan özel usulsüzlük cezası; ödeyen 5 iş günü içinde bildirirse ceza kesilmez. | Kasa fişleri gün, kişi ve yöne göre toplanır; sınır aşılırsa kritik bildirim, tahmini ceza ve bildirim son günü; faturada nakit ödeme seçilince uyarı; dijital denetimde liste. | Nakit sınırı bekçisi (30.000 TL), Dijital denetim | TEVSIK_ZORUNLULUGU | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat), [Resmî Gazete](https://www.resmigazete.gov.tr) | kodda |
 | En az bir yıl çalışan işçiye yıllık ücretli izin verilir: 1-5 yıl 14, 5-15 yıl 20, 15 yıl ve üstü 26 gün; 18 yaş ve altı ile 50 yaş ve üstüne en az 20 gün. İzne rastlayan hafta tatili ve resmî tatiller izinden sayılmaz; kullanılmayan izin ayrılışta ücret olarak ödenir. | Personel için hizmet yılı başına hak, kullanılan (iş günüyle) ve kalan izin hesaplanır; haktan fazla izinde uyarı; ücretsiz izin ve rapor bordroda eksik gün olur. | İzin ve avans takibi, Bordro | YILLIK_IZIN | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
+| Bildirilen prim günü ya da kazanç sonradan değişirse ek veya iptal aylık prim ve hizmet belgesi verilir; süresi dışında verilen ek belgede sigortalı başına asgari ücretin sekizde biri (işyeri başına en çok iki asgari ücret) idari para cezası uygulanır. | sgkDuzeltmeHazirla fark satırlarını (E/I), tahakkuk nedenini (A, B, D), kanalı (düzeltme muhtasarı ya da e-Bildirge), prim farkını ve tahmini cezayı çıkarır. | Ek ve iptal SGK bildirimi, Bordro | SGK_APHB_CEZA | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
 | İşe giriş bildirgesi işe başlamadan en geç bir gün önce (inşaat, tarım, balıkçılıkta aynı gün), işten ayrılış 10 gün içinde verilir; geç işe girişte bir asgari ücret idari para cezası. | Personel kaydında son gün hesaplanır, 3 gün kala ve geçince bildirim, bordro önizlemede eksik bildirge uyarısı, geç verilende tahmini ceza. | SGK işe giriş ve çıkış bekçisi, Bordro | SGK_BILDIRIM | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
 | e-Tebligat kutuya düştüğü günü izleyen 5. günün sonunda tebliğ sayılır. Vergi/ceza ihbarnamesinde dava, uzlaşma ve VUK 376 indirim başvurusu 30 gün; ödeme emrinde 15 gün; SGK idari para cezasında itiraz ve indirimli ödeme 15 gün. | Kaydedilen her tebligat için tebliğ günü ve son günler çıkarılır (tatilde izleyen iş günü), bildirim kutusuna 7 gün kala uyarı, 2 gün kala kritik. | Tebligat ve itiraz süresi takvimi, Süre ve mevzuat uyarıları | TEBLIGAT_SURELERI | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
 | Faturaya 8 gün içinde itiraz edilmezse içeriği kabul edilmiş sayılır; ticari e-Faturada red yanıtı da 8 gün içinde verilir. | Gelen fatura denetlenir; sorun varsa son gün bildirilir, ticari faturada red yanıtı, temel faturada itiraz yazısı taslağı. Yanıtlanmış fatura ikinci kez yanıtlanamaz. | Gelen faturada 8 gün itiraz bekçisi, e-Fatura, e-Arşiv ve diğer e-belgeler | TICARI_FATURA_YANIT | [GİB e-Belge portalı (UBL-TR paketi, kod listeleri, kılavuzlar)](https://ebelge.gib.gov.tr) | kodda |
@@ -1500,6 +1512,7 @@ Hiçbiri henüz resmî metinle doğrulanmadı.
 | 5510 geç. 112 | 5510 sayılı Kanun geçici madde 109 ve 112 | Asgari ücret desteği: prim gün sayısı başına günlük destek (2025: 33,33 TL, 2026: 42,33 TL) |
 | 4857 m. 53 | 4857 sayılı İş Kanunu madde 53-59 ve ek madde 2 | Yıllık ücretli izin hakkı ve süresi, izin günlerinin sayımı, ayrılışta kullanılmayan izin ücreti, mazeret izinleri |
 | 4857 m. 32 | 4857 sayılı İş Kanunu madde 32 ve 34 | Ücretin ödenmesi; avans ve ücretten yapılan kesintiler, ücret ödemenin gecikmesi |
+| 5510 m. 102/1-m | 5510 sayılı Kanun madde 86 ve 102/1-m | Aylık prim ve hizmet belgesinin ek ve iptal bildirimi; süresinde verilmeyen asıl ve ek belgenin idari para cezası |
 | 5510 m. 8-9 | 5510 sayılı Kanun madde 8, 9 ve 102 | İşe giriş ve işten ayrılış bildirgesi süreleri, geç bildirimin idari para cezası |
 | VUK 107/A | VUK madde 107/A, İYUK madde 7, VUK ek madde 1 ve 376, 6183 madde 58 | Elektronik tebligatın tebliğ sayıldığı gün; dava, uzlaşma, ceza indirimi ve ödeme emri süreleri |
 | TTK 21/2 | TTK madde 21/2 | Faturaya 8 gün içinde itiraz edilmezse içeriği kabul edilmiş sayılır |

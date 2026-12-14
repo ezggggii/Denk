@@ -382,6 +382,18 @@ export const SGK_BILDIRIM = new KuralTablosu<{ iseGirisOnceGun: number; ayniGunS
 ]);
 
 /**
+ * Aylık prim ve hizmet belgesinin süresinde verilmemesi idari para cezası (5510 md. 102/1-m). Asıl belgede sigortalı başına aylık
+ * asgari ücretin 1/asilBolen'i, ek belgede 1/ekBolen'i; her iki durumda işyeri başına ustKat asgari ücreti geçmez. Kurumca
+ * tebliğden sonra 15 gün içinde peşin ödenirse pesinPay/pesinPayda'sı ödenir (md. 102, ikinci paragraf: 15 gün içinde ödenirse
+ * dörtte üçü). md. 102 son paragrafındaki dörtte bir indirim (a, b, g, h, j bentleri) m bendini kapsamaz.
+ */
+export const SGK_APHB_CEZA = new KuralTablosu<{ asilBolen: number; ekBolen: number; ustKat: number; pesinPay: number; pesinPayda: number }>('SGK prim belgesi gecikme cezası', [
+  { baslangic: '2008-10-01', deger: { asilBolen: 5, ekBolen: 8, ustKat: 2, pesinPay: 3, pesinPayda: 4 },
+    kaynak: '5510 s.K. md. 102/1-m ve ikinci paragraf', mevzuat: 'SGK-5510-102', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin 5510 md. 102/1-m: asıl belgede sigortalı başına asgari ücretin beşte biri, ek belgede sekizde biri, işyeri başına iki asgari ücreti geçmez; tebliğden itibaren 15 gün içinde ödenirse dörtte üçü', okundu: '2026-12-14' } },
+]);
+
+/**
  * Yıllık ücretli izin (4857 s.K. md. 53, 56). Bir yıl çalışan izne hak kazanır; süre hak doğduğu andaki kıdeme göre:
  * kidemBesYilaKadar (1-5 yıl, 5 dahil), kidemOnbesYilaKadar (5'ten fazla 15'ten az), kidemOnbesVeUstu (15 ve fazla). 18 ve daha
  * küçük ya da 50 ve daha büyük yaştakilere gencYasliAsgari'den az olamaz; yer altı işlerinde yeraltiEk gün fazla. Gün iş günüdür:
@@ -487,6 +499,6 @@ export const KURAL_TABLOLARI = {
   STOPAJ_ORANLARI, MUSTAHSIL_STOPAJ, GELIR_VERGISI_TARIFESI, KURUMLAR_VERGISI_ORANI, BINEK_OTO, BA_BS_SINIRI, VERGI_TAKVIMI_KURALLARI, AMORTISMAN, GECIKME_ZAMMI, BORDRO, ENFLASYON_UYGULAMASI,
   ASGARI_KURUMLAR_VERGISI, GECICI_VERGI, GECICI_VERGI_DAMGA, NACE_KDV_KONTROLU,
   TEVSIK_ZORUNLULUGU, SGK_BILDIRIM, TEBLIGAT_SURELERI, TICARI_FATURA_YANIT, KKEG_KALEMLERI, KDV_IADE,
-  SGK_TESVIK_6111, SGK_TESVIK_ENGELLI, ASGARI_UCRET_DESTEGI, YILLIK_IZIN,
+  SGK_TESVIK_6111, SGK_TESVIK_ENGELLI, ASGARI_UCRET_DESTEGI, YILLIK_IZIN, SGK_APHB_CEZA,
 } as const;
 export type KuralTablosuAdi = keyof typeof KURAL_TABLOLARI;

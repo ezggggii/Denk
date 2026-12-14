@@ -83,6 +83,14 @@ Bu dosya `src/bilgi/sorular.ts` içeriğinden üretilir (`npm run katalog`).
 - **Nakit sınırında aynı gün aynı kişiye bölünmüş ödemeleri toplamak doğru mu; farklı günlere bölünenler de tek işlem sayılmalı mı?** Şimdiki varsayım: Aynı gün, aynı kişi ve aynı yön toplanıyor; farklı günler ayrı sayılıyor.
 - **KDV iadesinde yalnız 301/302 ihracat kodları ve kısmi tevkifat tanınıyor; diğer iade hakkı doğuran istisnalar (ihraç kayıtlı, diplomatik, liman hizmetleri vb.) ve yüklenilen KDV dağıtımı nasıl eklenmeli? Liste sütunları İVD şablonuyla uyumlu mu?** Şimdiki varsayım: Diğer kodlar elle; listeler noktalı virgüllü CSV.
 - **Amazon TR siparişinde ItemPrice KDV dahil, ItemTax içindeki KDV kabul edildi; fatura tutarı ItemPrice − PromotionDiscount. Doğru mu?** Şimdiki varsayım: Avrupa pazarlarında fiyatlar KDV dahil gösterilir.
+- **GVK 9/6 kapsamındaki esnaf muafiyetinden yapılan %2 alımda muhtasar kodu 156, 9/8 hurda alımında 146 seçildi; esnaf muaflarından mal %5 (157), hizmet %10 (158). Kodlar doğru mu?** Şimdiki varsayım: GİB MUHSGK_22_Kodlar listesindeki tanımlara göre eşleştirildi.
+- **Alıcı kurum olduğunda kira, serbest meslek ve telifte stopaj yapılmıyor; yıllara yaygın inşaatta kurum için 038, e-ticarette 154 kodu kullanılıyor. Doğru mu?** Şimdiki varsayım: GVK 94 gerçek kişilere ödemeleri kapsar; kurumlara KVK 15 kapsamındaki bentler uygulanır.
+- **Pazaryerinin kestiği e-ticaret stopajı (GVK 94/20, %1) 193 Peşin Ödenen Vergiler hesabına borç yazılıyor; geçici ve yıllık beyanda mahsup edilecek. Doğru mu?** Şimdiki varsayım: Trendyol ödeme dökümündeki Stoppage satırı stopaj sayıldı, kesinti değil.
+- **Yıllık izin gün sayımında cumartesi iş günü sayılıyor (haftalık tatil pazar); 5 gün çalışan işyerinde cumartesinin izinden düşülmemesi için işyeri ayarı gerekir mi?** Şimdiki varsayım: Yargıtay içtihadına göre cumartesi çalışılmasa da iş günü sayılır; izinIsGunu pazar ve resmî tatilleri düşüyor.
+- **Rapor günlerinin tamamı eksik gün yazılıyor (ilk 2 gün işverence ödense bile); işe giriş ya da çıkış ayında eksik gün nedeni bildirilmiyor. Uygulama doğru mu?** Şimdiki varsayım: Rapor süresince SGK ödeneği olduğu için prim günü düşer; işverenin ödediği ilk iki gün ücreti ayrıca girilmeli.
+- **Personel avansı 196 hesabında izleniyor, bordroda net ücretten düşülüp 335 yerine 196 alacak yazılıyor; net yetmezse kalan sonraki aya devrediyor. Doğru mu?** Şimdiki varsayım: Avans ücretin kendisi sayıldı; vergi ve SGK matrahını etkilemiyor.
+- **Ek/iptal bildirimde yalnız fark satırı yazılıyor; gün ve kazancın biri artıp öbürü azalırsa eskinin tamamı iptal, yenisinin tamamı ek. Belge türü ya da kanun değişikliğinde tahakkuk nedeni D. Düzeltme muhtasarında E/I satırlarının vergi alanları sıfır. Bu yapı GİB ve SGK uygulamasına uygun mu?** Şimdiki varsayım: SGK e-Bildirge kılavuzu ve MUHSGK_22 kod listelerine göre kuruldu; gerçek gönderimle denenmedi.
+- **Süre dışı ek belge cezasında asgari ücret, beyannamenin son günündeki tutardan alınıyor. SGK belgenin verildiği tarihteki asgari ücreti mi esas alıyor?** Şimdiki varsayım: Fiilin işlendiği tarih yasal sürenin bittiği gün kabul edildi.
 
 ## Doğrulanmamış kural değerleri
 
@@ -141,6 +149,7 @@ Resmî metin sütunu doluysa değer Resmî Gazete metniyle karşılaştırılıp
 | Asgari ücret desteği | 2026-01-01 | 5510 geçici md. 112 (7573/8, RG 2026); SGK Sigorta Primi Teşvikleri 2026 rehberi | 2026-12-14: mevzuat.gov.tr 5510 güncel metni, geçici md. 112: özel sektör, günlük 42,33 TL, 2025 aynı ayında günlük PEK 1.300 TL (TİS 2.600 TL, yer altı linyit/taşkömürü 3.467 TL) ve altı, 2026 yılında ilk kez kapsama alınan işyerinde bütün günler, 2025'in en az bildirimli ayının altında bildirimde uygulanmaz. Tuttu |
 | Yıllık ücretli izin | 2003-06-10 | 4857 s.K. md. 53 (6552 öncesi metin) |  |
 | Yıllık ücretli izin | 2014-09-11 | 4857 s.K. md. 53 (yer altı eki 6552 s.K. md. 5) ve md. 56 | 2026-12-14: mevzuat.gov.tr güncel metin 4857 md. 53: en az bir yıl çalışana; 1-5 yıl (5 dahil) 14, 5'ten fazla 15'ten az 20, 15 (dahil) ve fazla 26 gün; yer altında dörder gün fazla; 18 ve küçük, 50 ve yukarı yaşta 20 günden az olamaz |
+| SGK prim belgesi gecikme cezası | 2008-10-01 | 5510 s.K. md. 102/1-m ve ikinci paragraf | 2026-12-14: mevzuat.gov.tr güncel metin 5510 md. 102/1-m: asıl belgede sigortalı başına asgari ücretin beşte biri, ek belgede sekizde biri, işyeri başına iki asgari ücreti geçmez; tebliğden itibaren 15 gün içinde ödenirse dörtte üçü |
 
 ## Açık araştırma maddeleri
 
