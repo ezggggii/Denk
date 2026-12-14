@@ -1620,7 +1620,46 @@ async function guncellemeDenetle() {
   };
 }
 
+// ── Üst çubuk: bildirim zili (ana sayfadaki uyarılar) ve hesap menüsü (ad, rol, Ayarlar, Çıkış). ──
+// Uyarının geldiği hizmete göre tıklanınca açılacak ekran.
+const UYARI_EKRAN = { belge: 'belgeler', stok: 'stok', vergi: 'vergi', musavir: 'musavir', kasa: 'kasa', banka: 'kasa', cari: 'cariler', fatura: 'faturalar', bordro: 'bordro', pazaryeri: 'pazaryeri' };
+let BILDIRIMLER = [];
+function zilCiz() {
+  const n = BILDIRIMLER.length;
+  $('#zilSayi').hidden = !n; $('#zilSayi').textContent = n > 9 ? '9+' : n;
+  $('#zil').setAttribute('aria-label', n ? `Bildirimler, ${n} yeni` : 'Bildirimler');
+  $('#zilPanel').innerHTML = '<h3>Bildirimler</h3>' + (n ? BILDIRIMLER.map((u, i) => `<button class="bildirim" data-bildirim="${i}"><div>${esc(u.baslik)}<small>${esc(u.metin)}</small></div><span class="pill ${u.onem === 'kritik' ? 'p-bad' : u.onem === 'uyari' ? 'p-warn' : 'p-ink'}">${u.onem === 'kritik' ? 'Acil' : u.onem === 'uyari' ? 'Uyarı' : 'Bilgi'}</span></button>`).join('') : '<div class="bos">Yeni bildirim yok.</div>');
+}
+async function zilYenile() { try { BILDIRIMLER = (await api('/ana-sayfa')).uyarilar ?? []; zilCiz(); } catch { /* ağ yoksa eski liste kalır */ } }
+function acilirKapat() { for (const [d, p] of [['#zil', '#zilPanel'], ['#kisi', '#kisiPanel']]) { $(p).hidden = true; $(d).setAttribute('aria-expanded', 'false'); } }
+function acilirAc(d, p) { const acik = !$(p).hidden; acilirKapat(); if (!acik) { $(p).hidden = false; $(d).setAttribute('aria-expanded', 'true'); } }
+$('#zil').addEventListener('click', e => { e.stopPropagation(); acilirAc('#zil', '#zilPanel'); });
+$('#kisi').addEventListener('click', e => { e.stopPropagation(); acilirAc('#kisi', '#kisiPanel'); });
+document.addEventListener('click', e => { if (!e.target.closest('.acilir-panel')) acilirKapat(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') acilirKapat(); });
+$('#zilPanel').addEventListener('click', e => {
+  const b = e.target.closest('[data-bildirim]'); if (!b) return;
+  const u = BILDIRIMLER[+b.dataset.bildirim]; acilirKapat();
+  git(UYARI_EKRAN[String(u?.hizmet ?? '').split('.')[0]] ?? 'ana');
+});
+function kisiCiz(k) {
+  const ad = k?.ad ?? '';
+  $('#kisi').textContent = ad.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0].toLocaleUpperCase('tr')).join('') || '?';
+  $('#kisi').title = ad;
+  $('#kisiPanel').innerHTML = `<div class="kisi-bilgi"><b>${esc(ad)}</b>${(ROL_ADI[k?.rol] ?? k?.rol) && (ROL_ADI[k?.rol] ?? k?.rol) !== ad ? `<small>${esc(ROL_ADI[k?.rol] ?? k?.rol)}</small>` : ''}</div>
+    <button data-kisi="ayarlar">Ayarlar</button><button class="cikis" data-kisi="cikis">Çıkış yap</button>`;
+}
+$('#kisiPanel').addEventListener('click', async e => {
+  const b = e.target.closest('[data-kisi]'); if (!b) return;
+  acilirKapat();
+  if (b.dataset.kisi === 'ayarlar') return git('ayarlar');
+  try { await api('/cikis', {}); } catch { /* oturum zaten kapanmış olabilir */ }
+  OTURUM = ''; location.reload();
+});
+
 girisEkrani().then(async () => {
+  try { kisiCiz((await api('/oturum')).kullanici); } catch { /* menü boş kalır */ }
+  zilYenile(); setInterval(zilYenile, 5 * 60 * 1000);
   // Ofis kipinde açılış sayfası Mükellefler (bir mükellefin defterine geçilmediyse).
   let ilk = 'ana';
   try { const o = await api('/ana-sayfa'); if (o.ofis && !o.mukellef) { OFIS = true; ilk = 'mukellefler'; } } catch { /* sayfa hatayı gösterir */ }
