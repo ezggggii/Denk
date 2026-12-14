@@ -1,12 +1,12 @@
-/* Denk masaüstü arayüzü. Renkler ve yerleşim onaylanan demoyla (denk-demo) aynı: beyaz varsayılan, koyu mod düğmeyle. */
+/* Denk masaüstü arayüzü. Ana renk kobalt mavisi (kullanıcı onayı, 2026-12-14). Beyaz varsayılan, koyu mod düğmeyle. */
 :root{
-  --ink:#1f3a5f;--ink-soft:#e6edf6;--bg:#eef1f5;--panel:#ffffff;--side:#f6f8fb;--fg:#17202b;--muted:#5d6878;--line:#dde3ea;
+  --ink:#2348c4;--ink-soft:#e8edfc;--bg:#eef1f5;--panel:#ffffff;--side:#f6f8fb;--fg:#17202b;--muted:#5d6878;--line:#dde3ea;
   --ok:#1f7a4d;--ok-bg:#e3f3ea;--warn:#9a6200;--warn-bg:#fbf0d9;--bad:#b4332b;--bad-bg:#fbe5e3;--ai:#5b4bb7;--ai-bg:#efecfb;
   --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-num:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Consolas,monospace;--r:8px;
   color-scheme:light;
 }
 :root[data-theme="dark"]{
-  --ink:#8fb3e6;--ink-soft:#1c2a3d;--bg:#0f141b;--panel:#161d27;--side:#121821;--fg:#e6ebf2;--muted:#9aa6b6;--line:#263243;
+  --ink:#8ea8f5;--ink-soft:#1b2546;--bg:#0f141b;--panel:#161d27;--side:#121821;--fg:#e6ebf2;--muted:#9aa6b6;--line:#263243;
   --ok:#5fc58f;--ok-bg:#12291e;--warn:#e2b04f;--warn-bg:#2c2312;--bad:#f0837b;--bad-bg:#2e1716;--ai:#a99cf2;--ai-bg:#211d38;color-scheme:dark;
 }
 *{box-sizing:border-box}
