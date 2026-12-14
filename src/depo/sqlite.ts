@@ -135,6 +135,8 @@ export interface KartDepo {
   seriSon(ad: string): number;
   /** Verilen işi tek işlem olarak yapar; hata olursa numara dahil her şey geri alınır. */
   islemde<T>(f: () => T): T;
+  /** Depodaki kart türleri (tam dışa aktarım için; genel.gecis). */
+  kartTurleri?(): string[];
 }
 
 /** Hem defteri hem kartları saklayan depo. */
@@ -308,6 +310,9 @@ export class SqliteDepo implements Depo, KartDepo {
   kartlar<T>(tur: string): T[] {
     return (this.db.prepare('SELECT veri FROM kart WHERE tur = ? ORDER BY anahtar').all(tur) as { veri: string }[]).map(r => coz<T>(r.veri));
   }
+  kartTurleri(): string[] {
+    return (this.db.prepare('SELECT DISTINCT tur FROM kart ORDER BY tur').all() as { tur: string }[]).map(r => r.tur);
+  }
   kartYaz<T>(tur: string, anahtar: string, veri: T): void {
     this.db.prepare('INSERT INTO kart (tur, anahtar, veri) VALUES (?, ?, ?) ON CONFLICT(tur, anahtar) DO UPDATE SET veri = excluded.veri').run(tur, anahtar, json(veri));
   }
@@ -355,6 +360,7 @@ export class BellekKartDepo extends BellekDepo implements KartDepo {
   kartlar<T>(tur: string) { return [...this.k.entries()].filter(([a]) => a.startsWith(`${tur}\u0000`)).sort(([a], [b]) => a.localeCompare(b)).map(([, v]) => coz<T>(v)); }
   kartYaz<T>(tur: string, anahtar: string, veri: T) { this.k.set(`${tur}\u0000${anahtar}`, json(veri)); }
   kartSil(tur: string, anahtar: string) { this.k.delete(`${tur}\u0000${anahtar}`); }
+  kartTurleri() { return [...new Set([...this.k.keys()].map(a => a.slice(0, a.indexOf('\u0000'))))].sort(); }
   seriSonraki(ad: string) { const n = (this.s.get(ad) ?? 0) + 1; this.s.set(ad, n); return n; }
   seriSon(ad: string) { return this.s.get(ad) ?? 0; }
 }

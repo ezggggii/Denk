@@ -1,3 +1,4 @@
+import { anaHesap } from '../cekirdek/hesapPlani.ts';
 import { TEVKIFAT_ORANLARI } from '../cekirdek/kurallar.ts';
 import { DefterHatasi, type Fis, type Kullanici } from '../cekirdek/defter.ts';
 import { turkiyeGunu } from '../genel/tarih.ts';
@@ -91,11 +92,28 @@ export function cariHatalari(g: Partial<CariGirdisi>, testVkn = false): string[]
   return h;
 }
 
-/** Bir sonraki boş alt hesabı açar: 120 → 120.0001, 120.0002... Numara atlamaz. */
+/**
+ * Bir sonraki boş alt hesabı açar: 120 → 120.0001, 120.0002... Başka programdan aktarılan carinin kendi hesabı
+ * (genel.gecis) ya da defterde kullanılmış bir kod denk gelirse o numara atlanır; iki cari aynı hesabı paylaşmaz.
+ */
 function altHesapAc(depo: TamDepo, ana: '120' | '320'): string {
-  const n = depo.seriSonraki(`alt-hesap-${ana}`);
-  if (n > 9999) throw new DefterHatasi('ALT_HESAP', `${ana} altında boş alt hesap kalmadı`);
-  return `${ana}.${String(n).padStart(4, '0')}`;
+  const dolu = new Set(depo.kartlar<Cari>(KART).flatMap(c => [c.alacakHesabi, c.borcHesabi]));
+  const defterde = (h: string) => depo.fisler().some(f => f.satirlar.some(s => s.hesap === h));
+  for (;;) {
+    const n = depo.seriSonraki(`alt-hesap-${ana}`);
+    if (n > 9999) throw new DefterHatasi('ALT_HESAP', `${ana} altında boş alt hesap kalmadı`);
+    const h = `${ana}.${String(n).padStart(4, '0')}`;
+    if (!dolu.has(h) && !defterde(h)) return h;
+  }
+}
+
+/** Aktarılan carinin önceki programdaki hesabı: 120/320 altında, plana uygun ve başka cariye ait olmamalı. */
+function hazirHesap(depo: TamDepo, h: string | undefined, ana: '120' | '320'): string | undefined {
+  if (h === undefined) return undefined;
+  if (!h.startsWith(`${ana}.`) || !anaHesap(h)) throw new DefterHatasi('CARI', `Cari hesabı ${ana} altında bir alt hesap olmalı: ${h}`);
+  const sahibi = depo.kartlar<Cari>(KART).find(c => c.alacakHesabi === h || c.borcHesabi === h);
+  if (sahibi) throw new DefterHatasi('CARI_TEKRAR', `${h} hesabı zaten ${sahibi.kod} ${sahibi.unvan} carisine ait`);
+  return h;
 }
 
 function denetim(depo: TamDepo, kim: Kullanici, islem: string, ayrinti: string, zaman: Date) {
@@ -106,8 +124,11 @@ export const cariOku = (depo: TamDepo, kod: string) => depo.kart<Cari>(KART, kod
 export const cariler = (depo: TamDepo, pasifDahil = false) => depo.kartlar<Cari>(KART).filter(c => pasifDahil || !c.pasif);
 export const cariBul = (depo: TamDepo, vergiNo: string) => depo.kartlar<Cari>(KART).find(c => c.vergiNo === vergiNo.replace(/\s/g, ''));
 
-/** Yeni cari açar ve alt hesaplarını otomatik verir. Aynı vergi numarasıyla ikinci cari açılmaz. */
-export function cariAc(depo: TamDepo, g: CariGirdisi, kim: Kullanici, zaman = new Date()): Cari {
+/**
+ * Yeni cari açar ve alt hesaplarını otomatik verir. Aynı vergi numarasıyla ikinci cari açılmaz.
+ * `hesaplar`: yalnız başka programdan geçişte (genel.gecis) carinin eski programdaki muhasebe hesabı korunur.
+ */
+export function cariAc(depo: TamDepo, g: CariGirdisi, kim: Kullanici, zaman = new Date(), hesaplar: { alacakHesabi?: string; borcHesabi?: string } = {}): Cari {
   yetki(kim);
   if (!g.unvan?.trim()) throw new DefterHatasi('CARI', 'Unvan boş olamaz');
   const hatalar = cariHatalari(g, testFirmasi(depo));
@@ -124,8 +145,8 @@ export function cariAc(depo: TamDepo, g: CariGirdisi, kim: Kullanici, zaman = ne
       ...g, kod, unvan: g.unvan.trim(),
       ...(vergiNo ? { vergiNo, kimlikTuru } : {}),
       ...(g.iban ? { iban: ibanDuzelt(g.iban) } : {}),
-      ...(musteriMi(g.tur) ? { alacakHesabi: altHesapAc(depo, '120') } : {}),
-      ...(tedarikciMi(g.tur) ? { borcHesabi: altHesapAc(depo, '320') } : {}),
+      ...(musteriMi(g.tur) ? { alacakHesabi: hazirHesap(depo, hesaplar.alacakHesabi, '120') ?? altHesapAc(depo, '120') } : {}),
+      ...(tedarikciMi(g.tur) ? { borcHesabi: hazirHesap(depo, hesaplar.borcHesabi, '320') ?? altHesapAc(depo, '320') } : {}),
       kisiselVeri: kimlikTuru === 'tckn', pasif: false, acilis: turkiyeGunu(zaman),
     };
     for (const a of ['tevkifatIsTuru', 'istisnaKodu', 'eFaturaSenaryosu', 'paraBirimi', 'stopajTuru'] as const) if (!c[a]) delete c[a];
