@@ -1,13 +1,13 @@
 /* Denk masaüstü arayüzü. Ana renk kobalt mavisi (kullanıcı onayı, 2026-12-14). Beyaz varsayılan, koyu mod düğmeyle. */
 :root{
   --ink:#2348c4;--ink-soft:#e8edfc;--bg:#eef1f5;--panel:#ffffff;--side:#f6f8fb;--fg:#17202b;--muted:#5d6878;--line:#dde3ea;
-  --ok:#1f7a4d;--ok-bg:#e3f3ea;--warn:#9a6200;--warn-bg:#fbf0d9;--bad:#b4332b;--bad-bg:#fbe5e3;--ai:#5b4bb7;--ai-bg:#efecfb;
+  --ok:#1f7a4d;--ok-bg:#e3f3ea;--warn:#9a6200;--warn-bg:#fbf0d9;--bad:#b4332b;--bad-bg:#fbe5e3;--ai:var(--ink);--ai-bg:var(--ink-soft);
   --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-num:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Consolas,monospace;--r:8px;
   color-scheme:light;
 }
 :root[data-theme="dark"]{
   --ink:#8ea8f5;--ink-soft:#1b2546;--bg:#0f141b;--panel:#161d27;--side:#121821;--fg:#e6ebf2;--muted:#9aa6b6;--line:#263243;
-  --ok:#5fc58f;--ok-bg:#12291e;--warn:#e2b04f;--warn-bg:#2c2312;--bad:#f0837b;--bad-bg:#2e1716;--ai:#a99cf2;--ai-bg:#211d38;color-scheme:dark;
+  --ok:#5fc58f;--ok-bg:#12291e;--warn:#e2b04f;--warn-bg:#2c2312;--bad:#f0837b;--bad-bg:#2e1716;--ai:var(--ink);--ai-bg:var(--ink-soft);color-scheme:dark;
 }
 /* Ad yazısı: Outfit 700, yalnız d-e-n-k harfleri (SIL Open Font License 1.1, Google Fonts). İnternetsiz çalışsın diye gömülü. */
 @font-face{font-family:"Denk Ad";font-weight:700;font-display:block;src:url(data:font/woff2;base64,d09GMgABAAAAAATQABAAAAAACOAAAAR1AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhwbgWAcKAZgP1NUQVQqAGQRCAqFRIQiCxYAATYCJAMoBCAFhA4HIAwHGxIHyMQH8ap/STNq1+hSnSVmQR4A9/Dlzoedn1+bGa/iGX4InTv/93BvIt6gVBKVqDOJ2pbmoS7EtS3UskV2D8YyG0EA2IDFlAoTMCash5Ehs68XEQwF1FJU0QC70b2Tx2IesJLsi5EeNThxLGVDxAQGmqUYDpGAWNjWVUiFAB1UP/+XKBMIoL2S9WmNJIBls7jdWEyPwoqpguEmooKhjwr+DfT8G+zZ/EcYQPj3oPx7CPx7MP49dFyDnmsw8U/npgtFqMyJJNn5UUGG1tHbYzfRlbTFVu6sRbqgkOD5zJHQk4Ym9g7DfsgYK3z5/7+A8CVhxSbyOVXjMkxzJTPAxerxAZ02bPhkEtgpMG6kt/cnCggguwAOM9QwUQc4ZJ0toxDlqMIgRmHs2KMyLAnpwA/wr/gdfp1f5Qf4br5zrMzozYRz2IOIYxccu3P4MUcTzNpQO00aIIyE3JcaMMaYh/mVzMB0TOfoYAg1MGcm6exZn61g01jfWNNe21AnEWmV1UoWaJooEmnVG2+8gfmvv/66aKOTmEQikdhiaMB2aJg0QAbt0u/SyGxHNo9oaNJJrHelppEFVmtdpS92/1bTqluXyIKLz4ornz6P+Ree6RVJc5MgQW7B/O0ePaS/Ye/Fm+LK5+nbXpBWPRfVePt126ZmqSWotfdLbIUFd8WV10+jrMZ3oDaCRAtUP/XYFLPV7LZv6IXnpzFxuqZNx9mV53K7FXNvQUFid5c59/KKqzVLlYGu5PlVlckL+juXmqt91T0qLOoeNWT5ouULQxf1LOp2XjZ3GX7wHedSq6aMzc3bOFbdk987NnZ1Utk+l9DTxnURq5P2qGCmwpF5mRNKS9E/MjKvUKkJScyPfCHSbKkNd1sR8O+lwMCDtrJs+zAg4JKv97yti9ymeE4ZtgMhYvXM3MJJpaWWiVPyykrGZGWPKbaNVg5iRC/yokxTvw0Mzn0uKurb+WHB21vq69MGIzDmxD/Hvzr1nL7qZd9vtB0aprmGfh/s2dDkeTotobElNjW5TomrV1Le/nzH5zjntxHPne3/b9nSbZ/5m1EQvkzLvPvOZ/87Z36Y7h7J5/0/ye4H4Y/3xEFr0DdhY/sQPu//YLsfzt9bifQICujPsNBhsNAHsNCPYaH18KDBcKOBSKaZSMbd3jcTcRl2qIS+DbtQIMz13MzE6I7jS0Rgg3fJt8T+OoYEROM4YnDDRqRDOlqQHm7It9ghGTYCac8ODIzYWc0YxAgMw3BMNronYzwmIR1x9EmT0I+JGIHxmEzgWMmKvexoxGIcJmIY4lCNIlSgGlMwGUMYgcmIQT7GYTQG0IRBTAR3j8NYyEhALI7j6WwGhmEIh3Gg7kloRzxikUasKkhBZ1sKearuboYwEb0Yhox+WWeqABfQ0fGYMRd6pn9JhoJ4KEiAjAYMxyDkfsM1mMjkR2IQ/VHIK4Dhc8eT8MXhqwXDap09HFPQh1j0YxzGrNFEi+RazEhEY1C0PuT6QsTbSHBL+W4ov1DtdcKXnGdrAAA=) format("woff2")}
@@ -113,7 +113,7 @@ tfoot td{font-weight:600;background:var(--side)}
 .ai-panel{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--side);overflow:hidden}
 .ai-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .ai-head .x{margin-left:auto;border:0;background:none;font-size:18px;color:var(--muted)}
-.av{width:24px;height:24px;border-radius:6px;background:var(--ai);color:#fff;display:grid;place-items:center;font-size:10px;font-weight:700}
+.av{width:28px;height:28px;color:var(--ai);display:grid;place-items:center}
 .msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
 .msg{padding:9px 11px;border-radius:8px;line-height:1.45;white-space:pre-wrap;font-size:13px}
 .msg.ben{background:var(--ink);color:var(--panel);align-self:flex-end;max-width:85%}
