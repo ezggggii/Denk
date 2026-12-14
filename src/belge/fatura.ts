@@ -1,4 +1,5 @@
 import { DefterHatasi, dovizTL, type Defter, type DovizBilgisi, type Fis, type FisSatiri, type Kullanici } from '../cekirdek/defter.ts';
+import { stopajOrani, stopajTuru } from '../vergi/stopaj.ts';
 import { turkiyeGunu } from '../genel/tarih.ts';
 import { anaHesap } from '../cekirdek/hesapPlani.ts';
 import { EBELGE_ESIKLERI, FATURA_SURESI, KDV_INDIRIM_SURESI, TEVKIFAT_ORANLARI, VUK_TUTARLARI, kdvOraniGecerliMi } from '../cekirdek/kurallar.ts';
@@ -431,7 +432,7 @@ export function alisFaturasiKaydet(depo: TamDepo, defter: Defter, g: AlisFaturas
     uyarilar.push(`${k.aciklama}: ${kk.ad} vergiden düşülemez; 689 KKEG hesabına yazıldı (${kk.dayanak})`);
     return { ...k, hesap: '689' };
   }) };
-  if (cari.stopajTuru) uyarilar.push(cari.stopajTuru === 'kira-isyeri' ? 'Kira ödemesinde %20 stopaj kesilir ve ödeme tutarı ne olursa olsun banka ya da PTT ile yapılır' : 'Serbest meslek ödemesinde stopaj kesilir; makbuz kaydını serbest meslek şablonuyla yapın');
+  if (cari.stopajTuru) { const t = stopajTuru(cari.stopajTuru), oran = stopajOrani(cari.stopajTuru, g.tarih); uyarilar.push(cari.stopajTuru === 'kira-isyeri' ? `Kira ödemesinde %${oran} stopaj kesilir ve ödeme tutarı ne olursa olsun banka ya da PTT ile yapılır` : cari.stopajTuru === 'serbest-meslek' ? `Serbest meslek ödemesinde %${oran} stopaj kesilir; makbuz kaydını serbest meslek şablonuyla yapın` : `${t.ad}: %${oran} stopaj kesilir (${t.dayanak}); muhtasarda ${t.muhtasarKodu} koduyla beyan edilir`); }
   const h = kalemleriHesapla(stokHesaplariniDoldur(depo, g), 'alis');
   uyarilar.push(...h.uyarilar);
   const toplam = toplamlar(h.kalemler);

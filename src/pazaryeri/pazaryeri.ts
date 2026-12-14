@@ -302,6 +302,11 @@ export interface OdemeOzeti {
   komisyon: Kurus;
   /** Kesinti faturaları (kargo, hizmet bedeli vb.) */
   kesinti: Kurus;
+  /**
+   * e-Ticaret stopajı (Trendyol "Stoppage" hareketi; GVK 94/19, KVK 15/1-h, %1, src/vergi/stopaj.ts). Satıcının gelir ya da
+   * kurumlar vergisinden mahsup edilecek peşin ödenen vergidir: 193'e yazılır, gider değildir.
+   */
+  stopaj: Kurus;
   /** Trendyol'un ödeyeceği */
   net: Kurus;
   hareket: number;
@@ -313,7 +318,7 @@ export function trendyolOdemeleri(depo: TamDepo): OdemeOzeti[] {
   const m = new Map<number, OdemeOzeti>();
   for (const x of depo.kartlar<FinansKaydi>(FINANS)) {
     if (x.paymentOrderId === undefined || x.paymentOrderId === null) continue;
-    const o = m.get(x.paymentOrderId) ?? { odemeNo: x.paymentOrderId, brut: 0n, komisyon: 0n, kesinti: 0n, net: 0n, hareket: 0 };
+    const o = m.get(x.paymentOrderId) ?? { odemeNo: x.paymentOrderId, brut: 0n, komisyon: 0n, kesinti: 0n, stopaj: 0n, net: 0n, hareket: 0 };
     if (x.paymentDate) o.odemeGunu = tarihTR(x.paymentDate);
     if (x.islendi) o.islendi = x.islendi;
     if (x.kaynak === 'settlements') {
@@ -321,19 +326,21 @@ export function trendyolOdemeleri(depo: TamDepo): OdemeOzeti[] {
       o.brut += tutar;
       const kom = kurusa(x.commissionAmount);
       o.komisyon += tutar < 0n ? -(kom < 0n ? -kom : kom) : (kom < 0n ? -kom : kom);
-    } else if (x.transactionType === 'DeductionInvoices' || x.transactionType === 'ReturnInvoice' || x.transactionType === 'Stoppage') {
+    } else if (x.transactionType === 'Stoppage') {
+      o.stopaj += kurusa(x.debt) - kurusa(x.credit);
+    } else if (x.transactionType === 'DeductionInvoices' || x.transactionType === 'ReturnInvoice') {
       o.kesinti += kurusa(x.debt) - kurusa(x.credit);
     }
     o.hareket++;
     m.set(x.paymentOrderId, o);
   }
-  for (const o of m.values()) o.net = o.brut - o.komisyon - o.kesinti;
+  for (const o of m.values()) o.net = o.brut - o.komisyon - o.kesinti - o.stopaj;
   return [...m.values()].sort((a, b) => (b.odemeGunu ?? '').localeCompare(a.odemeGunu ?? '') || b.odemeNo - a.odemeNo);
 }
 
 /**
  * Bankaya gelen Trendyol ödemesini kaydeder: banka borç (net), 320.Trendyol borç (komisyon + kesinti),
- * 120.Trendyol alacak (brüt). Banka tutarı özetteki netle tutmazsa kayıt yapılmaz.
+ * 193 borç (e-ticaret stopajı), 120.Trendyol alacak (brüt). Banka tutarı özetteki netle tutmazsa kayıt yapılmaz.
  */
 export function trendyolOdemeKaydet(depo: TamDepo, defter: Defter, g: { odemeNo: number; bankaHesabi: string; tarih: string; bankayaGelen: Kurus }, kim: Kullanici, simdi = new Date()): Fis {
   yetki(kim);
@@ -352,6 +359,8 @@ export function trendyolOdemeKaydet(depo: TamDepo, defter: Defter, g: { odemeNo:
         { hesap: g.bankaHesabi, borc: o.net, alacak: 0n },
         ...(kesinti > 0n ? [{ hesap: tc.borcHesabi!, borc: kesinti, alacak: 0n, aciklama: 'Komisyon ve kesinti faturalarıyla mahsup' }] : []),
         ...(kesinti < 0n ? [{ hesap: tc.borcHesabi!, borc: 0n, alacak: -kesinti, aciklama: 'Komisyon iadesi' }] : []),
+        ...(o.stopaj > 0n ? [{ hesap: '193', borc: o.stopaj, alacak: 0n, aciklama: 'e-Ticaret stopajı (GVK 94/19), vergiden mahsup edilir' }] : []),
+        ...(o.stopaj < 0n ? [{ hesap: '193', borc: 0n, alacak: -o.stopaj, aciklama: 'e-Ticaret stopajı iadesi' }] : []),
         { hesap: tc.alacakHesabi!, borc: 0n, alacak: o.brut, aciklama: `${o.hareket} hareket` },
       ],
     }, kim);

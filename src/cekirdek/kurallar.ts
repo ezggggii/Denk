@@ -55,6 +55,8 @@ export class KuralTablosu<T> {
  * DURUM: Bilgi amaçlı derlendi, resmî karar metniyle doğrulanacak (araştırma kuyruğu madde 1).
  */
 export const KDV_ORANLARI = new KuralTablosu<readonly bigint[]>('KDV oranları', [
+  // 2026-12-14: önceki oranlar eklendi (geçmiş dönem faturası ve 2023 öncesi karşılaştırma için)
+  { baslangic: '2008-01-01', bitis: '2023-07-09', deger: [1n, 8n, 18n], kaynak: '2007/13033 sayılı BKK 1. madde (RG 30.12.2007/26742), CBK 7346 öncesi metin', mevzuat: 'KDVK-28', dogrulandi: false },
   { baslangic: '2023-07-10', deger: [1n, 10n, 20n], kaynak: 'CBK 7346 (RG 07.07.2023/32241), 2007/13033 sayılı BKK 1. madde', mevzuat: 'KDVK-28', dogrulandi: false,
     resmiMetin: { kaynak: 'RG 07.07.2023/32241, CBK 7346: %18→%20, %8→%10; yayımını izleyen üçüncü gün (10.07.2023) yürürlük. %1 oranı 2007/13033 sayılı BKK\'da değişmedi (BKK tam metni ayrıca okunacak)', okundu: '2026-12-10' } },
 ]);
@@ -71,6 +73,100 @@ export const VUK_TUTARLARI = new KuralTablosu<{ faturaSiniri: bigint; dogrudanGi
 ]);
 
 /** Verilen tarihte KDV oranının geçerli olup olmadığını kontrol eder. */
+/**
+ * İndirimli KDV oranlı mal ve hizmet listeleri (2007/13033 s. BKK ekli I ve II sayılı listeler). I sayılı listedekiler
+ * KDV_ORANLARI'nın ilk (%1), II sayılı listedekiler ikinci (%10) oranına tabidir; listede olmayan genel orana (%20).
+ * Her sıra kısaltılmış özetle, varsa GTİP (gümrük tarife) önekleri (noktasız) ve aramada kullanılacak anahtar kelimelerle
+ * tutulur. GTİP'li sıralarda hariç tutulan pozisyonlar `haric`te; GTİP'siz sıralarda eşleşme yalnız öneridir, kesin karar
+ * kullanıcının (ve SMMM'nin). Metin 5359 s. CBK (01.04.2022) işlenmiş birleştirilmiş metinden okundu; 7346 s. CBK yalnız
+ * oranları değiştirdi. Sonraki liste değişiklikleri (ör. CBK 9126, RG 14.11.2024) SORULACAKLAR'da.
+ */
+export interface KdvListeSirasi { liste: 'I' | 'II'; sira: string; ozet: string; gtip?: readonly string[]; haric?: readonly string[]; anahtar: readonly string[] }
+export const KDV_LISTELERI = new KuralTablosu<readonly KdvListeSirasi[]>('İndirimli KDV oranlı mal ve hizmet listeleri', [
+  { baslangic: '2022-04-01', deger: [
+    // (I) sayılı liste, A) Gıda maddeleri (GTİP fasıllarına göre)
+    { liste: 'I', sira: 'A-1a', ozet: 'Canlı büyükbaş, küçükbaş ve kümes hayvanları; tavşan, geyik, keklik, bıldırcın vb.', gtip: ['0101', '0102', '0103', '0104', '0105'], anahtar: ['canlı hayvan', 'koyun', 'keçi', 'sığır', 'dana', 'tavuk', 'civciv', 'bıldırcın'] },
+    { liste: 'I', sira: 'A-1b', ozet: 'Kümes hayvanı eti ve sakatatı (02.07), kümes hayvanı yağı (0209.90)', gtip: ['0207', '020990'], anahtar: ['tavuk eti', 'piliç', 'hindi', 'but', 'göğüs', 'kanat'] },
+    { liste: 'I', sira: 'A-1c', ozet: 'Balıklar, kabuklular, yumuşakçalar (süs balıkları hariç)', gtip: ['03'], haric: ['030110'], anahtar: ['balık', 'hamsi', 'levrek', 'çipura', 'somon', 'karides', 'midye', 'kalamar'] },
+    { liste: 'I', sira: 'A-2', ozet: 'Süt ve süt ürünleri, yumurta, bal (4. fasıl; bazı yumurta sarısı pozisyonları hariç)', gtip: ['04'], haric: ['0408112', '0408192', '0408912', '0408992'], anahtar: ['süt', 'yoğurt', 'peynir', 'ayran', 'tereyağı', 'kaymak', 'yumurta', 'bal'] },
+    { liste: 'I', sira: 'A-3', ozet: 'Hayvan bağırsakları, mesaneleri ve mideleri (0504)', gtip: ['0504'], anahtar: ['işkembe', 'bağırsak'] },
+    { liste: 'I', sira: 'A-4', ozet: 'Canlı bitkilerden yalnız sayılanlar (fide, fidan, aşılı çelik vb.; 6. fasılın belirli pozisyonları)', gtip: ['06012010', '060210', '060220', '06029010', '06029020', '06029030'], anahtar: ['fide', 'fidan'] },
+    { liste: 'I', sira: 'A-5', ozet: 'Sebzeler (7. fasıl)', gtip: ['07'], anahtar: ['sebze', 'domates', 'patates', 'soğan', 'biber', 'salatalık', 'fasulye', 'nohut', 'mercimek'] },
+    { liste: 'I', sira: 'A-6', ozet: 'Meyveler ve sert kabuklu meyveler (8. fasıl)', gtip: ['08'], anahtar: ['meyve', 'elma', 'portakal', 'muz', 'üzüm', 'fındık', 'ceviz', 'kayısı', 'incir'] },
+    { liste: 'I', sira: 'A-7', ozet: 'Kahve, çay, baharat (9. fasıl)', gtip: ['09'], anahtar: ['kahve', 'çay', 'baharat', 'karabiber', 'pul biber'] },
+    { liste: 'I', sira: 'A-8', ozet: 'Hububat (10. fasıl)', gtip: ['10'], anahtar: ['buğday', 'arpa', 'mısır', 'pirinç', 'çeltik', 'yulaf'] },
+    { liste: 'I', sira: 'A-9', ozet: 'Değirmencilik ürünleri, un, nişasta (11. fasıl)', gtip: ['11'], anahtar: ['un', 'irmik', 'bulgur', 'nişasta'] },
+    { liste: 'I', sira: 'A-10', ozet: 'Yağlı tohum ve meyvelerden yalnız sebze-meyve tohumları, nane, şeker kamışı, pamuk tohumu, yağlı tohum unları (12. fasıl)', gtip: ['12'], anahtar: ['nane', 'tohum'] },
+    { liste: 'I', sira: 'A-11', ozet: 'İnsan gıdası olarak kullanılmaya elverişli yağlar ve bunların ham yağları (15. fasıl)', gtip: ['15'], anahtar: ['ayçiçek yağı', 'zeytinyağı', 'margarin', 'sıvı yağ'] },
+    { liste: 'I', sira: 'A-12', ozet: 'Et, balık müstahzarları (sucuk, salam, konserve; 16. fasıl)', gtip: ['16'], anahtar: ['sucuk', 'salam', 'sosis', 'pastırma', 'ton balığı', 'konserve et'] },
+    { liste: 'I', sira: 'A-13', ozet: 'Şeker ve şeker mamulleri (17. fasıl; 1704.90.30 hariç)', gtip: ['17'], haric: ['17049030'], anahtar: ['şeker', 'lokum', 'şekerleme', 'pekmez'] },
+    { liste: 'I', sira: 'A-14', ozet: 'Kakao ve kakao müstahzarları, çikolata (18. fasıl)', gtip: ['18'], anahtar: ['kakao', 'çikolata'] },
+    { liste: 'I', sira: 'A-15', ozet: 'Hububat, un, nişasta veya süt müstahzarları; pastacılık ürünleri, ekmek, makarna (19. fasıl)', gtip: ['19'], anahtar: ['ekmek', 'makarna', 'bisküvi', 'kek', 'pasta', 'simit', 'mama'] },
+    { liste: 'I', sira: 'A-16', ozet: 'Sebze, meyve ve bitki müstahzarları (salça, turşu, reçel, meyve suyu; 20. fasıl)', gtip: ['20'], anahtar: ['salça', 'turşu', 'reçel', 'meyve suyu', 'konserve sebze'] },
+    { liste: 'I', sira: 'A-17', ozet: 'Yenilen çeşitli gıda müstahzarları (21. fasıl)', gtip: ['21'], anahtar: ['maya', 'sos', 'ketçap', 'mayonez', 'hazır çorba'] },
+    { liste: 'I', sira: 'A-18', ozet: '22. fasıldan yalnız sular, sayılan alkolsüz içecekler, üzüm şırası ve sirke', gtip: ['2201', '22021000001', '220290', '220430', '22090091', '22090099'], anahtar: ['su', 'maden suyu', 'sirke', 'şıra'] },
+    { liste: 'I', sira: 'A-19', ozet: 'Sayılan küspeler (2306.90 belirli pozisyonlar)', gtip: ['2306901100', '2306901900'], anahtar: ['küspe'] },
+    { liste: 'I', sira: 'A-20', ozet: 'Sofra tuzu (2501.00.91)', gtip: ['25010091'], anahtar: ['tuz', 'sofra tuzu'] },
+    // (I) sayılı liste, B) Diğer mal ve hizmetler
+    { liste: 'I', sira: 'B-2', ozet: 'Mazı, palamut, kanola, kitre; meyan kökü, ıhlamur, kekik, adaçayı, kimyon, susam, anason, kapari, harnup ve sayılan diğer bitkiler', anahtar: ['ıhlamur', 'kekik', 'adaçayı', 'kimyon', 'susam', 'anason', 'sumak', 'defne', 'harnup', 'kanola'] },
+    { liste: 'I', sira: 'B-3', ozet: 'Hububat, kuru baklagil, patates, kuru soğan, sarımsak, zeytin, zeytinyağı, canlı hayvan, kırmızı et (2. fasıl; kümes hariç), tavuk yumurtası', gtip: ['02'], haric: ['0207', '020990'], anahtar: ['kırmızı et', 'dana eti', 'kuzu eti', 'kıyma', 'kuru fasulye', 'zeytin'] },
+    { liste: 'I', sira: 'B-5', ozet: 'Bakanlıkça sertifikalandırılan tohumluk ve fidanlar', anahtar: ['sertifikalı tohum', 'tohumluk'] },
+    { liste: 'I', sira: 'B-7', ozet: 'Suni döllenme için dondurulmuş hayvan spermaları', anahtar: ['sperma'] },
+    { liste: 'I', sira: 'B-8', ozet: 'Gazete ve dergiler (elektronik satış, tablet ve poşetle satılanlar hariç)', anahtar: ['gazete', 'dergi'] },
+    { liste: 'I', sira: 'B-9', ozet: 'Kullanılmış (ÖTV\'ye tabi olmayan) binek otomobili ve sayılan taşıtlar', anahtar: ['ikinci el araç', 'kullanılmış otomobil'] },
+    { liste: 'I', sira: 'B-10', ozet: 'Penetrasyon asfalt (2713.20.00.00.11)', gtip: ['27132000001'], anahtar: ['asfalt'] },
+    { liste: 'I', sira: 'B-11', ozet: '6306 s.K. kapsamında dönüşüm projelerindeki konutların net 150 m²\'ye kadar kısmı (ruhsat tarihine ve şartlara bağlı)', anahtar: ['kentsel dönüşüm', 'riskli yapı'] },
+    { liste: 'I', sira: 'B-12', ozet: 'Konut yapı kooperatifleri ve Darülaceze\'ye yapılan inşaat taahhüt işleri', anahtar: ['yapı kooperatifi', 'inşaat taahhüt'] },
+    { liste: 'I', sira: 'B-13', ozet: 'Sosyal güvenlik kuruluşları ve belediyelere net 150 m²\'ye kadar konut inşaat taahhüt işleri', anahtar: ['belediye konut', 'inşaat taahhüt'] },
+    { liste: 'I', sira: 'B-14', ozet: 'Cenaze hizmetleri', anahtar: ['cenaze'] },
+    { liste: 'I', sira: 'B-15', ozet: 'KDVK 13/a ile istisna araçların kiralanması', anahtar: ['gemi kiralama', 'uçak kiralama'] },
+    { liste: 'I', sira: 'B-16', ozet: 'Teşvik belgeli makine ve teçhizatın finansal kiralama yoluyla teslimi (KDVK 13/d)', anahtar: ['finansal kiralama', 'leasing'] },
+    { liste: 'I', sira: 'B-17', ozet: 'Sayılan makine ve teçhizat (84. ve 85. fasıl belirli pozisyonlar; kazanlar, tarım, tekstil, metal işleme makineleri vb.)', gtip: ['8402', '8403', '8404', '8406', '8410', '8411', '8417', '8419', '8420', '8421', '8424', '8426', '8427', '8428', '8429', '8430', '8432', '8433', '8434', '8435', '8436', '8437', '8438', '8439', '8440', '8441', '8442', '8445', '8446', '8447', '8451', '8453', '8454', '8455', '8456', '8457', '8458', '8459', '8460', '8461', '8462', '8463', '8464', '8465', '8468', '8474', '8477', '8501', '8504', '8514'], anahtar: ['makine', 'tezgah', 'traktör', 'forklift', 'jeneratör'] },
+    { liste: 'I', sira: 'B-18', ozet: 'Kur\'an-ı Kerim (meal ve tefsir dahil), Tevrat, Zebur ve İncil', anahtar: ['kuran', 'kur\'an', 'tevrat', 'incil'] },
+    { liste: 'I', sira: 'B-20', ozet: 'Belediye şirketlerinin belediyelere sunduğu personel çalıştırmaya dayalı hizmetler (4734 md. 62/1-e)', anahtar: ['belediye şirketi', 'personel hizmeti'] },
+    { liste: 'I', sira: 'B-21', ozet: 'Yenilenmiş ürün garantili, yenilenmiş cep telefonu teslimleri', anahtar: ['yenilenmiş telefon'] },
+    // (II) sayılı liste
+    { liste: 'II', sira: '1', ozet: 'Kütlü ve elyaf pamuk, linter, tiftik, yün ve yapağı', anahtar: ['pamuk', 'yün', 'tiftik'] },
+    { liste: 'II', sira: '2', ozet: 'Ham post ve deriler (41.01, 41.02 ve sayılanlar)', gtip: ['4101', '4102'], anahtar: ['ham deri', 'post'] },
+    { liste: 'II', sira: '3', ozet: 'İplikler ve iplik imali için filament ve lifler', anahtar: ['iplik', 'elyaf'] },
+    { liste: 'II', sira: '4', ozet: 'Her nevi mensucat (kumaş, örme dahil)', anahtar: ['kumaş', 'mensucat'] },
+    { liste: 'II', sira: '5', ozet: 'Mensucattan hazır giyim ve ev tekstili (konfeksiyon), vatka, keçe, dantela', anahtar: ['giyim', 'tişört', 'gömlek', 'pantolon', 'elbise', 'nevresim', 'havlu', 'perde'] },
+    { liste: 'II', sira: '6', ozet: 'İşlenmiş post, deri ve köseleler ve bunlardan mamul giyim eşyası', anahtar: ['deri ceket', 'işlenmiş deri'] },
+    { liste: 'II', sira: '7', ozet: 'Ayakkabı, terlik, çizme ve benzerleri', anahtar: ['ayakkabı', 'terlik', 'çizme', 'bot'] },
+    { liste: 'II', sira: '8', ozet: 'Çanta, bavul, valiz ve benzerleri', anahtar: ['çanta', 'bavul', 'valiz'] },
+    { liste: 'II', sira: '9', ozet: 'Halılar ve diğer yer kaplamaları', anahtar: ['halı', 'kilim', 'yer kaplaması'] },
+    { liste: 'II', sira: '10', ozet: 'Fason yapılan tekstil, konfeksiyon, deri ve saya işleri', anahtar: ['fason'] },
+    { liste: 'II', sira: '11', ozet: '3100 s.K. kapsamındaki ödeme kaydedici cihazlar (yazar kasa)', anahtar: ['yazar kasa', 'ökc', 'ödeme kaydedici'] },
+    { liste: 'II', sira: '12', ozet: 'Sayılan ticari taşıtlar (otobüs, minibüs vb.) ve kiralama', anahtar: ['otobüs', 'minibüs'] },
+    { liste: 'II', sira: '13', ozet: 'Gazete kağıdı ve sayılan baskı ve yazı kağıtları', gtip: ['4801'], anahtar: ['gazete kağıdı'] },
+    { liste: 'II', sira: '14', ozet: 'Kitap ve benzeri yayınlar (elektronik ortamda satış ve bazı istisnalar hariç)', anahtar: ['kitap', 'roman', 'ders kitabı'] },
+    { liste: 'II', sira: '15', ozet: 'Üniversite, özel okul, kurs, kreş ve özel eğitim kurumlarının eğitim-öğretim hizmetleri', anahtar: ['eğitim', 'okul ücreti', 'kurs', 'kreş', 'dershane'] },
+    { liste: 'II', sira: '16', ozet: 'Sinema, tiyatro, opera, operet, bale, müze giriş ücretleri', anahtar: ['sinema bileti', 'tiyatro', 'müze'] },
+    { liste: 'II', sira: '17', ozet: 'İnsan gıdası mamalar; antiserum, immunglobulin, kan ve kan ürünleri, aşılar', anahtar: ['bebek maması', 'aşı', 'kan ürünü'] },
+    { liste: 'II', sira: '18', ozet: 'Sağlık Bakanlığınca ruhsatlandırılan beşeri tıbbi ürünler (ilaç)', anahtar: ['ilaç', 'tablet', 'şurup'] },
+    { liste: 'II', sira: '19', ozet: 'Tıbbi ürünlerin hammaddesi olan sayılan mallar', anahtar: ['ilaç hammaddesi'] },
+    { liste: 'II', sira: '20', ozet: 'Veteriner tıbbi ürünleri', anahtar: ['veteriner ilacı'] },
+    { liste: 'II', sira: '21', ozet: 'İnsan ve hayvan sağlığına yönelik koruyucu, teşhis ve tedavi hizmetleri (hastane, muayenehane, veteriner)', anahtar: ['muayene', 'tedavi', 'hastane', 'diş hekimi', 'veteriner hizmeti'] },
+    { liste: 'II', sira: '22', ozet: 'Tıbbi cihazlar ve kiralanması', gtip: ['3001', '3005', '3006', '9018', '9019', '9021'], anahtar: ['tıbbi cihaz', 'ortopedik', 'protez'] },
+    { liste: 'II', sira: '24', ozet: 'Lokanta, kafe, pastane vb. yeme-içme hizmetleri (gazino, bar, diskotek hariç; alkollü içecek hariç)', anahtar: ['yemek', 'lokanta', 'restoran', 'kafe', 'yeme içme', 'catering'] },
+    { liste: 'II', sira: '25', ozet: 'Otel, motel, pansiyon, tatil köyü vb. tesislerde geceleme hizmetleri', anahtar: ['konaklama', 'otel', 'pansiyon', 'geceleme'] },
+    { liste: 'II', sira: '26', ozet: 'Yaşlı, engelli ve düşkünler için bakım ve huzurevleri, yetimhaneler', anahtar: ['huzurevi', 'bakımevi'] },
+    { liste: 'II', sira: '27', ozet: 'Belediyelerin atık su hizmetleri', anahtar: ['atık su'] },
+    { liste: 'II', sira: '28', ozet: 'Süt sağma ve sütçülük makineleri (84.34)', gtip: ['8434'], anahtar: ['süt sağma'] },
+    { liste: 'II', sira: '29', ozet: 'Sayılan iş ve dikiş makineleri (ekskavatör, beko loder, dikiş ve örgü makineleri, torna)', gtip: ['84295210', '8429529000011', '84295900101', '8447', '845210', '84522100', '84522900', '8458', '8459'], anahtar: ['ekskavatör', 'beko loder', 'dikiş makinesi'] },
+    { liste: 'II', sira: '30', ozet: 'Yap-işlet-devret projeleri kapsamındaki işler (3996 s.K.)', anahtar: ['yap işlet devret'] },
+    { liste: 'II', sira: '31', ozet: 'Konut ısınması için dökme LPG', gtip: ['27111900001'], anahtar: ['lpg', 'dökme gaz'] },
+    { liste: 'II', sira: '32', ozet: 'Adli yardım kapsamındaki avukatlık hizmetleri', anahtar: ['adli yardım'] },
+    { liste: 'II', sira: '34', ozet: 'Konut aboneliklerine ait elektrik ve doğal gaz teslimi (sayılan aboneler)', anahtar: ['elektrik faturası', 'doğal gaz'] },
+    { liste: 'II', sira: '35', ozet: 'Konutların net 150 m²\'ye kadar kısmı (ruhsat tarihi ve arsa değerine bağlı şartlarla)', anahtar: ['konut satışı', 'daire'] },
+    { liste: 'II', sira: '36', ozet: 'Arsa ve arazi teslimleri', anahtar: ['arsa', 'arazi', 'tarla'] },
+    { liste: 'II', sira: '37', ozet: 'Sabun, şampuan, deterjan, dezenfektan, ağız ve diş sağlığı ürünleri, tuvalet kağıdı, peçete, bebek bezi, kadın pedi vb. (sayılanlar)', gtip: ['3306', '3401', '3402'], anahtar: ['sabun', 'şampuan', 'deterjan', 'diş macunu', 'tuvalet kağıdı', 'peçete', 'bebek bezi', 'ped'] },
+    { liste: 'II', sira: '38', ozet: 'Sayılan tarım makineleri ve diğer makineler (84.04, 84.33, 84.42 vb.)', gtip: ['8404', '8433', '8442'], anahtar: ['biçerdöver', 'tarım makinesi'] },
+  ],
+    kaynak: '2007/13033 s. BKK ekli I ve II sayılı listeler, 5359 s. CBK (RG 30.03.2022) işlenmiş birleştirilmiş metin; oranlar CBK 7346', mevzuat: 'KDVK-28', dogrulandi: false,
+    resmiMetin: { kaynak: 'BKK 2007/13033 (RG 30.12.2007/26742) ekli listeler, alomaliye.com "Güncel KDV Oranları" birleştirilmiş metni (5359 s. CBK işlenmiş): sıra başlıkları ve GTİP pozisyonları karşılaştırıldı; özetler kısaltılmıştır, sıraların ayrıntılı şartları metinde', okundu: '2026-12-14' } },
+]);
+
 export function kdvOraniGecerliMi(tarih: string, oran: bigint): boolean {
   return oran === 0n || KDV_ORANLARI.gecerli(tarih).deger.includes(oran);
 }
@@ -169,12 +265,27 @@ export const KDV_INDIRIM_SURESI = new KuralTablosu<{ izleyenYil: number }>('KDV 
 // ───────────────────────────────────────────────────────────────────────────
 
 
-/** Gelir vergisi stopaj oranları (yüzde), GVK 94. Anahtar: ödeme türü. */
+/**
+ * Gelir vergisi stopaj oranları (yüzde), GVK 94 ve 2009/14592 sayılı BKK eki Karar md. 1. Anahtar: ödeme türü (src/vergi/stopaj.ts
+ * STOPAJ_TURLERI her anahtarın bendini, muhtasar ödeme tür kodunu ve kimden kesildiğini söyler).
+ * 2026-12-14: ana karar metni (BKK 2009/14592, RG 03.02.2009/27130, alomaliye birleştirilmiş metni) bent bent okundu ve sonraki
+ * değişikliklerle karşılaştırıldı: yıllara yaygın inşaat 1/3 CBK 3491 ile 1.3.2021'den %5 (birleştirilmiş metin eski %3'ü
+ * gösteriyor, değişiklik kararı esas alındı); kâr payı 1/6 CBK 9286 ile 22.12.2024'ten %15; CBK 7343 (07.07.2023) yalnız kendi
+ * payını iktisap eden şirketlerin dağıtılmış sayılan kâr payını değiştirdi. e-ticaret ödemeleri (GVK 94/19, 7524 s.K., 1.1.2025)
+ * CBK 9284 ile %1 (GVK GT 330, RG 30.12.2024/32768 2. mük.). Ücret stopajı tarifeyle (GVK 103) hesaplanır, burada yok.
+ */
+const STOPAJ_RESMI = { kaynak: 'BKK 2009/14592 eki Karar md. 1 (RG 03.02.2009/27130; alomaliye.com birleştirilmiş metni, bentler 2-a/b, 3, 4, 5-a/b, 6, 10-a/b, 12, 13-a/b/c/d); 1/3 için CBK 3491 (RG 04.02.2021/31385) md. 1: %5, 1.3.2021; 1/6 için CBK 9286 (RG 22.12.2024/32760): %15; e-ticaret için GVK GT 330 md. 4/6: CBK 9284 ile %1', okundu: '2026-12-14' };
 export const STOPAJ_ORANLARI = new KuralTablosu<ReadonlyMap<string, number>>('Stopaj oranları', [
-  // 2026-12-10: kâr payı (2009/14592 1/1-6) CBK 9286 ile 22.12.2024'ten beri %15 (eskiden %10); KVK 15 ve 30'daki karşılıkları da %15.
-  // Kaynak ikincil (alomaliye.com, CBK 9286 metni, RG 22.12.2024/32760); resmî PDF okunmadı.
-  { baslangic: Y2025, deger: new Map([['serbest-meslek', 20], ['kira-isyeri', 20], ['yillara-yaygin-insaat', 5], ['zirai-urun', 2], ['esnaf-muafiyeti', 2], ['kar-payi', 15]]),
-    kaynak: 'GVK 94 ve 2009/14592 sayılı BKK (güncel hali doğrulanacak); kâr payı CBK 9286 (RG 22.12.2024/32760)', mevzuat: 'GVK-94', dogrulandi: false },
+  { baslangic: Y2025, deger: new Map([
+      ['serbest-meslek', 20], ['telif', 17], ['kira-isyeri', 20], ['vakif-dernek-kira', 20], ['yillara-yaygin-insaat', 5],
+      ['dar-mukellef-telif', 20], ['kar-payi', 15], ['bilet-komisyonu', 20], ['kapi-kapi-satis', 20], ['ptt-acente', 20],
+      // zirai-urun: eski kayıtlar için genel oran; müstahsil makbuzu MUSTAHSIL_STOPAJ tablosunu kullanır
+      ['zirai-urun', 2],
+      ['esnaf-muafiyeti', 2], ['esnaf-hurda', 2], ['esnaf-mal', 5], ['esnaf-hizmet', 10],
+      ['e-ticaret', 1],
+    ]),
+    kaynak: 'GVK 94 ve 2009/14592 sayılı BKK eki Karar md. 1 (değişiklikleriyle: CBK 3491, 4936, 9286); e-ticaret CBK 9284', mevzuat: 'GVK-94', dogrulandi: false,
+    resmiMetin: STOPAJ_RESMI },
 ]);
 
 /**
@@ -361,8 +472,36 @@ export const TEVSIK_ZORUNLULUGU = new KuralTablosu<TevsikKurali>('Tahsilat ve ö
  * İşten ayrılış bildirgesi ayrılışı izleyen ayrilisGun gün içinde. Ceza 30 gün içinde kendiliğinden verilip 15 günde ödenirse dörtte bire iner.
  */
 export const SGK_BILDIRIM = new KuralTablosu<{ iseGirisOnceGun: number; ayniGunSektorler: readonly string[]; ayrilisGun: number; iseGirisCezaKat: number }>('SGK bildirim süreleri', [
-  { baslangic: Y2025, deger: { iseGirisOnceGun: 1, ayniGunSektorler: ['insaat', 'tarim', 'balikcilik'], ayrilisGun: 10, iseGirisCezaKat: 1 },
+  // 2026-12-14: başlangıç 5510'un yürürlüğüne (01.10.2008) çekildi; eski yıllarda işe girmiş personelin bordrosu "geçerli kural yok" hatası veriyordu.
+  { baslangic: '2008-10-01', deger: { iseGirisOnceGun: 1, ayniGunSektorler: ['insaat', 'tarim', 'balikcilik'], ayrilisGun: 10, iseGirisCezaKat: 1 },
     kaynak: '5510 md. 8/1, 9/1, 102/1-a (ekonomim: işverenin bildirim yükümlülükleri; alomaliye 2026 SGK idari para cezaları, okundu 2026-12-11)', mevzuat: 'SGK-5510-8', dogrulandi: false },
+]);
+
+/**
+ * Aylık prim ve hizmet belgesinin süresinde verilmemesi idari para cezası (5510 md. 102/1-m). Asıl belgede sigortalı başına aylık
+ * asgari ücretin 1/asilBolen'i, ek belgede 1/ekBolen'i; her iki durumda işyeri başına ustKat asgari ücreti geçmez. Kurumca
+ * tebliğden sonra 15 gün içinde peşin ödenirse pesinPay/pesinPayda'sı ödenir (md. 102, ikinci paragraf: 15 gün içinde ödenirse
+ * dörtte üçü). md. 102 son paragrafındaki dörtte bir indirim (a, b, g, h, j bentleri) m bendini kapsamaz.
+ */
+export const SGK_APHB_CEZA = new KuralTablosu<{ asilBolen: number; ekBolen: number; ustKat: number; pesinPay: number; pesinPayda: number }>('SGK prim belgesi gecikme cezası', [
+  { baslangic: '2008-10-01', deger: { asilBolen: 5, ekBolen: 8, ustKat: 2, pesinPay: 3, pesinPayda: 4 },
+    kaynak: '5510 s.K. md. 102/1-m ve ikinci paragraf', mevzuat: 'SGK-5510-102', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin 5510 md. 102/1-m: asıl belgede sigortalı başına asgari ücretin beşte biri, ek belgede sekizde biri, işyeri başına iki asgari ücreti geçmez; tebliğden itibaren 15 gün içinde ödenirse dörtte üçü', okundu: '2026-12-14' } },
+]);
+
+/**
+ * Yıllık ücretli izin (4857 s.K. md. 53, 56). Bir yıl çalışan izne hak kazanır; süre hak doğduğu andaki kıdeme göre:
+ * kidemBesYilaKadar (1-5 yıl, 5 dahil), kidemOnbesYilaKadar (5'ten fazla 15'ten az), kidemOnbesVeUstu (15 ve fazla). 18 ve daha
+ * küçük ya da 50 ve daha büyük yaştakilere gencYasliAsgari'den az olamaz; yer altı işlerinde yeraltiEk gün fazla. Gün iş günüdür:
+ * izne rastlayan ulusal bayram, hafta tatili ve genel tatil izinden sayılmaz (md. 56). Sözleşmeyle artırılabilir.
+ */
+export const YILLIK_IZIN = new KuralTablosu<{ kidemBesYilaKadar: number; kidemOnbesYilaKadar: number; kidemOnbesVeUstu: number; gencYasliAsgari: number; gencYas: number; yasliYas: number; yeraltiEk: number }>('Yıllık ücretli izin', [
+  // 4857 yürürlüğünden (10.06.2003) 6552'ye kadar yer altı eki yoktu; eski hizmet yıllarının hakkı da hesaplanabilsin diye.
+  { baslangic: '2003-06-10', bitis: '2014-09-10', deger: { kidemBesYilaKadar: 14, kidemOnbesYilaKadar: 20, kidemOnbesVeUstu: 26, gencYasliAsgari: 20, gencYas: 18, yasliYas: 50, yeraltiEk: 0 },
+    kaynak: '4857 s.K. md. 53 (6552 öncesi metin)', mevzuat: 'IS-4857-53', dogrulandi: false },
+  { baslangic: '2014-09-11', deger: { kidemBesYilaKadar: 14, kidemOnbesYilaKadar: 20, kidemOnbesVeUstu: 26, gencYasliAsgari: 20, gencYas: 18, yasliYas: 50, yeraltiEk: 4 },
+    kaynak: '4857 s.K. md. 53 (yer altı eki 6552 s.K. md. 5) ve md. 56', mevzuat: 'IS-4857-53', dogrulandi: false,
+    resmiMetin: { kaynak: 'mevzuat.gov.tr güncel metin 4857 md. 53: en az bir yıl çalışana; 1-5 yıl (5 dahil) 14, 5\'ten fazla 15\'ten az 20, 15 (dahil) ve fazla 26 gün; yer altında dörder gün fazla; 18 ve küçük, 50 ve yukarı yaşta 20 günden az olamaz', okundu: '2026-12-14' } },
 ]);
 
 /**
@@ -452,10 +591,10 @@ export const ASGARI_UCRET_DESTEGI = new KuralTablosu<{ gunluk: bigint; pekSiniri
 ]);
 
 export const KURAL_TABLOLARI = {
-  KDV_INDIRIM_SURESI, KDV_ORANLARI, VUK_TUTARLARI, FATURA_SURESI, BILANCO_SINIRLARI, SAKLAMA_SURELERI, EBELGE_ESIKLERI, TEVKIFAT_ORANLARI, CEZALAR,
+  KDV_INDIRIM_SURESI, KDV_ORANLARI, KDV_LISTELERI, VUK_TUTARLARI, FATURA_SURESI, BILANCO_SINIRLARI, SAKLAMA_SURELERI, EBELGE_ESIKLERI, TEVKIFAT_ORANLARI, CEZALAR,
   STOPAJ_ORANLARI, MUSTAHSIL_STOPAJ, GELIR_VERGISI_TARIFESI, KURUMLAR_VERGISI_ORANI, BINEK_OTO, BA_BS_SINIRI, VERGI_TAKVIMI_KURALLARI, AMORTISMAN, GECIKME_ZAMMI, BORDRO, ENFLASYON_UYGULAMASI,
   ASGARI_KURUMLAR_VERGISI, GECICI_VERGI, GECICI_VERGI_DAMGA, NACE_KDV_KONTROLU,
   TEVSIK_ZORUNLULUGU, SGK_BILDIRIM, TEBLIGAT_SURELERI, TICARI_FATURA_YANIT, KKEG_KALEMLERI, KDV_IADE,
-  SGK_TESVIK_6111, SGK_TESVIK_ENGELLI, ASGARI_UCRET_DESTEGI,
+  SGK_TESVIK_6111, SGK_TESVIK_ENGELLI, ASGARI_UCRET_DESTEGI, YILLIK_IZIN, SGK_APHB_CEZA,
 } as const;
 export type KuralTablosuAdi = keyof typeof KURAL_TABLOLARI;

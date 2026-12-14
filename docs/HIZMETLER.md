@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 86 hizmet: 48 temel muhasebe işlevi, 38 Denk farkı.
+Toplam 89 hizmet: 50 temel muhasebe işlevi, 39 Denk farkı.
 
 ### Defter
 
@@ -673,6 +673,17 @@ Toplam 86 hizmet: 48 temel muhasebe işlevi, 38 Denk farkı.
 - **Nasıl çalışır:** Önce dosya üretimi, doğrudan gönderim sonraki aşamada (Luca'da tek tıkla gönderim var).
 - **Yeri:** Raporlar > Vergi > Beyanname hazırlığı · Faz 4 · çalışıyor
 
+#### İndirimli KDV oranı rehberi (fark)
+
+- **Amaç:** Ürün ya da hizmetin %1, %10 ya da %20 KDV'ye tabi olduğunu resmî listelere göre önermek ve yanlış oranı fatura kesmeden önce yakalamak.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Yeni ürün kartında doğru KDV oranını seçmek; Gıda, tekstil, ilaç, yeme-içme gibi indirimli oranlı işlerde dayanağı görmek
+- **Otomasyon:** GTİP numarasından listedeki sırayı kesin bulur, hariç tutulan pozisyonları ayıklar; GTİP yoksa ürün adından olası sırayı önerir; Seçilen oran listeyle çelişirse ya da indirimli oranın dayanağı yoksa uyarır; Oranı o tarihte geçerli KDV oranları tablosundan alır
+- **Kurallar:** I sayılı listedekiler %1, II sayılı listedekiler %10, diğerleri %20; Sıraların ayrıntılı şartları (alıcı, alan sınırı, ruhsat tarihi) metinden kontrol edilir
+- **Mevzuat:** KDVK 28
+- **Nasıl çalışır:** src/vergi/kdvListeleri.ts (kdvListesiAra, kdvOraniKontrol); liste sıraları KDV_LISTELERI tablosunda; stok kartında gtip alanı.
+- **Yeri:** Stok kartı ve fatura satırı > KDV oranı · Faz 2 · çalışıyor
+
 #### Kanunen kabul edilmeyen giderleri otomatik ayırma (fark)
 
 - **Amaç:** Trafik cezası, vergi cezası, gecikme zammı gibi gider yazılamayan kalemleri kayıt anında 689'a ayırmak, beyanda matraha eklemek.
@@ -1032,6 +1043,28 @@ Toplam 86 hizmet: 48 temel muhasebe işlevi, 38 Denk farkı.
 - **Nasıl çalışır:** src/bordro/tesvikKurallari.ts (saf kurallar), tesvik.ts tesvikRaporu ve asgariUcretDestegi, bordro.ts bordroHesapla tesvik girdisi; oranlar SGK_TESVIK_6111, SGK_TESVIK_ENGELLI, ASGARI_UCRET_DESTEGI tablolarında. Diğer teşvikler (15921, 02828, 03294, yatırım, Ar-Ge, kültür) kanun kodu elle seçilerek gönderilir, tutarı hesaplanmaz.
 - **Yeri:** Personel > Bordro · Faz 5 · çalışıyor
 
+#### İzin ve avans takibi
+
+- **Amaç:** Yıllık izin hakkını, kullanılan ve kalan izni izlemek; ücretsiz izin ve raporu SGK gününe, verilen avansı bordroya kendiliğinden işlemek.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Çalışanın kaç gün yıllık izni kaldığını görmek; Ücretsiz izin ya da rapor günlerinin bordroda eksik gün olarak çıkması; Ay içinde verilen avansın maaştan düşülmesi
+- **Otomasyon:** Kıdeme ve yaşa göre her hizmet yılında doğan yıllık izni hesaplar; İzin gününü pazar ve resmî tatilleri düşerek sayar; Ücretsiz izin, rapor, doğum ve yol izni, devamsızlık günlerini prim gününden düşer ve eksik gün nedeni kodunu (1, 15, 19, 20, 21; birden fazlaysa 12) yazar; Avansı 196 hesabına alır, bordroda net ücretten düşer, net yetmezse kalanı sonraki aya devreder; Çakışan izni ve kesinleşmiş aya düşen iznin silinmesini engeller
+- **Kurallar:** En az bir yıl çalışana yıllık izin; 1-5 yıl 14, 5-15 yıl 20, 15 yıl ve üstü 26 gün; 18 yaş ve altı ile 50 yaş ve üstüne en az 20 gün; yer altında 4 gün fazla; İzne rastlayan hafta tatili, ulusal bayram ve genel tatil izinden sayılmaz; Yıllık izin ve mazeret izni ücretlidir, prim günü düşmez; Avans ücretin kendisidir; vergi ve SGK matrahını değiştirmez
+- **Mevzuat:** 4857 m. 53, 4857 m. 32, 5510, MUHSGK
+- **Nasıl çalışır:** src/bordro/izin.ts (izin kayıtları, yillikIzinHakki, ayinIzinleri → bordroOnizle), src/bordro/avans.ts (avansVer, bordroKaydet içinde avansMahsupPlani); süreler YILLIK_IZIN tablosunda.
+- **Yeri:** Personel > İzin ve avans · Faz 5 · çalışıyor
+
+#### Ek ve iptal SGK bildirimi
+
+- **Amaç:** Kesinleşmiş bir ayda SGK'ya eksik ya da fazla bildirilen gün ve kazancı ek (E) veya iptal (I) bildirimle düzeltmek.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Sonradan ödenen primi ya da unutulan günü bildirmek; Fazla bildirilen günü iptal etmek; Belge türü ya da teşvik kanunu değişikliği
+- **Otomasyon:** Asıl bildirimle doğru değerleri karşılaştırıp yalnız farkı ek ya da iptal satırı yapar; artış ve azalış karışıksa eskiyi tümden iptal edip yenisini ekler; Belge türü ya da kanun değişikliğinde tahakkuk nedeni D yazar; Beyannamenin son günü geçmediyse satırları düzeltme muhtasarına ekler (A), geçtiyse e-Bildirge yolunu ve B kodunu gösterir; Prim farkını tahmin eder, süre dışı ek bildirimde idari para cezasını ve peşin ödeme tutarını hesaplar
+- **Kurallar:** Asıl bildirim silinmez, fark ek ya da iptal belgeyle bildirilir; Süre dışında verilen ek belgede sigortalı başına asgari ücretin sekizde biri ceza, işyeri başına iki asgari ücreti geçmez; 15 günde ödenirse dörtte üçü; Gecikme cezası ve zammını SGK tahakkuk ettirir
+- **Mevzuat:** 5510 m. 102/1-m, 5510, MUHSGK
+- **Nasıl çalışır:** src/bordro/aphbDuzeltme.ts sgkDuzeltmeHazirla; muhsgkHazirla sgkDuzeltme seçeneğiyle satırları düzeltme beyannamesine ekler; ceza oranları SGK_APHB_CEZA tablosunda.
+- **Yeri:** Personel > SGK düzeltme · Faz 5 · çalışıyor
+
 ## Yasal yükümlülükler
 
 Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural tablolarında durur; hepsi ikincil kaynaktan, teyit bekliyor.
@@ -1054,6 +1087,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 | 2026 Defter Beyan Sistemi'nde karşılama ekranı onaylanmadan kayıt atılamıyor; işletme ve bilanço geçişleri ayrı adımlar. | DBS kullanan esnaf için aktarım ve geçiş kontrol listesi. | e-Defter ve Defter Beyan Sistemi, Muhasebe programına aktarım |  | [alomaliye: 2026 DBS defter işlemleri](https://www.alomaliye.com/wp-content/uploads/2025/12/2026-defter-islemleri-dbs.pdf) | kodda |
 | KDV kısmi tevkifat oranları (örn. temizlik 9/10, işgücü 9/10, yapım 4/10; 1.3.2021'den beri). | Kalemde iş türü seçilince oran tablodan gelir. Satışta 120 ve 391 tevkifat kadar azalır; alışta 191 tam KDV, tevkif edilen 360'a (2 No.lu KDV). KDV dahil tutar fatura sınırını aşmıyorsa tevkifat uygulanmaz. Tablo 2020 tarihli, teyit gerekli. | KDV tevkifatı, KDV hesabı ve listeleri, Dijital denetim | TEVKIFAT_ORANLARI | [Yöntem YMM: Kısmi tevkifat tablosu](https://www.yontemymm.com.tr/pratik-bilgiler/kdvde-kismi-tevkifat-tablosu) | kodda (araştırma 2) |
 | KDV GUT değişiklikleri 2026'da iki kez (Seri 57 ve 58) geldi. | KDV kuralları yürürlük tarihli kural tablosunda tutulur; geçmiş dönem kaydı o tarihteki kuralla hesaplanır. | Yürürlük tarihli kural tabloları, KDV hesabı ve listeleri | KDV_ORANLARI | [alomaliye: KDV GUT Seri 57](https://www.alomaliye.com/2026/01/31/katma-deger-vergisi-genel-uygulama-tebligi-seri-no-57/amp/), [PwC 2026/13: KDV GUT değişikliği (Seri 58)](https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/kdv-otv-bultenleri/2026/kdv-genel-uygulama-tebliginde-degisiklik1.html) | kodda (araştırma 1) |
+| 2007/13033 sayılı BKK ekli I sayılı listedeki mal ve hizmetler %1, II sayılı listedekiler %10 KDV'ye tabidir; listede olmayanlar genel orandadır. | Stok kartı ve fatura satırında GTİP ya da ürün adıyla liste sırası bulunur, seçilen oran çelişirse uyarılır. | İndirimli KDV oranı rehberi, Satış faturası | KDV_LISTELERI | [alomaliye: Güncel KDV oranları (2007/13033 BKK birleştirilmiş metin)](https://www.alomaliye.com/2015/08/30/kdv-oranlari-guncel/) | kodda (araştırma 1) |
 | Genel KDV oranları %1, %10, %20; geçerli oran dışında KDV uygulanamaz. | Fatura satırında geçerli olmayan oran reddedilir. | Satış faturası, Alış ve gider faturası, Belge yükleme ve okuma | KDV_ORANLARI | [Resmî Gazete](https://www.resmigazete.gov.tr) | kodda (araştırma 1) |
 | Tekdüzen hesap planı ve muhasebe programı kurallarına uymamanın 2026 cezası 110.000 TL (VUK 353/6). | Planda olmayan hesaba kayıt reddedilir; hesap planı tebliğe uygun tutulur. | Tekdüzen hesap planı, Yevmiye defteri | CEZALAR | [muhasebetr: 2026 had ve miktarlar](https://www.muhasebetr.com/appp/had-ve-miktarlar/) | kodda (araştırma 5, 6) |
 | Her işlem borç = alacak eşitliğiyle yevmiyeye kaydedilir; yevmiye sırası bozulamaz. | Borç ve alacak eşit değilse kayıt reddedilir; numara sıralı; zincirleme özet. | Yevmiye defteri, Denetim izi |  | [e-Defter portalı (XBRL GL şeması, berat ve envanter kılavuzu)](https://edefter.gov.tr) | kodda |
@@ -1074,6 +1108,8 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 | Şartları oluştuğunda mali tablolar Yİ-ÜFE ile enflasyon düzeltmesine tabi tutulur. | Katsayılar referans veride; düzeltme fişi ayrı. | Enflasyon düzeltmesi |  | [TÜİK (Yİ-ÜFE endeksleri, NACE)](https://www.tuik.gov.tr) | kodda (araştırma 6) |
 | Program, mali müşavirin hazırladığı örnek işlem setinden kuruşu kuruşuna geçmeden yayına çıkmaz; ilk yayından önce SMMM kapsamlı inceleme yapar. | Sınav düzeni kodda (src/dogrulama/ornekSet.ts, npm run ornek-set): mali müşavir ornek-set/ klasörüne işlemleri ve elle hesapladığı hesap bakiyeleri, KDV ve bordro sonuçlarını yazar; program bunları boş defterde uygular, tek kuruş farkı gösterir, her test çalışmasında tekrarlanır. Yayın şartı: en az bir mali müşavir onaylı set ve bütün setlerin geçmesi. Şu an yalnız bizim elle hesapladığımız set var, onaylı set bekleniyor. Her kuralın dogrulandi işareti ancak resmî metin ve SMMM onayıyla açılır. | Yürürlük tarihli kural tabloları |  | [Resmî Gazete](https://www.resmigazete.gov.tr), [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
 | Belirli tutarı (2026: KDV dahil 30.000 TL) aşan tahsilat ve ödemeler banka, ödeme kuruluşu ya da PTT ile yapılır; kira her tutarda. Aykırılıkta tutarın %10'u, sınıfa göre asgari tutardan az olmayan özel usulsüzlük cezası; ödeyen 5 iş günü içinde bildirirse ceza kesilmez. | Kasa fişleri gün, kişi ve yöne göre toplanır; sınır aşılırsa kritik bildirim, tahmini ceza ve bildirim son günü; faturada nakit ödeme seçilince uyarı; dijital denetimde liste. | Nakit sınırı bekçisi (30.000 TL), Dijital denetim | TEVSIK_ZORUNLULUGU | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat), [Resmî Gazete](https://www.resmigazete.gov.tr) | kodda |
+| En az bir yıl çalışan işçiye yıllık ücretli izin verilir: 1-5 yıl 14, 5-15 yıl 20, 15 yıl ve üstü 26 gün; 18 yaş ve altı ile 50 yaş ve üstüne en az 20 gün. İzne rastlayan hafta tatili ve resmî tatiller izinden sayılmaz; kullanılmayan izin ayrılışta ücret olarak ödenir. | Personel için hizmet yılı başına hak, kullanılan (iş günüyle) ve kalan izin hesaplanır; haktan fazla izinde uyarı; ücretsiz izin ve rapor bordroda eksik gün olur. | İzin ve avans takibi, Bordro | YILLIK_IZIN | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
+| Bildirilen prim günü ya da kazanç sonradan değişirse ek veya iptal aylık prim ve hizmet belgesi verilir; süresi dışında verilen ek belgede sigortalı başına asgari ücretin sekizde biri (işyeri başına en çok iki asgari ücret) idari para cezası uygulanır. | sgkDuzeltmeHazirla fark satırlarını (E/I), tahakkuk nedenini (A, B, D), kanalı (düzeltme muhtasarı ya da e-Bildirge), prim farkını ve tahmini cezayı çıkarır. | Ek ve iptal SGK bildirimi, Bordro | SGK_APHB_CEZA | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
 | İşe giriş bildirgesi işe başlamadan en geç bir gün önce (inşaat, tarım, balıkçılıkta aynı gün), işten ayrılış 10 gün içinde verilir; geç işe girişte bir asgari ücret idari para cezası. | Personel kaydında son gün hesaplanır, 3 gün kala ve geçince bildirim, bordro önizlemede eksik bildirge uyarısı, geç verilende tahmini ceza. | SGK işe giriş ve çıkış bekçisi, Bordro | SGK_BILDIRIM | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
 | e-Tebligat kutuya düştüğü günü izleyen 5. günün sonunda tebliğ sayılır. Vergi/ceza ihbarnamesinde dava, uzlaşma ve VUK 376 indirim başvurusu 30 gün; ödeme emrinde 15 gün; SGK idari para cezasında itiraz ve indirimli ödeme 15 gün. | Kaydedilen her tebligat için tebliğ günü ve son günler çıkarılır (tatilde izleyen iş günü), bildirim kutusuna 7 gün kala uyarı, 2 gün kala kritik. | Tebligat ve itiraz süresi takvimi, Süre ve mevzuat uyarıları | TEBLIGAT_SURELERI | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
 | Faturaya 8 gün içinde itiraz edilmezse içeriği kabul edilmiş sayılır; ticari e-Faturada red yanıtı da 8 gün içinde verilir. | Gelen fatura denetlenir; sorun varsa son gün bildirilir, ticari faturada red yanıtı, temel faturada itiraz yazısı taslağı. Yanıtlanmış fatura ikinci kez yanıtlanamaz. | Gelen faturada 8 gün itiraz bekçisi, e-Fatura, e-Arşiv ve diğer e-belgeler | TICARI_FATURA_YANIT | [GİB e-Belge portalı (UBL-TR paketi, kod listeleri, kılavuzlar)](https://ebelge.gib.gov.tr) | kodda |
@@ -1105,7 +1141,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 
 ## Araştırma kuyruğu
 
-1. KDV oranları (%1, %10, %20) ve mal/hizmet listelerini Resmî Gazete'deki güncel karar metninden indirmek. 2026-12-10: oranlar CBK 7346 (RG 07.07.2023) metniyle karşılaştırıldı ve tuttu; mal/hizmet listeleri (2007/13033 BKK ekleri) açık. 7346 sonrası tek değişiklik CBK 9126 (RG 14.11.2024): özel tıbbi amaçlı gıdaların oranı (liste düzeyi; genel oranlar değişmedi). Kararların hepsi Mevzuat Bilgi Sistemi'nde yalnız PDF (devam)
+1. KDV oranları (%1, %10, %20) ve mal/hizmet listelerini Resmî Gazete'deki güncel karar metninden indirmek. 2026-12-10: oranlar CBK 7346 (RG 07.07.2023) metniyle karşılaştırıldı ve tuttu; mal/hizmet listeleri (2007/13033 BKK ekleri) açık. 7346 sonrası tek değişiklik CBK 9126 (RG 14.11.2024): özel tıbbi amaçlı gıdaların oranı (liste düzeyi; genel oranlar değişmedi). Kararların hepsi Mevzuat Bilgi Sistemi'nde yalnız PDF. 2026-12-14: I ve II sayılı listeler 5359 s. CBK işlenmiş birleştirilmiş metinden KDV_LISTELERI tablosuna işlendi; kalan: CBK 9126 ve sonraki liste değişikliklerinin metni (devam)
 2. Güncel KDV tevkifat tablosu: elimizdeki 2020 tarihli, KDV GUT'un güncel metniyle karşılaştırmak. 2026-12-10: hizmetler (I/C-2.1.3.2, 15 tür) mevzuat.gov.tr birleştirilmiş GUT metniyle tabloya işlendi; kalan teslimler (I/C-2.1.3.3) ve yeni türlerin GİB e-Fatura tevkifat kodları (kod listesi) (devam)
 3. Fatura iptal ve itiraz kuralları (e-Fatura, e-Arşiv), e-Arşiv raporlama süreleri, 7 gün sayma yöntemi için GİB görüşü (açık)
 4. 01.01.2027 e-belge zorunluluğunun kesin metni ve 2027 e-Defter kapsamı. 2026-12-10: VUK GT 573 ve 589 metni okundu (basit usul ve işletme esasında 3 Bin TL sınırı 31.12.2026'ya kadar, 1.1.2027'den tutarsız e-Arşiv); VUK GT 598 (RG 24.11.2026) 1.1.2027'den e-Arşiv'e dahil olmayanlara GMÖ, taksi mali cihaz ve YN ÖKC üzerinden e-Arşiv yolu açıyor, ÖKC fatura bilgi fişini kaldırıyor. 2027 e-Defter kapsamı açık (devam)
@@ -1405,6 +1441,8 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 - [alomaliye (A. Kartal): VUK 177-180 işletme-bilanço ayrımı](https://www.alomaliye.com/2025/12/03/vuk-177-179-180-kapsaminda-isletme-bilanco-ayrimi-ve-2026-icin-tahmini-gecis-hadleri/) (okundu 2026-12-09)
 - [alomaliye: Berat yükleme dönemi tercihi](https://www.alomaliye.com/2026/01/20/e-defter-ve-berat-dosyalarinin-aylik-veya-gecici-vergi-donemleri-bazinda-yuklenebilmesi/) (okundu 2026-11-28)
 - [alomaliye: 2026 DBS defter işlemleri](https://www.alomaliye.com/wp-content/uploads/2025/12/2026-defter-islemleri-dbs.pdf) (okundu 2026-11-28)
+- [alomaliye: Güncel KDV oranları (2007/13033 BKK birleştirilmiş metin)](https://www.alomaliye.com/2015/08/30/kdv-oranlari-guncel/) (okundu 2026-12-14)
+- [alomaliye: 2 Sıra No.lu Muhasebe Sistemi Uygulama Genel Tebliği (RG 16.12.1993/21790)](https://www.alomaliye.com/2000/12/16/2-seri-no-lu-muhasebe-sistemi-uygulama-genel-tebligi/) (okundu 2026-12-14)
 - [alomaliye: KDV GUT Seri 57](https://www.alomaliye.com/2026/01/31/katma-deger-vergisi-genel-uygulama-tebligi-seri-no-57/amp/) (okundu 2026-11-28)
 - [PwC 2026/13: KDV GUT değişikliği (Seri 58)](https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/kdv-otv-bultenleri/2026/kdv-genel-uygulama-tebliginde-degisiklik1.html) (okundu 2026-11-28)
 - [PwC 2026/2: Yeniden değerleme ile maktu tutarlar](https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/kdv-otv-bultenleri/2026/yeniden-degerleme-oranina-gore-2026-yili-maktu.html) (okundu 2026-11-28)
@@ -1514,6 +1552,9 @@ Hiçbiri henüz resmî metinle doğrulanmadı.
 | 4447 geç. 10 (6111) | 4447 sayılı İşsizlik Sigortası Kanunu geçici madde 10 (6111 sayılı Kanunla) | Genç, kadın ve mesleki belge sahibi istihdamında işveren hissesinin Fondan karşılanması, süreler |
 | 4857 m. 30 | 4857 sayılı İş Kanunu madde 30 | Engelli çalıştırma zorunluluğu ve engelli sigortalının işveren hissesinin alt sınır üzerinden Hazineden karşılanması (14857) |
 | 5510 geç. 112 | 5510 sayılı Kanun geçici madde 109 ve 112 | Asgari ücret desteği: prim gün sayısı başına günlük destek (2025: 33,33 TL, 2026: 42,33 TL) |
+| 4857 m. 53 | 4857 sayılı İş Kanunu madde 53-59 ve ek madde 2 | Yıllık ücretli izin hakkı ve süresi, izin günlerinin sayımı, ayrılışta kullanılmayan izin ücreti, mazeret izinleri |
+| 4857 m. 32 | 4857 sayılı İş Kanunu madde 32 ve 34 | Ücretin ödenmesi; avans ve ücretten yapılan kesintiler, ücret ödemenin gecikmesi |
+| 5510 m. 102/1-m | 5510 sayılı Kanun madde 86 ve 102/1-m | Aylık prim ve hizmet belgesinin ek ve iptal bildirimi; süresinde verilmeyen asıl ve ek belgenin idari para cezası |
 | 5510 m. 8-9 | 5510 sayılı Kanun madde 8, 9 ve 102 | İşe giriş ve işten ayrılış bildirgesi süreleri, geç bildirimin idari para cezası |
 | VUK 107/A | VUK madde 107/A, İYUK madde 7, VUK ek madde 1 ve 376, 6183 madde 58 | Elektronik tebligatın tebliğ sayıldığı gün; dava, uzlaşma, ceza indirimi ve ödeme emri süreleri |
 | TTK 21/2 | TTK madde 21/2 | Faturaya 8 gün içinde itiraz edilmezse içeriği kabul edilmiş sayılır |

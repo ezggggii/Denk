@@ -26,6 +26,8 @@ export interface StokKarti {
   /** 153 Ticari Mallar, 150 İlk Madde ve Malzeme, 152 Mamuller... */
   stokHesabi: string;
   barkod?: string;
+  /** Gümrük tarife (GTİP) numarası: indirimli KDV listelerinde sırayı kesin bulmak için (vergi/kdvListeleri.ts) */
+  gtip?: string;
   /** Kritik seviye, ölçekli miktar */
   kritikSeviye?: bigint;
   satisFiyati?: Kurus;
@@ -113,6 +115,7 @@ export function stokKartiAc(depo: TamDepo, g: Omit<StokKarti, 'kod' | 'pasif' | 
   const stokHesabi = g.stokHesabi ?? '153';
   if (!['150', '151', '152', '153', '157'].includes(stokHesabi.slice(0, 3)) || !anaHesap(stokHesabi)) throw new DefterHatasi('HESAP', `Stok hesabı 15x grubundan olmalı: ${stokHesabi}`);
   if (!kdvOraniGecerliMi(turkiyeGunu(new Date()), g.kdvOrani)) throw new DefterHatasi('KDV_ORANI', `%${g.kdvOrani} geçerli KDV oranı değil`);
+  if (g.gtip !== undefined && !/^\d{4,12}$/.test(g.gtip.replace(/[.\s]/g, ''))) throw new DefterHatasi('GTIP', `GTİP 4-12 haneli olmalı: ${g.gtip}`);
   if (g.barkod && depo.kartlar<StokKarti>(KART).some(s => s.barkod === g.barkod)) throw new DefterHatasi('TEKRAR', `${g.barkod} barkodlu ürün zaten var`);
   if (g.takip === 'seri' && g.birim !== 'C62') throw new DefterHatasi('STOK', 'Seri numarası takibi yalnız adet (C62) birimli üründe olur');
   return depo.islemde(() => {

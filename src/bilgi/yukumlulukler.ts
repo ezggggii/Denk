@@ -118,6 +118,12 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     kuralTablosu: 'KDV_ORANLARI', arastirma: [1], uygulama: 'kodda',
   },
   {
+    kimlik: 'kdv-indirimli-listeler', kural: '2007/13033 sayılı BKK ekli I sayılı listedeki mal ve hizmetler %1, II sayılı listedekiler %10 KDV\'ye tabidir; listede olmayanlar genel orandadır.',
+    programdaKarsiligi: 'Stok kartı ve fatura satırında GTİP ya da ürün adıyla liste sırası bulunur, seçilen oran çelişirse uyarılır.',
+    hizmetler: ['vergi.kdv-listeleri', 'fatura.satis'], mevzuat: ['KDVK-28'], kaynaklar: ['alomaliye-kdv-oranlari'],
+    kuralTablosu: 'KDV_LISTELERI', arastirma: [1], uygulama: 'kodda',
+  },
+  {
     kimlik: 'kdv-oranlari', kural: 'Genel KDV oranları %1, %10, %20; geçerli oran dışında KDV uygulanamaz.',
     programdaKarsiligi: 'Fatura satırında geçerli olmayan oran reddedilir.',
     hizmetler: ['fatura.satis', 'fatura.alis', 'belge.yukle'], mevzuat: ['KDVK-28'], kaynaklar: ['resmi-gazete'],
@@ -219,6 +225,16 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     kimlik: 'tevsik', kural: 'Belirli tutarı (2026: KDV dahil 30.000 TL) aşan tahsilat ve ödemeler banka, ödeme kuruluşu ya da PTT ile yapılır; kira her tutarda. Aykırılıkta tutarın %10\'u, sınıfa göre asgari tutardan az olmayan özel usulsüzlük cezası; ödeyen 5 iş günü içinde bildirirse ceza kesilmez.',
     programdaKarsiligi: 'Kasa fişleri gün, kişi ve yöne göre toplanır; sınır aşılırsa kritik bildirim, tahmini ceza ve bildirim son günü; faturada nakit ödeme seçilince uyarı; dijital denetimde liste.',
     hizmetler: ['banka.tevsik', 'rapor.dijital-denetim'], mevzuat: ['VUK-MUK-355'], kaynaklar: ['gib-mevzuat', 'resmi-gazete'], kuralTablosu: 'TEVSIK_ZORUNLULUGU', uygulama: 'kodda',
+  },
+  {
+    kimlik: 'yillik-izin', kural: 'En az bir yıl çalışan işçiye yıllık ücretli izin verilir: 1-5 yıl 14, 5-15 yıl 20, 15 yıl ve üstü 26 gün; 18 yaş ve altı ile 50 yaş ve üstüne en az 20 gün. İzne rastlayan hafta tatili ve resmî tatiller izinden sayılmaz; kullanılmayan izin ayrılışta ücret olarak ödenir.',
+    programdaKarsiligi: 'Personel için hizmet yılı başına hak, kullanılan (iş günüyle) ve kalan izin hesaplanır; haktan fazla izinde uyarı; ücretsiz izin ve rapor bordroda eksik gün olur.',
+    hizmetler: ['bordro.izin-avans', 'genel.bordro'], mevzuat: ['IS-4857-53'], kaynaklar: ['mevzuat-gov'], kuralTablosu: 'YILLIK_IZIN', uygulama: 'kodda',
+  },
+  {
+    kimlik: 'sgk-ek-iptal', kural: 'Bildirilen prim günü ya da kazanç sonradan değişirse ek veya iptal aylık prim ve hizmet belgesi verilir; süresi dışında verilen ek belgede sigortalı başına asgari ücretin sekizde biri (işyeri başına en çok iki asgari ücret) idari para cezası uygulanır.',
+    programdaKarsiligi: 'sgkDuzeltmeHazirla fark satırlarını (E/I), tahakkuk nedenini (A, B, D), kanalı (düzeltme muhtasarı ya da e-Bildirge), prim farkını ve tahmini cezayı çıkarır.',
+    hizmetler: ['bordro.sgk-duzeltme', 'genel.bordro'], mevzuat: ['SGK-5510-102'], kaynaklar: ['mevzuat-gov'], kuralTablosu: 'SGK_APHB_CEZA', uygulama: 'kodda',
   },
   {
     kimlik: 'sgk-bildirge', kural: 'İşe giriş bildirgesi işe başlamadan en geç bir gün önce (inşaat, tarım, balıkçılıkta aynı gün), işten ayrılış 10 gün içinde verilir; geç işe girişte bir asgari ücret idari para cezası.',

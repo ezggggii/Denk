@@ -6,6 +6,8 @@ import { firmaOku, type Firma } from '../kartlar/firma.ts';
 import { cariBul } from '../kartlar/cari.ts';
 import { bordroOku, personeller, type Personel, type BordroKisi } from '../bordro/bordro.ts';
 import { stopajKayitlari, type StopajKaydi } from './muhtasar.ts';
+import { STOPAJ_TURLERI, type StopajTuru } from './stopaj.ts';
+import type { SgkDuzeltme } from '../bordro/aphbDuzeltme.ts';
 import { e, genelBolum, iso88599, kok, tarihYaz, tutarYaz, type EBeyanname, type MukellefSecenegi } from './ebeyanname.ts';
 
 /**
@@ -26,14 +28,14 @@ import { e, genelBolum, iso88599, kok, tarihYaz, tutarYaz, type EBeyanname, type
  */
 export const MUHSGK_SURUM = 'MUHSGK_22';
 
-/** Stopaj türünden varsayılan ödeme tür kodu ve belge türü; kayıtta muhtasarKodu varsa o geçer. */
+/**
+ * Stopaj türünden varsayılan ödeme tür kodu ve belge türü (src/vergi/stopaj.ts STOPAJ_TURLERI); kayıtta muhtasarKodu varsa o geçer.
+ * Zirai üründe kod ürün türüne göre değişir (müstahsil makbuzu kendi kodunu yazar); burada yalnız eski kayıtlar için varsayılan.
+ */
 const VARSAYILAN_KOD: Record<StopajKaydi['tur'], { kod: string; belge: string; uyari?: string }> = {
   ucret: { kod: '012', belge: '0' },
-  'kira-isyeri': { kod: '041', belge: '5' },
-  'serbest-meslek': { kod: '022', belge: '1' },
-  'yillara-yaygin-insaat': { kod: '035', belge: '4' },
+  ...Object.fromEntries(STOPAJ_TURLERI.map(t => [t.tur, { kod: t.muhtasarKodu, belge: t.belge }])) as Record<StopajTuru, { kod: string; belge: string }>,
   'zirai-urun': { kod: '094', belge: '2', uyari: 'zirai ürün alımı tür kodu 094 (tescilsiz bitkisel) varsayıldı' },
-  'esnaf-muafiyeti': { kod: '157', belge: '3', uyari: 'esnaf muaflığı tür kodu 157 (mal alımı) varsayıldı; hizmet alımıysa 158, hurda ise 146' },
 };
 
 /** SGK işyeri sicil numarasının (26 hane) parçaları. */
@@ -65,6 +67,8 @@ export function adSoyad(p: Pick<Personel, 'ad' | 'soyad'>, uyarilar?: string[]):
 export interface MuhsgkSecenegi extends MukellefSecenegi {
   /** Bundan sonraki aylarda da beyan var mı (varsayılan evet). */
   sonrakiAylardaBeyanYok?: boolean;
+  /** Süresi geçmemiş ayın ek/iptal SGK satırları (sgkDuzeltmeHazirla): düzeltme beyannamesine asıl satırların ardından eklenir. */
+  sgkDuzeltme?: SgkDuzeltme;
 }
 
 interface Calisan { p: Personel; r: BordroKisi; asgari: boolean }
@@ -155,6 +159,7 @@ export function muhsgkHazirla(depo: TamDepo, donem: string, s: MuhsgkSecenegi = 
 
   // ── SGK bildirimi
   const sgk = calisanlar.length ? sgkSatirlari(f, calisanlar, donem, sonGun, uyarilar) : [];
+  if (s.sgkDuzeltme) sgk.push(...duzeltmeSatirlari(f, s.sgkDuzeltme, donem, personel, uyarilar));
 
   const ozel = e('ozel', [
     e('subeNo', '0'),
@@ -181,6 +186,36 @@ export function muhsgkHazirla(depo: TamDepo, donem: string, s: MuhsgkSecenegi = 
       sgkMatrah: calisanlar.reduce((a, c) => a + c.r.s.sgkMatrahi, 0n), sigortali: BigInt(calisanlar.length) },
     uyarilar,
   };
+}
+
+/**
+ * Ek (E) ve iptal (I) SGK satırları: yalnız SGK alanları dolu, vergi alanları sıfır (vergi farkı bordro ve matrah bölümünde
+ * düzeltilir). Süresi geçmiş ayın satırları muhtasara girmez; e-Bildirge'den verilir.
+ */
+function duzeltmeSatirlari(f: Firma, d: SgkDuzeltme, donem: string, personel: Map<string, Personel>, uyarilar: string[]): string[] {
+  if (d.donem !== donem) throw new DefterHatasi('DONEM', `SGK düzeltmesi ${d.donem} dönemine ait, beyanname ${donem}`);
+  if (d.kanal !== 'muhsgk-duzeltme') throw new DefterHatasi('SURE', `${donem} beyannamesinin son günü (${d.sonGun}) geçti; ek/iptal bildirim SGK e-Bildirge v.2'den verilir.`);
+  if (!f.sgkSicil) throw new DefterHatasi('ALAN', 'Firma kartında SGK işyeri sicil numarası (26 hane) yok; prim hizmet bildirimi için zorunlu.');
+  const sic = sgkSicilParcala(f.sgkSicil);
+  const [yil, ay] = donem.split('-') as [string, string];
+  const sifir = tutarYaz(0n);
+  return d.satirlar.map(x => {
+    const p = personel.get(x.personel);
+    if (!p) throw new DefterHatasi('PERSONEL', `Personel yok: ${x.personel}`);
+    const { ad, soyad } = adSoyad(p, uyarilar);
+    return e('sgkCalisanBilgisi', [
+      e('belgeMahiyet', x.mahiyet), e('belgeTuru', x.belgeTuru), e('kanun', x.kanun),
+      e('isyeriYeniSubeKod', sic.yeniUnite), e('isyeriEskiSubeKod', sic.eskiUnite), e('isyeriSiraNo', sic.siraNo),
+      e('isyeriIlKod', sic.il), e('isyeriAraciSiraNo', sic.araci),
+      e('tckno', p.tckn), e('ad', ad.slice(0, 100)), e('soyad', soyad.slice(0, 100)),
+      e('gun', String(x.gun)), e('hakEdilenUcret', tutarYaz(x.hakEdilenUcret)), x.primIkramiye ? e('primIkramiye', tutarYaz(x.primIkramiye)) : '',
+      x.eksikGunSayisi ? e('eksikGunSayisi', String(x.eksikGunSayisi)) : '', x.eksikGunSayisi ? e('eksikGunNedeni', x.eksikGunNedeni!) : '',
+      p.meslekKodu ? e('meslekKod', p.meslekKodu) : '',
+      e('rapCalisti', '0'), e('tahakkukNeden', x.tahakkukNedeni), e('hizmetAy', String(Number(ay))), e('hizmetYil', yil),
+      e('gvMuafMi', '2'), e('ilgiliDonemGvMatrah', sifir), e('hgv', sifir), e('aUIstisnaGV', sifir), e('gvKesinti', sifir),
+      e('aUIstisnaDV', sifir), e('damgaVKesinti', sifir),
+    ]);
+  });
 }
 
 /** Bordrodaki prim gün sayısı (30 üzerinden); eski kayıtlarda yoksa tam ay. */

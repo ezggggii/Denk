@@ -3,6 +3,7 @@ import { ornek } from './yardim/ornek.ts';
 import assert from 'node:assert/strict';
 import { ortam, mert, calisan, simdi, hata } from './yardim/ortam.ts';
 import { TrendyolIstemci, kurusa, type TrendyolPaketi } from '../src/pazaryeri/trendyol.ts';
+import { eTicaretStopaji } from '../src/vergi/stopaj.ts';
 import { trendyolCek, trendyolFaturala, trendyolOtomatikFaturala, pazaryeriAyarla, pazaryeriPaketi, trendyolFinansCek, trendyolOdemeleri, trendyolOdemeKaydet, trendyolLinkBildir, dikkatKapat } from '../src/pazaryeri/pazaryeri.ts';
 import { stokKartiAc, stokHareketiYaz, stokDurumu, miktarOku } from '../src/stok/stok.ts';
 import { faturalar } from '../src/belge/fatura.ts';
@@ -133,7 +134,7 @@ test('kurumsal alıcı vergi numarasıyla, iptal paket faturalanmaz, otomatik fa
   assert.equal(kurum.vergiDairesi, 'Maltepe');
 });
 
-ornek(['satis.pazaryeri', 'banka.hareket'], 'hakediş: ödeme talimatı başına brüt, komisyon, kesinti, net; banka tutmazsa kaydedilmez', async () => {
+ornek(['satis.pazaryeri', 'banka.hareket', 'STOPAJ_ORANLARI'], 'hakediş: ödeme talimatı başına brüt, komisyon, kesinti, e-ticaret stopajı, net; banka tutmazsa kaydedilmez', async () => {
   const { depo, defter } = ortam();
   const banka = nakitHesapAc(depo, { tur: 'banka', ad: 'İş Bankası', paraBirimi: 'TRY', iban: 'TR330006100519786457841326' } as any, mert);
   const d = { paketler: [paket(1)], istekler: [] as Request[], finans: {
@@ -143,19 +144,24 @@ ornek(['satis.pazaryeri', 'banka.hareket'], 'hakediş: ödeme talimatı başına
     ],
     otherfinancials: [
       { id: 'o1', transactionDate: Date.parse('2026-11-30'), transactionType: 'DeductionInvoices', debt: 35.5, credit: 0, paymentOrderId: 900 },
-      { id: 'o2', transactionDate: Date.parse('2026-12-05'), transactionType: 'PaymentOrder', debt: 0, credit: 202.1, paymentOrderId: 900 },
+      // e-Ticaret stopajı: KDV dahil 270 TL (%20) → KDV hariç 225; %1 = 2,25 TL
+      { id: 'o3', transactionDate: Date.parse('2026-11-30'), transactionType: 'Stoppage', debt: 2.25, credit: 0, paymentOrderId: 900 },
+      { id: 'o2', transactionDate: Date.parse('2026-12-05'), transactionType: 'PaymentOrder', debt: 0, credit: 199.85, paymentOrderId: 900 },
     ],
   } };
   const ist = istemci(d);
   await trendyolCek(depo, ist, new Date('2026-11-20T00:00:00Z'), simdi, simdi);
   trendyolFaturala(depo, defter, '1', mert, simdi);
-  assert.equal((await trendyolFinansCek(depo, ist, new Date('2026-11-20T00:00:00Z'), new Date('2026-12-10T00:00:00Z'), simdi)).yeni, 4);
+  assert.equal((await trendyolFinansCek(depo, ist, new Date('2026-11-20T00:00:00Z'), new Date('2026-12-10T00:00:00Z'), simdi)).yeni, 5);
   assert.equal((await trendyolFinansCek(depo, ist, new Date('2026-11-20T00:00:00Z'), new Date('2026-12-10T00:00:00Z'), simdi)).yeni, 0, 'tekrar çekim çift yazmaz');
   const [o] = trendyolOdemeleri(depo);
-  assert.deepEqual([o!.brut, o!.komisyon, o!.kesinti, o!.net, o!.odemeGunu], [27_000n, 3_240n, 3_550n, 20_210n, '2026-12-05']);
+  // Net: 270 − 32,40 komisyon − 35,50 kesinti − 2,25 stopaj = 199,85
+  assert.deepEqual([o!.brut, o!.komisyon, o!.kesinti, o!.stopaj, o!.net, o!.odemeGunu], [27_000n, 3_240n, 3_550n, 225n, 19_985n, '2026-12-05']);
+  assert.equal(eTicaretStopaji(o!.brut, 20n, '2026-11-30').stopaj, o!.stopaj, 'Trendyol kesintisi %1 hesabıyla tutuyor');
   assert.throws(() => trendyolOdemeKaydet(depo, defter, { odemeNo: 900, bankaHesabi: banka.hesap, tarih: '2026-12-05', bankayaGelen: 20_000n }, mert, simdi), hata('TUTAR'));
-  const f = trendyolOdemeKaydet(depo, defter, { odemeNo: 900, bankaHesabi: banka.hesap, tarih: '2026-12-05', bankayaGelen: 20_210n }, mert, simdi);
+  const f = trendyolOdemeKaydet(depo, defter, { odemeNo: 900, bankaHesabi: banka.hesap, tarih: '2026-12-05', bankayaGelen: 19_985n }, mert, simdi);
+  assert.deepEqual(f.satirlar.filter(x => x.hesap === '193').map(x => x.borc), [225n], 'stopaj 193 peşin ödenen vergiye');
   assert.equal(f.satirlar.reduce((a, s) => a + s.borc - s.alacak, 0n), 0n);
-  assert.throws(() => trendyolOdemeKaydet(depo, defter, { odemeNo: 900, bankaHesabi: banka.hesap, tarih: '2026-12-05', bankayaGelen: 20_210n }, mert, simdi), hata('MUKERRER'));
+  assert.throws(() => trendyolOdemeKaydet(depo, defter, { odemeNo: 900, bankaHesabi: banka.hesap, tarih: '2026-12-05', bankayaGelen: 19_985n }, mert, simdi), hata('MUKERRER'));
   assert.equal(trendyolOdemeleri(depo)[0]!.islendi, f.yevmiyeNo);
 });
