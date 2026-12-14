@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 83 hizmet: 47 temel muhasebe işlevi, 36 Denk farkı.
+Toplam 85 hizmet: 48 temel muhasebe işlevi, 37 Denk farkı.
 
 ### Defter
 
@@ -937,6 +937,28 @@ Toplam 83 hizmet: 47 temel muhasebe işlevi, 36 Denk farkı.
 - **Nasıl çalışır:** İçe aktarım taslak üretir, onaydan sonra kayda döner.
 - **Yeri:** Her listede Excel düğmesi; Ayarlar > e-Belge · Faz 2 · çalışıyor
 
+#### Başka programdan Denk'e geçiş
+
+- **Amaç:** Logo, Mikro, Zirve, Luca, ETA, Paraşüt ya da Mihsap kullanan işletmenin bütün kayıtlarını getirip Denk'te kaldığı yerden devam etmesi.
+- **Kim kullanır:** işletme sahibi, mali müşavir, müşavir ofis çalışanı
+- **Ne için:** Yıl başında ya da yıl ortasında programı değiştirmek; Mali müşavirin yeni mükellefi eski programından almak; Geçmiş yılların defterini ve faturalarını tek yerde toplamak
+- **Otomasyon:** GİB e-Defter yevmiye dosyalarından bütün fişleri, alt hesap adlarını ve belge bilgilerini alır; Beratı eski programda alınmış ayları kilitler, bir daha göndermez; Yıl ortası geçişte yevmiye madde numarasını eski programın kaldığı yerden sürdürür; Bakiye listesinden açılış fişi kurar, borç ve alacak tutmazsa yazmaz; Programların farklı sütun adlarını tanır, tanımadığını elle eşletir; Carinin eski muhasebe hesabını korur; Toplu indirilen e-Fatura/e-Arşiv XML'lerinden (ZIP dahil) eksik carileri açar, faturaları saklar; Aktarılan fatura gelen kutusundan yeniden onaya düşmez; Aktarımdan sonra her hesabı eski programın bakiyesiyle karşılaştırır
+- **Kurallar:** Geçiş yarım kalmaz: tek satır hatalıysa hiçbir şey yazılmaz; Yevmiye madde numarası hesap dönemi boyunca kesintisiz sürer; Aynı ay iki kez aktarılmaz; Faturalar deftere ikinci kez yazılmaz; Yalnız işletme sahibi ya da mali müşavir yapar; her adım denetim izine yazılır
+- **Mevzuat:** VUK 215, 219, e-Defter GT, UBL-TR, MSUGT, VUK 253, KVKK
+- **Nasıl çalışır:** En sağlam yol GİB e-Defter yevmiye dosyası (her program aynı şemayı üretir); yoksa yevmiye Excel'i ve açılış bakiyesi. Önce bütün dosya denetlenir, sonra tek işlemde yazılır (src/gecis).
+- **Yeri:** Ayarlar > Başka programdan geçiş · Faz 2 · çalışıyor
+
+#### Tam dışa aktarım (Denk'ten çıkış) (fark)
+
+- **Amaç:** Kullanıcının bütün kayıtlarını her programın okuyabildiği standart biçimlerde tek pakette alması; verisi hiçbir zaman Denk'e bağlı kalmaz.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Başka programa geçmek; Kayıtların bir kopyasını 10 yıl saklamak; Vergi incelemesinde kayıtları sunmak
+- **Otomasyon:** Hesap planı, yıllık bakiyeler, yevmiye (yasal madde numarasıyla), cariler, stoklar, faturalar CSV olarak; e-Fatura/e-Arşiv UBL-TR XML dosyaları; Kilitli aylar için XBRL GL yevmiye; Kayıpsız tam döküm (özet zinciriyle); Her dosyanın SHA-256 özetiyle içindekiler listesi
+- **Kurallar:** Şifre, API anahtarı ve bağlantı sırları pakete girmez; Yalnız işletme sahibi ya da mali müşavir alır; her indirme denetim izine yazılır; Paket kişisel veri içerir
+- **Mevzuat:** VUK mük. 257, VUK 253, TTK 82, KVKK, UBL-TR, e-Defter GT
+- **Nasıl çalışır:** Bağımlılıksız ZIP; dosya adları ve sütunlar Denk'in kendi geçiş aracının ve yaygın programların tanıdığı adlarla (src/gecis/disa.ts).
+- **Yeri:** Ayarlar > Verilerimi dışa aktar · Faz 2 · çalışıyor
+
 #### Klavye kısayolları ve hızlı giriş
 
 - **Amaç:** Logo ve Luca alışkanlığı olanların fareye dokunmadan hızlı çalışması.
@@ -1033,6 +1055,8 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 | Belgeler müteselsil sıra numarasıyla düzenlenir; numara atlamaz, tekrar etmez, geri gitmez. | Yevmiye numarası ve her kasa/banka hesabının yıllık tahsil ve tediye serileri veritabanı seviyesinde korunur; fiş yazılamazsa numara harcanmaz. Satış faturası GİB biçiminde (3 harf seri + yıl + 9 hane sıra) numaralanır; aynı serinin son faturasından önceki tarihe fatura kesilemez; iptal edilen numara yeniden kullanılmaz. | Kasa, banka hesapları ve fiş serileri, Yevmiye defteri, Satış faturası |  | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
 | KDV indirim hakkı, vergiyi doğuran olayın olduğu yılı izleyen takvim yılı sonuna kadar kullanılabilir. | Süresi geçmiş KDV'li alış faturası indirime alınarak kaydedilmez; nasıl kaydedileceğine mali müşavir karar verir. | Alış ve gider faturası, KDV hesabı ve listeleri | KDV_INDIRIM_SURESI | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
 | Aynı belge iki kez kayda alınamaz; çift gider ve çift KDV indirimi vergi ziyaı doğurur. | Alış faturası tedarikçinin vergi numarası ve fatura numarasıyla tekil; ikinci kayıt reddedilir. Kesinleşmiş fatura veritabanında değiştirilemez ve silinemez, iptal ters kayıtla. | Alış ve gider faturası, Satış faturası, Belge yükleme ve okuma |  | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
+| Yevmiye maddeleri hesap dönemi boyunca tarih sırasıyla, müteselsil numarayla kaydedilir; e-Defter'de entryNumberCounter yıl içinde boşluksuz artar. Yıl ortasında program değişse de numara kaldığı yerden sürer. | Madde numarası e-Defter ve dökümde tarih sırasıyla yeniden verilir (maddeNumaralari). Yıl ortası geçişte eski programın son madde numarası devir kaydı olarak tutulur ve Denk oradan sürer; aktarılan e-Defter dosyalarında boşluk ve tekrar aranır, aynı yılın sonraki beratlı ayından öncesine kayıt eklenmez (src/gecis/gecis.ts). | e-Defter ve Defter Beyan Sistemi, Başka programdan Denk'e geçiş |  | [e-Defter portalı (XBRL GL şeması, berat ve envanter kılavuzu)](https://edefter.gov.tr) | kodda |
+| Defter ve belgeler saklama süresi boyunca (VUK 5 yıl, TTK 10 yıl) program değişse de okunabilir biçimde ibraz edilebilmelidir; elektronik kayıtlar incelemede istenen biçimde sunulur. | Tam dışa aktarım paketi: CSV, UBL-TR XML, XBRL GL yevmiye, imzalı e-Defter ve beratlar, kayıpsız döküm; her dosyanın SHA-256 özeti (src/gecis/disa.ts). Başka programdan gelen kayıtlar ve özgün fatura XML'leri Denk'te saklanır (src/gecis/gecis.ts). | Tam dışa aktarım (Denk'ten çıkış), Başka programdan Denk'e geçiş |  | [e-Defter portalı (XBRL GL şeması, berat ve envanter kılavuzu)](https://edefter.gov.tr), [GİB e-Belge portalı (UBL-TR paketi, kod listeleri, kılavuzlar)](https://ebelge.gib.gov.tr) | kodda |
 | Müşteri TCKN, telefon, adres kişisel veridir; şifreli saklanır, aydınlatma metni ve VERBİS kaydı gerekir; yurt dışına aktarım şarta bağlıdır. | Kodda olan: kişisel veri envanteri (gerçek kişi cari, çalışan, asistan günlüğü; VERBİS ve aydınlatma metnine girdi), ilgili kişi başvurusu kaydı ve 30 gün süre uyarısı, çalışan ve cari silme talebinde yasal saklama süresi kontrolü ve süre dolunca anonimleştirme, veri ihlali kaydı ve Kurul'a 72 saat uyarısı, yapay zekâya giden veride maskeleme (src/guvenlik/kvkk.ts, guvenlik.ts). Veritabanı dosyası baştan sona şifreli (SQLCipher 4, AES-256; anahtar bilgisayarın güvenli kasasında, 24 karakterlik kurtarma anahtarı; yedekler de şifreli; src/guvenlik/anahtar.ts, veritabani.ts; kullanıcı kararı 2026-12-06). Bulut: sunucu Türkiye'de (Huawei Cloud Türkiye İstanbul, kullanıcı kararı 2026-12-07), veri bilgisayarda şifrelenip gönderilir, sunucu açamaz (src/bulut). Bekleyen: bulut veri işleyen sözleşmesi, aydınlatma metni ve yurt dışı aktarım sözleşmesi (avukat). | Güvenlik, yedek ve KVKK, Asistan, Cari hesaplar |  | [Kişisel Verileri Koruma Kurumu](https://www.kvkk.gov.tr) | planlı (araştırma 10) |
 | e-Belge gönderimi GİB izinli özel entegratör üzerinden; entegratörde ISO 27001 ve TÜRKAK şartı aranır. | Kendimiz entegratör olmuyoruz; tek entegratör adaptörü. Kodda: her faturaya bir kez ETTN, göndermeden önce kilit (aynı anda ikinci gönderim yok), bağlantı kopunca belge belirsiz sayılır ve yeniden göndermeden önce entegratöre sorulur, geçici hatada 1, 5, 30, 120, 720 dakika aralıklarla otomatik deneme, kalıcı hatada bildirim (src/ebelge/entegrator.ts). Bekleyen: gerçek entegratör seçimi ve API bağlantısı (araştırma 7). | e-Fatura, e-Arşiv ve diğer e-belgeler, Bağlantılar ve uygulamalar |  | [Sovos: Özel entegratör nedir](https://sovos.com/tr/blog/kdv/ozel-entegrator-nedir/), [Müşavirler Kulübü: Özel entegrasyon kılavuzu ve ISO şartı](https://musavirlerkulubu.com.tr/makale/e-fatura-ozel-entegrasyon-kilavuzu-guncellendi-iso-belgesi-sarti-geldi) | planlı (araştırma 7) |
 | Kira, serbest meslek ve benzeri ödemelerde vergi kesintisi yapılır ve muhtasarla beyan edilir. | Ödeme türüne göre stopaj oranı tablodan; muhtasar listesi. | Stopaj ve muhtasar listesi, Gider şablonları |  | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda (araştırma 8) |
@@ -1428,6 +1452,7 @@ Hiçbiri henüz resmî metinle doğrulanmadı.
 | VUK 177 | VUK madde 177 | Bilanço esasına tabi olma sınırları (işletme defteri mi bilanço mu) |
 | VUK 178-180 | VUK madde 178-180 | İkinci sınıf tüccarlar, işletme hesabı esası ve sınıf değiştirme |
 | VUK 210 | VUK madde 210 | Serbest meslek kazanç defteri |
+| VUK 215, 219 | VUK madde 215 ve 219 | Kayıt nizamı ve kayıt zamanı: yevmiye maddelerinin tarih sırasıyla ve müteselsil numarayla kaydı |
 | VUK 229-232 | VUK madde 229-232 | Fatura tanımı, zorunlu bilgileri ve fatura düzenleme sınırı |
 | VUK 231/5 | VUK madde 231/5 | Faturanın teslimden itibaren 7 gün içinde düzenlenmesi |
 | VUK 253 | VUK madde 253 | Defter ve belgelerin 5 yıl saklanması |

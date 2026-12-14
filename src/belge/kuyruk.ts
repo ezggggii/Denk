@@ -1,4 +1,5 @@
 import { DefterHatasi, type Defter, type Fis, type FisSatiri, type Kullanici } from '../cekirdek/defter.ts';
+import { aktarilanFaturaVar } from '../gecis/gecis.ts';
 import { anaHesap } from '../cekirdek/hesapPlani.ts';
 import { VUK_TUTARLARI, kdvOraniGecerliMi } from '../cekirdek/kurallar.ts';
 import { tlYaz, type Kurus } from '../cekirdek/para.ts';
@@ -108,6 +109,8 @@ function mukerrerMi(depo: TamDepo, o: OkunanBelge, haric?: string, yalnizOnayli 
   const d = kuyruk(depo).find(b => b.id !== haric && b.durum !== 'silindi' && b.durum !== 'mukerrer' && (!yalnizOnayli || b.durum === 'onaylandi') && b.okunan?.vkn === o.vkn && b.okunan?.no?.trim().toUpperCase() === no);
   if (d) return d.id;
   if (faturaOku(depo, `alis:${o.vkn}:${no}`)) return `alis:${o.vkn}:${no}`;
+  // Başka programdan geçişte aktarılan geçmiş fatura (genel.gecis): kaydı eski programda yapıldı, tekrar onaya düşmez.
+  if (aktarilanFaturaVar(depo, o.vkn, no)) return `gecis:${o.vkn}:${no}`;
   return undefined;
 }
 
