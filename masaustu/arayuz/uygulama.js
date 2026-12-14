@@ -1585,7 +1585,7 @@ $('#soruFormu').addEventListener('submit', async e => {
   try { const c = await api('/asistan', { soru }); mesaj('o', c.cevap, [c.kaynak === 'yerel' ? 'Kendi kayıtlarınızdan' : 'Yapay zekâ', ...c.notlar].join(' · ')); }
   catch (er) { mesaj('o', `Cevap alınamadı: ${er.message}`); }
 });
-const asistanGoster = a => { $('#govde').classList.toggle('ai-closed', !a); $('#asistan').hidden = !a; };
+const asistanGoster = a => { $('#govde').classList.toggle('ai-closed', !a); $('#asistan').hidden = !a; $('#asistanAc').setAttribute('aria-pressed', String(!!a)); $('#asistanYazi').textContent = a ? 'Asistanı gizle' : 'Asistana sor'; };
 $('#asistanKapat').addEventListener('click', () => asistanGoster(false));
 $('#asistanAc').addEventListener('click', () => asistanGoster($('#asistan').hidden));
 // Dar ekranda (telefon) asistan tam ekran açılır; başlangıçta kapalı.
