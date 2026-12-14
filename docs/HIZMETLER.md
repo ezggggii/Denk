@@ -942,10 +942,10 @@ Toplam 86 hizmet: 48 temel muhasebe işlevi, 38 Denk farkı.
 - **Amaç:** Logo, Mikro, Zirve, Luca, ETA, Paraşüt ya da Mihsap kullanan işletmenin bütün kayıtlarını getirip Denk'te kaldığı yerden devam etmesi.
 - **Kim kullanır:** işletme sahibi, mali müşavir, müşavir ofis çalışanı
 - **Ne için:** Yıl başında ya da yıl ortasında programı değiştirmek; Mali müşavirin yeni mükellefi eski programından almak; Geçmiş yılların defterini ve faturalarını tek yerde toplamak
-- **Otomasyon:** GİB e-Defter yevmiye dosyalarından bütün fişleri, alt hesap adlarını ve belge bilgilerini alır; Beratı eski programda alınmış ayları kilitler, bir daha göndermez; Yıl ortası geçişte yevmiye madde numarasını eski programın kaldığı yerden sürdürür; Bakiye listesinden açılış fişi kurar, borç ve alacak tutmazsa yazmaz; Programların farklı sütun adlarını tanır, tanımadığını elle eşletir; Carinin eski muhasebe hesabını korur; Toplu indirilen e-Fatura/e-Arşiv XML'lerinden (ZIP dahil) eksik carileri açar, faturaları saklar; Aktarılan fatura gelen kutusundan yeniden onaya düşmez; Aktarımdan sonra her hesabı eski programın bakiyesiyle karşılaştırır
+- **Otomasyon:** GİB e-Defter yevmiye dosyalarından bütün fişleri, alt hesap adlarını ve belge bilgilerini alır; Beratı eski programda alınmış ayları kilitler, bir daha göndermez; Yıl ortası geçişte yevmiye madde numarasını eski programın kaldığı yerden sürdürür; Bakiye listesinden açılış fişi kurar, borç ve alacak tutmazsa yazmaz; Programların farklı sütun adlarını tanır, tanımadığını elle eşletir; Carinin eski muhasebe hesabını korur; Toplu indirilen e-Fatura/e-Arşiv XML'lerinden (ZIP dahil) eksik carileri açar, faturaları saklar; Aktarılan fatura gelen kutusundan yeniden onaya düşmez; Aktarımdan sonra her hesabı eski programın bakiyesiyle karşılaştırır; Paraşüt hesabıyla giriş yapıp carileri, ürünleri, faturaları (e-belgeleri imzalı XML'iyle) ve kasa/banka bakiyelerini dosya indirmeden çeker; 200 MB'ı aşan e-Defter dosyalarını belleğe almadan parça parça okur
 - **Kurallar:** Geçiş yarım kalmaz: tek satır hatalıysa hiçbir şey yazılmaz; Yevmiye madde numarası hesap dönemi boyunca kesintisiz sürer; Aynı ay iki kez aktarılmaz; Faturalar deftere ikinci kez yazılmaz; Yalnız işletme sahibi ya da mali müşavir yapar; her adım denetim izine yazılır
 - **Mevzuat:** VUK 215, 219, e-Defter GT, UBL-TR, MSUGT, VUK 253, KVKK
-- **Nasıl çalışır:** En sağlam yol GİB e-Defter yevmiye dosyası (her program aynı şemayı üretir); yoksa yevmiye Excel'i ve açılış bakiyesi. Önce bütün dosya denetlenir, sonra tek işlemde yazılır (src/gecis).
+- **Nasıl çalışır:** En sağlam yol GİB e-Defter yevmiye dosyası (her program aynı şemayı üretir); yoksa yevmiye Excel'i ve açılış bakiyesi. Paraşüt (ön muhasebe, fiş API'si yok) kartlar ve faturalar için API'den çekilir, defter müşavirin programından gelir; Mihsap'ın dışa aktarma API'si yok, fişleri müşavirin programına gittiği için o programın e-Defter'i kullanılır. Önce bütün dosya denetlenir, sonra tek işlemde yazılır (src/gecis).
 - **Yeri:** Ayarlar > Başka programdan geçiş · Faz 2 · çalışıyor
 
 #### Tam dışa aktarım (Denk'ten çıkış) (fark)
@@ -1419,6 +1419,9 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 - [NES Bilişim geliştirici portalı (REST, OpenAPI)](https://developertest.nes.com.tr/docs) (okundu 2026-12-06)
 - [QNB eSolutions e-Fatura entegrasyon rehberi (SOAP)](https://www.qnbesolutions.com.tr/blog/efatura-entegrasyonu) (okundu 2026-12-06)
 - [PwC e-Dönüşüm Bülteni 2026/39: yeni e-Arşiv raporlama testi (son gün 07.12.2026)](https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/e-donusum-bultenleri/2026/ozel-entegratorler-ve-bilgi-islem-sistemleri-entegrasyonu-yapan-mukellefler-icin-raporlama-test-duyurusu-yayimlanmistir.html) (okundu 2026-12-06)
+- [Paraşüt API v4 belgesi (OpenAPI 4.1.0; OAuth 2.0 + PKCE, JSON:API, sayfa en çok 25, 429 sınırı)](https://devhub.parasut.com/api-dokumantasyonu) (okundu 2026-12-14)
+- [Mihsap API Postman koleksiyonları (yalnız belge yükleme/okuma; kayıt dışa aktarma ucu yok)](https://mihsap.com/gelistiriciler) (okundu 2026-12-14)
+- [RFC 7636: OAuth PKCE (S256, Ek B örneği)](https://www.rfc-editor.org/rfc/rfc7636) (okundu 2026-12-14)
 - [Model Context Protocol spesifikasyonu (2025-06-18)](https://modelcontextprotocol.io/specification/2025-06-18) (okundu 2026-12-10)
 
 ### Rakip kaynakları

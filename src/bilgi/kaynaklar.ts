@@ -65,6 +65,9 @@ const liste: Kaynak[] = [
   { kimlik: 'qnb-entegrasyon', ad: 'QNB eSolutions e-Fatura entegrasyon rehberi (SOAP)', adres: 'https://www.qnbesolutions.com.tr/blog/efatura-entegrasyonu', tur: 'ikincil', okundu: '2026-12-06' },
   { kimlik: 'pwc-2026-39-earsiv-rapor', ad: 'PwC e-Dönüşüm Bülteni 2026/39: yeni e-Arşiv raporlama testi (son gün 07.12.2026)', adres: 'https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/e-donusum-bultenleri/2026/ozel-entegratorler-ve-bilgi-islem-sistemleri-entegrasyonu-yapan-mukellefler-icin-raporlama-test-duyurusu-yayimlanmistir.html', tur: 'ikincil', okundu: '2026-12-06' },
 
+  { kimlik: 'parasut-api', ad: 'Paraşüt API v4 belgesi (OpenAPI 4.1.0; OAuth 2.0 + PKCE, JSON:API, sayfa en çok 25, 429 sınırı)', adres: 'https://devhub.parasut.com/api-dokumantasyonu', tur: 'ikincil', okundu: '2026-12-14' },
+  { kimlik: 'mihsap-api', ad: 'Mihsap API Postman koleksiyonları (yalnız belge yükleme/okuma; kayıt dışa aktarma ucu yok)', adres: 'https://mihsap.com/gelistiriciler', tur: 'ikincil', okundu: '2026-12-14' },
+  { kimlik: 'rfc-7636', ad: 'RFC 7636: OAuth PKCE (S256, Ek B örneği)', adres: 'https://www.rfc-editor.org/rfc/rfc7636', tur: 'ikincil', okundu: '2026-12-14' },
   { kimlik: 'mcp-spesifikasyon', ad: 'Model Context Protocol spesifikasyonu (2025-06-18)', adres: 'https://modelcontextprotocol.io/specification/2025-06-18', tur: 'ikincil', okundu: '2026-12-10' },
 
   // Rakip kaynakları

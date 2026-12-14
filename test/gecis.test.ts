@@ -13,9 +13,9 @@ import { stokDurumu, stokOku } from '../src/stok/stok.ts';
 import { zipAc } from '../src/genel/xlsx.ts';
 import { zipYaz } from '../src/genel/zip.ts';
 import { tabloOku, esnekTutar, esnekTarih, hesapKoduCevir, baslikBul } from '../src/gecis/tablo.ts';
-import { yevmiyeOku, beratOku } from '../src/gecis/edefterOku.ts';
+import { yevmiyeOku, beratOku, yevmiyeAkisOku } from '../src/gecis/edefterOku.ts';
 import {
-  acilisTaslagi, acilisKaydet, bakiyeListesiOku, mutabakat, yevmiyeTablosuIceAl, edefterIceAl, carileriAktar, stoklariAktar,
+  acilisTaslagi, acilisKaydet, bakiyeListesiOku, mutabakat, yevmiyeTablosuIceAl, edefterIceAl, edefterAkisIceAl, carileriAktar, stoklariAktar,
   faturalariAktar, aktarilanFaturalar, hesapPlaniIceAl, aktarilanHesapAdi, devirMaddeNoYaz, miktarCevir, birimKodu,
 } from '../src/gecis/gecis.ts';
 import { tamPaket } from '../src/gecis/disa.ts';
@@ -184,6 +184,56 @@ ornek(['genel.gecis', 'yevmiye-madde-sirasi'], 'geçiş: e-Defter yıl ortasınd
   const d = ortam(EDEFTER_FIRMA);
   edefterIceAl(d.depo, d.defter, [eski.ocak], mert, { beratliDonemler: ['2026-01'] }, simdi);
   await assert.rejects(edefterGonder(d.depo, '2026-01', {} as never, {} as never, mert, simdi, { onayli: true, yazilim: yaz }), hata('TEKRAR'));
+});
+
+/** Metni verilen boyda bayt parçalarına böler (çok baytlı Türkçe harfler parça sınırında bölünür). */
+function* parcala(x: string | Uint8Array, boy: number) {
+  const b = typeof x === 'string' ? new TextEncoder().encode(x) : x;
+  for (let i = 0; i < b.length; i += boy) yield b.subarray(i, i + boy);
+}
+/** Ocak dosyasının 2. maddesini (satış: 1.200,00) n kez tekrarlayan yevmiye; metin hiç bütün hâlde kurulmaz. */
+function* sisirilmis(ocak: string, n: number) {
+  const ilk = ocak.indexOf('<gl-cor:entryHeader>'), son = ocak.lastIndexOf('</gl-cor:entryHeader>') + '</gl-cor:entryHeader>'.length;
+  const satis = ocak.slice(ocak.indexOf('<gl-cor:entryHeader>', ilk + 1), son);
+  yield ocak.slice(0, ilk);
+  for (let i = 1; i <= n; i++) yield satis.replace(/<gl-cor:entryNumberCounter([^>]*)>2</, `<gl-cor:entryNumberCounter$1>${i}<`);
+  yield ocak.slice(son);
+}
+
+ornek(['genel.gecis', 'E-DEFTER'], 'geçiş: büyük e-Defter dosyası akışla okunur; sonuç bütün okumayla aynı, parça sınırları önemsiz', async () => {
+  const eski = eskiProgram();
+  const bayt = new TextEncoder().encode(eski.ocak.icerik);
+  // 7 baytlık parçalar: etiketler ve "Yıldız"daki ı harfi parçalar arasında bölünür
+  const r = await yevmiyeAkisOku(parcala(bayt, 7));
+  assert.equal(r.tur, 'yevmiye');
+  if (r.tur !== 'yevmiye') return;
+  assert.deepEqual(r.yevmiye, yevmiyeOku(eski.ocak.icerik));
+  assert.equal(r.bayt, bayt.length);
+  assert.equal(r.ozet, createHash('sha256').update(bayt).digest('hex'));
+  // Berat da akışla tanınır
+  const gib = readFileSync(new URL('./veri/gib/1234567808-201804-YB-000000.xml', import.meta.url));
+  const b = await yevmiyeAkisOku(parcala(gib, 1000));
+  assert.deepEqual(b.tur === 'berat' && b.berat, { vergiNo: '1234567808', donem: '2018-04', tur: 'Y', kimlik: 'YEV201804000004' });
+  // Kebir, ilk madde çözülmeden reddedilir; kesik dosya reddedilir
+  await assert.rejects(yevmiyeAkisOku(parcala(eski.kebir.icerik, 4096)), /kebir/);
+  await assert.rejects(yevmiyeAkisOku([eski.ocak.icerik.slice(0, eski.ocak.icerik.lastIndexOf('</gl-cor:entryHeader>'))]), hata('GECIS'));
+  // 20.000 maddelik dosya: her madde 1.200,00 borç → toplam 20.000 × 1.200,00 = 24.000.000,00 TL
+  const n = 20_000;
+  const buyuk = await yevmiyeAkisOku(sisirilmis(eski.ocak.icerik, n));
+  assert.equal(buyuk.tur === 'yevmiye' && buyuk.yevmiye.maddeler.length, n);
+  if (buyuk.tur !== 'yevmiye') return;
+  assert.equal(buyuk.yevmiye.maddeler.at(-1)!.madde, n);
+  assert.equal(buyuk.yevmiye.maddeler.reduce((a, m) => a + m.satirlar.reduce((x, s) => x + s.borc, 0n), 0n), 2_400_000_000n);
+
+  // Aktarım: bellekteki edefterIceAl ile aynı dönemler ve uyarılar
+  const { depo, defter } = ortam(EDEFTER_FIRMA);
+  const akis = (d: { ad: string; icerik: string }) => ({ ad: d.ad, akis: () => parcala(d.icerik, 512) });
+  const s = await edefterAkisIceAl(depo, defter, [eski.subat, eski.ocak, eski.mart, eski.kebir].map(akis), mert, { beratliDonemler: ['2026-01', '2026-02'] }, simdi);
+  assert.deepEqual(s.donemler.map(d => [d.donem, d.ilkMadde, d.sonMadde, d.fis, d.beratli]), [['2026-01', 1, 2, 2, true], ['2026-02', 3, 3, 1, true], ['2026-03', 4, 4, 1, false]]);
+  assert.equal(s.donemler[0]!.borc, 1_120_000n);
+  assert.ok(s.uyarilar.some(u => u.includes('büyük defter atlandı')));
+  assert.equal(depo.fisler().length, 4);
+  await assert.rejects(edefterAkisIceAl(depo, defter, [akis(eski.ocak)], calisan, {}, simdi), hata('YETKI'));
 });
 
 ornek(['genel.gecis', 'E-DEFTER'], 'geçiş: GİB örnek yevmiye beratı okunur (dönem, VKN, defter kimliği)', () => {
