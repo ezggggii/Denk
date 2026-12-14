@@ -78,6 +78,10 @@ const liste: Mevzuat[] = [
   { kimlik: 'OZEL-ENTEGRATOR', ad: 'GİB özel entegrasyon izni kılavuzu', kisa: 'Özel entegratör', belirledigi: 'e-Belge entegratörlerinin teknik ve güvenlik şartları', dogrulandi: false },
   // 2026-12-11: akıllı otomasyonlar (nakit sınırı, SGK bildirimi, tebligat, gelen fatura, KKEG, ortak faizi, kur farkı)
   { kimlik: 'VUK-MUK-355', ad: 'VUK mükerrer madde 355 ve VUK Genel Tebliği Sıra No 459 (GT 575 ile değişik)', kisa: 'VUK mük. 355', belirledigi: 'Tahsilat ve ödemelerin banka ya da PTT ile belgelendirilmesi; 30.000 TL sınırı ve özel usulsüzlük cezası', dogrulandi: false },
+  // 2026-12-14: SGK prim teşvikleri (bordro.tesvik)
+  { kimlik: 'ISKUR-4447-G10', ad: '4447 sayılı İşsizlik Sigortası Kanunu geçici madde 10 (6111 sayılı Kanunla)', kisa: '4447 geç. 10 (6111)', belirledigi: 'Genç, kadın ve mesleki belge sahibi istihdamında işveren hissesinin Fondan karşılanması, süreler', dogrulandi: false },
+  { kimlik: 'IS-4857-30', ad: '4857 sayılı İş Kanunu madde 30', kisa: '4857 m. 30', belirledigi: 'Engelli çalıştırma zorunluluğu ve engelli sigortalının işveren hissesinin alt sınır üzerinden Hazineden karşılanması (14857)', dogrulandi: false },
+  { kimlik: 'SGK-5510-G112', ad: '5510 sayılı Kanun geçici madde 109 ve 112', kisa: '5510 geç. 112', belirledigi: 'Asgari ücret desteği: prim gün sayısı başına günlük destek (2025: 33,33 TL, 2026: 42,33 TL)', dogrulandi: false },
   { kimlik: 'SGK-5510-8', ad: '5510 sayılı Kanun madde 8, 9 ve 102', kisa: '5510 m. 8-9', belirledigi: 'İşe giriş ve işten ayrılış bildirgesi süreleri, geç bildirimin idari para cezası', dogrulandi: false },
   { kimlik: 'VUK-107-A', ad: 'VUK madde 107/A, İYUK madde 7, VUK ek madde 1 ve 376, 6183 madde 58', kisa: 'VUK 107/A', belirledigi: 'Elektronik tebligatın tebliğ sayıldığı gün; dava, uzlaşma, ceza indirimi ve ödeme emri süreleri', dogrulandi: false },
   { kimlik: 'TTK-21', ad: 'TTK madde 21/2', kisa: 'TTK 21/2', belirledigi: 'Faturaya 8 gün içinde itiraz edilmezse içeriği kabul edilmiş sayılır', dogrulandi: false },

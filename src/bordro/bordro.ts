@@ -6,6 +6,7 @@ import type { TamDepo } from '../depo/sqlite.ts';
 import { tcknGecerli } from '../kartlar/kimlik.ts';
 import { gelirVergisi } from '../vergi/hesaplayici.ts';
 import { stopajKaydet } from '../vergi/muhtasar.ts';
+import { ayEkle, uygunluk6111, uygunlukEngelli, type TesvikUygunlugu } from './tesvikKurallari.ts';
 
 /**
  * Bordro (hizmet: genel.bordro; GVK 61-63, 103, 23/18; 5510 s.K. 80-82; DVK). Brütten nete aylık ücret hesabı:
@@ -33,6 +34,18 @@ export interface Personel {
   cikisNedeni?: string;
   /** İşe giriş bildirgesi ek bilgileri (SGK 4A toplu XML). */
   ogrenim?: number; mezuniyetYili?: number; mezuniyetBolumu?: string; gorev?: number; eskiHukumlu?: boolean; sigortaKolu?: number; csgbIskolu?: number;
+  /** SGK teşvik uygunluğu için (hizmet: bordro.tesvik, src/bordro/tesvik.ts). Kullanıcı işaretler; program SGK'ya sormaz. */
+  dogumTarihi?: string; cinsiyet?: 'K' | 'E';
+  /** İşe alındığı tarihten önceki 6 ayda hiçbir işyerinden prim ve hizmet belgesinde kayıtlı değil (6111 şartı). */
+  issizAltiAy?: boolean;
+  /** İŞKUR'a kayıtlı işsizler arasından işe alındı. */
+  iskurKayitli?: boolean;
+  /** İşe alındığı meslekte belge: mesleki yeterlik belgesi ya da mesleki ve teknik eğitim / İŞKUR işgücü yetiştirme kursu. */
+  meslekiBelge?: 'yeterlik' | 'teknik';
+  /** Bu kişi için 6111 desteğinden daha önce (başka işyerinde de) yararlanıldı. */
+  tesvik6111Kullanildi?: boolean;
+  /** İlave istihdam şartının sağlandığını kullanıcı / müşavir onayladı (işe girişten önceki 6 ayın bordrosu Denk'te yoksa). */
+  ilaveIstihdam?: boolean;
 }
 
 const PER = 'personel', BORDRO_KART = 'bordro';
@@ -75,6 +88,9 @@ export function personelGuncelle(depo: TamDepo, kod: string, alanlar: Partial<Om
   if (alanlar.ogrenim !== undefined && !(Number.isInteger(alanlar.ogrenim) && alanlar.ogrenim >= 0 && alanlar.ogrenim <= 7)) throw new DefterHatasi('ALAN', 'Öğrenim kodu 0-7');
   if (alanlar.gorev !== undefined && !(Number.isInteger(alanlar.gorev) && alanlar.gorev >= 1 && alanlar.gorev <= 6)) throw new DefterHatasi('ALAN', 'Görev kodu 1-6');
   if (alanlar.brut !== undefined) throw new DefterHatasi('ALAN', 'Ücret değişikliği bu yoldan yapılmaz');
+  if (alanlar.dogumTarihi !== undefined && !(/^\d{4}-\d{2}-\d{2}$/.test(alanlar.dogumTarihi) && alanlar.dogumTarihi < p.giris)) throw new DefterHatasi('ALAN', 'Doğum tarihi YYYY-AA-GG olmalı ve işe girişten önce olmalı');
+  if (alanlar.cinsiyet !== undefined && alanlar.cinsiyet !== 'K' && alanlar.cinsiyet !== 'E') throw new DefterHatasi('ALAN', 'Cinsiyet K ya da E');
+  if (alanlar.meslekiBelge !== undefined && alanlar.meslekiBelge !== 'yeterlik' && alanlar.meslekiBelge !== 'teknik') throw new DefterHatasi('ALAN', 'Mesleki belge: yeterlik ya da teknik');
   const y: Personel = { ...p, ...alanlar };
   depo.kartYaz(PER, kod, y);
   return y;
@@ -93,11 +109,17 @@ export function personelCikis(depo: TamDepo, kod: string, tarih: string, neden: 
   return y;
 }
 
-export interface BordroGirdisi { brut: Kurus; gun?: number; kumulatifMatrah?: Kurus; kumulatifAsgariMatrah?: Kurus; ek?: Kurus; yemekNakit?: Kurus; imalat?: boolean; tarih: string }
+export interface BordroGirdisi {
+  brut: Kurus; gun?: number; kumulatifMatrah?: Kurus; kumulatifAsgariMatrah?: Kurus; ek?: Kurus; yemekNakit?: Kurus; imalat?: boolean; tarih: string;
+  /** Uygulanan SGK teşviki (uygunluğu tesvik.ts denetler). 06111: kalan işveren hissesinin tamamı; 14857: alt sınır üzerinden kalan işveren hissesi. */
+  tesvik?: '06111' | '14857';
+}
 export interface BordroSatiri {
   brut: Kurus; sgkMatrahi: Kurus; sgkIsci: Kurus; issizlikIsci: Kurus; gvMatrahi: Kurus; hesaplananGv: Kurus; asgariGvIstisnasi: Kurus; gv: Kurus;
   hesaplananDamga: Kurus; asgariDamgaIstisnasi: Kurus; damga: Kurus; net: Kurus;
   sgkIsveren: Kurus; issizlikIsveren: Kurus; hazineIndirimi: Kurus; isverenMaliyeti: Kurus;
+  /** 81/ı indirimi dışındaki SGK teşviki (Fon ya da Hazine karşılar; gider yazılmaz). */
+  tesvikIndirimi?: Kurus; tesvikKanun?: '06111' | '14857';
   yeniKumulatifMatrah: Kurus; yeniKumulatifAsgariMatrah: Kurus; notlar: string[];
 }
 
@@ -136,10 +158,22 @@ export function bordroHesapla(g: BordroGirdisi): BordroSatiri {
   const net = brut - sgkIsci - issizlikIsci - gv - damga;
   const sgkIsveren = yuzde(sgkMatrahi, p.sgkIsveren), issizlikIsveren = yuzde(sgkMatrahi, p.issizlikIsveren);
   const hazineIndirimi = yuzde(sgkMatrahi, g.imalat ? p.imalatIndirimi : p.hazineIndirimi);
-  notlar.push(`Hazine indirimi (${g.imalat ? p.imalatIndirimi : p.hazineIndirimi} puan) primlerin süresinde ödenmesi ve borç olmaması şartıyla`);
+  const hazinePuan = g.imalat ? p.imalatIndirimi : p.hazineIndirimi;
+  notlar.push(`Hazine indirimi (${hazinePuan} puan) primlerin süresinde ödenmesi ve borç olmaması şartıyla`);
+  // Teşvik 81/ı indiriminden sonra kalan işveren hissesine uygulanır (5510 md. 81/ı, 4447 geç. 10, 4857 md. 30)
+  let tesvikIndirimi = 0n;
+  if (g.tesvik === '06111') {
+    tesvikIndirimi = sgkIsveren - hazineIndirimi;
+    notlar.push('6111 teşviki: kalan işveren hissesi İşsizlik Sigortası Fonundan karşılanır; Fonun karşıladığı tutar gider yazılmaz');
+  } else if (g.tesvik === '14857') {
+    const altSinir = oranla(p.asgariBrut, BigInt(gun), 30n);
+    tesvikIndirimi = yuzde(sgkMatrahi < altSinir ? sgkMatrahi : altSinir, p.sgkIsveren - hazinePuan);
+    notlar.push('14857 engelli teşviki: alt sınır üzerinden kalan işveren hissesi Hazineden karşılanır; Hazinenin karşıladığı tutar gider yazılmaz');
+  }
   return {
     brut, sgkMatrahi, sgkIsci, issizlikIsci, gvMatrahi, hesaplananGv, asgariGvIstisnasi, gv, hesaplananDamga, asgariDamgaIstisnasi, damga, net,
-    sgkIsveren, issizlikIsveren, hazineIndirimi, isverenMaliyeti: brut + sgkIsveren + issizlikIsveren - hazineIndirimi,
+    sgkIsveren, issizlikIsveren, hazineIndirimi, isverenMaliyeti: brut + sgkIsveren + issizlikIsveren - hazineIndirimi - tesvikIndirimi,
+    ...(g.tesvik ? { tesvikIndirimi, tesvikKanun: g.tesvik } : {}),
     yeniKumulatifMatrah: kum + gvMatrahi, yeniKumulatifAsgariMatrah: akum + asgariMatrah, notlar,
   };
 }
@@ -170,6 +204,7 @@ export function bordroOnizle(depo: TamDepo, donem: string, ekler: Record<string,
   const aktif = personeller(depo).filter(p => p.giris <= sonGun && (!p.cikis || p.cikis >= `${donem}-01`));
   const onceki = bordrolar(depo).filter(b => b.donem.startsWith(`${y}-`) && b.donem < donem);
   const ilkGun = `${donem}-01`, ayGun = Number(sonGun.slice(8));
+  const tesvikUyarilari: string[] = [];
   const satirlar = aktif.map(p => {
     const kum = onceki.flatMap(b => b.satirlar).filter(x => x.personel === p.kod);
     const son = kum.at(-1)?.s;
@@ -179,13 +214,37 @@ export function bordroOnizle(depo: TamDepo, donem: string, ekler: Record<string,
     const varsayilanGun = fiili >= ayGun ? 30 : Math.min(fiili, 30);
     const { eksikGunNedeni, ...e } = ekler[p.kod] ?? {};
     const gun = e.gun ?? varsayilanGun;
-    const s = bordroHesapla({ brut: p.brut, tarih: sonGun, ...(p.imalat ? { imalat: true } : {}), ...(son ? { kumulatifMatrah: son.yeniKumulatifMatrah, kumulatifAsgariMatrah: son.yeniKumulatifAsgariMatrah } : {}), ...e, gun });
+    // Kanun kodu 06111 ya da 14857 seçiliyse teşvik ancak bu ay uygunsa uygulanır; değilse 05510 ile hesaplanır ve uyarılır
+    let tesvik: '06111' | '14857' | undefined;
+    if (p.kanun === '06111' || p.kanun === '14857') {
+      const u: TesvikUygunlugu = p.kanun === '06111' ? uygunluk6111(p, sonGun, ilaveIstihdamDurumu(depo, p, aktif.length)) : uygunlukEngelli(p, sonGun);
+      if (u.durum === 'uygun') tesvik = p.kanun;
+      else tesvikUyarilari.push(`${p.ad}: ${p.kanun} teşviki bu ay uygulanmadı (${[...u.gerekce.slice(-1), ...u.eksik].join('; ')}); 05510 ile hesaplandı`);
+    }
+    const s = bordroHesapla({ brut: p.brut, tarih: sonGun, ...(p.imalat ? { imalat: true } : {}), ...(son ? { kumulatifMatrah: son.yeniKumulatifMatrah, kumulatifAsgariMatrah: son.yeniKumulatifAsgariMatrah } : {}), ...e, gun, ...(tesvik ? { tesvik } : {}) });
     const r: BordroKisi = { personel: p.kod, ad: p.ad, s, gun, ...(eksikGunNedeni ? { eksikGunNedeni } : {}), ...(e.ek ? { prim: e.ek } : {}) };
     return r;
   });
   // İşe giriş bildirgesi verildi işareti olmayan personel: bordro hesaplanır ama uyarılır.
   const sgkUyarilari = aktif.filter(p => !p.sgkGiris).map(p => `${p.ad}: işe giriş bildirgesinin SGK'ya verildiği işaretlenmemiş (son gün ${sgkSonGun(p, 'giris')})`);
-  return { sonGun, aktif, satirlar, sgkUyarilari };
+  return { sonGun, aktif, satirlar, sgkUyarilari, tesvikUyarilari };
+}
+
+/**
+ * 6111 ilave istihdam şartı (4447 geç. 10/1): işe girişten önceki 6 ayın prim ve hizmet belgelerindeki sigortalı sayısı
+ * ortalamasının üstünde çalıştırma. Ortalama Denk'teki bordrolardan bulunur; o 6 aydan önce de bordro varsa (firma Denk'i o
+ * zamandan beri kullanıyor) bordrosu olmayan ay 0 kişi sayılır. Hiç veri yoksa kullanıcı onayı (ilaveIstihdam) geçerlidir.
+ * Basitleştirme: bu ayın toplam sayısı ortalamanın üstündeyse sağlandı sayılır; kişi bazında sıralama SGK'nın hesabıdır (SMMM listesinde).
+ */
+export function ilaveIstihdamDurumu(depo: TamDepo, p: Personel, buAySayisi: number): boolean | undefined {
+  const girisAy = p.giris.slice(0, 7);
+  const aylar = [6, 5, 4, 3, 2, 1].map(n => ayEkle(`${girisAy}-01`, -n).slice(0, 7));
+  const hepsi = bordrolar(depo);
+  const eskiVeri = hepsi.some(b => b.donem < aylar[0]!);
+  const sayilar = aylar.map(a => hepsi.find(b => b.donem === a)?.satirlar.filter(r => (r.gun ?? 30) > 0).length);
+  if (sayilar.some(x => x === undefined) && !eskiVeri) return p.ilaveIstihdam;
+  const ortalama = sayilar.reduce<number>((t, x) => t + (x ?? 0), 0) / 6;
+  return buAySayisi > ortalama;
 }
 
 /**
@@ -244,7 +303,7 @@ export function bordroKaydet(depo: TamDepo, defter: Defter, donem: string, kim: 
   const odenen = satirlar.filter(r => r.s.brut > 0n);
   if (!odenen.length) throw new DefterHatasi('PERSONEL', 'Bu ay ödenecek ücret yok');
   const top = (f: (s: BordroSatiri) => Kurus) => satirlar.reduce((x, r) => x + f(r.s), 0n);
-  const brut = top(s => s.brut), isveren = top(s => s.sgkIsveren + s.issizlikIsveren - s.hazineIndirimi);
+  const brut = top(s => s.brut), isveren = top(s => s.sgkIsveren + s.issizlikIsveren - s.hazineIndirimi - (s.tesvikIndirimi ?? 0n));
   const sgk = top(s => s.sgkIsci + s.issizlikIsci) + isveren, vergi = top(s => s.gv + s.damga), net = top(s => s.net);
   return depo.islemde(() => {
     const fis = defter.kaydet({ tarih: sonGun, aciklama: `${donem} ücret tahakkuku (${odenen.length} kişi)`, kaynakBelge: `BORDRO-${donem}`, satirlar: [

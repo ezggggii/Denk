@@ -769,6 +769,15 @@ export const HIZMETLER: readonly Hizmet[] = [
     ekran: 'Personel > Bordro', faz: 5, durum: 'cekirdekte', anahtarKelimeler: ['sgk', 'işe giriş', 'işten çıkış', 'bildirge', 'ceza'],
   },
   {
+    kod: 'bordro.tesvik', ad: 'SGK teşvik önerisi ve uygulaması', alan: 'Genel', tur: 'fark',
+    amac: 'Her çalışan için hangi SGK prim teşvikinin uygun olduğunu, işverene aylık etkisini ve en avantajlı kanun kodunu söylemek; asgari ücret desteğini tahmin etmek.',
+    kimKullanir: [S, M], neIcinKullanilir: ['Yeni işe alınan genç, kadın ya da belgeli çalışan için 6111 teşvikini kaçırmamak', 'Engelli çalışanda 14857 teşvikini uygulamak', 'Asgari ücret desteğini önceden bilmek'],
+    otomasyon: ['Doğum tarihi, cinsiyet, İŞKUR kaydı, işsizlik ve mesleki belgeden 6111 süresini (6-54 ay) ve bitiş gününü bulur', 'İlave istihdam şartını önceki 6 ayın bordrolarından denetler', 'Seçilen kanun kodu o ay uygun değilse 05510 ile hesaplar ve uyarır', 'Uygun teşvikler arasından işverene en çok kazandıranı önerir', 'Teşvik tutarını işveren maliyetinden ve SGK borcundan düşer (Fon ya da Hazine karşılar, gider yazılmaz)', 'Asgari ücret desteğini önceki yılın aynı ayından tahmin eder', 'Eksik bilgiyi soru olarak listeler'],
+    kurallar: ['6111: önceki 6 ayda sigortalı olmayan, ortalamaya ilave, 18 yaşından büyük; kadın ve 18-29 erkek 24/36/48 ay, 29 üstü erkek belgeyle 24 ay, İŞKUR +6 ay ya da yalnız İŞKUR 6 ay; aynı kişi için bir kez; 31.12.2028\'e kadar işe alınanlar', '14857: engelli sigortalıda alt sınır üzerinden kalan işveren hissesi Hazineden', '81/ı (2 ya da 5 puan) önce uygulanır, teşvik kalan işveren hissesine', 'Asgari ücret desteği 2026: günlük 42,33 TL, 2025 aynı ayında günlük kazancı 1.300 TL (TİS 2.600 TL) ve altı bildirilenlerin günü kadar', 'Ortak şart: beyan ve ödeme süresinde, SGK borcu yok, kayıt dışı tespiti yok'],
+    mevzuat: ['ISKUR-4447-G10', 'IS-4857-30', 'SGK-5510-G112', 'SGK-5510'], strateji: 'src/bordro/tesvikKurallari.ts (saf kurallar), tesvik.ts tesvikRaporu ve asgariUcretDestegi, bordro.ts bordroHesapla tesvik girdisi; oranlar SGK_TESVIK_6111, SGK_TESVIK_ENGELLI, ASGARI_UCRET_DESTEGI tablolarında. Diğer teşvikler (15921, 02828, 03294, yatırım, Ar-Ge, kültür) kanun kodu elle seçilerek gönderilir, tutarı hesaplanmaz.',
+    ekran: 'Personel > Bordro', faz: 5, durum: 'cekirdekte', anahtarKelimeler: ['teşvik', '6111', '14857', 'engelli', 'asgari ücret desteği', 'sgk indirimi', 'kanun kodu'],
+  },
+  {
     kod: 'vergi.kkeg', ad: 'Kanunen kabul edilmeyen giderleri otomatik ayırma', alan: 'Vergi', tur: 'fark',
     amac: 'Trafik cezası, vergi cezası, gecikme zammı gibi gider yazılamayan kalemleri kayıt anında 689\'a ayırmak, beyanda matraha eklemek.',
     kimKullanir: [S, M], neIcinKullanilir: ['Ceza ödemesini doğru hesaba yazmak', 'Yıl sonunda KKEG dökümünü almak'],

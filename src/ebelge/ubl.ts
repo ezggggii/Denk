@@ -17,14 +17,19 @@ import { e, t, xmlOku, bul, hepsi, metin, type XmlDugum } from './xml.ts';
 export type Senaryo = 'TEMELFATURA' | 'TICARIFATURA' | 'EARSIVFATURA' | 'IHRACAT';
 export type FaturaTipi = 'SATIS' | 'IADE' | 'TEVKIFAT' | 'ISTISNA' | 'OZELMATRAH' | 'IHRACKAYITLI';
 
-/** Kısmi tevkifat iş türü → GİB tevkifat kodu (kod listesinden doğrulanacak). */
+/**
+ * Kısmi tevkifat iş türü → GİB tevkifat kodu. 2026-12-14: hepsi GİB UBL-TR Kod Listeleri V1.43 (27.07.2026) "Tevkifat Kodları
+ * Listesi" (ebelge.gib.gov.tr UBLTR_1.2.1_Kilavuzlar.zip) ile karşılaştırıldı, kod ve oranlar tuttu. 801-825 tam (10/10) tevkifat
+ * kodları henüz kullanılmıyor.
+ */
 export const TEVKIFAT_KODLARI: ReadonlyMap<string, string> = new Map([
   ['yapim', '601'], ['etut-plan', '602'], ['makine-bakim', '603'], ['yemek', '604'], ['organizasyon', '605'], ['isgucu', '606'],
-  ['ozel-guvenlik', '607'], ['yapi-denetim', '608'], ['fason-tekstil', '609'], ['temizlik', '612'],
-  // 2026-12-10: GİB kod listesindeki 610-625 hizmet kodları (ikincil kaynak: mdpgroup.com tevkifat kodları tablosu, oranlar
-  // kurallar.ts ile tutuyor; GİB UBL-TR kod listesinden doğrulanacak, SORULACAKLAR).
+  ['ozel-guvenlik', '607'], ['yapi-denetim', '608'], ['fason-tekstil', '609'], ['temizlik', '612'], ['cevre-bahce', '613'],
   ['turistik-magaza', '610'], ['spor-kulubu', '611'], ['servis-tasimaciligi', '614'], ['baski-basim', '615'], ['diger-hizmet', '616'],
   ['yuk-tasimaciligi', '624'], ['ticari-reklam', '625'],
+  // Teslimler (KDV GUT I/C-2.1.3.3 ve 2.1.3.4.1)
+  ['hurda-kulce', '617'], ['metal-kulce', '618'], ['metal-urun', '619'], ['hurda-istisnadan-vazgecen', '620'], ['hurda-hammadde', '621'],
+  ['pamuk-deri', '622'], ['agac-orman', '623'], ['diger-teslim', '626'], ['demir-celik', '627'],
 ]);
 
 /** Kuruşu UBL tutarına çevirir: 12345n → "123.45" */

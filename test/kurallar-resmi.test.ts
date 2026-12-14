@@ -41,6 +41,16 @@ test('tevkifat (KDV GUT I/C-2.1.3.2), bordro indirimleri ve Ba-Bs kaldırılmas�
   assert.equal(BA_BS_SINIRI.gecerli('2024-08-31').deger.kaldirildi, false);
 });
 
+test('tevkifat kodu ve oranı GİB UBL-TR Kod Listeleri V1.43 (27.07.2026) Tevkifat Kodları Listesiyle aynı', () => {
+  // Kod → oran (pay/10), GİB listesinden elle aktarıldı 2026-12-14. 801-825 (10/10) kodları kullanılmıyor.
+  const GIB: Record<string, number> = { '601': 4, '602': 9, '603': 7, '604': 5, '605': 5, '606': 9, '607': 9, '608': 9, '609': 7, '610': 9, '611': 9,
+    '612': 9, '613': 9, '614': 5, '615': 7, '616': 5, '617': 7, '618': 7, '619': 7, '620': 7, '621': 9, '622': 9, '623': 5, '624': 2, '625': 3,
+    '626': 2, '627': 5 };
+  const t = TEVKIFAT_ORANLARI.gecerli('2026-06-01').deger;
+  assert.deepEqual([...TEVKIFAT_KODLARI.values()].sort(), Object.keys(GIB).sort());
+  for (const [isTuru, kod] of TEVKIFAT_KODLARI) assert.equal(t.get(isTuru), GIB[kod], `${isTuru} (${kod})`);
+});
+
 test('Tekdüzen hesap planı: 1992 ana metnindeki her kod planda, plandaki her kod ana metinde ya da kaynaklı sonraki eklerde', async () => {
   const { readFileSync } = await import('node:fs');
   const { ANA_HESAPLAR, SONRAKI_EKLER } = await import('../src/cekirdek/hesapPlani.ts');
