@@ -53,17 +53,28 @@ test('tevkifat kodu ve oranı GİB UBL-TR Kod Listeleri V1.43 (27.07.2026) Tevki
 
 test('Tekdüzen hesap planı: 1992 ana metnindeki her kod planda, plandaki her kod ana metinde ya da kaynaklı sonraki eklerde', async () => {
   const { readFileSync } = await import('node:fs');
-  const { ANA_HESAPLAR, SONRAKI_EKLER } = await import('../src/cekirdek/hesapPlani.ts');
+  const { ANA_HESAPLAR, SONRAKI_EKLER, MSUGT2_DUZELTMELERI } = await import('../src/cekirdek/hesapPlani.ts');
   const resmi = readFileSync(new URL('./veri/resmi/tekduzen-hesap-plani-1992.txt', import.meta.url), 'utf8')
     .split('\n').filter(l => /^\d{3} /.test(l)).map(l => ({ kod: l.slice(0, 3), ad: l.slice(4) }));
   const plan = new Map(ANA_HESAPLAR.map(h => [h.kod, h]));
   assert.equal(plan.size, ANA_HESAPLAR.length, 'aynı kod iki kez');
-  for (const r of resmi) assert.ok(plan.has(r.kod), `${r.kod} ${r.ad} planda yok`);
+  // 1992 metnindeki her kod planda; MSUGT 2 ile kodu düzeltilenler düzeltilmiş koduyla ve aynı adla
+  for (const r of resmi) {
+    const kod = MSUGT2_DUZELTMELERI[r.kod] ?? r.kod;
+    assert.ok(plan.has(kod), `${r.kod} ${r.ad} planda yok`);
+    if (MSUGT2_DUZELTMELERI[r.kod]) assert.equal(plan.get(kod)!.ad.toLocaleUpperCase('tr').replace(/İ/g, 'I'), r.ad.toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/\s+/g, ' ').trim(), `${r.kod} → ${kod} adı`);
+  }
   const resmiKod = new Set(resmi.map(r => r.kod));
   for (const h of ANA_HESAPLAR) assert.ok(resmiKod.has(h.kod) || SONRAKI_EKLER[h.kod], `${h.kod} ${h.ad} kaynağı yok`);
   // Eksi (-) işaretli düzenleyici hesaplar ters bakiyeli
   for (const h of ANA_HESAPLAR.filter(x => x.ad.includes('(-)'))) {
     assert.equal(h.normal, /^[12]/.test(h.kod) ? 'alacak' : 'borc', `${h.kod} ${h.ad}`);
   }
-  assert.ok(!plan.has('336'), '336 ana metinde boş; diğer çeşitli borçlar 339');
+  // MSUGT Sıra No 2 (RG 16.12.1993/21790) C/7-12: 23x kodları bir kaydı, 339→336, 398→397, 439→436, 652→657
+  assert.deepEqual(['231', '232', '233', '336', '397', '436', '657'].map(k => plan.get(k)!.ad),
+    ['Ortaklardan Alacaklar', 'İştiraklerden Alacaklar', 'Bağlı Ortaklıklardan Alacaklar', 'Diğer Çeşitli Borçlar', 'Sayım ve Tesellüm Fazlaları', 'Diğer Çeşitli Borçlar', 'Reeskont Faiz Giderleri (-)']);
+  for (const k of ['230', '339', '398', '439', '652']) assert.ok(!plan.has(k), `${k} MSUGT 2 ile düzeltildi, planda olmamalı`);
+  // B bölümü yeni hesaplar
+  assert.deepEqual(['127', '179', '295', '350', '393', '645', '647', '655'].map(k => plan.get(k)!.ad),
+    ['Diğer Ticari Alacaklar', 'Taşeronlara Verilen Avanslar', 'Peşin Ödenen Vergiler ve Fonlar', 'Yıllara Yaygın İnşaat ve Onarım Hakediş Bedelleri', 'Merkez ve Şubeler Cari Hesabı', 'Menkul Kıymet Satış Kârları', 'Reeskont Faiz Gelirleri', 'Menkul Kıymet Satış Zararları (-)']);
 });
