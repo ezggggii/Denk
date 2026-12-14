@@ -28,10 +28,11 @@ ornek(['KDV_ORANLARI', 'KDVK-28', 'kdv-oranlari', 'kdv-gut-degisiklik', 'fatura.
   assert.deepEqual([r.fatura.toplam.matrah, r.fatura.toplam.kdv, r.fatura.toplam.odenecek], [108_074n, 18_181n, 126_255n]);
   const b = kdvBeyani(depo, '2026-03');
   assert.deepEqual(b.hesaplanan.map(x => [x.oran, x.matrah, x.kdv]), [[1n, 18_075n, 181n], [20n, 89_999n, 18_000n]]);
-  // %18 ve %8, 10.07.2023'ten beri geçerli değil; %20, 10.07.2023 öncesinde geçerli değil
+  // %18 ve %8, 10.07.2023'ten beri geçerli değil; %20, 10.07.2023 öncesinde geçerli değil (o dönemde %1, %8, %18)
   assert.equal(kdvOraniGecerliMi('2026-03-05', 18n), false);
   assert.equal(kdvOraniGecerliMi('2026-03-05', 10n), true);
-  assert.throws(() => kdvOraniGecerliMi('2023-07-09', 20n));
+  assert.equal(kdvOraniGecerliMi('2023-07-09', 20n), false);
+  assert.equal(kdvOraniGecerliMi('2023-07-09', 18n), true);
   assert.throws(() => satisFaturasiKes(depo, defter, { cariKodu: musteri.kod, tarih: '2026-03-06', kalemler: [kalem(1000n, { kdvOrani: 8n })] }, mert, simdi), hata('KDV_ORANI'));
 });
 

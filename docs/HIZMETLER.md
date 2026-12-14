@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 86 hizmet: 49 temel muhasebe işlevi, 37 Denk farkı.
+Toplam 87 hizmet: 49 temel muhasebe işlevi, 38 Denk farkı.
 
 ### Defter
 
@@ -673,6 +673,17 @@ Toplam 86 hizmet: 49 temel muhasebe işlevi, 37 Denk farkı.
 - **Nasıl çalışır:** Önce dosya üretimi, doğrudan gönderim sonraki aşamada (Luca'da tek tıkla gönderim var).
 - **Yeri:** Raporlar > Vergi > Beyanname hazırlığı · Faz 4 · çalışıyor
 
+#### İndirimli KDV oranı rehberi (fark)
+
+- **Amaç:** Ürün ya da hizmetin %1, %10 ya da %20 KDV'ye tabi olduğunu resmî listelere göre önermek ve yanlış oranı fatura kesmeden önce yakalamak.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Yeni ürün kartında doğru KDV oranını seçmek; Gıda, tekstil, ilaç, yeme-içme gibi indirimli oranlı işlerde dayanağı görmek
+- **Otomasyon:** GTİP numarasından listedeki sırayı kesin bulur, hariç tutulan pozisyonları ayıklar; GTİP yoksa ürün adından olası sırayı önerir; Seçilen oran listeyle çelişirse ya da indirimli oranın dayanağı yoksa uyarır; Oranı o tarihte geçerli KDV oranları tablosundan alır
+- **Kurallar:** I sayılı listedekiler %1, II sayılı listedekiler %10, diğerleri %20; Sıraların ayrıntılı şartları (alıcı, alan sınırı, ruhsat tarihi) metinden kontrol edilir
+- **Mevzuat:** KDVK 28
+- **Nasıl çalışır:** src/vergi/kdvListeleri.ts (kdvListesiAra, kdvOraniKontrol); liste sıraları KDV_LISTELERI tablosunda; stok kartında gtip alanı.
+- **Yeri:** Stok kartı ve fatura satırı > KDV oranı · Faz 2 · çalışıyor
+
 #### Kanunen kabul edilmeyen giderleri otomatik ayırma (fark)
 
 - **Amaç:** Trafik cezası, vergi cezası, gecikme zammı gibi gider yazılamayan kalemleri kayıt anında 689'a ayırmak, beyanda matraha eklemek.
@@ -1054,6 +1065,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 | 2026 Defter Beyan Sistemi'nde karşılama ekranı onaylanmadan kayıt atılamıyor; işletme ve bilanço geçişleri ayrı adımlar. | DBS kullanan esnaf için aktarım ve geçiş kontrol listesi. | e-Defter ve Defter Beyan Sistemi, Muhasebe programına aktarım |  | [alomaliye: 2026 DBS defter işlemleri](https://www.alomaliye.com/wp-content/uploads/2025/12/2026-defter-islemleri-dbs.pdf) | kodda |
 | KDV kısmi tevkifat oranları (örn. temizlik 9/10, işgücü 9/10, yapım 4/10; 1.3.2021'den beri). | Kalemde iş türü seçilince oran tablodan gelir. Satışta 120 ve 391 tevkifat kadar azalır; alışta 191 tam KDV, tevkif edilen 360'a (2 No.lu KDV). KDV dahil tutar fatura sınırını aşmıyorsa tevkifat uygulanmaz. Tablo 2020 tarihli, teyit gerekli. | KDV tevkifatı, KDV hesabı ve listeleri, Dijital denetim | TEVKIFAT_ORANLARI | [Yöntem YMM: Kısmi tevkifat tablosu](https://www.yontemymm.com.tr/pratik-bilgiler/kdvde-kismi-tevkifat-tablosu) | kodda (araştırma 2) |
 | KDV GUT değişiklikleri 2026'da iki kez (Seri 57 ve 58) geldi. | KDV kuralları yürürlük tarihli kural tablosunda tutulur; geçmiş dönem kaydı o tarihteki kuralla hesaplanır. | Yürürlük tarihli kural tabloları, KDV hesabı ve listeleri | KDV_ORANLARI | [alomaliye: KDV GUT Seri 57](https://www.alomaliye.com/2026/01/31/katma-deger-vergisi-genel-uygulama-tebligi-seri-no-57/amp/), [PwC 2026/13: KDV GUT değişikliği (Seri 58)](https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/kdv-otv-bultenleri/2026/kdv-genel-uygulama-tebliginde-degisiklik1.html) | kodda (araştırma 1) |
+| 2007/13033 sayılı BKK ekli I sayılı listedeki mal ve hizmetler %1, II sayılı listedekiler %10 KDV'ye tabidir; listede olmayanlar genel orandadır. | Stok kartı ve fatura satırında GTİP ya da ürün adıyla liste sırası bulunur, seçilen oran çelişirse uyarılır. | İndirimli KDV oranı rehberi, Satış faturası | KDV_LISTELERI | [alomaliye: Güncel KDV oranları (2007/13033 BKK birleştirilmiş metin)](https://www.alomaliye.com/2015/08/30/kdv-oranlari-guncel/) | kodda (araştırma 1) |
 | Genel KDV oranları %1, %10, %20; geçerli oran dışında KDV uygulanamaz. | Fatura satırında geçerli olmayan oran reddedilir. | Satış faturası, Alış ve gider faturası, Belge yükleme ve okuma | KDV_ORANLARI | [Resmî Gazete](https://www.resmigazete.gov.tr) | kodda (araştırma 1) |
 | Tekdüzen hesap planı ve muhasebe programı kurallarına uymamanın 2026 cezası 110.000 TL (VUK 353/6). | Planda olmayan hesaba kayıt reddedilir; hesap planı tebliğe uygun tutulur. | Tekdüzen hesap planı, Yevmiye defteri | CEZALAR | [muhasebetr: 2026 had ve miktarlar](https://www.muhasebetr.com/appp/had-ve-miktarlar/) | kodda (araştırma 5, 6) |
 | Her işlem borç = alacak eşitliğiyle yevmiyeye kaydedilir; yevmiye sırası bozulamaz. | Borç ve alacak eşit değilse kayıt reddedilir; numara sıralı; zincirleme özet. | Yevmiye defteri, Denetim izi |  | [e-Defter portalı (XBRL GL şeması, berat ve envanter kılavuzu)](https://edefter.gov.tr) | kodda |
@@ -1105,7 +1117,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 
 ## Araştırma kuyruğu
 
-1. KDV oranları (%1, %10, %20) ve mal/hizmet listelerini Resmî Gazete'deki güncel karar metninden indirmek. 2026-12-10: oranlar CBK 7346 (RG 07.07.2023) metniyle karşılaştırıldı ve tuttu; mal/hizmet listeleri (2007/13033 BKK ekleri) açık. 7346 sonrası tek değişiklik CBK 9126 (RG 14.11.2024): özel tıbbi amaçlı gıdaların oranı (liste düzeyi; genel oranlar değişmedi). Kararların hepsi Mevzuat Bilgi Sistemi'nde yalnız PDF (devam)
+1. KDV oranları (%1, %10, %20) ve mal/hizmet listelerini Resmî Gazete'deki güncel karar metninden indirmek. 2026-12-10: oranlar CBK 7346 (RG 07.07.2023) metniyle karşılaştırıldı ve tuttu; mal/hizmet listeleri (2007/13033 BKK ekleri) açık. 7346 sonrası tek değişiklik CBK 9126 (RG 14.11.2024): özel tıbbi amaçlı gıdaların oranı (liste düzeyi; genel oranlar değişmedi). Kararların hepsi Mevzuat Bilgi Sistemi'nde yalnız PDF. 2026-12-14: I ve II sayılı listeler 5359 s. CBK işlenmiş birleştirilmiş metinden KDV_LISTELERI tablosuna işlendi; kalan: CBK 9126 ve sonraki liste değişikliklerinin metni (devam)
 2. Güncel KDV tevkifat tablosu: elimizdeki 2020 tarihli, KDV GUT'un güncel metniyle karşılaştırmak. 2026-12-10: hizmetler (I/C-2.1.3.2, 15 tür) mevzuat.gov.tr birleştirilmiş GUT metniyle tabloya işlendi; kalan teslimler (I/C-2.1.3.3) ve yeni türlerin GİB e-Fatura tevkifat kodları (kod listesi) (devam)
 3. Fatura iptal ve itiraz kuralları (e-Fatura, e-Arşiv), e-Arşiv raporlama süreleri, 7 gün sayma yöntemi için GİB görüşü (açık)
 4. 01.01.2027 e-belge zorunluluğunun kesin metni ve 2027 e-Defter kapsamı. 2026-12-10: VUK GT 573 ve 589 metni okundu (basit usul ve işletme esasında 3 Bin TL sınırı 31.12.2026'ya kadar, 1.1.2027'den tutarsız e-Arşiv); VUK GT 598 (RG 24.11.2026) 1.1.2027'den e-Arşiv'e dahil olmayanlara GMÖ, taksi mali cihaz ve YN ÖKC üzerinden e-Arşiv yolu açıyor, ÖKC fatura bilgi fişini kaldırıyor. 2027 e-Defter kapsamı açık (devam)
@@ -1405,6 +1417,8 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 - [alomaliye (A. Kartal): VUK 177-180 işletme-bilanço ayrımı](https://www.alomaliye.com/2025/12/03/vuk-177-179-180-kapsaminda-isletme-bilanco-ayrimi-ve-2026-icin-tahmini-gecis-hadleri/) (okundu 2026-12-09)
 - [alomaliye: Berat yükleme dönemi tercihi](https://www.alomaliye.com/2026/01/20/e-defter-ve-berat-dosyalarinin-aylik-veya-gecici-vergi-donemleri-bazinda-yuklenebilmesi/) (okundu 2026-11-28)
 - [alomaliye: 2026 DBS defter işlemleri](https://www.alomaliye.com/wp-content/uploads/2025/12/2026-defter-islemleri-dbs.pdf) (okundu 2026-11-28)
+- [alomaliye: Güncel KDV oranları (2007/13033 BKK birleştirilmiş metin)](https://www.alomaliye.com/2015/08/30/kdv-oranlari-guncel/) (okundu 2026-12-14)
+- [alomaliye: 2 Sıra No.lu Muhasebe Sistemi Uygulama Genel Tebliği (RG 16.12.1993/21790)](https://www.alomaliye.com/2000/12/16/2-seri-no-lu-muhasebe-sistemi-uygulama-genel-tebligi/) (okundu 2026-12-14)
 - [alomaliye: KDV GUT Seri 57](https://www.alomaliye.com/2026/01/31/katma-deger-vergisi-genel-uygulama-tebligi-seri-no-57/amp/) (okundu 2026-11-28)
 - [PwC 2026/13: KDV GUT değişikliği (Seri 58)](https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/kdv-otv-bultenleri/2026/kdv-genel-uygulama-tebliginde-degisiklik1.html) (okundu 2026-11-28)
 - [PwC 2026/2: Yeniden değerleme ile maktu tutarlar](https://www.pwc.com.tr/tr/hizmetlerimiz/vergi/dolayli-vergi/bultenler/kdv-otv-bultenleri/2026/yeniden-degerleme-oranina-gore-2026-yili-maktu.html) (okundu 2026-11-28)

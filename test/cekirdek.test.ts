@@ -126,7 +126,8 @@ ornek(['defter.denetim-izi', 'VUK-MUK-257'], 'defter: sonradan oynanan fiş öze
 
 ornek(['defter.kural-motoru'], 'kurallar: tarihe göre geçerli kural, çakışma ve boşluk hatası', () => {
   assert.deepEqual(KDV_ORANLARI.gecerli('2026-11-29').deger, [1n, 10n, 20n]);
-  assert.throws(() => KDV_ORANLARI.gecerli('2020-01-01'));
+  assert.deepEqual(KDV_ORANLARI.gecerli('2020-01-01').deger, [1n, 8n, 18n]);
+  assert.throws(() => KDV_ORANLARI.gecerli('2007-12-31'));
   assert.equal(VUK_TUTARLARI.gecerli('2026-06-01').deger.faturaSiniri, 1_200_000n);
   assert.throws(() => VUK_TUTARLARI.gecerli('2027-01-01'), /geçerli kural yok/);
   assert.throws(() => new KuralTablosu('x', [

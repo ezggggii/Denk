@@ -17,7 +17,7 @@ ornek(['CEZALAR', 'EBELGE_ESIKLERI', 'VUK-353', 'VUK-GT-588'], 'resmî metinle k
   assert.deepEqual(BILANCO_SINIRLARI.gecerli('2026-06-01').deger, { alis: 250_000_000n, satis: 350_000_000n, hizmet: 120_000_000n, karma: 250_000_000n });
   assert.equal(CEZALAR.gecerli('2026-06-01').deger.hesapPlaniUyumsuzlugu, 11_000_000n);
   assert.deepEqual(KDV_ORANLARI.gecerli('2023-07-10').deger, [1n, 10n, 20n]);
-  assert.throws(() => KDV_ORANLARI.gecerli('2023-07-09'));
+  assert.deepEqual(KDV_ORANLARI.gecerli('2023-07-09').deger, [1n, 8n, 18n]);
   assert.equal(EBELGE_ESIKLERI.gecerli('2026-12-31').deger.kagitFaturaIstisnasi, 300_000n);
   assert.equal(EBELGE_ESIKLERI.gecerli('2027-01-01').deger.kagitFaturaIstisnasi, null);
   const br = BORDRO.gecerli('2026-06-01').deger;

@@ -778,6 +778,15 @@ export const HIZMETLER: readonly Hizmet[] = [
     ekran: 'Personel > SGK düzeltme', faz: 5, durum: 'cekirdekte', anahtarKelimeler: ['ek bildirge', 'iptal bildirge', 'APHB', 'ek belge', 'iptal belge', 'SGK düzeltme', 'eksik prim'],
   },
   {
+    kod: 'vergi.kdv-listeleri', ad: 'İndirimli KDV oranı rehberi', alan: 'Vergi', tur: 'fark',
+    amac: 'Ürün ya da hizmetin %1, %10 ya da %20 KDV\'ye tabi olduğunu resmî listelere göre önermek ve yanlış oranı fatura kesmeden önce yakalamak.',
+    kimKullanir: [S, M], neIcinKullanilir: ['Yeni ürün kartında doğru KDV oranını seçmek', 'Gıda, tekstil, ilaç, yeme-içme gibi indirimli oranlı işlerde dayanağı görmek'],
+    otomasyon: ['GTİP numarasından listedeki sırayı kesin bulur, hariç tutulan pozisyonları ayıklar', 'GTİP yoksa ürün adından olası sırayı önerir', 'Seçilen oran listeyle çelişirse ya da indirimli oranın dayanağı yoksa uyarır', 'Oranı o tarihte geçerli KDV oranları tablosundan alır'],
+    kurallar: ['I sayılı listedekiler %1, II sayılı listedekiler %10, diğerleri %20', 'Sıraların ayrıntılı şartları (alıcı, alan sınırı, ruhsat tarihi) metinden kontrol edilir'],
+    mevzuat: ['KDVK-28'], strateji: 'src/vergi/kdvListeleri.ts (kdvListesiAra, kdvOraniKontrol); liste sıraları KDV_LISTELERI tablosunda; stok kartında gtip alanı.',
+    ekran: 'Stok kartı ve fatura satırı > KDV oranı', faz: 2, durum: 'cekirdekte', anahtarKelimeler: ['kdv oranı', 'indirimli oran', '%1 kdv', '%10 kdv', 'gtip', 'hangi kdv'],
+  },
+  {
     kod: 'vergi.kkeg', ad: 'Kanunen kabul edilmeyen giderleri otomatik ayırma', alan: 'Vergi', tur: 'fark',
     amac: 'Trafik cezası, vergi cezası, gecikme zammı gibi gider yazılamayan kalemleri kayıt anında 689\'a ayırmak, beyanda matraha eklemek.',
     kimKullanir: [S, M], neIcinKullanilir: ['Ceza ödemesini doğru hesaba yazmak', 'Yıl sonunda KKEG dökümünü almak'],

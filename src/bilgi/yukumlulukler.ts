@@ -118,6 +118,12 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     kuralTablosu: 'KDV_ORANLARI', arastirma: [1], uygulama: 'kodda',
   },
   {
+    kimlik: 'kdv-indirimli-listeler', kural: '2007/13033 sayılı BKK ekli I sayılı listedeki mal ve hizmetler %1, II sayılı listedekiler %10 KDV\'ye tabidir; listede olmayanlar genel orandadır.',
+    programdaKarsiligi: 'Stok kartı ve fatura satırında GTİP ya da ürün adıyla liste sırası bulunur, seçilen oran çelişirse uyarılır.',
+    hizmetler: ['vergi.kdv-listeleri', 'fatura.satis'], mevzuat: ['KDVK-28'], kaynaklar: ['alomaliye-kdv-oranlari'],
+    kuralTablosu: 'KDV_LISTELERI', arastirma: [1], uygulama: 'kodda',
+  },
+  {
     kimlik: 'kdv-oranlari', kural: 'Genel KDV oranları %1, %10, %20; geçerli oran dışında KDV uygulanamaz.',
     programdaKarsiligi: 'Fatura satırında geçerli olmayan oran reddedilir.',
     hizmetler: ['fatura.satis', 'fatura.alis', 'belge.yukle'], mevzuat: ['KDVK-28'], kaynaklar: ['resmi-gazete'],
