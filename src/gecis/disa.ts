@@ -129,9 +129,10 @@ export function tamPaket(depo: TamDepo, kim: Kullanici, o: PaketSecenekleri = {}
     fl.push(['Gelen kutusu', 'alis', g.okunan?.no ?? '', g.okunan?.tarih ?? '', g.ettn, g.okunan?.satici.unvan ?? '', g.okunan?.satici.vkn ?? '', '', '', '', '', '', '', yol]);
   }
   for (const a of aktarilanFaturalar(depo)) {
-    const yol = `faturalar/onceki-program/${a.yon}/${dosyaAdiTemizle(a.no)}.xml`;
-    if (aciklama.has(yol)) continue;
-    ekle(yol, a.xml, 'Önceki programdan aktarılan fatura');
+    // Kâğıt faturanın (ör. Paraşüt'ten e-belgesiz gelen) XML'i yoktur; yalnız listede yer alır.
+    const yol = a.xml ? `faturalar/onceki-program/${a.yon}/${dosyaAdiTemizle(a.no)}.xml` : '';
+    if (yol && aciklama.has(yol)) continue;
+    if (yol) ekle(yol, a.xml, 'Önceki programdan aktarılan fatura');
     fl.push(['Önceki program', a.yon, a.no, a.tarih, a.ettn, a.yon === 'satis' ? a.aliciUnvan : a.saticiUnvan, a.yon === 'satis' ? a.aliciVkn : a.saticiVkn, a.paraBirimi, tlYaz(a.matrah), tlYaz(a.kdv), tlYaz(a.tevkifat), tlYaz(a.odenecek), '', yol]);
   }
   ekle('faturalar.csv', csvYaz(fl), 'Bütün faturaların listesi ve XML dosyalarının yeri');

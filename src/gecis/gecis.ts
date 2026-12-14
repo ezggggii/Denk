@@ -12,7 +12,7 @@ import { firmaOku } from '../kartlar/firma.ts';
 import { faturaOku } from '../belge/fatura.ts';
 import { MIKTAR_OLCEGI, stokHareketiYaz, stokKartiAc, stokOku } from '../stok/stok.ts';
 import { sadelestir } from '../banka/hareket.ts';
-import { beratOku, yevmiyeOku, type OkunanYevmiye } from './edefterOku.ts';
+import { beratOku, yevmiyeAkisOku, yevmiyeOku, type BaytAkisi, type OkunanYevmiye } from './edefterOku.ts';
 import { baslikBul, esnekTarih, esnekTutar, hesapKoduCevir, type TabloAlani } from './tablo.ts';
 
 /**
@@ -36,7 +36,8 @@ import { baslikBul, esnekTarih, esnekTutar, hesapKoduCevir, type TabloAlani } fr
  * yazılır. Excel sütun adları gerçek program çıktılarıyla doğrulanmadı (yol haritası R13); tanınmayan sütun elle eşlenir.
  */
 
-const GECIS_FATURA = 'gecis-fatura', GECIS_EDEFTER = 'gecis-edefter';
+export const GECIS_FATURA = 'gecis-fatura';
+const GECIS_EDEFTER = 'gecis-edefter';
 const SISTEM: Kullanici = { id: 'gecis', ad: 'Denk geçiş', rol: 'sistem' };
 const ozet = (x: string | Uint8Array) => createHash('sha256').update(x).digest('hex');
 const fisAnahtari = (no: number) => String(no).padStart(10, '0');
@@ -49,10 +50,10 @@ export interface TabloSecenekleri<A extends TabloAlani = TabloAlani> {
   esleme?: ReadonlyMap<string, string>;
 }
 
-function yetki(kim: Kullanici) {
+export function yetki(kim: Kullanici) {
   if (kim.rol !== 'sahip' && kim.rol !== 'mali-musavir') throw new DefterHatasi('YETKI', 'Başka programdan geçişi işletme sahibi ya da mali müşavir yapar');
 }
-function denetim(depo: TamDepo, kim: Kullanici, islem: string, ayrinti: string, zaman: Date) {
+export function denetim(depo: TamDepo, kim: Kullanici, islem: string, ayrinti: string, zaman: Date) {
   depo.denetimEkle({ zaman: zaman.toISOString(), kim: `${kim.ad} (${kim.rol})`, islem, ayrinti });
 }
 const yilFisleri = (depo: TamDepo, yil: string) => depo.fisler().filter(f => f.tarih.startsWith(`${yil}-`));
@@ -272,32 +273,62 @@ const metne = (x: string | Uint8Array) => (typeof x === 'string' ? x : new TextD
  * Yazılanlar: fişler (özgün belge türü ve numarasıyla), alt hesap adları, dönem kilidi; berat dosyası verilen ya da
  * `beratliDonemler`de bildirilen ay "beratı önceki programda alındı" olarak işaretlenir ve Denk bir daha göndermez.
  */
-export function edefterIceAl(depo: TamDepo, defter: Defter, dosyalar: readonly GecisDosyasi[], kim: Kullanici, o: { esleme?: ReadonlyMap<string, string>; beratliDonemler?: readonly string[] } = {}, zaman = new Date()): EDefterGecisSonucu {
+export function edefterIceAl(depo: TamDepo, defter: Defter, dosyalar: readonly GecisDosyasi[], kim: Kullanici, o: EDefterGecisSecenekleri = {}, zaman = new Date()): EDefterGecisSonucu {
   yetki(kim);
   const firma = firmaOku(depo);
   if (!firma) throw new DefterHatasi('FIRMA', 'Önce firma kartı doldurulmalı');
-  const uyarilar: string[] = [], hatalar: string[] = [];
-  const yevmiyeler: { ad: string; y: OkunanYevmiye; ozet: string }[] = [];
-  const beratlar = new Map<string, { ad: string; ozet: string; kimlik: string }>();
+  const ok = yeniOkunan();
   for (const d of dosyalar) {
     const xml = metne(d.icerik);
     if (/<(\w+:)?berat[\s>]/.test(xml.slice(0, 2000))) {
-      try {
-        const b = beratOku(xml);
-        if (b.vergiNo !== firma.vergiNo) { hatalar.push(`${d.ad}: berat başka bir vergi numarasına ait (${b.vergiNo})`); continue; }
-        if (b.tur === 'Y') beratlar.set(b.donem, { ad: d.ad, ozet: ozet(xml), kimlik: b.kimlik });
-      } catch (e) { hatalar.push(`${d.ad}: ${(e as Error).message}`); }
+      try { beratEkle(ok, firma.vergiNo, d.ad, beratOku(xml), ozet(d.icerik)); } catch (e) { ok.hatalar.push(`${d.ad}: ${(e as Error).message}`); }
       continue;
     }
-    try {
-      const y = yevmiyeOku(xml);
-      if (y.vergiNo !== firma.vergiNo) { hatalar.push(`${d.ad}: dosya başka bir vergi numarasına ait (${y.vergiNo}, firma ${firma.vergiNo})`); continue; }
-      yevmiyeler.push({ ad: d.ad, y, ozet: ozet(xml) });
-    } catch (e) {
-      if (/kebir/.test((e as Error).message)) uyarilar.push(`${d.ad}: büyük defter atlandı (Denk yevmiyeden yeniden üretir)`);
-      else hatalar.push(`${d.ad}: ${(e as Error).message}`);
-    }
+    try { yevmiyeEkle(ok, firma.vergiNo, d.ad, yevmiyeOku(xml), ozet(d.icerik)); } catch (e) { okumaHatasi(ok, d.ad, e); }
   }
+  return edefterYerlestir(depo, defter, ok, kim, o, zaman);
+}
+
+/** Akışla aktarılacak dosya: her çağrıda baştan okunabilen bir kaynak (ör. () => createReadStream(yol)). */
+export interface AkisGecisDosyasi { ad: string; akis: () => BaytAkisi }
+
+/**
+ * edefterIceAl'ın büyük dosyalar için akışlı biçimi: dosyalar belleğe alınmadan parça parça okunur (yevmiyeAkisOku),
+ * denetimler ve yazılanlar birebir aynıdır. 200 MB'lık aylık yevmiye dosyası bu yolla aktarılır.
+ */
+export async function edefterAkisIceAl(depo: TamDepo, defter: Defter, dosyalar: readonly AkisGecisDosyasi[], kim: Kullanici, o: EDefterGecisSecenekleri = {}, zaman = new Date()): Promise<EDefterGecisSonucu> {
+  yetki(kim);
+  const firma = firmaOku(depo);
+  if (!firma) throw new DefterHatasi('FIRMA', 'Önce firma kartı doldurulmalı');
+  const ok = yeniOkunan();
+  for (const d of dosyalar) {
+    try {
+      const r = await yevmiyeAkisOku(d.akis());
+      if (r.tur === 'berat') beratEkle(ok, firma.vergiNo, d.ad, r.berat, r.ozet);
+      else yevmiyeEkle(ok, firma.vergiNo, d.ad, r.yevmiye, r.ozet);
+    } catch (e) { okumaHatasi(ok, d.ad, e); }
+  }
+  return edefterYerlestir(depo, defter, ok, kim, o, zaman);
+}
+
+export interface EDefterGecisSecenekleri { esleme?: ReadonlyMap<string, string>; beratliDonemler?: readonly string[] }
+interface OkunanDosyalar { uyarilar: string[]; hatalar: string[]; yevmiyeler: { ad: string; y: OkunanYevmiye; ozet: string }[]; beratlar: Map<string, { ad: string; ozet: string; kimlik: string }> }
+const yeniOkunan = (): OkunanDosyalar => ({ uyarilar: [], hatalar: [], yevmiyeler: [], beratlar: new Map() });
+function beratEkle(ok: OkunanDosyalar, vkn: string, ad: string, b: ReturnType<typeof beratOku>, oz: string): void {
+  if (b.vergiNo !== vkn) { ok.hatalar.push(`${ad}: berat başka bir vergi numarasına ait (${b.vergiNo})`); return; }
+  if (b.tur === 'Y') ok.beratlar.set(b.donem, { ad, ozet: oz, kimlik: b.kimlik });
+}
+function yevmiyeEkle(ok: OkunanDosyalar, vkn: string, ad: string, y: OkunanYevmiye, oz: string): void {
+  if (y.vergiNo !== vkn) { ok.hatalar.push(`${ad}: dosya başka bir vergi numarasına ait (${y.vergiNo}, firma ${vkn})`); return; }
+  ok.yevmiyeler.push({ ad, y, ozet: oz });
+}
+function okumaHatasi(ok: OkunanDosyalar, ad: string, e: unknown): void {
+  if (/kebir/.test((e as Error).message)) ok.uyarilar.push(`${ad}: büyük defter atlandı (Denk yevmiyeden yeniden üretir)`);
+  else ok.hatalar.push(`${ad}: ${(e as Error).message}`);
+}
+
+function edefterYerlestir(depo: TamDepo, defter: Defter, ok: OkunanDosyalar, kim: Kullanici, o: EDefterGecisSecenekleri, zaman: Date): EDefterGecisSonucu {
+  const { uyarilar, hatalar, yevmiyeler, beratlar } = ok;
   if (!yevmiyeler.length && !hatalar.length) hatalar.push('Yevmiye (Y) dosyası yok');
   // Dönemler; bölünmüş (parçalı) aylar birleşir.
   const donemler = new Map<string, { y: OkunanYevmiye[]; ozetler: string[]; adlar: string[] }>();
