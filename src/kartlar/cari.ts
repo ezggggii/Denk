@@ -1,4 +1,5 @@
 import { TEVKIFAT_ORANLARI } from '../cekirdek/kurallar.ts';
+import { STOPAJ_TURLERI, type StopajTuru } from '../vergi/stopaj.ts';
 import { DefterHatasi, type Fis, type Kullanici } from '../cekirdek/defter.ts';
 import { turkiyeGunu } from '../genel/tarih.ts';
 import { hesapBakiyesi, hesapEkstresi, type Ekstre } from '../cekirdek/ekstre.ts';
@@ -43,8 +44,8 @@ export interface Cari {
   eFaturaSenaryosu?: 'TICARIFATURA' | 'TEMELFATURA';
   /** Bu cariyle genellikle çalışılan para birimi (ISO); faturada farklı para birimi seçilince uyarılır. */
   paraBirimi?: string;
-  /** Bu tedarikçiye yapılan ödemede kesilen stopaj türü (kira-isyeri, serbest-meslek). Kira ödemesi her tutarda bankadan yapılır. */
-  stopajTuru?: 'kira-isyeri' | 'serbest-meslek';
+  /** Bu tedarikçiye yapılan ödemede kesilen stopaj türü (src/vergi/stopaj.ts). Kira ödemesi her tutarda bankadan yapılır. */
+  stopajTuru?: StopajTuru;
   /** GİB e-Fatura kayıtlı kullanıcısı mı: evetse satış e-Fatura, değilse e-Arşiv ile kesilir. GİB listesinden sorgu planlı. */
   eFatura?: boolean;
   /** Alıcının birden çok e-Fatura posta kutusu varsa kullanıcının seçtiği etiket (urn:mail:...pk@...). */
@@ -87,7 +88,7 @@ export function cariHatalari(g: Partial<CariGirdisi>, testVkn = false): string[]
   if (g.istisnaKodu && !/^\d{3}$/.test(g.istisnaKodu)) h.push(`İstisna kodu 3 haneli GİB kodu olmalı: ${g.istisnaKodu}`);
   if (g.eFaturaSenaryosu && !['TICARIFATURA', 'TEMELFATURA'].includes(g.eFaturaSenaryosu)) h.push(`e-Fatura senaryosu ticari ya da temel olmalı: ${g.eFaturaSenaryosu}`);
   if (g.paraBirimi && !/^[A-Z]{3}$/.test(g.paraBirimi)) h.push(`Para birimi ISO kodu olmalı: ${g.paraBirimi}`);
-  if (g.stopajTuru && !['kira-isyeri', 'serbest-meslek'].includes(g.stopajTuru)) h.push(`Stopaj türü kira-isyeri ya da serbest-meslek olmalı: ${g.stopajTuru}`);
+  if (g.stopajTuru && !STOPAJ_TURLERI.some(t => t.tur === g.stopajTuru)) h.push(`Stopaj türü tanınmıyor: ${g.stopajTuru} (${STOPAJ_TURLERI.map(t => t.tur).join(', ')})`);
   return h;
 }
 

@@ -6,6 +6,7 @@ import { firmaOku, type Firma } from '../kartlar/firma.ts';
 import { cariBul } from '../kartlar/cari.ts';
 import { bordroOku, personeller, type Personel, type BordroKisi } from '../bordro/bordro.ts';
 import { stopajKayitlari, type StopajKaydi } from './muhtasar.ts';
+import { STOPAJ_TURLERI, type StopajTuru } from './stopaj.ts';
 import { e, genelBolum, iso88599, kok, tarihYaz, tutarYaz, type EBeyanname, type MukellefSecenegi } from './ebeyanname.ts';
 
 /**
@@ -26,14 +27,14 @@ import { e, genelBolum, iso88599, kok, tarihYaz, tutarYaz, type EBeyanname, type
  */
 export const MUHSGK_SURUM = 'MUHSGK_22';
 
-/** Stopaj türünden varsayılan ödeme tür kodu ve belge türü; kayıtta muhtasarKodu varsa o geçer. */
+/**
+ * Stopaj türünden varsayılan ödeme tür kodu ve belge türü (src/vergi/stopaj.ts STOPAJ_TURLERI); kayıtta muhtasarKodu varsa o geçer.
+ * Zirai üründe kod ürün türüne göre değişir (müstahsil makbuzu kendi kodunu yazar); burada yalnız eski kayıtlar için varsayılan.
+ */
 const VARSAYILAN_KOD: Record<StopajKaydi['tur'], { kod: string; belge: string; uyari?: string }> = {
   ucret: { kod: '012', belge: '0' },
-  'kira-isyeri': { kod: '041', belge: '5' },
-  'serbest-meslek': { kod: '022', belge: '1' },
-  'yillara-yaygin-insaat': { kod: '035', belge: '4' },
+  ...Object.fromEntries(STOPAJ_TURLERI.map(t => [t.tur, { kod: t.muhtasarKodu, belge: t.belge }])) as Record<StopajTuru, { kod: string; belge: string }>,
   'zirai-urun': { kod: '094', belge: '2', uyari: 'zirai ürün alımı tür kodu 094 (tescilsiz bitkisel) varsayıldı' },
-  'esnaf-muafiyeti': { kod: '157', belge: '3', uyari: 'esnaf muaflığı tür kodu 157 (mal alımı) varsayıldı; hizmet alımıysa 158, hurda ise 146' },
 };
 
 /** SGK işyeri sicil numarasının (26 hane) parçaları. */

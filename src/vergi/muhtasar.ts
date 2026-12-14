@@ -1,6 +1,7 @@
 import { DefterHatasi } from '../cekirdek/defter.ts';
 import type { Kurus } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
+import type { StopajTuru } from './stopaj.ts';
 
 /**
  * Stopaj ve muhtasar listesi (hizmet: vergi.muhtasar; GVK 94, KVK 15, MUHSGK).
@@ -8,7 +9,8 @@ import type { TamDepo } from '../depo/sqlite.ts';
  * vergi bildirimi bu kayıtlardan dönem ve ödeme türü bazında hazırlanır. Ödenecek tutar 360 hesabıyla karşılaştırılır.
  * Beyanname alan kodları araştırma 8'de; burada ödeme türü adıyla gruplanır.
  */
-export type OdemeTuru = 'kira-isyeri' | 'serbest-meslek' | 'ucret' | 'yillara-yaygin-insaat' | 'zirai-urun' | 'esnaf-muafiyeti';
+/** Ücret ya da src/vergi/stopaj.ts STOPAJ_TURLERI'ndeki bir tür. */
+export type OdemeTuru = 'ucret' | StopajTuru;
 export interface StopajKaydi {
   no: number; donem: string; tarih: string; tur: OdemeTuru; aliciAd: string; aliciVkn?: string; brut: Kurus; stopaj: Kurus; damga?: Kurus; yevmiyeNo?: number;
   /** Muhtasar ödeme tür kodu (MUHSGK_22_Kodlar odemeturkodlari, ör. 041 kira, 022 serbest meslek, 094 zirai). Verilmezse türden çıkarılır. */

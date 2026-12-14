@@ -169,12 +169,27 @@ export const KDV_INDIRIM_SURESI = new KuralTablosu<{ izleyenYil: number }>('KDV 
 // ───────────────────────────────────────────────────────────────────────────
 
 
-/** Gelir vergisi stopaj oranları (yüzde), GVK 94. Anahtar: ödeme türü. */
+/**
+ * Gelir vergisi stopaj oranları (yüzde), GVK 94 ve 2009/14592 sayılı BKK eki Karar md. 1. Anahtar: ödeme türü (src/vergi/stopaj.ts
+ * STOPAJ_TURLERI her anahtarın bendini, muhtasar ödeme tür kodunu ve kimden kesildiğini söyler).
+ * 2026-12-14: ana karar metni (BKK 2009/14592, RG 03.02.2009/27130, alomaliye birleştirilmiş metni) bent bent okundu ve sonraki
+ * değişikliklerle karşılaştırıldı: yıllara yaygın inşaat 1/3 CBK 3491 ile 1.3.2021'den %5 (birleştirilmiş metin eski %3'ü
+ * gösteriyor, değişiklik kararı esas alındı); kâr payı 1/6 CBK 9286 ile 22.12.2024'ten %15; CBK 7343 (07.07.2023) yalnız kendi
+ * payını iktisap eden şirketlerin dağıtılmış sayılan kâr payını değiştirdi. e-ticaret ödemeleri (GVK 94/19, 7524 s.K., 1.1.2025)
+ * CBK 9284 ile %1 (GVK GT 330, RG 30.12.2024/32768 2. mük.). Ücret stopajı tarifeyle (GVK 103) hesaplanır, burada yok.
+ */
+const STOPAJ_RESMI = { kaynak: 'BKK 2009/14592 eki Karar md. 1 (RG 03.02.2009/27130; alomaliye.com birleştirilmiş metni, bentler 2-a/b, 3, 4, 5-a/b, 6, 10-a/b, 12, 13-a/b/c/d); 1/3 için CBK 3491 (RG 04.02.2021/31385) md. 1: %5, 1.3.2021; 1/6 için CBK 9286 (RG 22.12.2024/32760): %15; e-ticaret için GVK GT 330 md. 4/6: CBK 9284 ile %1', okundu: '2026-12-14' };
 export const STOPAJ_ORANLARI = new KuralTablosu<ReadonlyMap<string, number>>('Stopaj oranları', [
-  // 2026-12-10: kâr payı (2009/14592 1/1-6) CBK 9286 ile 22.12.2024'ten beri %15 (eskiden %10); KVK 15 ve 30'daki karşılıkları da %15.
-  // Kaynak ikincil (alomaliye.com, CBK 9286 metni, RG 22.12.2024/32760); resmî PDF okunmadı.
-  { baslangic: Y2025, deger: new Map([['serbest-meslek', 20], ['kira-isyeri', 20], ['yillara-yaygin-insaat', 5], ['zirai-urun', 2], ['esnaf-muafiyeti', 2], ['kar-payi', 15]]),
-    kaynak: 'GVK 94 ve 2009/14592 sayılı BKK (güncel hali doğrulanacak); kâr payı CBK 9286 (RG 22.12.2024/32760)', mevzuat: 'GVK-94', dogrulandi: false },
+  { baslangic: Y2025, deger: new Map([
+      ['serbest-meslek', 20], ['telif', 17], ['kira-isyeri', 20], ['vakif-dernek-kira', 20], ['yillara-yaygin-insaat', 5],
+      ['dar-mukellef-telif', 20], ['kar-payi', 15], ['bilet-komisyonu', 20], ['kapi-kapi-satis', 20], ['ptt-acente', 20],
+      // zirai-urun: eski kayıtlar için genel oran; müstahsil makbuzu MUSTAHSIL_STOPAJ tablosunu kullanır
+      ['zirai-urun', 2],
+      ['esnaf-muafiyeti', 2], ['esnaf-hurda', 2], ['esnaf-mal', 5], ['esnaf-hizmet', 10],
+      ['e-ticaret', 1],
+    ]),
+    kaynak: 'GVK 94 ve 2009/14592 sayılı BKK eki Karar md. 1 (değişiklikleriyle: CBK 3491, 4936, 9286); e-ticaret CBK 9284', mevzuat: 'GVK-94', dogrulandi: false,
+    resmiMetin: STOPAJ_RESMI },
 ]);
 
 /**
