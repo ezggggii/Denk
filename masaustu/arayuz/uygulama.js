@@ -155,15 +155,29 @@ async function girisEkrani() {
   }));
 }
 
-// ── Menü: Paraşüt, Logo İşbaşı ve Luca'daki alışılmış gruplama (satış-alış, finans, muhasebe, personel). Hazır olmayan ekranlar açıkça "sırada" yazar. ──
-const MENU = [
-  ['Genel', [['ana', 'Ana Sayfa'], ['belgeler', 'Belgeler'], ['musavir', 'Mali Müşavirim']]],
-  ['Satış ve alış', [['faturalar', 'Faturalar'], ['pazaryeri', 'Pazaryeri'], ['cariler', 'Cari Hesaplar'], ['stok', 'Stok']]],
-  ['Finans', [['kasa', 'Kasa & Banka']]],
-  ['Muhasebe', [['bakiyeler', 'Hesap Bakiyeleri'], ['raporlar', 'Mali Tablolar'], ['vergi', 'Vergi & Beyanname']]],
-  ['Personel', [['bordro', 'Personel & Bordro']]],
-  ['Sistem', [['ayarlar', 'Ayarlar']]],
-];
+// ── Menü. Görünüme göre değişir (küçük işletme, büyük işletme; mali müşavir ofisi ayrıca "Ofis" başlığı alır).
+// Küçük işletmede hiçbir ekran kaldırılmaz: muhasebeci ekranları "Daha fazla" altına iner. Hazır olmayan ekranlar "sırada" yazar. ──
+const MENULER = {
+  kucuk: [
+    ['Genel', [['ana', 'Ana Sayfa'], ['belgeler', 'Belgeler'], ['musavir', 'Mali Müşavirim']]],
+    ['Satış ve alış', [['faturalar', 'Faturalar'], ['cariler', 'Müşteriler ve Tedarikçiler']]],
+    ['Para', [['kasa', 'Kasa ve Banka']]],
+    ['Vergi', [['vergi', 'Vergiler ve Son Günler']]],
+    ['Daha fazla', [['stok', 'Stok'], ['pazaryeri', 'Pazaryeri'], ['bordro', 'Personel'], ['bakiyeler', 'Hesap Bakiyeleri'], ['raporlar', 'Mali Tablolar ve Raporlar']]],
+    ['Sistem', [['ayarlar', 'Ayarlar']]],
+  ],
+  buyuk: [
+    ['Genel', [['ana', 'Ana Sayfa'], ['belgeler', 'Belgeler'], ['musavir', 'Mali Müşavirim']]],
+    ['Satış ve alış', [['faturalar', 'Faturalar'], ['pazaryeri', 'Pazaryeri'], ['cariler', 'Cari Hesaplar'], ['stok', 'Stok']]],
+    ['Finans', [['kasa', 'Kasa & Banka']]],
+    ['Muhasebe', [['bakiyeler', 'Hesap Bakiyeleri'], ['raporlar', 'Mali Tablolar'], ['vergi', 'Vergi & Beyanname']]],
+    ['Personel', [['bordro', 'Personel & Bordro']]],
+    ['Sistem', [['ayarlar', 'Ayarlar']]],
+  ],
+};
+// Görünüm şimdilik sabit; ilk kurulum soruları (çalışan, stok, müşavir, ciro) tasarlanınca firma ayarından gelecek.
+let GORUNUM = 'kucuk';
+const MENU = MENULER[GORUNUM];
 let rozet = {}, OFIS = false;
 function menuCiz(aktif) {
   $('#menu').innerHTML = (OFIS ? [['Ofis', [['mukellefler', 'Mükellefler']]], ...MENU] : MENU).map(([g, ogeler]) => `<div class="grp">${g}</div>` + ogeler.map(([k, ad, sirada]) =>
