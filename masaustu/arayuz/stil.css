@@ -193,4 +193,5 @@ tr.tot td{font-weight:600;background:var(--side)}
 .hazir-soru{border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);background:var(--panel);color:var(--ink);border-radius:99px;padding:6px 12px;font-size:13px;text-align:left}
 .hazir-soru:hover{background:var(--ink-soft);border-color:var(--ink)}
 .head .asistan-dugme{align-self:center;margin-left:auto}
-h1.selam{font-size:28px;font-weight:700;letter-spacing:-.01em;line-height:1.15}
+h1.selam{font-size:28px;font-weight:700;letter-spacing:-.01em;line-height:1.3}
+h1.selam+.sub{margin-top:6px;font-size:14px}
