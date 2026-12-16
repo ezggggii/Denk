@@ -190,7 +190,7 @@ $('#menu').addEventListener('click', e => { const b = e.target.closest('[data-gi
 $('#sayfa').addEventListener('click', e => { const b = e.target.closest('[data-git]'); if (b && !(e.target.closest('button, a') && e.target.closest('button, a') !== b)) git(b.dataset.git); });
 $('#sayfa').addEventListener('keydown', e => { const b = e.target.closest?.('[data-git]'); if (b && e.key === 'Enter') git(b.dataset.git); });
 
-// ── Küçük işletme Ana Sayfası: "bugün ne yapmam lazım". Sıra: yapılacaklar, hızlı işlemler, dört rakam, bu ayın kazancı,
+// ── Küçük işletme Ana Sayfası: "bugün ne yapmam lazım". Sıra: hızlı işlemler (hap düğmeler), yapılacaklar (kartlar), dört rakam, bu ayın kazancı,
 // vergi günleri. Uyarılar yalnız "Bugün yapılacaklar"da görünür (iki yerde tekrar yok). Hiçbir uyarı gizlenmez: ilk 3'ten
 // fazlası "hepsini göster" ile açılır. Tutarlar motordan; ekran hesap yapmaz, yalnız ayın gelir-gider farkını gösterir. ──
 const AY_ADI = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
@@ -205,10 +205,6 @@ const HIZLI = [
 function anaKucuk(o) {
   const ONEM = { kritik: 0, uyari: 1 };
   const isler = [...o.uyarilar].sort((a, b) => (ONEM[a.onem] ?? 2) - (ONEM[b.onem] ?? 2));
-  const is = (u, gizli) => { const k = String(u.hizmet ?? '').split('.')[0];
-    return `<div class="is ${u.onem === 'kritik' ? 'acil' : ''}" ${gizli ? 'data-fazla hidden' : ''}><span class="is-isaret" aria-hidden="true"></span><div>${esc(u.baslik)}<small>${esc(u.metin)}</small></div>
-      <span class="pill ${u.onem === 'kritik' ? 'p-bad' : u.onem === 'uyari' ? 'p-warn' : 'p-ink'}">${u.onem === 'kritik' ? 'Acil' : u.onem === 'uyari' ? 'Uyarı' : 'Bilgi'}</span>
-      <button class="btn sm" data-git="${UYARI_EKRAN[k] ?? 'ana'}">${YAPILACAK_DUGME[k] ?? 'Aç'}</button></div>`; };
   const buAy = o.bugun.slice(0, 7);
   const aylar = o.gelirGider.filter(x => x.ay <= buAy).slice(-3);
   const simdiki = aylar.find(x => x.ay === buAy);
@@ -219,13 +215,8 @@ function anaKucuk(o) {
   const saat = new Date().getHours();
   const selam = saat >= 5 && saat < 12 ? 'Günaydın' : saat >= 12 && saat < 18 ? 'İyi günler' : 'İyi akşamlar';
   const [y, a, g] = o.bugun.split('-');
-  // Düzen denemesi (kullanıcı varyantları karşılaştırıyor; seçilince tek düzen kalacak): liste, yan, kart.
-  let duzen = 'liste'; try { duzen = localStorage.getItem('denk-ana-duzen') || 'liste'; } catch { /* yoksa liste */ }
   const ikon = ic => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg>`;
-  const hizli = tur => `<div class="hizli ${tur}">${HIZLI.map(([k, ad, ic], i) => `<button class="hizli-dugme ${i === 0 ? 'birinci' : ''}" data-git="${k}">${ikon(ic)}<span>${ad}</span></button>`).join('')}</div>`;
-  const yapListe = `<div class="card yapilacak"><h2>Bugün yapılacaklar ${isler.length ? `<span class="sub">${isler.length} iş</span>` : ''}</h2>
-      ${isler.length ? isler.map((u, i) => is(u, i >= 3)).join('') + (isler.length > 3 ? `<button class="btn sm bagla" data-fazla-ac>Hepsini göster (${isler.length - 3} iş daha)</button>` : '') : '<div class="empty">Bugün yapılacak iş yok. Her şey yolunda.</div>'}
-    </div>`;
+  const hizli = `<div class="hizli cip">${HIZLI.map(([k, ad, ic], i) => `<button class="hizli-dugme ${i === 0 ? 'birinci' : ''}" data-git="${k}">${ikon(ic)}<span>${ad}</span></button>`).join('')}</div>`;
   const isKart = (u, gizli) => { const k = String(u.hizmet ?? '').split('.')[0];
     return `<div class="is-kart ${u.onem === 'kritik' ? 'acil' : ''}" ${gizli ? 'data-fazla hidden' : ''}><div class="is-ust"><span class="pill ${u.onem === 'kritik' ? 'p-bad' : u.onem === 'uyari' ? 'p-warn' : 'p-ink'}">${u.onem === 'kritik' ? 'Acil' : u.onem === 'uyari' ? 'Uyarı' : 'Bilgi'}</span></div>
       <b>${esc(u.baslik)}</b><small>${esc(u.metin)}</small><button class="btn sm" data-git="${UYARI_EKRAN[k] ?? 'ana'}">${YAPILACAK_DUGME[k] ?? 'Aç'} →</button></div>`; };
@@ -250,9 +241,7 @@ function anaKucuk(o) {
       </div></div>
     </div>`;
   const bas = `<div class="head"><div><h1 class="selam">${selam}</h1><div class="sub">${Number(g)} ${AY_ADI[Number(a) - 1]} ${y} · ${esc(o.firma?.unvan ?? '')}</div></div></div>`;
-  if (duzen === 'yan') return `${bas}${rakamlar}${panel}<div class="yan-duzen">${yapListe}<div class="card hizli-kart"><h2>Hızlı işlemler</h2>${hizli('dikey')}</div></div>${alt}`;
-  if (duzen === 'kart') return `${bas}${hizli('cip')}${yapKart}${rakamlar}${panel}${alt}`;
-  return `${bas}${yapListe}${hizli('satir')}${rakamlar}${panel}${alt}`;
+  return `${bas}${hizli}${yapKart}${rakamlar}${panel}${alt}`;
 }
 // Vadesi geçen alacak hatırlatması: program göndermez, her borçlu için hazır WhatsApp ve e-posta bağlantısı açar; kişi kendisi gönderir.
 $('#sayfa').addEventListener('click', async e => {

@@ -166,16 +166,7 @@ tr.tot td{font-weight:600;background:var(--side)}
 }
 
 /* Küçük işletme Ana Sayfası */
-.yapilacak{margin-bottom:14px}
-.yapilacak h2 .sub{font-weight:400;margin-left:6px}
-.is{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
-.is>div{flex:1;min-width:0}
-.is small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
-.is-isaret{width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none}
-.is.acil .is-isaret{background:var(--bad)}
-.yapilacak .bagla{margin-top:8px}
 .hizli{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}
-.hizli.satir .birinci{background:var(--ink);color:var(--panel);border-color:var(--ink)}.hizli.satir .birinci svg{color:var(--panel)}
 .hizli-dugme{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;min-height:52px;padding:8px 12px;line-height:1.25;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);font-weight:600;color:var(--fg);text-align:center}
 .hizli-dugme svg{color:var(--ink);flex:none;width:22px;height:22px}
 .hizli-dugme:hover{border-color:var(--ink);background:var(--ink-soft)}
@@ -196,11 +187,6 @@ tr.tot td{font-weight:600;background:var(--side)}
 .head .asistan-dugme{align-self:center;margin-left:auto}
 h1.selam{font-size:28px;font-weight:700;letter-spacing:-.01em;line-height:1.3}
 h1.selam+.sub{margin-top:6px;font-size:14px}
-/* Ana Sayfa düzen denemeleri */
-.yan-duzen{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;margin-top:14px;align-items:start}
-.yan-duzen .yapilacak{margin:0}
-.hizli.dikey{grid-template-columns:1fr;gap:8px;margin:0}
-.hizli.dikey .birinci{background:var(--ink);color:var(--panel);border-color:var(--ink)}.hizli.dikey .birinci svg{color:var(--panel)}
 .hizli.cip{display:flex;flex-wrap:wrap;gap:8px}
 .hizli.cip .hizli-dugme{min-height:42px;border-radius:99px;padding:6px 16px 6px 12px;background:var(--ink-soft);border-color:transparent;color:var(--ink)}
 .hizli.cip .hizli-dugme:hover{border-color:var(--ink)}
