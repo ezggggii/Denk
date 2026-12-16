@@ -182,6 +182,7 @@ let rozet = {}, OFIS = false;
 // ── TASARIM ÖRNEKLERİ (geçici, 16-17 Ara gecesi): küçük işletme görünümünde her sayfa için birden çok tasarım. Kullanıcı önizlemede
 // sayfa sayfa seçer; seçim gelince seçilmeyen örneklerin kodu silinir ve bu bölüm kalkar. Önizleme çubuğu window.denkOrnek'i kullanır.
 const ORNEKLER = {
+  kasa: [['Hesap kartları', 'Toplam paranız en üstte, her hesap bir kart; altta bekleyen banka hareketleri ve son hareketler.'], ['İki sütun', 'Solda hesaplar ve düğmeler, sağda bekleyen ve son hareketler.'], ['Önce bekleyenler', 'Bankadan gelen ve onay bekleyen hareketler en üstte; hesaplar küçük kutularda.']],
   cariler: [['Sekmeli liste', 'Müşteriler ve tedarikçiler ayrı sekmede; her satırda "size borçlu" ya da "siz borçlusunuz" ve hatırlat düğmesi.'], ['Kartlar', 'Her kişi ya da firma bir kart: bakiye, vadesi geçen, hatırlat ve fatura kes.'], ['Kim borçlu', 'İki sütun: size borçlu olanlar ve sizin borçlu olduklarınız, tutara göre çubuklarla.']],
   faturalar: [['Sade liste', 'Üç özet rakam, altında tarih, kime, tutar ve durum; teknik sütunlar fatura açılınca görünür.'], ['Kartlar', 'Her fatura bir kart: kime, ne kadar, durumu.'], ['Aylara göre', 'Faturalar ay ay gruplanır, her ayın toplamı başlıkta.']],
   musavir: [['Sırayla', 'Önce sizden istenenler (son güne kalan gün sayısıyla), altında yazışma.'], ['İki sütun', 'Solda mali müşaviriniz ve istekleri, sağda sohbet.'], ['Tek sohbet', 'Her şey tek sohbet penceresinde; istekler en üstte sabit.']],
@@ -396,6 +397,43 @@ $('#sayfa').addEventListener('click', async e => {
       <div style="display:flex;gap:8px;margin-top:10px">${h.whatsapp ? `<a class="btn sm pri" href="${esc(h.whatsapp)}" target="_blank" rel="noopener">WhatsApp'ta aç</a>` : ''}${h.eposta ? `<a class="btn sm" href="${esc(h.eposta)}">E-postada aç</a>` : ''}${!h.whatsapp && !h.eposta ? '<span class="sub">Bu kişinin telefonu ya da e-postası kayıtlı değil. Kartını açıp ekleyin.</span>' : ''}</div></div>`;
   } catch (er) { $('#cariPanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; }
 }, true);
+
+// ── Küçük işletme Hesaplarım: toplam para önde; bankadan gelen ve onay bekleyen hareketler her örnekte görünür (gizlenmez). ──
+function kasaKucuk(h, d) {
+  const sira = ornek('kasa');
+  const toplam = h.filter(x => x.paraBirimi === 'TRY').reduce((t, x) => t + BigInt(x.bakiye), 0n);
+  const bekleyen = d.flatMap((r, i) => r.bekleyen.map(x => ({ ...x, hesapAdi: h[i].ad, karsi: r.karsiHesaplar })));
+  const hareket = d.flatMap((r, i) => r.ekstre.satirlar.filter(x => !x.iptal).map(x => ({ ...x, hesapAdi: h[i].ad }))).sort((a, b) => b.tarih.localeCompare(a.tarih));
+  const ibanKisa = i => i ? `${i.slice(0, 4)} •••• ${i.slice(-4)}` : '';
+  const IKON = { banka: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18L12 4z"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg>', kasa: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M3 11h18M7 15h3"/></svg>' };
+  const dugmeler = `<div class="kasa-dugmeler"><button class="btn" data-kasa-hizli="giris">+ Para girişi</button><button class="btn" data-kasa-hizli="cikis">− Para çıkışı</button><button class="btn" data-kasa="virman">Hesaplar arası aktarım</button><button class="btn" data-kasa="yeni">Yeni hesap</button></div>`;
+  const bas = `<div class="head"><div><h1>Hesaplarım</h1><div class="sub">Kasanız ve banka hesaplarınız</div></div></div>`;
+  const toplamKart = `<div class="toplam-para"><small>Toplam paranız</small><b class="num">${tl(toplam)}</b><span class="sub">${h.length} hesapta${h.some(x => x.paraBirimi !== 'TRY') ? ' · döviz hesapları hariç' : ''}</span></div>`;
+  const bekleyenKutu = bekleyen.length ? `<div class="bekleyen-kutu"><h2>Bankadan gelen ${bekleyen.length} hareket sizi bekliyor</h2><p class="sub">Program her hareket için ne olduğunu tahmin etti. Doğruysa onaylayın; değilse listeden değiştirin.</p>
+    ${bekleyen.map(x => { const o = x.oneriler[0]; return `<div class="bekleyen-satir"><div class="bk-ic"><b>${esc(x.aciklama)}</b><small class="sub">${tarih(x.tarih)} · ${esc(x.hesapAdi)}${o ? ` · <span class="oneri">Tahmin: ${esc(o.gerekce)} (%${o.guven})</span>` : ' · tahmin yok, siz seçin'}</small></div>
+      <b class="num ${BigInt(x.tutar) < 0n ? 'down' : 'up'}">${BigInt(x.tutar) < 0n ? '' : '+'}${tl(x.tutar)}</b>
+      <select data-hareket-hesap="${esc(x.id)}">${o ? '' : '<option value="">Ne olduğunu seçin</option>'}${x.karsi.map(k => `<option value="${esc(k.kod)}" ${k.kod === o?.hesap ? 'selected' : ''}>${esc(k.ad)}</option>`).join('')}</select>
+      <button class="btn sm pri" data-hareket-onayla="${esc(x.id)}">Onayla</button><button class="btn sm" data-hareket-yoksay="${esc(x.id)}">Yok say</button></div>`; }).join('')}</div>` : '';
+  const hareketListe = n => `<div class="card hareketler"><h2>Son hareketler</h2>${hareket.length ? hareket.slice(0, n).map(x => { const giris = BigInt(x.borc) > 0n;
+    return `<div class="hareket-satir"><span class="hr-ok ${giris ? 'giris' : 'cikis'}">${giris ? '↓' : '↑'}</span><div class="hr-ic"><b>${esc(x.aciklama)}</b><small class="sub">${tarih(x.tarih)} · ${esc(x.hesapAdi)}</small></div><b class="num ${giris ? 'up' : ''}">${giris ? '+' : '−'}${tl(giris ? x.borc : x.alacak)}</b></div>`; }).join('') : '<div class="empty">Bu ay hareket yok.</div>'}</div>`;
+  const panel = '<div id="kasaPanel"></div>';
+  if (sira === 1) return `${bas}${panel}<div class="kasa-iki"><div>${toplamKart}<div class="card list hesap-liste">${h.map(x => `<div class="row tikla" data-kasa-hesap="${esc(x.kod)}" tabindex="0"><div class="hl-ad"><span class="hl-ikon">${IKON[x.tur]}</span><div>${esc(x.ad)}<small>${x.tur === 'kasa' ? 'Kasa (nakit)' : ibanKisa(x.iban) || 'Banka'}</small></div></div><b class="num">${tl(x.bakiye)}</b></div>`).join('')}</div>${dugmeler}</div>
+    <div>${bekleyenKutu}${hareketListe(8)}</div></div>`;
+  if (sira === 2) return `${bas}${panel}${bekleyenKutu || '<div class="tamam-kutu">Bankadan gelen bütün hareketler işlendi.</div>'}
+    <div class="kasa-satirlar">${toplamKart}${h.map(x => `<div class="kasa-mini tikla" data-kasa-hesap="${esc(x.kod)}" tabindex="0"><span class="hl-ikon">${IKON[x.tur]}</span><div><small class="sub">${esc(x.ad)}</small><b class="num">${tl(x.bakiye)}</b></div></div>`).join('')}</div>${dugmeler}${hareketListe(5)}`;
+  return `${bas}${panel}${toplamKart}<div class="hesap-kartlar">${h.map(x => `<div class="hesap-kart ${x.tur} tikla" data-kasa-hesap="${esc(x.kod)}" tabindex="0">
+      <div class="hk-ust"><span>${IKON[x.tur]} ${esc(x.ad)}</span>${x.bekleyen ? `<span class="hk-rozet">${x.bekleyen} hareket bekliyor</span>` : ''}</div>
+      <b class="num">${tl(x.bakiye)}</b><small>${x.tur === 'kasa' ? 'Nakit kasa' : esc(ibanKisa(x.iban))}${x.paraBirimi !== 'TRY' ? ` · ${esc(x.paraBirimi)}` : ''}</small></div>`).join('')}
+    <button class="hesap-kart ekle" data-kasa="yeni">+ Hesap ekle</button></div>${dugmeler}${bekleyenKutu}${hareketListe(6)}`;
+}
+// Hızlı para girişi/çıkışı: önce tek hesap varsa onu, yoksa ilk hesabı açar ve formdaki yönü seçer.
+$('#sayfa').addEventListener('click', async e => {
+  const b = e.target.closest('[data-kasa-hizli]'); if (!b) return;
+  const h = await api('/kasa-banka'); const ilk = h.find(x => x.tur === 'kasa') ?? h[0]; if (!ilk) return;
+  KASA.bas = ''; KASA.bit = ''; await kasaGoster(ilk.kod);
+  const s = document.querySelector('#kasaHareketFormu [name=yon]'); if (s) s.value = b.dataset.kasaHizli;
+  $('#kasaPanel').scrollIntoView({ block: 'start' });
+});
 
 // ── Küçük işletme Ana Sayfası: "bugün ne yapmam lazım". Sıra: hızlı işlemler (hap düğmeler), yapılacaklar (kartlar), dört rakam, bu ayın kazancı,
 // vergi günleri. Uyarılar yalnız "Bugün yapılacaklar"da görünür (iki yerde tekrar yok). Hiçbir uyarı gizlenmez: ilk 3'ten
@@ -784,6 +822,8 @@ const SAYFALAR = {
 
   async kasa() {
     const h = await api('/kasa-banka');
+    if (GORUNUM === 'kucuk') { const bas = `${(BUGUN || new Date().toISOString()).slice(0, 7)}-01`, bit = (BUGUN || new Date().toISOString()).slice(0, 10);
+      return kasaKucuk(h, await Promise.all(h.map(x => api(`/kasa-banka/hesap?kod=${encodeURIComponent(x.kod)}&bas=${bas}&bit=${bit}`)))); }
     const bekleyen = h.reduce((a, x) => a + x.bekleyen, 0);
     return `<div class="head"><div><h1>Kasa & Banka</h1><div class="sub">${h.length} hesap${bekleyen ? ` · ${bekleyen} banka hareketi onay bekliyor` : ''}</div></div>
       <div class="sp"></div><button class="btn" data-kasa="virman">Virman</button> <button class="btn ai" data-kasa="yeni">Yeni hesap</button></div>
