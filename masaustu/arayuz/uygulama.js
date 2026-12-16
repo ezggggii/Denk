@@ -182,6 +182,7 @@ let rozet = {}, OFIS = false;
 // ── TASARIM ÖRNEKLERİ (geçici, 16-17 Ara gecesi): küçük işletme görünümünde her sayfa için birden çok tasarım. Kullanıcı önizlemede
 // sayfa sayfa seçer; seçim gelince seçilmeyen örneklerin kodu silinir ve bu bölüm kalkar. Önizleme çubuğu window.denkOrnek'i kullanır.
 const ORNEKLER = {
+  vergi: [['Ne kadar, ne zaman', 'En üstte bu ay ödenecek toplam vergi ve son gün; KDV nasıl hesaplandı açıkça; yaklaşan son günler.'], ['Takvim', 'Ay takvimi üzerinde son günler ve tutarlar; yanda KDV ve muhtasar.'], ['Zaman çizgisi', 'Son günler sırayla, her birinde ne olduğu ve kaç gün kaldığı.']],
   kasa: [['Hesap kartları', 'Toplam paranız en üstte, her hesap bir kart; altta bekleyen banka hareketleri ve son hareketler.'], ['İki sütun', 'Solda hesaplar ve düğmeler, sağda bekleyen ve son hareketler.'], ['Önce bekleyenler', 'Bankadan gelen ve onay bekleyen hareketler en üstte; hesaplar küçük kutularda.']],
   cariler: [['Sekmeli liste', 'Müşteriler ve tedarikçiler ayrı sekmede; her satırda "size borçlu" ya da "siz borçlusunuz" ve hatırlat düğmesi.'], ['Kartlar', 'Her kişi ya da firma bir kart: bakiye, vadesi geçen, hatırlat ve fatura kes.'], ['Kim borçlu', 'İki sütun: size borçlu olanlar ve sizin borçlu olduklarınız, tutara göre çubuklarla.']],
   faturalar: [['Sade liste', 'Üç özet rakam, altında tarih, kime, tutar ve durum; teknik sütunlar fatura açılınca görünür.'], ['Kartlar', 'Her fatura bir kart: kime, ne kadar, durumu.'], ['Aylara göre', 'Faturalar ay ay gruplanır, her ayın toplamı başlıkta.']],
@@ -435,6 +436,49 @@ $('#sayfa').addEventListener('click', async e => {
   $('#kasaPanel').scrollIntoView({ block: 'start' });
 });
 
+// ── Küçük işletme Vergiler ve Son Günler: "ne kadar, ne zaman, kim verir" önde. Hesap ayrıntıları ve beyanname dosyaları
+// gizlenmez; altta "Ayrıntılar" bölümünde açılır (mali müşavir için). ──
+function vergiKucuk(v, ayrinti) {
+  const sira = ornek('vergi'), k = v.kdv, mu = v.muhtasar;
+  const ayAd = d => `${AY_ADI[Number(d.slice(5, 7)) - 1]}${d.length > 7 ? '' : ` ${d.slice(0, 4)}`}`;
+  const kdvOd = BigInt(k.odenecek), muOd = BigInt(mu.toplam);
+  const tutarBul = t => t.donem === v.donem ? (/KDV/.test(t.ad) ? kdvOd : /Muhtasar/.test(t.ad) ? muOd : null) : null;
+  const gelecek = v.takvim.filter(t => t.sonGun >= v.bugun).sort((a, b) => a.sonGun.localeCompare(b.sonGun));
+  const SADE = { 'KDV beyannamesi ve ödemesi': 'KDV', 'Muhtasar ve prim hizmet beyannamesi': 'Muhtasar ve SGK primi', 'e-Defter berat yükleme': 'e-Defter yükleme' };
+  const sadeAd = t => SADE[t.ad] ?? t.ad;
+  const NE = { KDV: 'Satışlarda topladığınız KDV ile alışlarda ödediğiniz KDV arasındaki fark.', 'Muhtasar ve SGK primi': 'Kira, serbest meslek ve maaş ödemelerinden kestiğiniz vergi ve çalışanların SGK primi.', 'e-Defter yükleme': 'Defterin GİB\'e yüklenmesi; ödeme yok, mali müşaviriniz yapar.' };
+  const aylar = Array.from({ length: 14 }, (_, i) => { const d = new Date(Date.UTC(+v.bugun.slice(0, 4), +v.bugun.slice(5, 7) - 1 - 12 + i, 1)); return d.toISOString().slice(0, 7); });
+  const donemSec = `<label class="yan">Ay <select id="vergiDonem">${aylar.map(a => `<option value="${a}" ${a === v.donem ? 'selected' : ''}>${ayAd(a)}</option>`).join('')}</select></label>`;
+  const bas = `<div class="head"><div><h1>Vergiler ve Son Günler</h1><div class="sub">Ne kadar, ne zaman ödenecek. Beyannameyi mali müşaviriniz verir.</div></div>${donemSec}</div>
+    ${k.uyarilar.length ? `<div class="err" style="margin-bottom:12px">${k.uyarilar.map(esc).join('<br>')}</div>` : ''}${mu.eksikKimlik ? `<div class="err" style="margin-bottom:12px">${mu.eksikKimlik} kişinin T.C. kimlik numarası eksik; muhtasar verilemez.</div>` : ''}`;
+  const ayr = `<details class="card vergi-ayrinti"><summary><b>Ayrıntılar ve beyanname dosyaları</b><small class="sub"> · oran oran KDV, muhtasar, geçici vergi, yılın bütün son günleri (mali müşaviriniz için)</small></summary>${ayrinti}</details>`;
+  const kalanP = g => { const n = gunKaldi(g); return `<span class="pill ${n <= 3 ? 'p-bad' : n <= 10 ? 'p-warn' : 'p-ink'}">${kalanYazi(g)}</span>`; };
+  const kdvKart = `<div class="vergi-kart"><div class="vk-ust"><b>KDV · ${ayAd(v.donem)}</b>${gelecek.find(t => t.donem === v.donem && /KDV/.test(t.ad)) ? kalanP(gelecek.find(t => t.donem === v.donem && /KDV/.test(t.ad)).sonGun) : ''}</div>
+    <div class="vk-tutar num">${kdvOd ? tl(kdvOd) : '0,00 ₺'}</div>
+    <div class="vk-hesap"><span>Satışlarda topladığınız</span><span class="num">${tl(k.hesaplananToplam)}</span><span>Alışlarda ödediğiniz</span><span class="num">− ${tl(k.indirilecekToplam)}</span>${BigInt(k.oncekiDevreden) ? `<span>Geçen aydan devreden</span><span class="num">− ${tl(k.oncekiDevreden)}</span>` : ''}<span><b>${kdvOd ? 'Ödenecek' : 'Sonraki aya devreden'}</b></span><span class="num"><b>${tl(kdvOd || k.sonrakiDevreden)}</b></span></div></div>`;
+  const muKart = `<div class="vergi-kart"><div class="vk-ust"><b>Muhtasar ve SGK · ${ayAd(v.donem)}</b>${gelecek.find(t => t.donem === v.donem && /Muhtasar/.test(t.ad)) ? kalanP(gelecek.find(t => t.donem === v.donem && /Muhtasar/.test(t.ad)).sonGun) : ''}</div>
+    <div class="vk-tutar num">${tl(muOd)}</div><div class="sub">${mu.kayitSayisi ? `${mu.kayitSayisi} ödemeden kesilen vergi (kira, serbest meslek, maaş)` : 'Bu ay vergi kesilen ödeme yok'}</div></div>`;
+  if (sira === 1) {
+    const ilk = gelecek.find(t => t.donem === v.donem)?.sonGun ?? gelecek[0]?.sonGun ?? v.bugun; const y = +ilk.slice(0, 4), a = +ilk.slice(5, 7);
+    const gunSay = new Date(Date.UTC(y, a, 0)).getUTCDate(), bosluk = (new Date(Date.UTC(y, a - 1, 1)).getUTCDay() + 6) % 7;
+    const o = `${ilk.slice(0, 7)}-`;
+    const hucreler = [...Array(bosluk).fill('<div class="tk-gun bos"></div>'), ...Array.from({ length: gunSay }, (_, i) => { const g = `${o}${String(i + 1).padStart(2, '0')}`; const l = v.takvim.filter(t => t.sonGun === g);
+      return `<div class="tk-gun ${l.length ? 'var' : ''} ${g === v.bugun ? 'bugun' : ''} ${g < v.bugun ? 'gecmis' : ''}"><span>${i + 1}</span>${l.map(t => `<small>${esc(sadeAd(t))}${tutarBul(t) ? `<b class="num">${tl(tutarBul(t))}</b>` : ''}</small>`).join('')}</div>`; })];
+    const acil = gelecek.filter(t => gunKaldi(t.sonGun) <= 3);
+    return `${bas}${acil.map(t => `<div class="acil-serit"><b>${esc(sadeAd(t))} · ${ayAd(t.donem)}</b> son günü ${tarih(t.sonGun)}: ${kalanYazi(t.sonGun)}.</div>`).join('')}<div class="takvim-duzen"><div class="card"><h2>${AY_ADI[a - 1]} ${y}</h2><div class="takvim">${['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map(x => `<div class="tk-bas">${x}</div>`).join('')}${hucreler.join('')}</div></div>
+      <div>${kdvKart}${muKart}</div></div>${ayr}`;
+  }
+  if (sira === 2) return `${bas}<div class="vergi-iki-kart">${kdvKart}${muKart}</div><h2 class="bolum" style="margin-top:18px">Önümüzdeki son günler</h2>
+    <div class="zaman-cizgisi">${gelecek.slice(0, 8).map(t => `<div class="zc-oge ${gunKaldi(t.sonGun) <= 10 ? 'yakin' : ''}"><div class="zc-tarih"><b>${t.sonGun.slice(8)}</b><small>${AY_ADI[+t.sonGun.slice(5, 7) - 1].slice(0, 3)}</small></div><span class="zc-nokta"></span>
+      <div class="zc-ic"><b>${esc(sadeAd(t))} <span class="sub">· ${ayAd(t.donem)} dönemi</span></b><small class="sub">${esc(NE[sadeAd(t)] ?? t.ad)}${t.uzatildi ? ' · süre uzatıldı' : t.sonGun !== t.asilSonGun ? ' · tatil nedeniyle kaydı' : ''}</small></div>
+      <div class="zc-sag">${tutarBul(t) !== null ? `<b class="num">${tl(tutarBul(t))}</b>` : ''}${kalanP(t.sonGun)}</div></div>`).join('')}</div>${ayr}`;
+  const toplam = gelecek.filter(t => t.donem === v.donem).reduce((s, t) => s + (tutarBul(t) ?? 0n), 0n);
+  const sonGun = gelecek.find(t => t.donem === v.donem)?.sonGun;
+  return `${bas}<div class="vergi-buyuk"><small>${ayAd(v.donem)} için ödenecek vergi</small><b class="num">${tl(toplam)}</b>${sonGun ? `<span>Son gün <b>${tarih(sonGun)}</b> · ${kalanYazi(sonGun)}</span>` : ''}</div>
+    <div class="vergi-iki-kart">${kdvKart}${muKart}</div>
+    <h2 class="bolum" style="margin-top:18px">Yaklaşan son günler</h2><div class="card list">${gelecek.slice(0, 6).map(t => `<div class="row"><div>${esc(sadeAd(t))} <span class="sub">· ${ayAd(t.donem)}</span><small>${esc(NE[sadeAd(t)] ?? '')}</small></div><span class="vs-sag">${tutarBul(t) !== null ? `<b class="num">${tl(tutarBul(t))}</b>` : ''}<span class="num">${tarih(t.sonGun)}</span>${kalanP(t.sonGun)}</span></div>`).join('')}</div>${ayr}`;
+}
+
 // ── Küçük işletme Ana Sayfası: "bugün ne yapmam lazım". Sıra: hızlı işlemler (hap düğmeler), yapılacaklar (kartlar), dört rakam, bu ayın kazancı,
 // vergi günleri. Uyarılar yalnız "Bugün yapılacaklar"da görünür (iki yerde tekrar yok). Hiçbir uyarı gizlenmez: ilk 3'ten
 // fazlası "hepsini göster" ile açılır. Tutarlar motordan; ekran hesap yapmaz, yalnız ayın gelir-gider farkını gösterir. ──
@@ -580,7 +624,7 @@ const SAYFALAR = {
     const ODEME = { 'kira-isyeri': 'İşyeri kirası', 'serbest-meslek': 'Serbest meslek', ucret: 'Ücret', 'yillara-yaygin-insaat': 'Yıllara yaygın inşaat', 'zirai-urun': 'Zirai ürün', 'esnaf-muafiyeti': 'Esnaf muafiyeti' };
     const oranTablo = (l, bos) => l.length ? `<table><thead><tr><th>Oran</th><th class="r">Matrah</th><th class="r">KDV</th></tr></thead><tbody>${l.map(x => `<tr><td>%${esc(x.oran)}</td><td class="r num">${tl(x.matrah)}</td><td class="r num">${tl(x.kdv)}</td></tr>`).join('')}</tbody></table>` : `<div class="empty">${bos}</div>`;
     const g = v.gecici;
-    return `<div class="head"><div><h1>Vergi & Beyanname</h1><div class="sub">Taslaklar defterden hesaplanır; beyannameyi mali müşaviriniz kontrol edip verir.</div></div>
+    const tam = `<div class="head"><div><h1>Vergi & Beyanname</h1><div class="sub">Taslaklar defterden hesaplanır; beyannameyi mali müşaviriniz kontrol edip verir.</div></div>
       <div class="sp"></div><label class="yan">Dönem <input type="month" id="vergiDonem" value="${esc(v.donem)}"></label></div>
     <div class="grid kpis">
       <div class="card kpi"><div class="l">Hesaplanan KDV</div><div class="v">${tl(k.hesaplananToplam)}</div></div>
@@ -620,6 +664,8 @@ const SAYFALAR = {
     <div class="card" style="margin-top:14px"><h2>${v.donem.slice(0, 4)} vergi takvimi</h2><div class="list">
       ${v.takvim.sort((a, b) => a.sonGun.localeCompare(b.sonGun)).map(t => `<div class="row" style="${t.sonGun < v.bugun ? 'opacity:.5' : ''}"><div>${esc(t.ad)}<small>${esc(t.donem)} · ${esc(t.mevzuat)}${t.uzatildi ? ` · süre uzatıldı (${esc(t.uzatildi)})` : t.sonGun !== t.asilSonGun ? ' · tatil nedeniyle kaydı' : ''}</small></div><span class="pill ${t.sonGun < v.bugun ? 'p-ink' : t.sonGun.slice(0, 7) === v.bugun.slice(0, 7) ? 'p-warn' : 'p-ink'}">${tarih(t.sonGun)}</span></div>`).join('')}
     </div></div>`;
+    if (GORUNUM === 'kucuk') return vergiKucuk(v, tam.slice(tam.indexOf('<div class="grid two">')));
+    return tam;
   },
 
   // Personel & Bordro: personel listesi, seçilen ayın bordrosu (kayıtlı ya da önizleme), netten brüt hesabı.

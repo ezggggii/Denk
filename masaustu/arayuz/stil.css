@@ -394,3 +394,35 @@ table.sade td{padding-top:10px;padding-bottom:10px}
 .kasa-iki .bekleyen-satir{flex-wrap:wrap}
 .kasa-iki .bk-ic{flex-basis:100%}
 .kasa-iki .bekleyen-satir select{flex:1;max-width:none}
+/* Vergiler örnekleri */
+.vergi-buyuk{border-radius:14px;background:linear-gradient(135deg,#2348c4,#3a63e0);color:#fff;padding:18px 22px;display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
+.vergi-buyuk small{opacity:.85}.vergi-buyuk b.num{font-size:34px}.vergi-buyuk span{opacity:.95}
+.vergi-iki-kart{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.vergi-kart{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--panel);display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.vergi-iki-kart .vergi-kart{margin-bottom:0}
+.vk-ust{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.vk-tutar{font-size:26px;font-weight:700}
+.vk-hesap{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:13px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px}
+.vk-hesap b{color:var(--fg)}
+.vs-sag{display:flex;gap:12px;align-items:center}
+.vergi-ayrinti{margin-top:18px}.vergi-ayrinti summary{cursor:pointer}.vergi-ayrinti>.grid{margin-top:12px}
+.takvim-duzen{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.takvim{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.tk-bas{font-size:12px;color:var(--muted);text-align:center;padding:4px 0}
+.tk-gun{min-height:62px;border:1px solid var(--line);border-radius:8px;padding:4px 6px;font-size:12px;display:flex;flex-direction:column;gap:2px}
+.tk-gun.bos{border:0}
+.tk-gun>span{color:var(--muted)}
+.tk-gun.var{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 40%,var(--line))}
+.tk-gun.var small{color:var(--warn);font-weight:600;line-height:1.25}
+.tk-gun small b{display:block}
+.tk-gun.bugun{outline:2px solid var(--ink)}
+.zaman-cizgisi{position:relative;padding-left:4px}
+.zc-oge{display:grid;grid-template-columns:52px 20px 1fr auto;gap:10px;align-items:center;padding:10px 0;position:relative}
+.zc-tarih{text-align:center;display:flex;flex-direction:column}.zc-tarih b{font-size:20px;line-height:1}.zc-tarih small{color:var(--muted)}
+.zc-nokta{width:12px;height:12px;border-radius:50%;background:var(--line);justify-self:center;box-shadow:0 0 0 4px var(--panel);z-index:1}
+.zc-oge.yakin .zc-nokta{background:var(--warn)}
+.zc-oge::before{content:"";position:absolute;left:71px;top:0;bottom:0;width:2px;background:var(--line)}
+.zc-ic{display:flex;flex-direction:column}
+.zc-sag{display:flex;gap:10px;align-items:center}
+.tk-gun.gecmis{opacity:.45}
+.acil-serit{background:var(--bad-bg);color:var(--bad);border-radius:10px;padding:10px 14px;margin-bottom:12px}
