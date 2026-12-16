@@ -219,7 +219,7 @@ function anaKucuk(o) {
   const saat = new Date().getHours();
   const selam = saat >= 5 && saat < 12 ? 'Günaydın' : saat >= 12 && saat < 18 ? 'İyi günler' : 'İyi akşamlar';
   const [y, a, g] = o.bugun.split('-');
-  return `<div class="head"><div><h1>${selam}</h1><div class="sub">${Number(g)} ${AY_ADI[Number(a) - 1]} ${y} · ${esc(o.firma?.unvan ?? '')}</div></div></div>
+  return `<div class="head"><div><h1 class="selam">${selam}</h1><div class="sub">${Number(g)} ${AY_ADI[Number(a) - 1]} ${y} · ${esc(o.firma?.unvan ?? '')}</div></div></div>
     <div class="card yapilacak"><h2>Bugün yapılacaklar ${isler.length ? `<span class="sub">${isler.length} iş</span>` : ''}</h2>
       ${isler.length ? isler.map((u, i) => is(u, i >= 3)).join('') + (isler.length > 3 ? `<button class="btn sm bagla" data-fazla-ac>Hepsini göster (${isler.length - 3} iş daha)</button>` : '') : '<div class="empty">Bugün yapılacak iş yok. Her şey yolunda.</div>'}
     </div>
@@ -1633,10 +1633,18 @@ $('#sayfa').addEventListener('submit', async e => {
 });
 
 let aktif = 'ana';
+// Asistan düğmesi sayfa başlığının sağında, başlıkla aynı hizada durur; başlığı olmayan ekranda üstteki şeritte kalır.
+// Şerit (mükellef şeridi ya da düğme) boşsa görünmez, böylece başlığın üstünde boş satır ve çizgi kalmaz.
+function asistanDugmesiYerlestir() {
+  const d = $('#asistanAc'), bas = $('#sayfa .head');
+  if (bas) bas.append(d); else $('.toolbar').append(d);
+  $('.toolbar').hidden = !$('.toolbar').contains(d) && $('#mukellefSerit').hidden;
+}
 async function git(k) {
+  $('.toolbar').append($('#asistanAc')); // sayfa yeniden çizilirken düğme silinmesin
   aktif = k; menuCiz(k);
   $('#sayfa').innerHTML = '<div class="empty">Yükleniyor…</div>';
-  try { $('#sayfa').innerHTML = await SAYFALAR[k](); menuCiz(k); }
+  try { $('#sayfa').innerHTML = await SAYFALAR[k](); menuCiz(k); asistanDugmesiYerlestir(); }
   catch (e) {
     if (e.kod === 'GIRIS' || e.kod === 'FIRMA') { await girisEkrani(); return git(k); }
     $('#sayfa').innerHTML = `<div class="err">Motora ulaşılamadı: ${esc(e.message)}</div>`;
