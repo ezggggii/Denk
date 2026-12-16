@@ -480,3 +480,34 @@ h2 .sag{float:right;font-weight:700}
 .ak-ikon{font-size:22px}
 .link.geri{font-size:13px;text-decoration:none;margin-bottom:4px}
 .ayar-menu button>span:first-child,.ak-ikon{color:var(--ink);display:grid;place-items:center}.ak-ikon{width:40px;height:40px;border-radius:10px;background:var(--ink-soft)}
+
+/* ── Küçük işletme fatura kesme formu (iki örnek) ── */
+#faturaFormu.sade-form,#faturaFormu.kagit-fatura{margin-bottom:14px}
+.grid.three{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px}
+.sade-form .grid.three:has(input[name=no]){grid-template-columns:repeat(4,minmax(0,1fr))}
+.sade-form label small.sub,.kagit-fatura label small.sub{font-weight:400}
+#cariNot{display:block;margin-top:4px;min-height:1em}
+.kalem-tablo{margin-top:14px}
+.kalem-tablo input[name=aciklama]{width:100%;min-width:220px}
+.kalem-tablo.gel-kapali .gel{display:none}
+.kalem-tutar{white-space:nowrap;font-weight:600}
+.kf-alt{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-top:10px}
+.kf-alt .gelismis{margin-top:10px;font-size:13px}.kf-alt .gelismis summary{cursor:pointer;color:var(--ink)}
+.fatura-toplam{min-width:280px;border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:var(--side)}
+.fatura-toplam div{display:flex;justify-content:space-between;gap:20px;padding:3px 0;font-size:13.5px;color:var(--muted)}
+.fatura-toplam div b{color:var(--fg)}
+.fatura-toplam .genel{border-top:1px solid var(--line);margin-top:4px;padding-top:7px;font-size:16px;color:var(--fg)}
+.fatura-toplam .genel b{color:var(--ink);font-size:19px}
+.form-dugme{display:flex;align-items:center;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.form-dugme .buyuk-dugme{padding:10px 22px;font-size:14.5px}
+.kagit-fatura{border-top:4px solid var(--ink)}
+.kf-ust{display:grid;grid-template-columns:1fr auto 1fr;gap:20px;align-items:start;padding-bottom:14px;border-bottom:1px dashed var(--line)}
+.kf-ust>div{display:flex;flex-direction:column;gap:3px}
+.kf-ust>div:last-child{text-align:right;align-items:flex-end}
+.kf-ust>div:last-child select{min-width:240px}
+.kf-et{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.kf-orta{text-align:center;align-items:center!important}
+.kf-orta b{font-size:24px;letter-spacing:.14em;color:var(--ink)}
+.kf-tarih{display:flex;gap:14px;justify-content:flex-end;margin-top:12px}
+.kf-tarih label{display:flex;flex-direction:column;font-size:12.5px;color:var(--muted)}
+.kagit-fatura .kalem-tablo thead th{background:var(--ink-soft);color:var(--ink)}
