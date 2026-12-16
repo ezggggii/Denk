@@ -219,19 +219,26 @@ function anaKucuk(o) {
   const saat = new Date().getHours();
   const selam = saat >= 5 && saat < 12 ? 'Günaydın' : saat >= 12 && saat < 18 ? 'İyi günler' : 'İyi akşamlar';
   const [y, a, g] = o.bugun.split('-');
-  return `<div class="head"><div><h1 class="selam">${selam}</h1><div class="sub">${Number(g)} ${AY_ADI[Number(a) - 1]} ${y} · ${esc(o.firma?.unvan ?? '')}</div></div></div>
-    <div class="card yapilacak"><h2>Bugün yapılacaklar ${isler.length ? `<span class="sub">${isler.length} iş</span>` : ''}</h2>
+  // Düzen denemesi (kullanıcı varyantları karşılaştırıyor; seçilince tek düzen kalacak): liste, yan, kart.
+  let duzen = 'liste'; try { duzen = localStorage.getItem('denk-ana-duzen') || 'liste'; } catch { /* yoksa liste */ }
+  const ikon = ic => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg>`;
+  const hizli = tur => `<div class="hizli ${tur}">${HIZLI.map(([k, ad, ic], i) => `<button class="hizli-dugme ${i === 0 ? 'birinci' : ''}" data-git="${k}">${ikon(ic)}<span>${ad}</span></button>`).join('')}</div>`;
+  const yapListe = `<div class="card yapilacak"><h2>Bugün yapılacaklar ${isler.length ? `<span class="sub">${isler.length} iş</span>` : ''}</h2>
       ${isler.length ? isler.map((u, i) => is(u, i >= 3)).join('') + (isler.length > 3 ? `<button class="btn sm bagla" data-fazla-ac>Hepsini göster (${isler.length - 3} iş daha)</button>` : '') : '<div class="empty">Bugün yapılacak iş yok. Her şey yolunda.</div>'}
-    </div>
-    <div class="hizli">${HIZLI.map(([k, ad, ic]) => `<button class="hizli-dugme" data-git="${k}"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg>${ad}</button>`).join('')}</div>
-    <div class="grid kpis">
+    </div>`;
+  const isKart = (u, gizli) => { const k = String(u.hizmet ?? '').split('.')[0];
+    return `<div class="is-kart ${u.onem === 'kritik' ? 'acil' : ''}" ${gizli ? 'data-fazla hidden' : ''}><div class="is-ust"><span class="pill ${u.onem === 'kritik' ? 'p-bad' : u.onem === 'uyari' ? 'p-warn' : 'p-ink'}">${u.onem === 'kritik' ? 'Acil' : u.onem === 'uyari' ? 'Uyarı' : 'Bilgi'}</span></div>
+      <b>${esc(u.baslik)}</b><small>${esc(u.metin)}</small><button class="btn sm" data-git="${UYARI_EKRAN[k] ?? 'ana'}">${YAPILACAK_DUGME[k] ?? 'Aç'} →</button></div>`; };
+  const yapKart = `<h2 class="bolum">Bugün yapılacaklar ${isler.length ? `<span class="sub">${isler.length} iş</span>` : ''}</h2>
+    ${isler.length ? `<div class="is-kartlar">${isler.map((u, i) => isKart(u, i >= 3)).join('')}</div>${isler.length > 3 ? `<button class="btn sm bagla" data-fazla-ac>Hepsini göster (${isler.length - 3} iş daha)</button>` : ''}` : '<div class="card empty">Bugün yapılacak iş yok. Her şey yolunda.</div>'}`;
+  const rakamlar = `<div class="grid kpis">
       <div class="card kpi tikla" data-git="kasa" tabindex="0"><div class="l">Kasada ve bankada</div><div class="v">${tl(o.nakitToplam)}</div><div class="d">${o.nakit.map(h => `${esc(h.ad)}: ${tl(h.bakiye)}`).join(' · ')}</div></div>
       <div class="card kpi tikla" data-git="cariler" tabindex="0"><div class="l">Alacağım</div><div class="v">${tl(o.alacak)}</div><div class="d ${BigInt(o.vadesiGecen) ? 'down' : ''}">${BigInt(o.vadesiGecen) ? `Vadesi geçen ${tl(o.vadesiGecen)}` : 'Vadesi geçen yok'}</div>${BigInt(o.vadesiGecen) ? '<button class="btn sm hatirlat" data-hatirlat>Borçlulara hatırlat</button>' : ''}</div>
       <div class="card kpi tikla" data-git="cariler" tabindex="0"><div class="l">Borcum</div><div class="v">${tl(o.borc)}</div><div class="d">Tedarikçilere</div></div>
       <div class="card kpi tikla" data-git="vergi" tabindex="0"><div class="l">Bu ay ödenecek KDV</div><div class="v">${o.kdv ? tl(o.kdv.odenecek) : '–'}</div><div class="d">${o.kdv ? `${ayAdi(o.kdv.donem)} dönemi, taslak` : 'Hesaplanmadı'}</div></div>
-    </div>
-    <div class="card hatirlat-panel" id="hatirlatPanel" hidden></div>
-    <div class="grid two">
+    </div>`;
+  const panel = `<div class="card hatirlat-panel" id="hatirlatPanel" hidden></div>`;
+  const alt = `<div class="grid two">
       <div class="card kazanc"><h2>Bu ay ne kazandım</h2>
         <div class="kazanc-cumle">${ayAdi(buAy)} ayında tahmini ${fark < 0n ? 'zararınız' : 'kazancınız'} <b class="${fark < 0n ? 'eksi' : ''}">${tl((fark < 0n ? -fark : fark).toString())}</b></div>
         <div class="sub">Gelir ${tl(simdiki?.gelir ?? '0')} · Gider ${tl(simdiki?.gider ?? '0')}. Kesin rakam mali müşaviriniz ayı kapatınca belli olur.</div>
@@ -242,6 +249,10 @@ function anaKucuk(o) {
         ${o.takvim.length ? o.takvim.map(t => `<div class="row"><div>${esc(t.ad)}<small>${esc(t.donem)} · ${esc(t.mevzuat)}</small></div><span class="pill ${t.sonGun <= o.bugun ? 'p-bad' : 'p-ink'}">${tarih(t.sonGun)}</span></div>`).join('') : '<div class="empty">30 gün içinde yok.</div>'}
       </div></div>
     </div>`;
+  const bas = `<div class="head"><div><h1 class="selam">${selam}</h1><div class="sub">${Number(g)} ${AY_ADI[Number(a) - 1]} ${y} · ${esc(o.firma?.unvan ?? '')}</div></div></div>`;
+  if (duzen === 'yan') return `${bas}${rakamlar}${panel}<div class="yan-duzen">${yapListe}<div class="card hizli-kart"><h2>Hızlı işlemler</h2>${hizli('dikey')}</div></div>${alt}`;
+  if (duzen === 'kart') return `${bas}${hizli('cip')}${yapKart}${rakamlar}${panel}${alt}`;
+  return `${bas}${yapListe}${hizli('satir')}${rakamlar}${panel}${alt}`;
 }
 // Vadesi geçen alacak hatırlatması: program göndermez, her borçlu için hazır WhatsApp ve e-posta bağlantısı açar; kişi kendisi gönderir.
 $('#sayfa').addEventListener('click', async e => {
