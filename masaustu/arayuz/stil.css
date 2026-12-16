@@ -86,7 +86,9 @@ a.btn{text-decoration:none;color:inherit}
 h1{font-size:20px;margin:0;font-weight:600}
 h2{font-size:15px;margin:0 0 10px;font-weight:600}
 .sub{color:var(--muted);font-size:13px}
-.head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.head>div:first-child{flex:1 1 auto;min-width:0}
+.head>.sp{display:none}
 .grid{display:grid;gap:14px}
 .kpis{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
 .two{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);margin-top:14px}
@@ -199,3 +201,33 @@ h2.bolum .sub{font-weight:400;margin-left:6px}
 .is-kart small{color:var(--muted);font-size:12px;flex:1}
 .is-kart .btn{align-self:flex-start;margin-top:6px}
 .is-kartlar+.bagla,.is-kartlar{margin-bottom:14px}
+/* Küçük işletme Belgeler */
+.belge-birak{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px;border:2px dashed color-mix(in srgb,var(--ink) 35%,var(--line));border-radius:12px;background:var(--ink-soft);color:var(--ink);cursor:pointer;text-align:center;margin-bottom:12px}
+.belge-birak b{font-size:16px;color:var(--fg)}
+.belge-birak:hover,.belge-birak.uzerinde{border-color:var(--ink);background:color-mix(in srgb,var(--ink) 12%,var(--panel))}
+.kanallar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.kanal-kart{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);text-align:left;color:var(--fg)}
+.kanal-kart svg{color:var(--ink);flex:none}
+.kanal-kart div{flex:1;min-width:0}
+.kanal-kart small{display:block;color:var(--muted);font-size:12px}
+.kanal-kart small.ok{color:var(--ok)}
+.kanal-kart .kanal-ok{font-size:12px;color:var(--ink);font-weight:600}
+.kanal-kart:not([disabled]):hover{border-color:var(--ink)}
+.kanal-kart[disabled]{cursor:default;opacity:.75}
+.kanal-ayar{margin-bottom:14px}
+.filtreler{display:flex;gap:6px;margin-bottom:10px}
+.filtre{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:5px 12px;font-weight:500}
+.filtre span{font-size:11.5px;background:var(--side);border-radius:99px;padding:0 7px;color:var(--muted)}
+.filtre.secili{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+.filtre.secili span{background:color-mix(in srgb,var(--panel) 25%,transparent);color:var(--panel)}
+.belge-liste{display:flex;flex-direction:column;gap:8px}
+.belge-satir{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:var(--r);background:var(--panel)}
+.belge-satir.okunamadi,.belge-satir.mukerrer{border-left-color:var(--bad)}
+.belge-satir.okundu{border-left-color:var(--warn)}
+.belge-satir.onaylandi{border-left-color:var(--ok)}
+.belge-ikon{color:var(--muted);flex:none}
+.belge-bilgi{flex:1;min-width:0}
+.belge-bilgi small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.belge-bilgi .belge-not{color:var(--bad)}
+.belge-tutar{font-weight:600;min-width:90px;text-align:right}
+.ne-yap{background:var(--side);border-radius:10px;padding:12px 14px;font-size:14px}.ne-yap ol{margin:6px 0 10px;padding-left:20px;line-height:1.6}

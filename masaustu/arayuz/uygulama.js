@@ -190,6 +190,52 @@ $('#menu').addEventListener('click', e => { const b = e.target.closest('[data-gi
 $('#sayfa').addEventListener('click', e => { const b = e.target.closest('[data-git]'); if (b && !(e.target.closest('button, a') && e.target.closest('button, a') !== b)) git(b.dataset.git); });
 $('#sayfa').addEventListener('keydown', e => { const b = e.target.closest?.('[data-git]'); if (b && e.key === 'Enter') git(b.dataset.git); });
 
+// ── Küçük işletme Belgeler ekranı: büyük yükleme alanı, belge gönderme yolları (WhatsApp, e-posta, telefon), durum süzgeci,
+// her belgede yapılacak işin düğmesi. Kurulum formları (IMAP, WhatsApp numaraları) gizli; ilgili karttan açılır. ──
+let BELGE_FILTRE = 'bekleyen';
+function belgelerKucuk(b, ep, wa, DURUM, KANAL) {
+  const bekleyen = b.filter(x => x.durum === 'okundu' || x.durum === 'okunamadi' || x.durum === 'mukerrer');
+  const say = { bekleyen: bekleyen.length, kaydedilen: b.filter(x => x.durum === 'onaylandi').length, tumu: b.length };
+  const liste = BELGE_FILTRE === 'bekleyen' ? bekleyen : BELGE_FILTRE === 'kaydedilen' ? b.filter(x => x.durum === 'onaylandi') : b;
+  const eb = ep?.baglanti;
+  const IS = { okundu: 'Kontrol et ve onayla', okunamadi: 'Ne yapmalıyım?', mukerrer: 'İncele', onaylandi: 'Görüntüle' };
+  const DOSYA_IKON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg>';
+  const sekme = (k, ad) => `<button class="filtre ${BELGE_FILTRE === k ? 'secili' : ''}" data-belge-filtre="${k}" aria-pressed="${BELGE_FILTRE === k}">${ad}<span>${say[k]}</span></button>`;
+  const kanal = (id, ad, durum, acik, ic) => `<button class="kanal-kart" ${id ? `data-kanal-ac="${id}"` : 'disabled'}>${ic}<div><b>${ad}</b><small class="${acik ? 'ok' : ''}">${durum}</small></div>${id ? '<span class="kanal-ok">Ayarla</span>' : ''}</button>`;
+  return `<div class="head"><div><h1>Belgeler</h1><div class="sub">Fiş ve faturalarınız. Hiçbiri siz onaylamadan deftere yazılmaz.</div></div></div>
+    <label class="belge-birak">
+      <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M5 15v4h14v-4"/></svg>
+      <b>Fiş ya da faturayı buraya sürükleyin</b><span class="sub">ya da <u>bilgisayardan seçin</u> · fotoğraf, PDF, e-Fatura XML · birden çok dosya olur</span>
+      <input type="file" id="belgeDosya" accept="image/*,application/pdf,.xml,.zip" multiple hidden></label>
+    <div class="kanallar">
+      ${kanal(wa ? 'kanalWhatsapp' : '', 'WhatsApp\'tan gönder', wa ? (wa.numaralar.length ? `${wa.numaralar.length} numara tanımlı` : 'Numara tanımlı değil') : 'Bulut açılınca kullanılır', wa?.numaralar.length, '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.8 7L4 20l1.1-4A8 8 0 1 1 20 12z"/></svg>')}
+      ${kanal(ep ? 'kanalEposta' : '', 'E-postayla gönder', eb ? `Bağlı: ${esc(eb.kullanici)}` : 'Bağlı değil', !!eb, '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>')}
+      ${kanal('', 'Telefondan fotoğraf çek', 'Denk telefon uygulamasıyla', false, '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>')}
+    </div>
+    ${ep ? `<details class="card kanal-ayar" id="kanalEposta" hidden><summary><b>E-postayla belge alma</b></summary>
+      <p class="sub">Bu posta kutusuna gelen e-postaların PDF, fotoğraf ve XML ekleri buraya düşer. Şifre bu bilgisayarın şifre kasasında saklanır. Gmail ve Zoho'da "uygulama şifresi" kullanın.</p>
+      <form id="epostaBaglanti" class="grid two">
+        <label>IMAP sunucusu<input name="sunucu" value="${esc(eb?.sunucu ?? '')}" placeholder="imap.zoho.eu" required></label>
+        <label>Port<input name="port" inputmode="numeric" value="${esc(eb?.port ?? '993')}"></label>
+        <label>Kullanıcı adı<input name="kullanici" value="${esc(eb?.kullanici ?? '')}" placeholder="belge@alanadiniz.com" required></label>
+        <label>Şifre<input name="sifre" type="password" autocomplete="off" placeholder="${eb ? 'değiştirmek için yazın' : ''}"></label>
+        <label style="grid-column:1/-1">Yalnız bu adreslerden kabul et (boşsa herkesten)<input name="izinli" value="${esc(eb?.izinli ?? '')}" placeholder="muhasebe@tedarikci.com, ayse@ornek.com"></label>
+        <div><button class="btn pri" type="submit">Kaydet ve dene</button> ${eb?.acik ? '<button type="button" class="btn" data-eposta-cek>Şimdi kontrol et</button>' : ''}</div>
+      </form><div id="epostaSonuc"></div></details>` : ''}
+    ${wa ? `<details class="card kanal-ayar" id="kanalWhatsapp" hidden><summary><b>WhatsApp'tan belge alma</b></summary>
+      <p class="sub">Bu numaralardan Denk'in WhatsApp hattına gönderilen fiş, fatura fotoğrafı ve PDF'ler buraya düşer. Belge sunucumuzda yalnız sizin bilgisayarlarınızın açabileceği şifreli halde, alınana kadar durur.</p>
+      <form id="whatsappNumaralar"><label>Telefon numaraları (her satıra bir tane, en çok 20)<textarea name="numaralar" rows="3" placeholder="0532 123 45 67">${esc(wa.numaralar.join('\n'))}</textarea></label>
+        <button class="btn pri" type="submit">Kaydet</button></form><div id="whatsappSonuc"></div></details>` : ''}
+    <div id="belgePanel"></div>
+    <div class="filtreler">${sekme('bekleyen', 'Sizi bekleyen')}${sekme('kaydedilen', 'Kaydedilen')}${sekme('tumu', 'Tümü')}</div>
+    <div class="belge-liste">${liste.length ? liste.map(x => { const [ad, sinif] = DURUM[x.durum] ?? [esc(x.durum), 'p-ink'];
+      return `<div class="belge-satir ${x.durum}"><span class="belge-ikon">${DOSYA_IKON}</span>
+        <div class="belge-bilgi"><b>${esc(x.unvan ?? x.dosyaAdi)}</b><small>${x.unvan ? `${esc(x.dosyaAdi)} · ` : ''}${KANAL[x.kanal] ?? esc(x.kanal)} · ${tarih(x.geldi)}</small>${x.hata || x.uyarilar?.[0] ? `<small class="belge-not">${esc(x.hata ?? x.uyarilar[0])}</small>` : ''}</div>
+        <div class="belge-tutar num">${x.toplam ? tl(x.toplam) : ''}</div><span class="pill ${sinif}">${ad}</span>
+        <button class="btn sm ${x.durum === 'okundu' ? 'pri' : ''}" data-belge="${esc(x.id)}">${IS[x.durum] ?? 'Aç'}</button></div>`; }).join('')
+      : `<div class="card empty">${BELGE_FILTRE === 'bekleyen' ? 'Sizi bekleyen belge yok. Hepsi kaydedildi.' : 'Belge yok.'}</div>`}</div>`;
+}
+
 // ── Küçük işletme Ana Sayfası: "bugün ne yapmam lazım". Sıra: hızlı işlemler (hap düğmeler), yapılacaklar (kartlar), dört rakam, bu ayın kazancı,
 // vergi günleri. Uyarılar yalnız "Bugün yapılacaklar"da görünür (iki yerde tekrar yok). Hiçbir uyarı gizlenmez: ilk 3'ten
 // fazlası "hepsini göster" ile açılır. Tutarlar motordan; ekran hesap yapmaz, yalnız ayın gelir-gider farkını gösterir. ──
@@ -522,6 +568,7 @@ const SAYFALAR = {
     const eb = ep?.baglanti;
     const DURUM = { okundu: ['Onay bekliyor', 'p-warn'], okunamadi: ['Okunamadı', 'p-bad'], mukerrer: ['Mükerrer', 'p-bad'], onaylandi: ['Kaydedildi', 'p-ok'] };
     const KANAL = { yukleme: 'Yükleme', eposta: 'E-posta', whatsapp: 'WhatsApp', klasor: 'Klasör', qr: 'QR', 'e-fatura': 'e-Fatura', mobil: 'Mobil', api: 'API' };
+    if (GORUNUM === 'kucuk') return belgelerKucuk(b, ep, wa, DURUM, KANAL);
     return `<div class="head"><div><h1>Belgeler</h1><div class="sub">Gelen fiş ve faturalar. Hiçbiri onayınız olmadan deftere yazılmaz. Okuma bu bilgisayarda yapılır, belge internete gönderilmez.</div></div>
       <div class="sp"></div><label class="btn ai" style="cursor:pointer">Belge yükle<input type="file" id="belgeDosya" accept="image/*,application/pdf,.xml,.zip" multiple hidden></label></div>
     <div id="belgePanel"></div>
@@ -840,7 +887,12 @@ async function belgeGoster(id) {
       ${o.zOdeme ? `<div class="row"><div>Nakit / kart</div><span class="num">${tl(o.zOdeme.nakit ?? 0)} / ${tl(o.zOdeme.kart ?? 0)}</span></div>` : ''}
       ${o.odeme ? `<div class="row"><div>Ödeme</div><span>${esc(ODEME[o.odeme] ?? o.odeme)}</span></div>` : ''}
       <div class="row"><div>Okuma güveni</div><span class="pill ${o.guven >= 90 ? 'p-ok' : o.guven >= 80 ? 'p-ink' : 'p-warn'}">%${esc(o.guven)}</span></div>
-    </div>` : `<div class="empty">${esc(b.hata ?? 'Belge okunamadı.')}</div>`}
+    </div>` : `<p class="sub" style="margin:0 0 10px">${esc(b.hata ?? 'Belge okunamadı.')}</p>
+      <div class="ne-yap"><b>Ne yapabilirsiniz?</b><ol>
+        <li>Belgeyi düz bir yüzeyde, gölgesiz ve yakından yeniden çekip gönderin.</li>
+        <li>Belge bir e-Fatura ya da e-Arşiv ise satıcıdan XML dosyasını isteyin; XML her zaman doğru okunur.</li>
+        <li>Olmazsa mali müşavirinize iletin; elle kaydeder.</li></ol>
+        <label class="btn sm pri" style="cursor:pointer">Yeniden yükle<input type="file" id="belgeDosya" multiple hidden accept="image/*,application/pdf,.xml,.zip"></label></div>`}
     ${b.uyarilar.length ? `<div class="err" style="margin-top:8px">${b.uyarilar.map(esc).join('<br>')}</div>` : ''}
     ${b.durum === 'mukerrer' ? `<div class="err" style="margin-top:8px">Bu belge daha önce gelmiş (${esc(b.mukerrerOlan ?? '')}); ikinci kez kaydedilmez.</div>` : ''}
     ${b.durum === 'onaylandi' ? `<p class="sub">Kaydedildi: yevmiye ${esc(b.yevmiyeNo)}, onaylayan ${esc(b.onaylayan)}.</p>` : ''}
@@ -853,9 +905,12 @@ async function belgeGoster(id) {
     <button type="button" class="btn sm" data-belge-kapat style="margin-top:8px">Kapat</button><div class="err" id="belgeHata" hidden></div></div>`;
 }
 const dosyaBase64 = f => new Promise((ok, red) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => red(r.error); r.readAsDataURL(f); });
-$('#sayfa').addEventListener('change', async e => {
-  if (e.target.id !== 'belgeDosya' || !e.target.files.length) return;
-  const dosyalar = [...e.target.files];
+$('#sayfa').addEventListener('change', e => { if (e.target.id === 'belgeDosya' && e.target.files.length) belgeleriYukle([...e.target.files]); });
+// Sürükle bırak: belge alanına bırakılan dosyalar da aynı yoldan okunur.
+$('#sayfa').addEventListener('dragover', e => { const z = e.target.closest('.belge-birak'); if (!z) return; e.preventDefault(); z.classList.add('uzerinde'); });
+$('#sayfa').addEventListener('dragleave', e => { e.target.closest('.belge-birak')?.classList.remove('uzerinde'); });
+$('#sayfa').addEventListener('drop', e => { const z = e.target.closest('.belge-birak'); if (!z) return; e.preventDefault(); z.classList.remove('uzerinde'); if (e.dataTransfer.files.length) belgeleriYukle([...e.dataTransfer.files]); });
+async function belgeleriYukle(dosyalar) {
   $('#belgePanel').innerHTML = `<div class="card" style="margin-bottom:14px"><div class="empty">${dosyalar.length} belge okunuyor…</div></div>`;
   const hatalar = [];
   for (const f of dosyalar) {
@@ -864,7 +919,7 @@ $('#sayfa').addEventListener('change', async e => {
   }
   await git('belgeler');
   if (hatalar.length) $('#belgePanel').innerHTML = `<div class="err" style="margin-bottom:14px">${hatalar.map(esc).join('<br>')}</div>`;
-});
+}
 $('#sayfa').addEventListener('click', async e => {
   if (e.target.closest('[data-eposta-cek]')) {
     const d = e.target.closest('[data-eposta-cek]'); d.disabled = true;
@@ -876,6 +931,8 @@ $('#sayfa').addEventListener('click', async e => {
     return;
   }
   if (e.target.closest('[data-belge-kapat]')) { $('#belgePanel').innerHTML = ''; return; }
+  const fl = e.target.closest('[data-belge-filtre]'); if (fl) { BELGE_FILTRE = fl.dataset.belgeFiltre; await git('belgeler'); return; }
+  const kn = e.target.closest('[data-kanal-ac]'); if (kn) { const d = document.getElementById(kn.dataset.kanalAc); if (d) { d.hidden = !d.hidden; d.open = true; } return; }
   const r = e.target.closest('[data-belge]'); if (r) { try { await belgeGoster(r.dataset.belge); } catch (er) { $('#belgePanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; } }
 });
 $('#sayfa').addEventListener('keydown', e => { const r = e.target.closest?.('[data-belge]'); if (r && e.key === 'Enter') r.click(); });
