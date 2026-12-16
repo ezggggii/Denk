@@ -182,6 +182,7 @@ let rozet = {}, OFIS = false;
 // ── TASARIM ÖRNEKLERİ (geçici, 16-17 Ara gecesi): küçük işletme görünümünde her sayfa için birden çok tasarım. Kullanıcı önizlemede
 // sayfa sayfa seçer; seçim gelince seçilmeyen örneklerin kodu silinir ve bu bölüm kalkar. Önizleme çubuğu window.denkOrnek'i kullanır.
 const ORNEKLER = {
+  ayarlar: [['Solda bölümler', 'Solda bölüm listesi (her birinin ne işe yaradığı yazılı), sağda seçilen bölüm.'], ['Kartlar', 'Önce bütün bölümler kart olarak; birine tıklayınca o bölüm açılır, "← Ayarlar" ile geri dönülür.']],
   stok: [['Ürün kartları', 'Her ürün bir kart; elde ne kadar kaldığı çubukla, azalanlar önde.'], ['Sade liste', 'Ürün, elinizdeki miktar, değeri, satış fiyatı ve durumu; azalanlar en üstte.']],
   pazaryeri: [['Mağazalar', 'Trendyol, Hepsiburada, n11, Amazon kutuları; bağlanınca ne olacağı adım adım.'], ['Adım adım bağlan', 'Trendyol bağlantısı üç adımda, form sayfanın ortasında.']],
   bordro: [['Kişi kartları', 'Her çalışan bir kart: eline geçen ve size maliyeti.'], ['Sade tablo', 'Çalışan, brüt maaş, eline geçen, size maliyeti.']],
@@ -1677,8 +1678,24 @@ async function ayarSayfasi() {
   const sekmeler = AYAR_SEKMELER.map(([k, ad]) => `<button class="${AYAR.sekme === k ? 'btn pri sm' : 'btn sm'}" data-ayar-sekme="${k}" aria-pressed="${AYAR.sekme === k}">${ad}</button>`).join(' ');
   let ic;
   try { ic = await AYAR_BOLUM[AYAR.sekme](); } catch (er) { ic = `<div class="err">${esc(er.message)}</div>`; }
+  if (GORUNUM === 'kucuk') return ayarlarKucuk(ic);
   return `<div class="head"><div><h1>Ayarlar</h1></div></div><div class="sekmeler">${sekmeler}</div>${ic}<div class="err" id="ayarHata" hidden></div>`;
 }
+// Küçük işletme Ayarlar: sade adlar ve her bölümün ne işe yaradığı. Örnek A solda bölüm listesi, örnek B kartlardan seçme.
+const AYAR_SADE = { firma: ['Firma bilgileri', 'Unvan, vergi no, adres, mali müşaviriniz', '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5l8-3v19M12 9h8v12M3 21h18M8 8h.01M8 12h.01M8 16h.01M16 13h.01M16 17h.01"/></svg>'], kullanicilar: ['Kullanıcılar', 'Kimler girebilir, ne yapabilir', '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.6 3.6 5.2"/></svg>'], bulut: ['Bulut ve cihazlar', 'Bilgisayar kapalıyken çalışma, telefon ve diğer cihazlar', '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/></svg>'], ebelge: ['e-Fatura bağlantısı', 'Entegratör, gelen faturaların her gece alınması', '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>'], muhur: ['Mali mühür', 'e-Defter imzası için mühür kartı', '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6v6l2 3H7l2-3z"/><path d="M5 15h14v3H5zM7 21h10"/></svg>'], yz: ['Yapay zekâ bağlantısı', 'Asistanın daha iyi cevap vermesi için', '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9.5 13h.01M14.5 13h.01M9.5 16.5h5"/></svg>'], guvenlik: ['Kurtarma anahtarı', 'Şifrenizi unutursanız verilerinizi geri açan anahtar', '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3M14 9l2 2"/></svg>'] };
+let AYAR_KART_ACIK = false;
+function ayarlarKucuk(ic) {
+  const sira = ornek('ayarlar'), [ad, acik] = AYAR_SADE[AYAR.sekme] ?? [AYAR.sekme, ''];
+  const hata = '<div class="err" id="ayarHata" hidden></div>';
+  if (sira === 1) {
+    if (!AYAR_KART_ACIK) return `<div class="head"><div><h1>Ayarlar</h1><div class="sub">Değiştirmek istediğiniz bölümü seçin</div></div></div>
+      <div class="ayar-kartlar">${AYAR_SEKMELER.map(([k]) => { const [a, d, i] = AYAR_SADE[k] ?? [k, '', '']; return `<button class="ayar-kart" data-ayar-kart="${k}"><span class="ak-ikon">${i}</span><b>${a}</b><small class="sub">${d}</small></button>`; }).join('')}</div>`;
+    return `<div class="head"><div><button class="link geri" data-ayar-kart="">← Ayarlar</button><h1>${ad}</h1><div class="sub">${acik}</div></div></div>${ic}${hata}`;
+  }
+  return `<div class="head"><div><h1>Ayarlar</h1></div></div><div class="ayar-duzen"><nav class="ayar-menu">${AYAR_SEKMELER.map(([k]) => { const [a, d, i] = AYAR_SADE[k] ?? [k, '', '']; return `<button class="${AYAR.sekme === k ? 'secili' : ''}" data-ayar-sekme="${k}"><span>${i}</span><span><b>${a}</b><small>${d}</small></span></button>`; }).join('')}</nav>
+    <div class="ayar-ic">${ic}${hata}</div></div>`;
+}
+$('#sayfa').addEventListener('click', e => { const k = e.target.closest('[data-ayar-kart]'); if (!k) return; AYAR_KART_ACIK = !!k.dataset.ayarKart; if (AYAR_KART_ACIK) AYAR.sekme = k.dataset.ayarKart; git('ayarlar'); });
 const AYAR_BOLUM = {
   async firma() {
     const { firma: f, duzenleyebilir } = await api('/firma');

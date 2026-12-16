@@ -466,3 +466,17 @@ tr.kritik-satir td{background:var(--warn-bg)}
 .yas-etiket b{color:var(--fg)}
 h2 .sag{float:right;font-weight:700}
 .bg-bas>b,.ozet-serit b,.rapor-kart>b{white-space:nowrap}.rapor-kart{margin-bottom:12px}.vergi-iki-kart .rapor-kart{margin-bottom:0}
+/* Ayarlar örnekleri */
+.ayar-duzen{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start}
+.ayar-menu{display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--line);padding-right:12px}
+.ayar-menu button{display:flex;gap:10px;align-items:flex-start;text-align:left;border:0;background:none;padding:9px 10px;border-radius:8px;cursor:pointer;color:var(--fg)}
+.ayar-menu button small{display:block;color:var(--muted);font-size:12px;font-weight:400;line-height:1.35}
+.ayar-menu button:hover{background:var(--side)}
+.ayar-menu button.secili{background:var(--ink-soft)}.ayar-menu button.secili b{color:var(--ink)}
+.ayar-ic h2.bolum{margin-top:0}
+.ayar-kartlar{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.ayar-kart{display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--panel);cursor:pointer;color:var(--fg);min-height:120px}
+.ayar-kart:hover{border-color:var(--ink)}
+.ak-ikon{font-size:22px}
+.link.geri{font-size:13px;text-decoration:none;margin-bottom:4px}
+.ayar-menu button>span:first-child,.ak-ikon{color:var(--ink);display:grid;place-items:center}.ak-ikon{width:40px;height:40px;border-radius:10px;background:var(--ink-soft)}
