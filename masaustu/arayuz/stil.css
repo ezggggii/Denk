@@ -168,15 +168,15 @@ tr.tot td{font-weight:600;background:var(--side)}
 /* Küçük işletme Ana Sayfası */
 .yapilacak{margin-bottom:14px}
 .yapilacak h2 .sub{font-weight:400;margin-left:6px}
-.is{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.is{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
 .is>div{flex:1;min-width:0}
 .is small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .is-isaret{width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none}
 .is.acil .is-isaret{background:var(--bad)}
 .yapilacak .bagla{margin-top:8px}
-.hizli{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px}
-.hizli-dugme{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:92px;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);font-weight:600;color:var(--fg);text-align:center}
-.hizli-dugme svg{color:var(--ink)}
+.hizli{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.hizli-dugme{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;min-height:52px;padding:8px 12px;line-height:1.25;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);font-weight:600;color:var(--fg);text-align:center}
+.hizli-dugme svg{color:var(--ink);flex:none;width:22px;height:22px}
 .hizli-dugme:hover{border-color:var(--ink);background:var(--ink-soft)}
 .kpis+.grid.two{margin-top:14px}
 .kazanc-cumle{font-size:16px;margin:2px 0 4px}
@@ -184,3 +184,11 @@ tr.tot td{font-weight:600;background:var(--side)}
 .kazanc-cumle b.eksi{color:var(--bad)}
 .bars.kucuk{height:110px;margin-top:10px}
 .bars.kucuk .bar .pair{height:85px}
+.kpi .hatirlat{margin-top:8px}
+.hatirlat-panel{margin-top:14px}
+.hatirlat-panel h2{display:flex;align-items:center}
+.hatirlat-panel h2 .x{margin-left:auto;border:0;background:none;font-size:18px;color:var(--muted)}
+.hatirlat-panel .row{gap:8px}
+.hazir-sorular{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:4px}
+.hazir-soru{border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);background:var(--panel);color:var(--ink);border-radius:99px;padding:6px 12px;font-size:13px;text-align:left}
+.hazir-soru:hover{background:var(--ink-soft);border-color:var(--ink)}

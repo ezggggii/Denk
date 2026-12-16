@@ -186,7 +186,8 @@ function menuCiz(aktif) {
 }
 $('#menu').addEventListener('click', e => { const b = e.target.closest('[data-git]'); if (b && !b.disabled) git(b.dataset.git); });
 // Sayfa içindeki kısayollar (ana sayfa kutuları gibi) da aynı yolla açılır.
-$('#sayfa').addEventListener('click', e => { const b = e.target.closest('[data-git]'); if (b) git(b.dataset.git); });
+// Kutunun içindeki kendi düğmesi (ör. "Borçlulara hatırlat") kutunun ekran geçişini tetiklemez.
+$('#sayfa').addEventListener('click', e => { const b = e.target.closest('[data-git]'); if (b && !(e.target.closest('button, a') && e.target.closest('button, a') !== b)) git(b.dataset.git); });
 $('#sayfa').addEventListener('keydown', e => { const b = e.target.closest?.('[data-git]'); if (b && e.key === 'Enter') git(b.dataset.git); });
 
 // ── Küçük işletme Ana Sayfası: "bugün ne yapmam lazım". Sıra: yapılacaklar, hızlı işlemler, dört rakam, bu ayın kazancı,
@@ -215,17 +216,21 @@ function anaKucuk(o) {
   const enBuyuk = aylar.reduce((m, x) => { const a = BigInt(x.gelir), b = BigInt(x.gider); return a > m ? a : b > m ? b : m; }, 1n);
   const yuzde = v => Number((BigInt(v) * 100n) / enBuyuk);
   const ayAdi = a => AY_ADI[Number(a.slice(5)) - 1];
-  return `<div class="head"><div><h1>Ana Sayfa</h1><div class="sub">${esc(o.firma?.unvan ?? '')} · ${tarih(o.bugun)}</div></div></div>
+  const saat = new Date().getHours();
+  const selam = saat >= 5 && saat < 12 ? 'Günaydın' : saat >= 12 && saat < 18 ? 'İyi günler' : 'İyi akşamlar';
+  const [y, a, g] = o.bugun.split('-');
+  return `<div class="head"><div><h1>${selam}</h1><div class="sub">${Number(g)} ${AY_ADI[Number(a) - 1]} ${y} · ${esc(o.firma?.unvan ?? '')}</div></div></div>
     <div class="card yapilacak"><h2>Bugün yapılacaklar ${isler.length ? `<span class="sub">${isler.length} iş</span>` : ''}</h2>
       ${isler.length ? isler.map((u, i) => is(u, i >= 3)).join('') + (isler.length > 3 ? `<button class="btn sm bagla" data-fazla-ac>Hepsini göster (${isler.length - 3} iş daha)</button>` : '') : '<div class="empty">Bugün yapılacak iş yok. Her şey yolunda.</div>'}
     </div>
     <div class="hizli">${HIZLI.map(([k, ad, ic]) => `<button class="hizli-dugme" data-git="${k}"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg>${ad}</button>`).join('')}</div>
     <div class="grid kpis">
       <div class="card kpi tikla" data-git="kasa" tabindex="0"><div class="l">Kasada ve bankada</div><div class="v">${tl(o.nakitToplam)}</div><div class="d">${o.nakit.map(h => `${esc(h.ad)}: ${tl(h.bakiye)}`).join(' · ')}</div></div>
-      <div class="card kpi tikla" data-git="cariler" tabindex="0"><div class="l">Alacağım</div><div class="v">${tl(o.alacak)}</div><div class="d ${BigInt(o.vadesiGecen) ? 'down' : ''}">${BigInt(o.vadesiGecen) ? `Vadesi geçen ${tl(o.vadesiGecen)}` : 'Vadesi geçen yok'}</div></div>
+      <div class="card kpi tikla" data-git="cariler" tabindex="0"><div class="l">Alacağım</div><div class="v">${tl(o.alacak)}</div><div class="d ${BigInt(o.vadesiGecen) ? 'down' : ''}">${BigInt(o.vadesiGecen) ? `Vadesi geçen ${tl(o.vadesiGecen)}` : 'Vadesi geçen yok'}</div>${BigInt(o.vadesiGecen) ? '<button class="btn sm hatirlat" data-hatirlat>Borçlulara hatırlat</button>' : ''}</div>
       <div class="card kpi tikla" data-git="cariler" tabindex="0"><div class="l">Borcum</div><div class="v">${tl(o.borc)}</div><div class="d">Tedarikçilere</div></div>
       <div class="card kpi tikla" data-git="vergi" tabindex="0"><div class="l">Bu ay ödenecek KDV</div><div class="v">${o.kdv ? tl(o.kdv.odenecek) : '–'}</div><div class="d">${o.kdv ? `${ayAdi(o.kdv.donem)} dönemi, taslak` : 'Hesaplanmadı'}</div></div>
     </div>
+    <div class="card hatirlat-panel" id="hatirlatPanel" hidden></div>
     <div class="grid two">
       <div class="card kazanc"><h2>Bu ay ne kazandım</h2>
         <div class="kazanc-cumle">${ayAdi(buAy)} ayında tahmini ${fark < 0n ? 'zararınız' : 'kazancınız'} <b class="${fark < 0n ? 'eksi' : ''}">${tl((fark < 0n ? -fark : fark).toString())}</b></div>
@@ -238,6 +243,21 @@ function anaKucuk(o) {
       </div></div>
     </div>`;
 }
+// Vadesi geçen alacak hatırlatması: program göndermez, her borçlu için hazır WhatsApp ve e-posta bağlantısı açar; kişi kendisi gönderir.
+$('#sayfa').addEventListener('click', async e => {
+  const b = e.target.closest('[data-hatirlat]'); if (!b) return;
+  e.stopPropagation();
+  const yer = $('#hatirlatPanel'); if (!yer) return;
+  if (!yer.hidden) { yer.hidden = true; return; }
+  yer.hidden = false; yer.innerHTML = '<div class="empty">Hazırlanıyor…</div>';
+  try {
+    const borclular = (await api('/cariler')).filter(c => BigInt(c.vadesiGecen ?? 0) > 0n);
+    const satirlar = await Promise.all(borclular.map(async c => { let h = {}; try { h = await api(`/tahsilat/hatirlatma?cari=${encodeURIComponent(c.kod)}`); } catch { /* bağlantı yoksa yalnız ad gösterilir */ }
+      return `<div class="row"><div>${esc(c.unvan)}<small>Vadesi geçen ${tl(c.vadesiGecen)}</small></div>
+        ${h.whatsapp ? `<a class="btn sm" href="${esc(h.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${h.eposta ? `<a class="btn sm" href="${esc(h.eposta)}">E-posta</a>` : ''}${!h.whatsapp && !h.eposta ? '<span class="sub">Telefon ya da e-posta kayıtlı değil</span>' : ''}</div>`; }));
+    yer.innerHTML = `<h2>Borçlulara hatırlat <button class="x" data-hatirlat aria-label="Kapat">×</button></h2><p class="sub">Mesaj hazır gelir, kendiniz gönderirsiniz. Program sizin adınıza mesaj göndermez.</p><div class="list">${satirlar.join('') || '<div class="empty">Vadesi geçen alacak yok.</div>'}</div>`;
+  } catch (er) { yer.innerHTML = `<div class="err">${esc(er.message)}</div>`; }
+});
 $('#sayfa').addEventListener('click', e => { const b = e.target.closest('[data-fazla-ac]'); if (!b) return; for (const x of document.querySelectorAll('[data-fazla]')) x.hidden = false; b.remove(); });
 
 // ── Sayfalar ──
@@ -1630,6 +1650,11 @@ function mesaj(sinif, metin, not) {
   $('#mesajlar').append(d); d.scrollIntoView({ block: 'end' });
 }
 mesaj('o', 'Merhaba. Bu ay KDV ne kadar, kim borçlu, beyanname ne zaman gibi soruları kendi kayıtlarınızdan cevaplarım. Hiçbir kaydı sizin onayınız olmadan değiştirmem.');
+// Hazır sorular: muhasebe bilmeyen kişiye ne sorabileceğini gösterir. Yalnız asistanın kendi kayıtlardan cevaplayabildiği sorular.
+const HAZIR_SORULAR = ['Bu ay ne kadar KDV ödeyeceğim?', 'Kim bana borçlu?', 'Vergi günlerim ne zaman?'];
+{ const d = document.createElement('div'); d.className = 'hazir-sorular'; d.innerHTML = '<span class="sub">Şunları sorabilirsiniz:</span>' + HAZIR_SORULAR.map(q => `<button class="hazir-soru">${esc(q)}</button>`).join('');
+  d.addEventListener('click', e => { const b = e.target.closest('.hazir-soru'); if (!b) return; $('#soru').value = b.textContent; $('#soruFormu').requestSubmit(); });
+  $('#mesajlar').append(d); }
 $('#soruFormu').addEventListener('submit', async e => {
   e.preventDefault();
   const soru = $('#soru').value.trim(); if (!soru) return;
