@@ -179,6 +179,15 @@ const MENULER = {
 let GORUNUM = 'kucuk';
 const MENU = MENULER[GORUNUM];
 let rozet = {}, OFIS = false;
+// ── TASARIM ÖRNEKLERİ (geçici, 16-17 Ara gecesi): küçük işletme görünümünde her sayfa için birden çok tasarım. Kullanıcı önizlemede
+// sayfa sayfa seçer; seçim gelince seçilmeyen örneklerin kodu silinir ve bu bölüm kalkar. Önizleme çubuğu window.denkOrnek'i kullanır.
+const ORNEKLER = {
+  belgeler: [['Liste', 'Üstte bırakma alanı, altta sekmeli liste; her satırda yapılacak işin düğmesi.'], ['Üç kutu', 'Belgeler durumuna göre üç sütunda: onayınızı bekleyen, sorunlu, kaydedilen.'], ['Yan yana', 'Solda belge listesi, sağda seçilen belgenin kendisi ve onay formu; sırayla tek tek onaylanır.']],
+};
+const ORNEK = {};
+const ornek = s => ORNEK[s] ?? 0;
+let SONRA = null; // sayfa çizildikten sonra çalışacak iş (örneğin ilk belgeyi açmak)
+window.denkOrnek = { durum: () => ({ sayfa: aktif, ornekler: GORUNUM === 'kucuk' ? ORNEKLER[aktif] ?? [] : [], secili: ornek(aktif) }), sec: i => { ORNEK[aktif] = i; git(aktif); } };
 function menuCiz(aktif) {
   $('#menu').innerHTML = (OFIS ? [['Ofis', [['mukellefler', 'Mükellefler']]], ...MENU] : MENU).map(([g, ogeler]) => `<div class="grp">${g}</div>` + ogeler.map(([k, ad, sirada]) =>
     `<button class="nav" data-git="${k}" ${sirada ? 'disabled' : ''} ${k === aktif ? 'aria-current="page"' : ''}>${ad}${sirada ? '<span class="soon">sırada</span>' : rozet[k] ? `<span class="badge">${rozet[k]}</span>` : ''}</button>`).join('')).join('')
@@ -202,17 +211,22 @@ function belgelerKucuk(b, ep, wa, DURUM, KANAL) {
   const DOSYA_IKON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg>';
   const sekme = (k, ad) => `<button class="filtre ${BELGE_FILTRE === k ? 'secili' : ''}" data-belge-filtre="${k}" aria-pressed="${BELGE_FILTRE === k}">${ad}<span>${say[k]}</span></button>`;
   const kanal = (id, ad, durum, acik, ic) => `<button class="kanal-kart" ${id ? `data-kanal-ac="${id}"` : 'disabled'}>${ic}<div><b>${ad}</b><small class="${acik ? 'ok' : ''}">${durum}</small></div>${id ? '<span class="kanal-ok">Ayarla</span>' : ''}</button>`;
-  return `<div class="head"><div><h1>Belgeler</h1><div class="sub">Fiş ve faturalarınız. Hiçbiri siz onaylamadan deftere yazılmaz.</div></div></div>
-    <label class="belge-birak">
+  const satir = x => { const [ad, sinif] = DURUM[x.durum] ?? [esc(x.durum), 'p-ink'];
+      return `<div class="belge-satir ${x.durum}"><span class="belge-ikon">${DOSYA_IKON}</span>
+        <div class="belge-bilgi"><b>${esc(x.unvan ?? x.dosyaAdi)}</b><small>${x.unvan ? `${esc(x.dosyaAdi)} · ` : ''}${KANAL[x.kanal] ?? esc(x.kanal)} · ${tarih(x.geldi)}</small>${x.hata || x.uyarilar?.[0] ? `<small class="belge-not">${esc(x.hata ?? x.uyarilar[0])}</small>` : ''}</div>
+        <div class="belge-tutar num">${x.toplam ? tl(x.toplam) : ''}</div><span class="pill ${sinif}">${ad}</span>
+        <button class="btn sm ${x.durum === 'okundu' ? 'pri' : ''}" data-belge="${esc(x.id)}">${IS[x.durum] ?? 'Aç'}</button></div>`; };
+  const bas = `<div class="head"><div><h1>Belgeler</h1><div class="sub">Fiş ve faturalarınız. Hiçbiri siz onaylamadan deftere yazılmaz.</div></div></div>
+    `, birak = `<label class="belge-birak">
       <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M5 15v4h14v-4"/></svg>
       <b>Fiş ya da faturayı buraya sürükleyin</b><span class="sub">ya da <u>bilgisayardan seçin</u> · fotoğraf, PDF, e-Fatura XML · birden çok dosya olur</span>
       <input type="file" id="belgeDosya" accept="image/*,application/pdf,.xml,.zip" multiple hidden></label>
-    <div class="kanallar">
+    `, kanallar = `<div class="kanallar">
       ${kanal(wa ? 'kanalWhatsapp' : '', 'WhatsApp\'tan gönder', wa ? (wa.numaralar.length ? `${wa.numaralar.length} numara tanımlı` : 'Numara tanımlı değil') : 'Bulut açılınca kullanılır', wa?.numaralar.length, '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.8 7L4 20l1.1-4A8 8 0 1 1 20 12z"/></svg>')}
       ${kanal(ep ? 'kanalEposta' : '', 'E-postayla gönder', eb ? `Bağlı: ${esc(eb.kullanici)}` : 'Bağlı değil', !!eb, '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>')}
       ${kanal('', 'Telefondan fotoğraf çek', 'Denk telefon uygulamasıyla', false, '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>')}
     </div>
-    ${ep ? `<details class="card kanal-ayar" id="kanalEposta" hidden><summary><b>E-postayla belge alma</b></summary>
+    `, ayarlar = `${ep ? `<details class="card kanal-ayar" id="kanalEposta" hidden><summary><b>E-postayla belge alma</b></summary>
       <p class="sub">Bu posta kutusuna gelen e-postaların PDF, fotoğraf ve XML ekleri buraya düşer. Şifre bu bilgisayarın şifre kasasında saklanır. Gmail ve Zoho'da "uygulama şifresi" kullanın.</p>
       <form id="epostaBaglanti" class="grid two">
         <label>IMAP sunucusu<input name="sunucu" value="${esc(eb?.sunucu ?? '')}" placeholder="imap.zoho.eu" required></label>
@@ -226,16 +240,47 @@ function belgelerKucuk(b, ep, wa, DURUM, KANAL) {
       <p class="sub">Bu numaralardan Denk'in WhatsApp hattına gönderilen fiş, fatura fotoğrafı ve PDF'ler buraya düşer. Belge sunucumuzda yalnız sizin bilgisayarlarınızın açabileceği şifreli halde, alınana kadar durur.</p>
       <form id="whatsappNumaralar"><label>Telefon numaraları (her satıra bir tane, en çok 20)<textarea name="numaralar" rows="3" placeholder="0532 123 45 67">${esc(wa.numaralar.join('\n'))}</textarea></label>
         <button class="btn pri" type="submit">Kaydet</button></form><div id="whatsappSonuc"></div></details>` : ''}
-    <div id="belgePanel"></div>
+    `;
+  const sira = ornek('belgeler');
+  // Örnek B ve C için ince yükleme şeridi ve küçük kanal bağlantıları (büyük alanın yerine).
+  const serit = `<label class="belge-birak serit"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M5 15v4h14v-4"/></svg>
+      <span><b>Belge ekle</b> · sürükleyin ya da <u>seçin</u></span><input type="file" id="belgeDosya" accept="image/*,application/pdf,.xml,.zip" multiple hidden></label>`;
+  const kanalLink = `<div class="kanal-link"><span class="sub">Başka yollar:</span>
+      <button class="link" ${wa ? 'data-kanal-ac="kanalWhatsapp"' : 'disabled'}>WhatsApp${wa ? '' : ' (bulut açılınca)'}</button>
+      <button class="link" ${ep ? 'data-kanal-ac="kanalEposta"' : 'disabled'}>E-posta${eb ? ' · bağlı' : ' · bağlı değil'}</button>
+      <button class="link" disabled>Telefon uygulaması</button></div>`;
+  if (sira === 1) {
+    const kart = x => { const [ad, sinif] = DURUM[x.durum] ?? [esc(x.durum), 'p-ink'];
+      return `<div class="kutu-kart ${x.durum}"><div class="kutu-ust"><b>${esc(x.unvan ?? x.dosyaAdi)}</b>${x.toplam ? `<span class="num">${tl(x.toplam)}</span>` : ''}</div>
+        <small class="sub">${x.unvan ? `${esc(x.dosyaAdi)} · ` : ''}${KANAL[x.kanal] ?? esc(x.kanal)} · ${tarih(x.geldi)}</small>
+        ${x.hata || x.uyarilar?.[0] ? `<small class="belge-not">${esc(x.hata ?? x.uyarilar[0])}</small>` : ''}
+        <div class="kutu-alt"><span class="pill ${sinif}">${ad}</span><button class="btn sm ${x.durum === 'okundu' ? 'pri' : ''}" data-belge="${esc(x.id)}">${IS[x.durum] ?? 'Aç'}</button></div></div>`; };
+    const kolon = (baslik, aciklama, l, sinif, bos) => `<section class="kutu-kolon ${sinif}"><div class="kutu-bas"><b>${baslik}</b><span class="sayi">${l.length}</span></div>
+      <small class="sub">${aciklama}</small>${l.length ? l.map(kart).join('') : `<div class="kutu-bos">${bos}</div>`}</section>`;
+    return `${bas}<div class="belge-ust">${serit}${kanalLink}</div>${ayarlar}<div id="belgePanel"></div>
+      <div class="kutular">
+        ${kolon('Onayınızı bekliyor', 'Okundu; kontrol edip onaylayın.', b.filter(x => x.durum === 'okundu'), 'k-bekle', 'Onay bekleyen belge yok.')}
+        ${kolon('Sorunlu', 'Okunamadı ya da daha önce gelmiş.', b.filter(x => x.durum === 'okunamadi' || x.durum === 'mukerrer'), 'k-sorun', 'Sorunlu belge yok.')}
+        ${kolon('Kaydedildi', 'Deftere yazıldı.', b.filter(x => x.durum === 'onaylandi'), 'k-tamam', 'Bu ay kaydedilen belge yok.')}
+      </div>`;
+  }
+  if (sira === 2) {
+    const sirali = [...b.filter(x => x.durum === 'okundu'), ...b.filter(x => x.durum === 'okunamadi' || x.durum === 'mukerrer'), ...b.filter(x => x.durum === 'onaylandi')];
+    const ilk = sirali.find(x => x.durum !== 'onaylandi') ?? sirali[0];
+    if (ilk) SONRA = async () => { document.querySelector(`.yy-satir[data-belge="${CSS.escape(ilk.id)}"]`)?.classList.add('secili'); try { await belgeGoster(ilk.id); } catch {} };
+    return `${bas}<div class="belge-ust">${serit}${kanalLink}</div>${ayarlar}
+      <div class="yan-yana"><div class="yy-liste"><div class="yy-bas"><b>${bekleyen.length} belge sizi bekliyor</b></div>
+        ${sirali.length ? sirali.map(x => { const [ad, sinif] = DURUM[x.durum] ?? [esc(x.durum), 'p-ink'];
+          return `<button class="yy-satir ${x.durum}" data-belge="${esc(x.id)}"><span class="belge-ikon">${DOSYA_IKON}</span><span class="yy-ic"><b>${esc(x.unvan ?? x.dosyaAdi)}</b><small>${KANAL[x.kanal] ?? esc(x.kanal)} · ${tarih(x.geldi)}${x.toplam ? ` · ${tl(x.toplam)}` : ''}</small></span><span class="pill ${sinif}">${ad}</span></button>`; }).join('')
+          : '<div class="empty">Belge yok.</div>'}</div>
+        <div class="yy-detay"><div id="belgePanel"><div class="empty">Soldan bir belge seçin.</div></div></div></div>`;
+  }
+  return `${bas}${birak}${kanallar}${ayarlar}<div id="belgePanel"></div>
     <div class="filtreler">${sekme('bekleyen', 'Sizi bekleyen')}${sekme('kaydedilen', 'Kaydedilen')}${sekme('tumu', 'Tümü')}</div>
-    <div class="belge-liste">${liste.length ? liste.map(x => { const [ad, sinif] = DURUM[x.durum] ?? [esc(x.durum), 'p-ink'];
-      return `<div class="belge-satir ${x.durum}"><span class="belge-ikon">${DOSYA_IKON}</span>
-        <div class="belge-bilgi"><b>${esc(x.unvan ?? x.dosyaAdi)}</b><small>${x.unvan ? `${esc(x.dosyaAdi)} · ` : ''}${KANAL[x.kanal] ?? esc(x.kanal)} · ${tarih(x.geldi)}</small>${x.hata || x.uyarilar?.[0] ? `<small class="belge-not">${esc(x.hata ?? x.uyarilar[0])}</small>` : ''}</div>
-        <div class="belge-tutar num">${x.toplam ? tl(x.toplam) : ''}</div><span class="pill ${sinif}">${ad}</span>
-        <button class="btn sm ${x.durum === 'okundu' ? 'pri' : ''}" data-belge="${esc(x.id)}">${IS[x.durum] ?? 'Aç'}</button></div>`; }).join('')
+    <div class="belge-liste">${liste.length ? liste.map(satir).join('')
+      
       : `<div class="card empty">${BELGE_FILTRE === 'bekleyen' ? 'Sizi bekleyen belge yok. Hepsi kaydedildi.' : 'Belge yok.'}</div>`}</div>`;
 }
-
 // ── Küçük işletme Ana Sayfası: "bugün ne yapmam lazım". Sıra: hızlı işlemler (hap düğmeler), yapılacaklar (kartlar), dört rakam, bu ayın kazancı,
 // vergi günleri. Uyarılar yalnız "Bugün yapılacaklar"da görünür (iki yerde tekrar yok). Hiçbir uyarı gizlenmez: ilk 3'ten
 // fazlası "hepsini göster" ile açılır. Tutarlar motordan; ekran hesap yapmaz, yalnız ayın gelir-gider farkını gösterir. ──
@@ -933,7 +978,7 @@ $('#sayfa').addEventListener('click', async e => {
   if (e.target.closest('[data-belge-kapat]')) { $('#belgePanel').innerHTML = ''; return; }
   const fl = e.target.closest('[data-belge-filtre]'); if (fl) { BELGE_FILTRE = fl.dataset.belgeFiltre; await git('belgeler'); return; }
   const kn = e.target.closest('[data-kanal-ac]'); if (kn) { const d = document.getElementById(kn.dataset.kanalAc); if (d) { d.hidden = !d.hidden; d.open = true; } return; }
-  const r = e.target.closest('[data-belge]'); if (r) { try { await belgeGoster(r.dataset.belge); } catch (er) { $('#belgePanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; } }
+  const r = e.target.closest('[data-belge]'); if (r) { document.querySelectorAll('.yy-satir').forEach(x => x.classList.toggle('secili', x === r)); try { await belgeGoster(r.dataset.belge); } catch (er) { $('#belgePanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; } }
 });
 $('#sayfa').addEventListener('keydown', e => { const r = e.target.closest?.('[data-belge]'); if (r && e.key === 'Enter') r.click(); });
 $('#sayfa').addEventListener('submit', async e => {
@@ -1701,7 +1746,7 @@ async function git(k) {
   $('.toolbar').append($('#asistanAc')); // sayfa yeniden çizilirken düğme silinmesin
   aktif = k; menuCiz(k);
   $('#sayfa').innerHTML = '<div class="empty">Yükleniyor…</div>';
-  try { $('#sayfa').innerHTML = await SAYFALAR[k](); menuCiz(k); asistanDugmesiYerlestir(); }
+  try { SONRA = null; $('#sayfa').innerHTML = await SAYFALAR[k](); menuCiz(k); asistanDugmesiYerlestir(); const s = SONRA; SONRA = null; await s?.(); window.dispatchEvent(new Event('denk-sayfa')); }
   catch (e) {
     if (e.kod === 'GIRIS' || e.kod === 'FIRMA') { await girisEkrani(); return git(k); }
     $('#sayfa').innerHTML = `<div class="err">Motora ulaşılamadı: ${esc(e.message)}</div>`;
