@@ -182,6 +182,11 @@ let rozet = {}, OFIS = false;
 // ── TASARIM ÖRNEKLERİ (geçici, 16-17 Ara gecesi): küçük işletme görünümünde her sayfa için birden çok tasarım. Kullanıcı önizlemede
 // sayfa sayfa seçer; seçim gelince seçilmeyen örneklerin kodu silinir ve bu bölüm kalkar. Önizleme çubuğu window.denkOrnek'i kullanır.
 const ORNEKLER = {
+  stok: [['Ürün kartları', 'Her ürün bir kart; elde ne kadar kaldığı çubukla, azalanlar önde.'], ['Sade liste', 'Ürün, elinizdeki miktar, değeri, satış fiyatı ve durumu; azalanlar en üstte.']],
+  pazaryeri: [['Mağazalar', 'Trendyol, Hepsiburada, n11, Amazon kutuları; bağlanınca ne olacağı adım adım.'], ['Adım adım bağlan', 'Trendyol bağlantısı üç adımda, form sayfanın ortasında.']],
+  bordro: [['Kişi kartları', 'Her çalışan bir kart: eline geçen ve size maliyeti.'], ['Sade tablo', 'Çalışan, brüt maaş, eline geçen, size maliyeti.']],
+  bakiyeler: [['Gruplu', 'Hesaplar sade adlarla gruplanır: elinizdeki varlıklar, borçlar, gelirler, giderler.'], ['Klasik tablo', 'Borç ve alacak sütunlu muhasebe tablosu, grup başlıklarıyla.']],
+  raporlar: [['Özet', 'Kâr ya da zarar, 30 gün sonraki paranız, geciken alacaklar ve dikkat edilecekler; tam tablolar altta.'], ['Sekmeli', 'Kâr ve zarar, varlık ve borçlar, alacaklar, nakit, kontroller ayrı sekmelerde.']],
   vergi: [['Ne kadar, ne zaman', 'En üstte bu ay ödenecek toplam vergi ve son gün; KDV nasıl hesaplandı açıkça; yaklaşan son günler.'], ['Takvim', 'Ay takvimi üzerinde son günler ve tutarlar; yanda KDV ve muhtasar.'], ['Zaman çizgisi', 'Son günler sırayla, her birinde ne olduğu ve kaç gün kaldığı.']],
   kasa: [['Hesap kartları', 'Toplam paranız en üstte, her hesap bir kart; altta bekleyen banka hareketleri ve son hareketler.'], ['İki sütun', 'Solda hesaplar ve düğmeler, sağda bekleyen ve son hareketler.'], ['Önce bekleyenler', 'Bankadan gelen ve onay bekleyen hareketler en üstte; hesaplar küçük kutularda.']],
   cariler: [['Sekmeli liste', 'Müşteriler ve tedarikçiler ayrı sekmede; her satırda "size borçlu" ya da "siz borçlusunuz" ve hatırlat düğmesi.'], ['Kartlar', 'Her kişi ya da firma bir kart: bakiye, vadesi geçen, hatırlat ve fatura kes.'], ['Kim borçlu', 'İki sütun: size borçlu olanlar ve sizin borçlu olduklarınız, tutara göre çubuklarla.']],
@@ -479,6 +484,119 @@ function vergiKucuk(v, ayrinti) {
     <h2 class="bolum" style="margin-top:18px">Yaklaşan son günler</h2><div class="card list">${gelecek.slice(0, 6).map(t => `<div class="row"><div>${esc(sadeAd(t))} <span class="sub">· ${ayAd(t.donem)}</span><small>${esc(NE[sadeAd(t)] ?? '')}</small></div><span class="vs-sag">${tutarBul(t) !== null ? `<b class="num">${tl(tutarBul(t))}</b>` : ''}<span class="num">${tarih(t.sonGun)}</span>${kalanP(t.sonGun)}</span></div>`).join('')}</div>${ayr}`;
 }
 
+// ── Küçük işletme "Daha fazla" sayfaları (Stok, Pazaryeri, Personel, Hesap Bakiyeleri, Raporlar): ikişer örnek. Muhasebe ayrıntıları
+// silinmez; her sayfada altta açılan bölümde durur. ──
+const ayAdiKisa = d => `${AY_ADI[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+const ayListesi = (bugun, geri = 12, ileri = 1) => Array.from({ length: geri + ileri + 1 }, (_, i) => new Date(Date.UTC(+bugun.slice(0, 4), +bugun.slice(5, 7) - 1 - geri + i, 1)).toISOString().slice(0, 7));
+const ayrintiBolum = (baslik, aciklama, ic) => `<details class="card sayfa-ayrinti"><summary><b>${baslik}</b><small class="sub"> · ${aciklama}</small></summary><div style="margin-top:12px">${ic}</div></details>`;
+
+function stokKucuk(l, birimAdi) {
+  const sira = ornek('stok');
+  const kritik = l.stoklar.filter(s => s.kritik), toplam = l.stoklar.reduce((a, s) => a + BigInt(s.tutar), 0n);
+  const bas = `<div class="head"><div><h1>Stok</h1><div class="sub">Elinizdeki mallar; satış ve alış faturalarıyla kendiliğinden artar, azalır</div></div><button class="btn pri buyuk-dugme" data-stok-yeni>+ Yeni ürün</button></div><div id="stokPanel"></div>
+    <div class="ozet-serit iki"><div><small>Elinizdeki malın değeri</small><b class="num">${tl(toplam)}</b><span class="sub">${l.stoklar.length} ürün · alış fiyatıyla</span></div>
+    <div class="${kritik.length ? 'uyari' : ''}"><small>Azalan ürün</small><b>${kritik.length}</b><span class="sub">${kritik.length ? 'sipariş verme zamanı' : 'hepsi yeterli'}</span></div></div>`;
+  const sirali = [...kritik, ...l.stoklar.filter(s => !s.kritik)];
+  if (!l.stoklar.length) return `${bas}<div class="card empty">Henüz ürün yok. Mal alıp satıyorsanız ürünlerinizi ekleyin; hizmet veriyorsanız bu sayfaya gerek yok.</div>`;
+  if (sira === 1) return `${bas}<div class="card tbl-wrap"><table class="sade"><thead><tr><th>Ürün</th><th class="r">Elinizde</th><th class="r">Değeri</th><th class="r">Satış fiyatı</th><th>Durum</th></tr></thead><tbody>
+    ${sirali.map(s => `<tr class="tikla ${s.kritik ? 'kritik-satir' : ''}" data-stok="${esc(s.kod)}" tabindex="0"><td><b>${esc(s.ad)}</b><small class="sub" style="display:block">KDV %${esc(s.kdvOrani)}${s.takip ? ` · ${s.takip === 'seri' ? 'seri no' : 'lot'} takibi` : ''}</small></td><td class="r num">${esc(s.miktar)} ${esc(birimAdi(s.birim))}</td><td class="r num">${tl(s.tutar)}</td><td class="r num">${s.satisFiyati ? tl(s.satisFiyati) : '–'}</td><td>${s.kritik ? `<span class="pill p-warn">Azaldı · en az ${esc(s.kritikSeviye)}</span>` : '<span class="pill p-ok">Yeterli</span>'}</td></tr>`).join('')}
+    </tbody></table></div>`;
+  return `${bas}<div class="stok-kartlar">${sirali.map(s => { const m = Number(s.miktar), k = Number(s.kritikSeviye) || 0, oran = k ? Math.min(100, Math.round(m / (k * 3) * 100)) : 100;
+    return `<div class="stok-kart tikla ${s.kritik ? 'kritik' : ''}" data-stok="${esc(s.kod)}" tabindex="0"><div class="sk-ust"><b>${esc(s.ad)}</b>${s.kritik ? '<span class="pill p-warn">Sipariş zamanı</span>' : ''}</div>
+      <div class="sk-miktar"><b class="num">${esc(s.miktar)}</b> ${esc(birimAdi(s.birim))}</div><div class="bs-cubuk"><span style="width:${oran}%;background:${s.kritik ? 'var(--warn)' : 'var(--ok)'}"></span></div>
+      <div class="sk-alt"><span>${k ? `En az ${esc(s.kritikSeviye)} olmalı` : 'Alt sınır yok'}</span><span class="num">${s.satisFiyati ? `Satış ${tl(s.satisFiyati)}` : ''}</span></div></div>`; }).join('')}</div>`;
+}
+
+function pazaryeriKucuk(p, baglantiFormu, siparisler) {
+  const sira = ornek('pazaryeri'), b = p.baglanti;
+  const bas = `<div class="head"><div><h1>Pazaryeri</h1><div class="sub">Pazaryerindeki siparişleriniz faturaya, stoğa ve banka kaydına kendiliğinden çevrilir</div></div>${b?.acik ? '<button class="btn" data-py="hakedis">Ödemeleri çek</button><button class="btn pri" data-py="cek">Siparişleri çek</button>' : ''}</div><div id="pyPanel"></div>`;
+  const otomatik = b?.acik ? `<div class="card" style="margin-bottom:14px"><label><input type="checkbox" data-py-otomatik ${p.ayar.otomatikFatura ? 'checked' : ''}> Hazırlanmaya başlanan siparişin faturasını kendiliğinden kes</label><p class="sub">Kapalıyken her fatura sizin onayınızla kesilir. Yalnız işletme sahibi açabilir.</p></div>` : '';
+  if (b?.acik) return `${bas}${otomatik}${siparisler}`;
+  const akis = `<div class="py-akis">${['Sipariş gelir', 'Fatura kesilir', 'Stoktan düşer', 'Ödeme bankaya eşlenir'].map((x, i) => `<div><span>${i + 1}</span>${x}</div>`).join('<i>→</i>')}</div>`;
+  if (sira === 1) return `${bas}<div class="card py-adim"><h2>Trendyol'u 3 adımda bağlayın</h2>
+    <ol><li><b>Trendyol satıcı panelini açın.</b> Hesap Bilgilerim &gt; Entegrasyon Bilgileri sayfasına gidin (yalnız ana yönetici görür).</li>
+    <li><b>Satıcı ID, API anahtarı ve gizli anahtarı kopyalayın.</b></li><li><b>Aşağıya yapıştırıp "Kaydet ve dene"ye basın.</b> Önce test ortamında deneyin.</li></ol>${baglantiFormu}</div>
+    <h2 class="bolum" style="margin-top:18px">Bağlanınca ne olur?</h2>${akis}<p class="sub">Hepsiburada, n11 ve Amazon sırada.</p>`;
+  const magaza = (ad, renk, durum, dugme) => `<div class="magaza"><span class="mg-logo" style="background:${renk}">${ad[0]}</span><div><b>${ad}</b><small class="sub">${durum}</small></div>${dugme}</div>`;
+  return `${bas}<div class="magazalar">${magaza('Trendyol', '#f27a1a', 'Bağlı değil', '<button class="btn sm pri" data-kanal-ac="pyBaglanti">Bağlan</button>')}${magaza('Hepsiburada', '#ff6000', 'Yakında', '<button class="btn sm" disabled>Yakında</button>')}${magaza('n11', '#7a2df5', 'Yakında', '<button class="btn sm" disabled>Yakında</button>')}${magaza('Amazon', '#232f3e', 'Yakında', '<button class="btn sm" disabled>Yakında</button>')}</div>
+    <details class="card kanal-ayar" id="pyBaglanti" hidden><summary><b>Trendyol bağlantısı</b></summary>${baglantiFormu}</details>
+    <h2 class="bolum" style="margin-top:18px">Bağlanınca ne olur?</h2>${akis}`;
+}
+
+function personelKucuk(b, ayrinti) {
+  const sira = ornek('bordro');
+  const top = f => b.satirlar.reduce((a, r) => a + BigInt(r[f]), 0n);
+  const aktif = b.personel.filter(p => !p.cikis);
+  const satir = kod => b.satirlar.find(r => r.personel === kod);
+  const aylar = ayListesi(BUGUN || new Date().toISOString().slice(0, 10));
+  const bas = `<div class="head"><div><h1>Personel</h1><div class="sub">Çalışanlarınız ve maaşları. Bordroyu mali müşaviriniz kesinleştirir.</div></div><label class="yan">Ay <select id="bordroDonem">${aylar.map(a => `<option value="${a}" ${a === b.donem ? 'selected' : ''}>${ayAdiKisa(a)}</option>`).join('')}</select></label><button class="btn pri buyuk-dugme" data-personel-yeni>+ Çalışan ekle</button></div><div id="bordroPanel"></div>
+    ${b.tesvikUyarilari?.length ? `<div class="err" style="margin-bottom:12px">${b.tesvikUyarilari.map(esc).join('<br>')}</div>` : ''}
+    ${b.kumulatifEksik ? '<div class="bilgi-serit">Yılın önceki aylarının bordrosu kesinleşmemiş; gelir vergisi bu ay ilk ay gibi hesaplandı. Mali müşaviriniz önceki ayları kesinleştirince düzelir.</div>' : ''}`;
+  const ozet = `<div class="ozet-serit"><div><small>${ayAdiKisa(b.donem)} · çalışanların eline geçen</small><b class="num">${tl(top('net'))}</b><span class="sub">${aktif.length} çalışan</span></div>
+    <div><small>Devlete ödenecek (SGK + vergi)</small><b class="num">${tl(top('isverenMaliyeti') - top('net'))}</b><span class="sub">muhtasar ile ayın 26'sında</span></div>
+    <div><small>Size toplam maliyeti</small><b class="num">${tl(top('isverenMaliyeti'))}</b><span class="sub">${b.kayitli ? 'bordro kesinleşti' : 'tahmini · bordro kesinleşmedi'}</span></div></div>`;
+  const ayr = ayrintiBolum('Bordro ayrıntıları', 'kesintiler, SGK bildirgeleri, netten brüt hesabı (mali müşaviriniz için)', ayrinti);
+  if (!b.personel.length) return `${bas}<div class="card empty">Henüz çalışan yok. "Çalışan ekle" ile başlayın; maaş, SGK ve vergi kendiliğinden hesaplanır.</div>${ayr}`;
+  if (sira === 1) return `${bas}${ozet}<div class="card tbl-wrap"><table class="sade"><thead><tr><th>Çalışan</th><th class="r">Brüt maaş</th><th class="r">Eline geçen</th><th class="r">Size maliyeti</th><th></th></tr></thead><tbody>
+    ${b.personel.map(p => { const r = satir(p.kod); return `<tr><td><b>${esc(p.ad)}</b><small class="sub" style="display:block">${tarih(p.giris)}'den beri${p.cikis ? ` · çıktı ${tarih(p.cikis)}` : ''}</small></td><td class="r num">${tl(p.brut)}</td><td class="r num"><b>${r ? tl(r.net) : '–'}</b></td><td class="r num">${r ? tl(r.isverenMaliyeti) : '–'}</td><td class="r"><button class="btn sm" data-sgk-bilgi="${esc(p.kod)}">Bilgiler</button></td></tr>`; }).join('')}
+    </tbody></table></div>${ayr}`;
+  return `${bas}${ozet}<div class="cari-kartlar">${b.personel.map(p => { const r = satir(p.kod); return `<div class="cari-kart ${p.cikis ? 'cikti' : ''}"><div class="ck-ust"><span class="kisi-yuvarlak">${basHarf(p.ad)}</span><div><b>${esc(p.ad)}</b><small class="sub">${p.cikis ? `Çıktı ${tarih(p.cikis)}` : `${tarih(p.giris)}'den beri`}</small></div></div>
+      <div class="pk-rakam"><span>Eline geçen</span><b class="num">${r ? tl(r.net) : '–'}</b><span>Size maliyeti</span><b class="num">${r ? tl(r.isverenMaliyeti) : '–'}</b></div>
+      ${p.meslekKodu ? '' : '<div class="ck-uyari">Meslek kodu eksik (SGK için gerekli)</div>'}
+      <div class="ck-alt"><button class="btn sm" data-sgk-bilgi="${esc(p.kod)}">Bilgiler</button>${p.cikis ? '' : `<button class="btn sm" data-sgk-cikis="${esc(p.kod)}">İşten çıkış</button>`}</div></div>`; }).join('')}</div>${ayr}`;
+}
+
+const HESAP_SINIF = { 1: ['Elinizdeki varlıklar', 'Kasa, banka, alacaklar, stok: bir yıl içinde paraya dönenler'], 2: ['Uzun süreli varlıklar', 'Demirbaş, taşıt, makine'], 3: ['Kısa vadeli borçlar', 'Tedarikçilere, devlete, bankaya bir yıl içinde ödenecekler'], 4: ['Uzun vadeli borçlar', 'Bir yıldan uzun krediler'], 5: ['Sermaye', 'İşletmeye koyduğunuz para ve geçmiş yılların kârı'], 6: ['Gelirler ve satışlar', 'Bu dönem satışları ve diğer gelirler'], 7: ['Giderler', 'Kira, fatura, maaş gibi giderler'], 8: ['Diğer', ''], 9: ['Nazım hesaplar', 'Bilgi amaçlı kayıtlar'] };
+function bakiyelerKucuk(m) {
+  const sira = ornek('bakiyeler');
+  const gruplar = {}; for (const s of m.satirlar) (gruplar[s.hesap[0]] ??= []).push(s);
+  const net = s => BigInt(s.borcBakiye) - BigInt(s.alacakBakiye);
+  const bas = `<div class="head"><div><h1>Hesap Bakiyeleri</h1><div class="sub">${tarih(m.bas)} – ${tarih(m.bit)} · defterdeki her hesabın durumu · ${m.dengede ? '<span class="pill p-ok">Borç ve alacak denk</span>' : '<span class="pill p-bad">Denge bozuk: mali müşavirinize haber verin</span>'}</div></div>
+    <label class="yan"><input type="checkbox" id="bakiyeDetay" ${BAKIYE.detay ? 'checked' : ''}> Alt hesaplar</label></div><div id="bakiyePanel"></div>`;
+  if (sira === 1) return `${bas}<div class="card tbl-wrap"><table><thead><tr><th>Hesap</th><th>Adı</th><th class="r">Borç</th><th class="r">Alacak</th><th class="r">Borç bakiye</th><th class="r">Alacak bakiye</th></tr></thead><tbody>
+    ${Object.entries(gruplar).map(([g, l]) => `<tr class="grup-satir"><td colspan="6"><b>${g} · ${HESAP_SINIF[g]?.[0] ?? ''}</b> <span class="sub">${HESAP_SINIF[g]?.[1] ?? ''}</span></td></tr>${l.map(s => `<tr class="tikla" data-bakiye-hesap="${esc(s.hesap)}" tabindex="0"><td class="num">${esc(s.hesap)}</td><td>${esc(s.ad)}</td><td class="r num">${tl(s.borc)}</td><td class="r num">${tl(s.alacak)}</td><td class="r num">${tl(s.borcBakiye)}</td><td class="r num">${tl(s.alacakBakiye)}</td></tr>`).join('')}`).join('')}
+    <tr class="tot"><td>Toplam</td><td></td><td class="r num">${tl(m.toplam.borc)}</td><td class="r num">${tl(m.toplam.alacak)}</td><td class="r num">${tl(m.toplam.borcBakiye)}</td><td class="r num">${tl(m.toplam.alacakBakiye)}</td></tr></tbody></table></div>`;
+  return `${bas}<div class="bakiye-gruplar">${Object.entries(gruplar).map(([g, l]) => { const t = l.reduce((a, s) => a + net(s), 0n), mutlak = t < 0n ? -t : t;
+    return `<div class="card bakiye-grup"><div class="bg-bas"><div><b>${HESAP_SINIF[g]?.[0] ?? g}</b><small class="sub">${HESAP_SINIF[g]?.[1] ?? ''}</small></div><b class="num">${tl(mutlak)}</b></div>
+      ${l.map(s => { const n = net(s), a = n < 0n ? -n : n; return `<div class="bg-satir tikla" data-bakiye-hesap="${esc(s.hesap)}" tabindex="0"><span class="num sub">${esc(s.hesap)}</span><span>${esc(s.ad)}</span><span class="num">${tl(a)}</span></div>`; }).join('')}</div>`; }).join('')}</div>
+    <p class="sub" style="margin-top:8px">Satıra tıklayınca o hesabın hareketleri açılır. Borç ve alacak sütunlu tablo için B örneğine bakın.</p>`;
+}
+
+function raporlarKucuk(r, ayrinti) {
+  const sira = ornek('raporlar'), g = r.gelirTablosu, n = r.nakit;
+  const kar = BigInt(g.donemKari), gider = BigInt(g.satislarinMaliyeti) + BigInt(g.faaliyetGiderleri) + BigInt(g.digerGiderler) + BigInt(g.finansmanGiderleri) + BigInt(g.olaganDisiGider), gelir = BigInt(g.netSatislar) + BigInt(g.digerGelirler) + BigInt(g.olaganDisiGelir);
+  const yil = r.bit.slice(0, 4);
+  const ARALIK = { yil: ['Bu yıl', `${yil}-01-01`, r.bit], gecen: ['Geçen yıl', `${+yil - 1}-01-01`, `${+yil - 1}-12-31`] };
+  const bas = `<div class="head"><div><h1>Mali Tablolar ve Raporlar</h1><div class="sub">${tarih(r.bas)} – ${tarih(r.bit)} · defterden anında hesaplanır</div></div>
+    <label class="yan">Dönem <select id="raporAralik">${Object.entries(ARALIK).map(([k, [ad, b]]) => `<option value="${k}" ${b === r.bas ? 'selected' : ''}>${ad}</option>`).join('')}</select></label></div>`;
+  const yTop = f => r.yaslandirma.reduce((a, y) => a + BigInt(y[f]), 0n);
+  const kovalar = [['Vadesi gelmedi', 'vadesiGelmemis', 'var(--ok)'], ['1-30 gün gecikti', 'g1_30', '#e2b04f'], ['31-60 gün', 'g31_60', '#d98a2b'], ['61-90 gün', 'g61_90', '#c75b2a'], ['90 günden fazla', 'g90', 'var(--bad)']];
+  const at = yTop('toplam') || 1n;
+  const yasCubuk = `<div class="yas-cubuk">${kovalar.map(([, f, renk]) => `<span style="width:${Number(yTop(f) * 1000n / at) / 10}%;background:${renk}"></span>`).join('')}</div><div class="yas-etiket">${kovalar.map(([ad, f, renk]) => `<span><i style="background:${renk}"></i>${ad}<b class="num">${tl(yTop(f))}</b></span>`).join('')}</div>`;
+  const SEV = { kritik: ['Acil', 'p-bad'], uyari: ['Dikkat', 'p-warn'], bilgi: ['Bilgi', 'p-ink'] };
+  const kontroller = `<div class="list">${r.denetim.length ? r.denetim.map(x => `<div class="row"><div>${esc(x.baslik)}<small>${esc(x.ayrinti)}</small></div><span class="pill ${(SEV[x.seviye] ?? SEV.bilgi)[1]}">${(SEV[x.seviye] ?? SEV.bilgi)[0]}</span></div>`).join('') : '<div class="empty">Sorun görünmüyor.</div>'}</div>`;
+  const karKart = `<div class="rapor-kart ${kar < 0n ? 'zarar' : 'kar'}"><small>${tarih(r.bas)} – ${tarih(r.bit)} ${kar < 0n ? 'zarar' : 'kâr'}</small><b class="num">${tl(kar < 0n ? -kar : kar)}</b><span>Gelir <b class="num">${tl(gelir)}</b> − gider <b class="num">${tl(gider)}</b></span><span class="sub">Vergi öncesi. Amortisman ve dönem sonu kayıtları mali müşaviriniz yapınca kesinleşir.</span></div>`;
+  const nakitKart = `<div class="rapor-kart"><small>30 gün sonra tahmini paranız</small><b class="num">${tl(n.son?.bakiye ?? n.bugunkuNakit)}</b><span>Bugün ${tl(n.bugunkuNakit)} · beklenen tahsilat ${tl(n.beklenenGiris.reduce((a, x) => a + BigInt(x.tutar), 0n))} · beklenen ödeme ${tl(n.beklenenCikis.reduce((a, x) => a + BigInt(x.tutar), 0n))}</span><span class="sub">Vadesi geçmiş alacakların ödeneceği varsayılmaz.</span></div>`;
+  const ayr = ayrintiBolum('Tam mali tablolar', 'gelir tablosu, bilanço, alacak yaşlandırma, masraf merkezleri', ayrinti);
+  if (sira === 1) {
+    const S = RAPOR_SEKME;
+    const sekme = `<div class="segment">${[['kar', 'Kâr ve zarar'], ['varlik', 'Varlık ve borçlar'], ['alacak', 'Alacaklar'], ['nakit', 'Nakit'], ['kontrol', 'Kontroller']].map(([k, ad]) => `<button class="${S === k ? 'secili' : ''}" data-rapor-sekme="${k}">${ad}${k === 'kontrol' && r.denetim.some(x => x.seviye !== 'bilgi') ? ` <span class="sayi-rozet">${r.denetim.filter(x => x.seviye !== 'bilgi').length}</span>` : ''}</button>`).join('')}</div>`;
+    const satir = (ad, v, kalin) => `<div class="row"><div>${kalin ? `<b>${ad}</b>` : ad}</div><span class="num ${BigInt(v) < 0n ? 'down' : ''}">${kalin ? `<b>${tl(v)}</b>` : tl(v)}</span></div>`;
+    const ic = S === 'kar' ? `${karKart}<div class="card list">${satir('Satışlar', g.netSatislar)}${satir('Satılan malın maliyeti', -BigInt(g.satislarinMaliyeti))}${satir('İşletme giderleri (kira, fatura, maaş…)', -BigInt(g.faaliyetGiderleri))}${satir('Diğer gelir ve giderler', BigInt(g.digerGelirler) - BigInt(g.digerGiderler) - BigInt(g.finansmanGiderleri) + BigInt(g.olaganDisiGelir) - BigInt(g.olaganDisiGider))}${satir(kar < 0n ? 'Zarar' : 'Kâr', g.donemKari, true)}</div>`
+      : S === 'varlik' ? `<div class="kim-borclu"><div class="card"><h2>Neyiniz var <span class="num sag">${tl(r.bilanco.aktifToplam)}</span></h2><div class="list">${r.bilanco.aktif.map(x => satir(esc(x.ad), x.tutar)).join('')}</div></div><div class="card"><h2>Kime borçlusunuz ve sermaye <span class="num sag">${tl(r.bilanco.pasifToplam)}</span></h2><div class="list">${r.bilanco.pasif.map(x => satir(esc(x.ad), x.tutar)).join('')}</div></div></div>`
+      : S === 'alacak' ? `<div class="card"><h2>Size borçlu olanlar ne kadar gecikti</h2>${yasCubuk}<div class="list" style="margin-top:12px">${r.yaslandirma.map(y => satir(esc(y.unvan), y.toplam)).join('')}</div></div>`
+      : S === 'nakit' ? nakitKart : `<div class="card"><h2>Vergi incelemesinde bakılan noktalar</h2>${kontroller}</div>`;
+    return `${bas}${sekme}${ic}${ayr}`;
+  }
+  return `${bas}<div class="vergi-iki-kart">${karKart}${nakitKart}</div>
+    <div class="card" style="margin-top:14px"><h2>Size borçlu olanlar ne kadar gecikti <span class="num sag">${tl(yTop('toplam'))}</span></h2>${yasCubuk}</div>
+    <div class="card" style="margin-top:14px"><h2>Dikkat edilecekler</h2>${kontroller}</div>${ayr}`;
+}
+let RAPOR_SEKME = 'kar';
+$('#sayfa').addEventListener('click', e => { const b = e.target.closest('[data-rapor-sekme]'); if (b) { RAPOR_SEKME = b.dataset.raporSekme; git('raporlar'); } });
+$('#sayfa').addEventListener('change', e => { if (e.target.id !== 'raporAralik') return; const y = (BUGUN || new Date().toISOString()).slice(0, 4);
+  if (e.target.value === 'gecen') { RAPOR.bas = `${+y - 1}-01-01`; RAPOR.bit = `${+y - 1}-12-31`; } else { RAPOR.bas = `${y}-01-01`; RAPOR.bit = (BUGUN || new Date().toISOString()).slice(0, 10); } git('raporlar'); });
+
 // ── Küçük işletme Ana Sayfası: "bugün ne yapmam lazım". Sıra: hızlı işlemler (hap düğmeler), yapılacaklar (kartlar), dört rakam, bu ayın kazancı,
 // vergi günleri. Uyarılar yalnız "Bugün yapılacaklar"da görünür (iki yerde tekrar yok). Hiçbir uyarı gizlenmez: ilk 3'ten
 // fazlası "hepsini göster" ile açılır. Tutarlar motordan; ekran hesap yapmaz, yalnız ayın gelir-gider farkını gösterir. ──
@@ -608,6 +726,7 @@ const SAYFALAR = {
     const birimAdi = k => SECENEK.birimler.find(b => b.kod === k)?.ad ?? k;
     const kritik = l.stoklar.filter(s => s.kritik).length;
     const toplam = l.stoklar.reduce((a, s) => a + BigInt(s.tutar), 0n);
+    if (GORUNUM === 'kucuk') return stokKucuk(l, birimAdi);
     return `<div class="head"><div><h1>Stok</h1><div class="sub">${l.stoklar.length} kart · eldeki mal ${tl(toplam)} · ${l.envanterYontemi === 'surekli' ? 'sürekli envanter' : 'aralıklı envanter'}${kritik ? ` · <span class="down">${kritik} ürün kritik seviyede</span>` : ''}</div></div>
       <div class="sp"></div><button class="btn ai" data-stok-yeni>Yeni stok kartı</button></div>
     <div id="stokPanel"></div>
@@ -675,7 +794,7 @@ const SAYFALAR = {
     BORDRO.son = b;
     const top = f => b.satirlar.reduce((a, r) => a + BigInt(r[f]), 0n);
     const aktif = b.personel.filter(p => !p.cikis);
-    return `<div class="head"><div><h1>Personel & Bordro</h1><div class="sub">${aktif.length} çalışan · oranlar 2026 asgari ücret ve SGK tablolarından; bordroyu mali müşaviriniz kesinleştirir</div></div>
+    const tam = `<div class="head"><div><h1>Personel & Bordro</h1><div class="sub">${aktif.length} çalışan · oranlar 2026 asgari ücret ve SGK tablolarından; bordroyu mali müşaviriniz kesinleştirir</div></div>
       <div class="sp"></div><label class="yan">Dönem <input type="month" id="bordroDonem" value="${esc(b.donem)}"></label> <button class="btn" data-tesvik>Teşvik önerisi</button> <button class="btn ai" data-personel-yeni>Personel ekle</button></div>
     <div id="bordroPanel"></div>
     ${b.tesvikUyarilari?.length ? `<div class="err" style="margin-bottom:14px">${b.tesvikUyarilari.map(esc).join('<br>')}</div>` : ''}
@@ -698,6 +817,8 @@ const SAYFALAR = {
       <form class="card" id="nettenBruteFormu"><h2>Netten brüt</h2><p class="sub">Elde edilmesi istenen net ücretten brütü bulur (yılın ilk ayı, eksik gün yok varsayımıyla).</p>
         <label>Net ücret<input name="net" inputmode="decimal" placeholder="0,00" required></label> <button class="btn sm">Hesapla</button><div id="nettenBruteSonuc" class="sub"></div></form>
     </div>`;
+    if (GORUNUM === 'kucuk') return personelKucuk(b, tam.slice(tam.indexOf('<div class="card tbl-wrap" style="margin-top:14px">')));
+    return tam;
   },
 
   // Mali tablolar ve raporlar: gelir tablosu, bilanço, alacak yaşlandırma, nakit tahmini, masraf merkezleri, dijital denetim.
@@ -708,7 +829,7 @@ const SAYFALAR = {
     const satir = (ad, v, kalin) => `<div class="row"><div>${kalin ? `<b>${ad}</b>` : ad}</div><span class="num ${BigInt(v) < 0n ? 'down' : ''}">${kalin ? `<b>${tl(v)}</b>` : tl(v)}</span></div>`;
     const SEV = { kritik: ['Acil', 'p-bad'], uyari: ['Uyarı', 'p-warn'], bilgi: ['Bilgi', 'p-ink'] };
     const yTop = f => r.yaslandirma.reduce((a, y) => a + BigInt(y[f]), 0n);
-    return `<div class="head"><div><h1>Mali Tablolar</h1><div class="sub">Defterden anında üretilir. Bilanço ${tarih(r.bit)} itibarıyla, gelir tablosu ${tarih(r.bas)} – ${tarih(r.bit)}.</div></div>
+    const tam = `<div class="head"><div><h1>Mali Tablolar</h1><div class="sub">Defterden anında üretilir. Bilanço ${tarih(r.bit)} itibarıyla, gelir tablosu ${tarih(r.bas)} – ${tarih(r.bit)}.</div></div>
       <div class="sp"></div><label class="yan">Başlangıç <input type="date" id="raporBas" value="${esc(r.bas)}"></label> <label class="yan">Bitiş <input type="date" id="raporBit" value="${esc(r.bit)}"></label></div>
     <div class="grid two">
       <div class="card"><h2>Gelir tablosu</h2><div class="list">
@@ -738,6 +859,8 @@ const SAYFALAR = {
     <div class="card" style="margin-top:14px"><h2>Dijital denetim</h2><p class="sub">Vergi incelemesinde ilk bakılan noktaların kendi kayıtlarınızda kontrolü.</p><div class="list">
       ${r.denetim.length ? r.denetim.map(x => `<div class="row"><div>${esc(x.baslik)}<small>${esc(x.ayrinti)}</small></div><span class="pill ${(SEV[x.seviye] ?? SEV.bilgi)[1]}">${(SEV[x.seviye] ?? SEV.bilgi)[0]}</span></div>`).join('') : '<div class="empty">Bulgu yok.</div>'}
     </div></div>`;
+    if (GORUNUM === 'kucuk') return raporlarKucuk(r, tam.slice(tam.indexOf('<div class="grid two">')));
+    return tam;
   },
 
   // Mali müşavir ofisi: mükellef × ay dönem kontrol tablosu, bekleyen işler, mükellef ve çalışan yönetimi.
@@ -851,7 +974,7 @@ const SAYFALAR = {
       <label>API gizli anahtarı<input name="apiSirri" type="password" autocomplete="off"></label>
       <div><button class="btn pri" type="submit">Kaydet ve dene</button></div></form>
       <p class="sub">Trendyol satıcı panelinde Hesap Bilgilerim &gt; Entegrasyon Bilgileri'nde (yalnız ana yönetici görür). Anahtarlar bu bilgisayarın şifre kasasında saklanır.</p>`;
-    return `<div class="head"><div><h1>Pazaryeri</h1><div class="sub">Trendyol siparişleri faturaya, stoğa ve hakediş kaydına çevrilir.${b?.sonDeneme ? ` Son deneme: ${esc(b.sonDeneme.mesaj ?? '')}` : ''}</div></div>
+    const tam = `<div class="head"><div><h1>Pazaryeri</h1><div class="sub">Trendyol siparişleri faturaya, stoğa ve hakediş kaydına çevrilir.${b?.sonDeneme ? ` Son deneme: ${esc(b.sonDeneme.mesaj ?? '')}` : ''}</div></div>
       <div class="sp"></div>${b?.acik ? '<button class="btn" data-py="hakedis">Hakedişi çek</button> <button class="btn ai" data-py="cek">Siparişleri çek</button>' : ''}</div>
     <div id="pyPanel"></div>
     ${b?.acik ? '' : `<div class="card" style="margin-bottom:14px"><h2>Trendyol'a bağlan</h2>${baglantiFormu}</div>`}
@@ -864,6 +987,8 @@ const SAYFALAR = {
     ${p.odemeler.length ? `<div class="card tbl-wrap" style="margin-top:14px"><h2>Trendyol ödemeleri</h2><table><thead><tr><th>Ödeme günü</th><th>No</th><th class="r">Satış</th><th class="r">Komisyon</th><th class="r">Kesinti</th><th class="r">Net</th><th></th></tr></thead><tbody>
       ${p.odemeler.map(o => `<tr><td class="num">${o.odemeGunu ? tarih(o.odemeGunu) : '–'}</td><td class="num">${esc(o.odemeNo)}</td><td class="r num">${tl(o.brut)}</td><td class="r num">${tl(o.komisyon)}</td><td class="r num">${tl(o.kesinti)}</td><td class="r num"><b>${tl(o.net)}</b></td><td>${o.islendi ? `<small class="sub">#${esc(o.islendi)}</small>` : `<button class="btn sm" data-py-odeme="${esc(o.odemeNo)}" data-net="${esc(o.net)}" data-gun="${esc(o.odemeGunu ?? '')}">Bankaya geldi</button>`}</td></tr>`).join('')}
       </tbody></table></div>` : ''}`;
+    if (GORUNUM === 'kucuk') return pazaryeriKucuk(p, baglantiFormu, tam.slice(tam.indexOf('<div class="card tbl-wrap">')));
+    return tam;
   },
 
   async kasa() {
@@ -883,6 +1008,7 @@ const SAYFALAR = {
   async bakiyeler() {
     BAKIYE.bas ||= `${(BUGUN || new Date().toISOString()).slice(0, 4)}-01-01`; BAKIYE.bit ||= (BUGUN || new Date().toISOString()).slice(0, 10);
     const m = await api(`/hesap-bakiyeleri?bas=${BAKIYE.bas}&bit=${BAKIYE.bit}${BAKIYE.detay ? '&detay=1' : ''}`);
+    if (GORUNUM === 'kucuk') return bakiyelerKucuk(m);
     return `<div class="head"><div><h1>Hesap Bakiyeleri</h1><div class="sub">${tarih(m.bas)} – ${tarih(m.bit)} · ${m.dengede ? '<span class="pill p-ok">Dengede</span>' : '<span class="pill p-bad">Denge bozuk</span>'}</div></div>
       <div class="sp"></div><label class="yan"><input type="checkbox" id="bakiyeDetay" ${BAKIYE.detay ? 'checked' : ''}> Alt hesaplar</label>
       <label class="yan">Başlangıç <input type="date" id="bakiyeBas" value="${esc(m.bas)}"></label><label class="yan">Bitiş <input type="date" id="bakiyeBit" value="${esc(m.bit)}"></label></div>
