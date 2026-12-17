@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { ornek } from './yardim/ornek.ts';
 import { ortam } from './yardim/ortam.ts';
-import { vergiTakvimi, eDefterBeratSonGunu, isGunu } from '../src/vergi/takvim.ts';
+import { vergiTakvimi, eDefterBeratSonGunu, isGunu, tatilTablosuVar } from '../src/vergi/takvim.ts';
 import { eIrsaliyeZorunluMu } from '../src/satis/siparis.ts';
 
 const ltd = { defterTuru: 'bilanco' as const, hukukiYapi: 'limited' as const, eDefter: true, eDefterYukleme: 'aylik' as const };
@@ -57,4 +57,15 @@ ornek(['EBELGE_ESIKLERI', 'E-IRSALIYE', 'VUK-GT-509', 'e-irsaliye', 'ebelge-zoru
   assert.equal(eIrsaliyeZorunluMu(depo, '2026-07-01', 999_999_999n).zorunlu, false);
   // 2024 hasılatı eşiği aştıysa 01.07.2025'ten beri zorunlu
   assert.equal(eIrsaliyeZorunluMu(depo, '2026-02-01', 0n, 1_500_000_000n).baslangic, '2025-07-01');
+});
+
+ornek(['RESMI_TATILLER', 'VERGI-TAKVIMI', 'vergi.takvim'], 'tatil tablosu olmayan yıl (2028): sabit tatiller yine düşülür, tablo yok uyarısı', () => {
+  // 2028 için dini bayram tablosu yok. 1 Mayıs 2028 Pazartesi, 29 Ekim 2028 Pazar, 2 Mayıs 2028 Salı.
+  assert.equal(tatilTablosuVar('2028-05-01'), false);
+  assert.equal(tatilTablosuVar('2027-05-01'), true);
+  assert.equal(isGunu('2028-05-01'), false); // Emek ve Dayanışma Günü
+  assert.equal(isGunu('2028-05-02'), true);
+  assert.equal(isGunu('2028-07-14'), true);  // Cuma, tatil değil
+  assert.equal(isGunu('2028-07-15'), false); // Cumartesi zaten
+  assert.equal(isGunu('2028-08-30'), false); // Çarşamba, Zafer Bayramı
 });

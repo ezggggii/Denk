@@ -144,7 +144,9 @@ function hesapAdlari(depo: TamDepo): Map<string, string> {
  * şeması "entryNumberCounter müteselsil", "tarihe göre sıralı"). Programın fiş numarası gl-cor:entryNumber olarak korunur.
  */
 export function maddeNumaralari(depo: TamDepo, yil: number): Map<number, number> {
-  const fisler = depo.fisler().filter(f => f.tarih.startsWith(`${yil}-`)).sort((a, b) => a.tarih.localeCompare(b.tarih) || a.yevmiyeNo - b.yevmiyeNo);
+  // Aynı gün içinde açılış fişi ilk, yıl sonu kapanış fişleri son madde olur (src/defter/kapanis.ts).
+  const sira = (f: { kaynakBelge?: string }) => f.kaynakBelge?.startsWith('ACILIS') ? 0 : f.kaynakBelge?.startsWith('KAPANIS-') ? 2 : 1;
+  const fisler = depo.fisler().filter(f => f.tarih.startsWith(`${yil}-`)).sort((a, b) => a.tarih.localeCompare(b.tarih) || sira(a) - sira(b) || a.yevmiyeNo - b.yevmiyeNo);
   // Yıl ortasında başka programdan geçildiyse o yılın ilk maddeleri eski programdadır; numara oradan sürer (genel.gecis).
   const devir = devirMaddeNo(depo, yil);
   return new Map(fisler.map((f, i) => [f.yevmiyeNo, devir + i + 1]));

@@ -18,7 +18,10 @@ export interface GelirTablosu {
 
 function bakiyeler(fisler: readonly Fis[], bas: string, bit: string, kapanisDahil = false): Map<string, Kurus> {
   const m = new Map<string, Kurus>();
-  for (const f of fisler) if (f.tarih >= bas && f.tarih <= bit && (kapanisDahil || !f.kaynakBelge?.startsWith('KAPANIS-'))) for (const s of f.satirlar) {
+  for (const f of fisler) if (f.tarih >= bas && f.tarih <= bit && (kapanisDahil || !f.kaynakBelge?.startsWith('KAPANIS-'))
+    // Bilanço kapanış fişi (31 Aralık, src/defter/kapanis.ts) bütün hesapları sıfırlar: o günün bilançosu onu saymaz; sonraki
+    // tarihlerde 1 Ocak açılış fişi onu geri açtığı için ikisi birlikte okunur.
+    && !(f.kaynakBelge?.startsWith('KAPANIS-BILANCO') && f.tarih >= bit)) for (const s of f.satirlar) {
     const k = s.hesap.slice(0, 3); m.set(k, (m.get(k) ?? 0n) + s.borc - s.alacak);
   }
   return m;
