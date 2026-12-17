@@ -78,7 +78,7 @@ export interface WebKapisiSecenegi {
 interface Oturum { kod?: string; motorOturumu?: string; son: number; bas: number }
 const CEREZ = 'denk_web';
 const OTURUM_MUTLAK_MS = 12 * 3600_000, OTURUM_BOS_MS = 8 * 3600_000;
-const TURLER: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const TURLER: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 const GUVENLIK_BASLIKLARI = {
   'content-security-policy': "default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'strict-transport-security': 'max-age=31536000; includeSubDomains',

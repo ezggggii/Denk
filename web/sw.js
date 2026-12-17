@@ -1,8 +1,8 @@
 // Denk web ve mobil: servis çalışanı. Yalnız uygulama kabuğunu (sayfa, stil, betik, simge) önbelleğe alır ki uygulama
 // telefonda hızlı açılsın. Muhasebe verisi (/api, /web) HİÇBİR ZAMAN önbelleğe alınmaz ve telefonda saklanmaz (KVKK):
 // veri her açılışta sunucudan, girişten sonra gelir. Kabuk önce ağdan istenir, ağ yoksa önbellekten açılır.
-const SURUM = 'denk-kabuk-1';
-const KABUK = ['/', '/stil.css', '/uygulama.js', '/manifest.webmanifest', '/ikon-192.png', '/ikon-512.png'];
+const SURUM = 'denk-kabuk-2';
+const KABUK = ['/', '/stil.css', '/uygulama.js', '/manifest.webmanifest', '/ikon-192.png', '/ikon-512.png', '/yazi/outfit-denk.woff2', '/yazi/plus-jakarta-sans-latin.woff2', '/yazi/plus-jakarta-sans-latin-ext.woff2'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(SURUM).then(c => c.addAll(KABUK)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
