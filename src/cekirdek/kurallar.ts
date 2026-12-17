@@ -505,6 +505,38 @@ export const YILLIK_IZIN = new KuralTablosu<{ kidemBesYilaKadar: number; kidemOn
 ]);
 
 /**
+ * Kıdem tazminatı tavanı (1475 s.K. md. 14): her tam hizmet yılı için ödenecek 30 günlük giydirilmiş brüt ücret bu tutarı
+ * aşamaz. Tavan en yüksek devlet memuruna bir hizmet yılı için ödenecek emeklilik ikramiyesidir; Hazine ve Maliye Bakanlığı
+ * genelgesiyle her altı ayda bir ilan edilir. Hangi tavanın uygulanacağı iş sözleşmesinin sona erdiği güne göre belirlenir.
+ */
+export const KIDEM_TAVANI = new KuralTablosu<{ tavan: bigint }>('Kıdem tazminatı tavanı', [
+  { baslangic: '2025-01-01', bitis: '2025-06-30', deger: { tavan: 4_665_543n }, kaynak: 'Hazine ve Maliye Bakanlığı genelgesi (Ocak 2025); PwC Pratik bilgiler "Kıdem tazminatı tavanı" tablosu, okundu 2026-12-17', mevzuat: 'IS-1475-14', dogrulandi: false },
+  { baslangic: '2025-07-01', bitis: '2025-12-31', deger: { tavan: 5_391_968n }, kaynak: 'Hazine ve Maliye Bakanlığı genelgesi (Temmuz 2025); PwC Pratik bilgiler tablosu, okundu 2026-12-17', mevzuat: 'IS-1475-14', dogrulandi: false },
+  { baslangic: '2026-01-01', bitis: '2026-06-30', deger: { tavan: 6_494_877n }, kaynak: 'Hazine ve Maliye Bakanlığı genelgesi (Ocak 2026); PwC Vergi Bülteni 2026/05 ve Pratik bilgiler tablosu, okundu 2026-12-17', mevzuat: 'IS-1475-14', dogrulandi: false },
+  { baslangic: '2026-07-01', bitis: '2026-12-31', deger: { tavan: 7_372_987n }, kaynak: 'Hazine ve Maliye Bakanlığı Genelgesi Sıra No 5 (02.07.2026, 27998389-010.06.02-4870801): "1/7/2026 tarihinden itibaren ... yıllık tavan tutarı 73.729,87 TL" (alomaliye 06.07.2026 genelge metni), okundu 2026-12-17', mevzuat: 'IS-1475-14', dogrulandi: false },
+]);
+
+/**
+ * İhbar süreleri (4857 s.K. md. 17): belirsiz süreli sözleşmeyi bildirim süresi vermeden fesheden taraf bu sürenin ücreti
+ * kadar ihbar tazminatı öder. Sınırlar ay olarak (hizmet süresi bu aydan AZ ise hafta karşılığı geçerli); son dilim sınırsız.
+ */
+export const IHBAR_SURELERI = new KuralTablosu<readonly { ayKadar: number | null; hafta: number }[]>('İhbar süreleri', [
+  { baslangic: '2003-06-10', deger: [{ ayKadar: 6, hafta: 2 }, { ayKadar: 18, hafta: 4 }, { ayKadar: 36, hafta: 6 }, { ayKadar: null, hafta: 8 }],
+    kaynak: '4857 s.K. md. 17/2: altı aydan az 2 hafta; altı aydan bir buçuk yıla kadar 4 hafta; bir buçuk yıldan üç yıla kadar 6 hafta; üç yıldan fazla 8 hafta', mevzuat: 'IS-4857-17', dogrulandi: false },
+]);
+
+/**
+ * Fazla çalışma (4857 s.K. md. 41, 47; Fazla Çalışma Yönetmeliği). Fazla çalışmanın her saati normal saat ücretinin
+ * %50 fazlasıyla, haftalık 45 saati aşmayan fazla sürelerle çalışma %25 fazlasıyla ödenir; yılda en çok 270 saat.
+ * Genel tatilde çalışana ayrıca bir günlük ücret ödenir (md. 47). Aylık ücretlide saat ücreti = aylık brüt / 225
+ * (30 gün × 7,5 saat, Yargıtay uygulaması).
+ */
+export const FAZLA_MESAI = new KuralTablosu<{ fazlaCalismaZammi: number; fazlaSureZammi: number; yillikAzami: number; aylikSaat: number }>('Fazla çalışma', [
+  { baslangic: '2003-06-10', deger: { fazlaCalismaZammi: 50, fazlaSureZammi: 25, yillikAzami: 270, aylikSaat: 225 },
+    kaynak: '4857 s.K. md. 41/2-3 (yüzde elli, yüzde yirmibeş), 41/8 (yılda 270 saat), md. 47 (genel tatil); 225 saat bölen Yargıtay içtihadı', mevzuat: 'IS-4857-41', dogrulandi: false },
+]);
+
+/**
  * Tebligat ve itiraz süreleri (gün). e-Tebligat kutuya düştüğü günü izleyen 5. günün sonunda tebliğ edilmiş sayılır (VUK 107/A).
  * Tebliğden sonra: vergi mahkemesinde dava 30 gün (İYUK 7), tarhiyat sonrası uzlaşma başvurusu 30 gün (VUK ek md. 1),
  * cezada indirim için ödeme 30 gün (VUK 376), ödeme emrine dava ya da ödeme 15 gün (6183 md. 58), SGK idari para cezasında
@@ -596,5 +628,6 @@ export const KURAL_TABLOLARI = {
   ASGARI_KURUMLAR_VERGISI, GECICI_VERGI, GECICI_VERGI_DAMGA, NACE_KDV_KONTROLU,
   TEVSIK_ZORUNLULUGU, SGK_BILDIRIM, TEBLIGAT_SURELERI, TICARI_FATURA_YANIT, KKEG_KALEMLERI, KDV_IADE,
   SGK_TESVIK_6111, SGK_TESVIK_ENGELLI, ASGARI_UCRET_DESTEGI, YILLIK_IZIN, SGK_APHB_CEZA,
+  KIDEM_TAVANI, IHBAR_SURELERI, FAZLA_MESAI,
 } as const;
 export type KuralTablosuAdi = keyof typeof KURAL_TABLOLARI;

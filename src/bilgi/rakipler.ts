@@ -137,6 +137,16 @@ export const DIGER_RAKIPLER: readonly RakipOzelligi[] = [
   r('Logo İşbaşı', 'Kasa, banka, cari, stok, teklif, sipariş', 'ikas-liste', 'banka.hesap', 'cari.hesap', 'stok.kart', 'satis.siparis-irsaliye'),
   r('Logo İşbaşı', 'Sesli komutla fatura', 'karekod-liste', 'asistan.sohbet'),
   r('Evobulut', 'e-Defter, hesap bakiyeleri, bilanço', 'karekod-liste', 'vergi.edefter', 'rapor.mali-tablolar'),
+  // 2026-12-17: muhasebe ve ön muhasebe programlarında yaygın dönem sonu, bordro ve stok modülleri (genel bilgiyle derlendi;
+  // tanıtım sayfalarıyla tek tek karşılaştırılacak, kaynak 'rakip-moduller-derleme').
+  r('Luca', 'Dönem sonu işlemleri: yansıtma, gelir tablosu ve bilanço kapanışı, açılış fişi', 'rakip-moduller-derleme', 'defter.kapanis'),
+  r('Luca', 'Senet reeskontu, gelecek aylara ait gider/gelir dağıtımı', 'rakip-moduller-derleme', 'defter.donem-sonu'),
+  r('Luca', 'Kıdem ve ihbar tazminatı, fazla mesai', 'rakip-moduller-derleme', 'bordro.tazminat'),
+  r('Logo GO 3', 'Banka kredileri ve ödeme planı', 'rakip-moduller-derleme', 'banka.kredi'),
+  r('Logo GO 3', 'Üretim: ürün reçetesi ve üretim fişi', 'rakip-moduller-derleme', 'stok.uretim'),
+  r('Logo GO 3', 'İthalat dosyası ve maliyet dağıtımı', 'rakip-moduller-derleme', 'stok.ithalat'),
+  r('Logo GO 3', 'Cari hesap mutabakatı (e-mutabakat)', 'rakip-moduller-derleme', 'cari.mutabakat'),
+  r('Luca', 'Kâr dağıtımı ve yasal yedek', 'rakip-moduller-derleme', 'defter.kar-dagitimi'),
 ];
 
 /** Bizde olup rakiplerde (özellikle Mihsap'ta) olmayanlar. */
