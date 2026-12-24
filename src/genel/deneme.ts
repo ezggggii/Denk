@@ -11,6 +11,7 @@ import { mesajGonder, talepAc } from '../musavir/talep.ts';
 import { calisanAta, calisanEkle, mukellefEkle, type Mukellef } from '../musavir/panel.ts';
 import { SqliteDepo } from '../depo/sqlite.ts';
 import { ekstreYukle } from '../banka/hareket.ts';
+import { bulteniSakla } from '../kur/tcmb.ts';
 
 /**
  * Ücretsiz deneme ve canlı demo (hizmet: genel.deneme). Örnek işletme "Lezzet Durağı Kafe" ile dolu bir veritabanı kurar:
@@ -46,11 +47,18 @@ export function denemeVerisiKur(depo: TamDepo, simdi = new Date('2026-11-30T09:0
     }
     belgeEkle(depo, { kanal: 'whatsapp', dosyaAdi: 'market-fisi.jpg' }, simdi);
     belgeEkle(depo, { kanal: 'mobil', dosyaAdi: 'akaryakit.jpg' }, simdi);
+    // Okunmuş, onay bekleyen bir fiş: ekranlarda "Kontrol et ve onayla" akışı boş kalmasın.
+    belgeEkle(depo, { kanal: 'eposta', dosyaAdi: 'kirtasiye-fisi.pdf', okunan: { tur: 'perakende-fis', unvan: 'Moda Kırtasiye', no: '0042', tarih: '2026-11-28', kdvGruplari: [{ oran: 20n, matrah: 125_000n, kdv: 25_000n }], toplam: 150_000n, guven: 94, odeme: 'nakit' } }, simdi);
     // Onay bekleyen iki banka hareketi: müşteri ödemesi (vergi numarasından eşleşir) ve hesap işletim ücreti.
     ekstreYukle(depo, banka.kod, [['Tarih', 'Açıklama', 'Tutar'], ['28.11.2026', 'GELEN EFT YILDIZ YAZILIM AS 9876543217 EYLUL FATURA', '13.750,00'], ['29.11.2026', 'HESAP ISLETIM UCRETI', '-150,00']], { tarih: 0, aciklama: 1, tutar: 2 }, SISTEM, true, simdi);
     talepAc(depo, { tur: 'eksik-belge', baslik: 'Kasım kira faturası eksik', ayrinti: 'Kasım ayı dükkân kirasının makbuzunu veya faturasını yükler misiniz?', donem: '2026-11', sonTarih: '2026-12-20' }, MM, simdi);
     mesajGonder(depo, 'Merhaba, kasım KDV beyannamesini 26 Aralık\'tan önce vereceğim. Eksik belge kalırsa haber veririm.', MM, simdi);
-    return { cariler: 3, faturalar, belgeler: 2 };
+    // Ana sayfa döviz köşesi için iki örnek TCMB bülteni (rakamlar gerçek kur değildir).
+    const bulten = (tarih: string, no: string, usd: [string, string], eur: [string, string]) => bulteniSakla(depo, { tarih, bultenNo: no, kaynak: 'deneme', alinmaZamani: simdi.toISOString(),
+      kurlar: { USD: { kod: 'USD', ad: 'ABD DOLARI', birim: 1, dovizAlis: usd[0], dovizSatis: usd[1] }, EUR: { kod: 'EUR', ad: 'EURO', birim: 1, dovizAlis: eur[0], dovizSatis: eur[1] } } });
+    bulten('2026-11-26', '2026/229', ['42.3105', '42.3868'], ['49.0112', '49.0995']);
+    bulten('2026-11-27', '2026/230', ['42.3517', '42.4280'], ['48.9230', '49.0112']);
+    return { cariler: 3, faturalar, belgeler: 3 };
   });
 }
 

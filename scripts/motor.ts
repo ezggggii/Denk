@@ -172,7 +172,7 @@ async function calistir() {
     port: Number(deger('--port') ?? 0),
     ...(deneme ? {} : { mcpDosyasi: `${deger('--veri') ?? 'denk.db'}.mcp.json` }),
     // Deneme verisinde girişsiz çalışılır; gerçek veride kullanıcı girişi zorunludur (ilk açılışta işletme sahibi hesabı kurulur).
-    ...(deneme ? { kullanici: ofisKipi ? { id: 'deneme-mm', ad: 'Deneme Mali Müşavir', rol: 'mali-musavir' as const } : { id: 'sahip', ad: 'İşletme sahibi', rol: 'sahip' as const }, bugun: () => '2026-11-30' } : {}),
+    ...(deneme ? { kullanici: ofisKipi ? { id: 'deneme-mm', ad: 'Deneme Mali Müşavir', rol: 'mali-musavir' as const } : { id: 'sahip', ad: 'İşletme sahibi', rol: 'sahip' as const }, bugun: () => '2026-11-30', kurGetir: false as const } : {}),
     // Ofis kipi: denemede bellekte üç mükellef; gerçekte mükellef defterleri bulut davetiyle gelir.
     ...(deneme && ofisKipi && k instanceof SqliteDepo ? { ofis: denemeOfisiKur(k) } : ofis ? { ofis, ofisKipineBagli: !ofisKipi } : {}),
     ...(arg.includes('--arayuz') ? { arayuzKlasoru: join(kok, 'masaustu', 'arayuz') } : {}),

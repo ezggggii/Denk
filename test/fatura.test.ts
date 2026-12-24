@@ -4,7 +4,7 @@ import { Defter, DefterHatasi, type Kullanici } from '../src/cekirdek/defter.ts'
 import { bakiyeleriCikar } from '../src/cekirdek/bakiyeler.ts';
 import { SqliteDepo } from '../src/depo/sqlite.ts';
 import { cariAc, cariBakiyesi } from '../src/kartlar/cari.ts';
-import { satisFaturasiKes, alisFaturasiKaydet, faturaIptalEt, faturaOku, faturaIptali, faturaAyariYaz, alisAnahtari, type FaturaKalemi } from '../src/belge/fatura.ts';
+import { satisFaturasiKes, faturaNoDenetle, alisFaturasiKaydet, faturaIptalEt, faturaOku, faturaIptali, faturaAyariYaz, alisAnahtari, type FaturaKalemi } from '../src/belge/fatura.ts';
 
 const mert: Kullanici = { id: 'u1', ad: 'Mert Aydın', rol: 'sahip' };
 const kasiyer: Kullanici = { id: 'u3', ad: 'Ali', rol: 'calisan' };
@@ -28,15 +28,15 @@ test('satış faturası: GİB numarası, alıcıya göre e-Fatura/e-Arşiv, KDV 
     kalem(4545n, { miktar: '3' }), // 3 × 45,45 = 136,35 + %20
     kalem(10000n, { aciklama: 'Kitap', kdvOrani: 10n, iskonto: '10' }), // 100 − %10 = 90 + %10
   ] }, kasiyer, simdi);
-  assert.equal(a.fatura.no, 'NZA2026000000001');
+  assert.equal(a.fatura.no, 'DNA2026000000001');
   assert.equal(a.fatura.belgeTuru, 'e-arsiv');
   assert.deepEqual([a.fatura.toplam.matrah, a.fatura.toplam.kdv, a.fatura.toplam.odenecek], [22635n, 2727n + 900n, 22635n + 3627n]);
   const satirlar = a.fis.satirlar.map(s => [s.hesap, s.borc, s.alacak]);
   assert.deepEqual(satirlar, [['120.0001', 26262n, 0n], ['600', 0n, 22635n], ['391.20', 0n, 2727n], ['391.10', 0n, 900n]]);
   const b = satisFaturasiKes(depo, defter, { cariKodu: sirket.kod, tarih: '2026-11-03', kalemler: [kalem(100000n)] }, kasiyer, simdi);
-  assert.equal(b.fatura.no, 'NZF2026000000001');
+  assert.equal(b.fatura.no, 'DNF2026000000001');
   assert.equal(b.fatura.belgeTuru, 'e-fatura');
-  assert.equal(satisFaturasiKes(depo, defter, { cariKodu: bireysel.kod, tarih: '2026-11-03', kalemler: [kalem(100n)] }, kasiyer, simdi).fatura.no, 'NZA2026000000002');
+  assert.equal(satisFaturasiKes(depo, defter, { cariKodu: bireysel.kod, tarih: '2026-11-03', kalemler: [kalem(100n)] }, kasiyer, simdi).fatura.no, 'DNA2026000000002');
   assert.deepEqual(cariBakiyesi(defter.fisler(), bireysel).alacak, 26262n + 120n);
   assert.equal(bakiyeleriCikar(defter.fisler(), '2026-01-01', '2026-12-31').dengede, true);
 });
@@ -52,10 +52,10 @@ test('satış faturası: hatalı fatura numara harcamaz; tarih sırası, ileri t
   assert.throws(() => kes({ tarih: '2026-12-01' }), hata('TARIH'));
   assert.throws(() => kes({ cariKodu: tedarikci.kod }), hata('CARI_TUR'));
   assert.throws(() => kes({}, asistan), hata('YETKI'));
-  assert.equal(depo.seriSon('fatura-NZA-2026'), 0, 'reddedilen faturalar numara harcamadı');
-  assert.equal(kes({ kalemler: [kalem(1000n, { kdvOrani: 0n, istisnaKodu: '301', hesap: '601' })] }).fatura.no, 'NZA2026000000001');
+  assert.equal(depo.seriSon('fatura-DNA-2026'), 0, 'reddedilen faturalar numara harcamadı');
+  assert.equal(kes({ kalemler: [kalem(1000n, { kdvOrani: 0n, istisnaKodu: '301', hesap: '601' })] }).fatura.no, 'DNA2026000000001');
   assert.throws(() => kes({ tarih: '2026-11-09' }), hata('TARIH_SIRASI'));
-  assert.equal(depo.seriSon('fatura-NZA-2026'), 1);
+  assert.equal(depo.seriSon('fatura-DNA-2026'), 1);
 });
 
 test('satış faturası: 7 günü geçen teslimde uyarı verir ama satışı kayıt dışı bırakmaz', () => {
@@ -121,4 +121,29 @@ test('iptal: ters kayıtla, numara yeniden kullanılmaz; kesinleşmiş fatura ve
   assert.throws(() => depo.db.exec("UPDATE kart SET veri = '{}' WHERE tur = 'fatura'"), /değiştirilemez/);
   assert.throws(() => depo.db.exec("DELETE FROM kart WHERE tur = 'fatura'"), /silinemez/);
   assert.throws(() => depo.kartYaz('fatura', r.fatura.no, {}), /değiştirilemez/);
+});
+
+test('fatura numarası: öneri, elle numara, tekrar ve boşluk denetimi (kullanıcı kararı 24 Ara)', () => {
+  const { depo, defter, bireysel } = kur(); const kim = mert, cari = bireysel.kod, simdiN = simdi;
+  const oneri = faturaNoDenetle(depo, { cariKodu: cari, tarih: '2026-11-10' });
+  assert.equal(oneri.no, 'DNA2026000000001'); assert.equal(oneri.belgeTuru, 'e-arsiv'); assert.equal(oneri.uyarilar.length, 0);
+  const k1 = [{ aciklama: 'Hizmet', miktar: '1', birim: 'C62', birimFiyat: 10_000n, kdvOrani: 20n }];
+  // Önerilen numarayla kesilir.
+  assert.equal(satisFaturasiKes(depo, defter, { cariKodu: cari, tarih: '2026-11-10', no: 'DNA2026000000001', kalemler: k1 }, kim, simdiN).fatura.no, 'DNA2026000000001');
+  // Biçim, yıl ve tekrar hataları.
+  assert.match(faturaNoDenetle(depo, { cariKodu: cari, tarih: '2026-11-10', no: 'ABC123' }).hata!, /16 karakter/);
+  assert.match(faturaNoDenetle(depo, { cariKodu: cari, tarih: '2026-11-10', no: 'DNA2025000000005' }).hata!, /yıl/);
+  assert.match(faturaNoDenetle(depo, { cariKodu: cari, tarih: '2026-11-10', no: 'dna2026000000001' }).hata!, /zaten/);
+  assert.throws(() => satisFaturasiKes(depo, defter, { cariKodu: cari, tarih: '2026-11-10', no: 'DNA2026000000001', kalemler: k1 }, kim, simdiN), /zaten/);
+  // Kullanılmış seride atlama ve geri gitme engellenir.
+  assert.match(faturaNoDenetle(depo, { cariKodu: cari, tarih: '2026-11-11', no: 'DNA2026000000005' }).hata!, /atlanamaz/);
+  assert.equal(faturaNoDenetle(depo, { cariKodu: cari, tarih: '2026-11-11', no: 'DNA2026000000002' }).hata, undefined, 'sıradaki numara geçer');
+  // Yeni seri önceki programın devamından başlatılabilir (uyarıyla); sonra o seriden devam eder.
+  const yeni = faturaNoDenetle(depo, { cariKodu: cari, tarih: '2026-11-11', no: 'ESK2026000000146' });
+  assert.equal(yeni.hata, undefined); assert.ok(yeni.uyarilar.some(u => /146 numarasından başlayacak/.test(u)));
+  assert.equal(satisFaturasiKes(depo, defter, { cariKodu: cari, tarih: '2026-11-11', no: 'ESK2026000000146', kalemler: k1 }, kim, simdiN).fatura.no, 'ESK2026000000146');
+  assert.match(faturaNoDenetle(depo, { cariKodu: cari, tarih: '2026-11-11', no: 'ESK2026000000149' }).hata!, /ESK2026000000147/);
+  assert.equal(satisFaturasiKes(depo, defter, { cariKodu: cari, tarih: '2026-11-12', seri: 'ESK', kalemler: k1 }, kim, simdiN).fatura.no, 'ESK2026000000147');
+  // Numarasız kesim otomatik sıradakini alır.
+  assert.equal(satisFaturasiKes(depo, defter, { cariKodu: cari, tarih: '2026-11-12', kalemler: k1 }, kim, simdiN).fatura.no, 'DNA2026000000002');
 });

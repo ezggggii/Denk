@@ -111,6 +111,6 @@ test('banka önerisi: tutar tek bir açık faturaya eşitse güven artar ve fatu
   const h = hareketler(d, 'B01', 'bekliyor').find(x => x.tutar > 0n)!;
   const o = oneriler(d, h)[0]!;
   assert.equal(o.guven, 85);
-  assert.match(o.gerekce, /NZF2026000000001 faturasına eşit/);
+  assert.match(o.gerekce, /DNF2026000000001 faturasına eşit/);
   d.kapat();
 });

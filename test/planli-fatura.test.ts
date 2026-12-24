@@ -54,7 +54,7 @@ ornek(['fatura.satis', 'belge-numarasi'], 'planlı fatura: günü gelmeden kesil
   assert.throws(() => planliKes(depo, defter, tek.kod, '2026-11-13', mert, simdi), hata('DURUM'));
 });
 
-test('gece işi: kendiliğinden kesilen planlı fatura Türkiye gününe tarihlenip gönderilir; elle onaylı plan beklemede kalır', async () => {
+test('gece işi: kendiliğinden kesilen planlı fatura Türkiye gününe tarihlenir, gönderilmeden bekler; elle onaylı plan beklemede kalır', async () => {
   const { depo } = ortam();
   const m = cariAc(depo, { tur: 'musteri', unvan: 'Kafe Ltd.', vergiNo: '9876543217', eFatura: true }, mert, simdi);
   const oto = planEkle(depo, { ad: 'Abonelik', cariKodu: m.kod, kalemler: [kira], siklik: 'aylik', baslangic: '2026-12-11', otomatik: true }, mert);
@@ -66,8 +66,9 @@ test('gece işi: kendiliğinden kesilen planlı fatura Türkiye gününe tarihle
   assert.equal(s.planli!.length, 1);
   const f = faturalar(depo, 'satis')[0]!;
   assert.equal(f.tarih, '2026-12-11');
-  assert.ok(s.planli![0]!.gonderildi);
-  assert.ok(ebelgeOku(depo, f.no));
+  // Kullanıcı kararı (24 Ara): kesilir ama entegratöre kendiliğinden gitmez; kişi "Gönder" der.
+  assert.equal(s.planli![0]!.gonderildi, false);
+  assert.equal(ebelgeOku(depo, f.no), undefined);
   assert.equal(planOku(depo, oto.kod)!.sonraki, '2027-01-11');
   assert.equal(planOku(depo, elle.kod)!.kesilenler.length, 0);
   // İkinci çalışma aynı dönemi yeniden kesmez

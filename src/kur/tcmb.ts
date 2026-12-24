@@ -218,3 +218,59 @@ export function kurSec(b: KurBulteni, birim: string, tur: KurTuru): IslemKuru {
   if (!kur) throw new KurHatasi('KUR_YOK', `TCMB ${birim} için ${tur} kuru yayımlamıyor`);
   return { birim, kur, tur, bultenTarihi: b.tarih, bultenNo: b.bultenNo };
 }
+
+/** Ondalık metin farkı (a − b), kayan nokta kullanmadan. "34.5678" − "34.5000" → "0.0678". */
+export function ondalikFark(a: string, b: string): string {
+  const h = Math.max((a.split('.')[1] ?? '').length, (b.split('.')[1] ?? '').length);
+  const say = (x: string) => { const [t, k = ''] = x.split('.'); return BigInt(t! + k.padEnd(h, '0')); };
+  const f = say(a) - say(b), m = f < 0n ? -f : f, s = m.toString().padStart(h + 1, '0');
+  return `${f < 0n ? '-' : ''}${h ? `${s.slice(0, -h)}.${s.slice(-h)}` : s}`;
+}
+
+export interface KurOzetiSatiri {
+  kod: string;
+  ad: string;
+  /** TCMB döviz alış ve satış (1 birim) */
+  alis?: string;
+  satis?: string;
+  /** Önceki bültene göre satış kuru farkı (TL) ve yüzde (on binde bir hassasiyetle, iki ondalık) */
+  fark?: string;
+  yuzde?: string;
+}
+
+export interface KurOzeti {
+  tarih: string;
+  bultenNo: string;
+  oncekiTarih?: string;
+  kurlar: KurOzetiSatiri[];
+}
+
+/**
+ * Ana sayfa döviz köşesi: saklı en yeni TCMB bülteni ve bir önceki bültene göre değişim. TCMB kuru günde bir yayımlanır;
+ * bu canlı piyasa kuru değildir, ekranda bülten tarihi gösterilir. Saklı bülten yoksa null.
+ */
+export function kurOzeti(depo: KartDepo, kodlar: string[] = ['USD', 'EUR']): KurOzeti | null {
+  const hepsi = depo.kartlar<KurBulteni>(KART);
+  const son = hepsi.at(-1), onceki = hepsi.at(-2);
+  if (!son) return null;
+  const kurlar = kodlar.filter(k => son.kurlar[k]).map(k => {
+    const d = son.kurlar[k]!, o = onceki?.kurlar[k];
+    const s: KurOzetiSatiri = { kod: k, ad: d.ad };
+    if (d.dovizAlis) s.alis = d.dovizAlis;
+    if (d.dovizSatis) s.satis = d.dovizSatis;
+    if (d.dovizSatis && o?.dovizSatis) {
+      s.fark = ondalikFark(d.dovizSatis, o.dovizSatis);
+      // Yüzde (iki ondalık, yarım yukarı): yalnız gösterim içindir, kayda girmez.
+      const h = 8, olc = (x: string) => { const neg = x.startsWith('-'); const [t, kk = ''] = x.replace('-', '').split('.'); const v = BigInt(t! + kk.padEnd(h, '0').slice(0, h)); return neg ? -v : v; };
+      const F = olc(s.fark), O = olc(o.dovizSatis), mF = F < 0n ? -F : F;
+      const q = (mF * 20_000n / O + 1n) / 2n; // |yüzde| × 100
+      const m = q.toString().padStart(3, '0');
+      s.yuzde = `${F < 0n && q > 0n ? '-' : ''}${m.slice(0, -2)}.${m.slice(-2)}`;
+    }
+    return s;
+  });
+  return { tarih: son.tarih, bultenNo: son.bultenNo, ...(onceki ? { oncekiTarih: onceki.tarih } : {}), kurlar };
+}
+
+/** Deneme verisi ve testler için bülten saklar (gerçek kurda yalnız KurServisi yazar). */
+export function bulteniSakla(depo: KartDepo, b: KurBulteni) { if (!depo.kart(KART, b.tarih)) depo.kartYaz(KART, b.tarih, b); }

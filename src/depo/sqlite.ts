@@ -133,6 +133,8 @@ export interface KartDepo {
   /** Serinin bir sonraki numarasını atomik olarak verir; numara atlamaz, tekrar etmez. */
   seriSonraki(ad: string): number;
   seriSon(ad: string): number;
+  /** Hiç kullanılmamış seriyi n'den başlatır (sonraki numara n+1). Kullanılmış seride hata: numara atlamaz, geri gitmez. */
+  seriBaslat(ad: string, n: number): void;
   /** Verilen işi tek işlem olarak yapar; hata olursa numara dahil her şey geri alınır. */
   islemde<T>(f: () => T): T;
   /** Depodaki kart türleri (tam dışa aktarım için; genel.gecis). */
@@ -337,6 +339,13 @@ export class SqliteDepo implements Depo, KartDepo {
       return (this.db.prepare('UPDATE seri SET son_no = son_no + 1 WHERE ad = ? RETURNING son_no').get(ad) as { son_no: number }).son_no;
     });
   }
+  seriBaslat(ad0: string, n: number): void {
+    const ad = this.seriAdi(ad0);
+    const var_ = (this.db.prepare('SELECT son_no FROM seri WHERE ad = ?').get(ad) as { son_no: number } | undefined)?.son_no;
+    if (var_) throw new Error('Kullanılmış seri yeniden başlatılamaz');
+    if (var_ === 0) throw new Error('Seri zaten açılmış; yeniden başlatılamaz');
+    this.db.prepare('INSERT INTO seri (ad, son_no) VALUES (?, ?)').run(ad, n - this.seriOfseti(ad0));
+  }
   seriSon(ad0: string): number {
     const n = (this.db.prepare('SELECT son_no FROM seri WHERE ad = ?').get(this.seriAdi(ad0)) as { son_no: number } | undefined)?.son_no ?? 0;
     return n ? n + this.seriOfseti(ad0) : 0;
@@ -363,4 +372,5 @@ export class BellekKartDepo extends BellekDepo implements KartDepo {
   kartTurleri() { return [...new Set([...this.k.keys()].map(a => a.slice(0, a.indexOf('\u0000'))))].sort(); }
   seriSonraki(ad: string) { const n = (this.s.get(ad) ?? 0) + 1; this.s.set(ad, n); return n; }
   seriSon(ad: string) { return this.s.get(ad) ?? 0; }
+  seriBaslat(ad: string, n: number) { if (this.s.has(ad)) throw new Error('Seri zaten açılmış; yeniden başlatılamaz'); this.s.set(ad, n); }
 }

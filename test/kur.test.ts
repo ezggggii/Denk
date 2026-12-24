@@ -113,3 +113,21 @@ test('kur: gerçek TCMB bülteni eksiksiz okunur (22 döviz, 100 birimlik JPY, b
   assert.equal(b.kurlar.XDR!.efektifAlis, undefined);
   for (const d of Object.values(b.kurlar)) assert.match(d.dovizAlis!, /^\d+\.\d+$/);
 });
+
+test('kur: ana sayfa özeti son bülteni ve önceki bültene göre değişimi verir (elle hesap)', async () => {
+  const { kurOzeti, bulteniSakla, ondalikFark } = await import('../src/kur/tcmb.ts');
+  assert.equal(ondalikFark('34.5678', '34.5'), '0.0678');
+  assert.equal(ondalikFark('34.5', '34.5678'), '-0.0678');
+  assert.equal(ondalikFark('0.225090', '0.2251'), '-0.000010');
+  const d = new BellekKartDepo();
+  assert.equal(kurOzeti(d), null);
+  const b = (tarih: string, usd: string, eur: string) => ({ tarih, bultenNo: tarih, kaynak: 't', alinmaZamani: 'z', kurlar: { USD: { kod: 'USD', ad: 'ABD DOLARI', birim: 1, dovizAlis: usd, dovizSatis: usd }, EUR: { kod: 'EUR', ad: 'EURO', birim: 1, dovizAlis: eur, dovizSatis: eur } } });
+  bulteniSakla(d, b('2026-11-30', '40.1000', '45.9000'));
+  assert.deepEqual(kurOzeti(d)!.kurlar[0], { kod: 'USD', ad: 'ABD DOLARI', alis: '40.1000', satis: '40.1000' }); // tek bülten: değişim yok
+  bulteniSakla(d, b('2026-11-27', '40.0000', '46.0000'));
+  const o = kurOzeti(d)!;
+  assert.equal(o.tarih, '2026-11-30');
+  assert.equal(o.oncekiTarih, '2026-11-27');
+  // 0,1 / 40 = %0,25 ; −0,1 / 46 = −%0,2174 → −0,22
+  assert.deepEqual(o.kurlar.map(k => [k.fark, k.yuzde]), [['0.1000', '0.25'], ['-0.1000', '-0.22']]);
+});

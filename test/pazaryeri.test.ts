@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { ortam, mert, calisan, simdi, hata } from './yardim/ortam.ts';
 import { TrendyolIstemci, kurusa, type TrendyolPaketi } from '../src/pazaryeri/trendyol.ts';
 import { eTicaretStopaji } from '../src/vergi/stopaj.ts';
-import { trendyolCek, trendyolFaturala, trendyolOtomatikFaturala, pazaryeriAyarla, pazaryeriPaketi, trendyolFinansCek, trendyolOdemeleri, trendyolOdemeKaydet, trendyolLinkBildir, dikkatKapat } from '../src/pazaryeri/pazaryeri.ts';
+import { pazaryeriTaslak, pazaryeriFaturala, trendyolCek, trendyolFaturala, trendyolOtomatikFaturala, pazaryeriAyarla, pazaryeriPaketi, trendyolFinansCek, trendyolOdemeleri, trendyolOdemeKaydet, trendyolLinkBildir, dikkatKapat } from '../src/pazaryeri/pazaryeri.ts';
 import { stokKartiAc, stokHareketiYaz, stokDurumu, miktarOku } from '../src/stok/stok.ts';
 import { faturalar } from '../src/belge/fatura.ts';
 import { cariler } from '../src/kartlar/cari.ts';
@@ -164,4 +164,25 @@ ornek(['satis.pazaryeri', 'banka.hareket', 'STOPAJ_ORANLARI'], 'hakediş: ödeme
   assert.equal(f.satirlar.reduce((a, s) => a + s.borc - s.alacak, 0n), 0n);
   assert.throws(() => trendyolOdemeKaydet(depo, defter, { odemeNo: 900, bankaHesabi: banka.hesap, tarih: '2026-12-05', bankayaGelen: 19_985n }, mert, simdi), hata('MUKERRER'));
   assert.equal(trendyolOdemeleri(depo)[0]!.islendi, f.yevmiyeNo);
+});
+
+ornek(['satis.pazaryeri', 'fatura.satis'], '"Faturalandır": taslak hiçbir şey yazmaz, kişinin düzelttiği numara/not/satırlarla kesilir', async () => {
+  const { depo, defter } = ortam();
+  const d = { paketler: [paket(5)], istekler: [] as Request[] };
+  await trendyolCek(depo, istemci(d), new Date('2026-11-20T00:00:00Z'), simdi, simdi);
+  const cariSayisi = cariler(depo).length;
+  const t = pazaryeriTaslak(depo, '5', simdi);
+  assert.equal(cariler(depo).length, cariSayisi, 'taslak cari açmaz');
+  assert.equal(faturalar(depo, 'satis').length, 0);
+  assert.equal(t.kalemler.length, 2);
+  assert.equal(t.alici.ad, 'Ayşe Yılmaz');
+  assert.ok(t.uyarilar.some(u => /stok kartı bulunamadı/.test(u)));
+  const kalemler = [{ ...t.kalemler[1]!, birimFiyat: 9_000n }];
+  const r = pazaryeriFaturala(depo, defter, '5', mert, simdi, { kalemler, not: 'Kontrol edildi' });
+  const f = faturalar(depo, 'satis').find(x => x.no === r.faturaNo)!;
+  assert.equal(f.kalemler.length, 1);
+  assert.equal(f.kalemler[0]!.matrah, 9_000n);
+  assert.equal(f.ekBilgi?.siparisNo, '1005');
+  assert.equal(pazaryeriPaketi(depo, '5')!.faturaNo, r.faturaNo);
+  assert.throws(() => pazaryeriTaslak(depo, '5', simdi), hata('MUKERRER'));
 });

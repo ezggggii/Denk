@@ -3,7 +3,7 @@ import { oranla, tlYaz, type Kurus } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { cariAc, cariBul, cariOku, type Cari } from '../kartlar/cari.ts';
 import { vergiKimligi } from '../kartlar/kimlik.ts';
-import { satisFaturasiKes, type FaturaKalemi } from '../belge/fatura.ts';
+import { satisFaturasiKes, type FaturaGirdisi, type FaturaKalemi } from '../belge/fatura.ts';
 import { stoklar } from '../stok/stok.ts';
 import { turkiyeGunu } from '../genel/tarih.ts';
 import { DIGER_FINANS_TURLERI, SETTLEMENT_TURLERI, TrendyolIstemci as TrendyolIstemciSinifi, kurusa, type TrendyolFinans, type TrendyolIstemci, type TrendyolPaketi } from './trendyol.ts';
@@ -196,8 +196,28 @@ export interface FaturalamaSonucu { faturaNo: string; fis: Fis; aktarimFisi: Fis
 
 /** Paketin satış faturasını keser ve alacağı pazaryeri carisine aktarır (tek işlemde). */
 export const trendyolFaturala = (...a: Parameters<typeof pazaryeriFaturala>) => pazaryeriFaturala(...a);
-export function pazaryeriFaturala(depo: TamDepo, defter: Defter, paketId: string, kim: Kullanici, simdi = new Date()): FaturalamaSonucu {
-  yetki(kim);
+/** Paketin fatura satırları (KDV dahil pazaryeri tutarından KDV hariç birim fiyat) ve stok kartı eşleşmesi. Yan etkisi yok. */
+function paketKalemleri(depo: TamDepo, p: Pick<TrendyolPaketi, 'lines'>, uyarilar: string[]): FaturaKalemi[] {
+  return p.lines.map(s => {
+    if (!Number.isInteger(s.quantity) || s.quantity <= 0) throw new DefterHatasi('ALAN', `${s.productName}: miktar geçersiz`);
+    const oran = BigInt(Math.round(s.vatRate));
+    const dahil = satirTutari(s);
+    if (dahil <= 0n) throw new DefterHatasi('TUTAR', `${s.productName}: satır tutarı sıfır ya da eksi`);
+    // KDV dahil tutardan birim matrah: (dahil × 100 / (100 + oran)) / miktar, kuruşa yuvarlanır.
+    // Miktar 1'den büyükse kuruş yuvarlaması toplamı kaydırabilir: komşu birim fiyatlardan toplamı en yakın olan seçilir.
+    const q = BigInt(s.quantity);
+    const tahmin = oranla(dahil * 100n, 1n, (100n + oran) * q);
+    const toplamI = (b: bigint) => b * q + oranla(b * q, oran, 100n);
+    const birim = [tahmin, tahmin - 1n, tahmin + 1n].filter(b => b > 0n).sort((a, b) => { const fa = toplamI(a) - dahil, fb = toplamI(b) - dahil; return Number((fa < 0n ? -fa : fa) - (fb < 0n ? -fb : fb)); })[0]!;
+    const kart = stokKarti(depo, s);
+    if (!kart) uyarilar.push(`${s.productName} (${s.barcode ?? s.stockCode ?? 'barkodsuz'}) için stok kartı bulunamadı; stoktan düşülmedi`);
+    return {
+      aciklama: s.productName.slice(0, 200), miktar: String(s.quantity), birim: kart?.birim ?? 'C62', birimFiyat: birim, kdvOrani: oran,
+      ...(oran === 0n ? { istisnaKodu: '350' } : {}), ...(kart ? { stokKodu: kart.kod } : {}),
+    };
+  });
+}
+function faturalanabilir(depo: TamDepo, paketId: string) {
   const k = pazaryeriPaketi(depo, paketId);
   if (!k) throw new DefterHatasi('BULUNAMADI', `Paket yok: ${paketId}`);
   if (k.faturaNo) throw new DefterHatasi('MUKERRER', `${paketId} paketi ${k.faturaNo} ile faturalandı`);
@@ -206,6 +226,26 @@ export function pazaryeriFaturala(depo: TamDepo, defter: Defter, paketId: string
   const p = k.ham;
   if (p.currencyCode && p.currencyCode !== 'TRY') throw new DefterHatasi('DOVIZ', `${p.currencyCode} cinsinden paket (yurt dışı satış) bu yoldan faturalanmaz`);
   if (!p.lines.length) throw new DefterHatasi('ALAN', 'Pakette satır yok');
+  return { k, pz, ad, p };
+}
+/**
+ * "Faturalandır" (kullanıcı 24 Ara): sipariş bilgileriyle dolu fatura kesme ekranı için taslak. Hiçbir şey yazmaz; kişi
+ * kontrol edip keser (pazaryeriFaturala, düzeltmeleriyle).
+ */
+export function pazaryeriTaslak(depo: TamDepo, paketId: string, simdi = new Date()) {
+  const { k, ad, p } = faturalanabilir(depo, paketId);
+  const uyarilar: string[] = [];
+  const kalemler = paketKalemleri(depo, p, uyarilar);
+  const bugun = turkiyeGunu(simdi);
+  return { paketId, pazaryeri: ad, siparisNo: p.orderNumber, tarih: bugun < k.tarih ? k.tarih : bugun, siparisTarihi: k.tarih, tutar: k.tutar,
+    alici: { ad: p.invoiceAddress?.company || [p.customerFirstName, p.customerLastName].filter(Boolean).join(' ') || p.invoiceAddress?.fullName || 'Alıcı', ...((p.invoiceAddress?.taxNumber ?? p.taxNumber) ? { vkn: p.invoiceAddress?.taxNumber ?? p.taxNumber } : {}), ...(p.identityNumber ? { tcknVar: true } : {}) },
+    kalemler, not: `${ad} sipariş ${p.orderNumber}, paket ${paketId}`, uyarilar };
+}
+
+export interface FaturalamaDuzeni { no?: string; kalemler?: FaturaKalemi[]; not?: string; ekBilgi?: FaturaGirdisi['ekBilgi'] }
+export function pazaryeriFaturala(depo: TamDepo, defter: Defter, paketId: string, kim: Kullanici, simdi = new Date(), duzen: FaturalamaDuzeni = {}): FaturalamaSonucu {
+  yetki(kim);
+  const { k, pz, ad, p } = faturalanabilir(depo, paketId);
   const bugun = turkiyeGunu(simdi);
   // Fatura sipariş gününden önce kesilemez; bugün kesilir (teslim, kargoya verildiği gün; 7 gün denetimi fatura modülünde).
   const tarih = bugun < k.tarih ? k.tarih : bugun;
@@ -213,25 +253,8 @@ export function pazaryeriFaturala(depo: TamDepo, defter: Defter, paketId: string
     const tc = pazaryeriCarisi(depo, pz, kim, simdi);
     const alici = aliciCarisi(depo, pz, p, kim, simdi);
     const uyarilar: string[] = [];
-    const kalemler: FaturaKalemi[] = p.lines.map(s => {
-      if (!Number.isInteger(s.quantity) || s.quantity <= 0) throw new DefterHatasi('ALAN', `${s.productName}: miktar geçersiz`);
-      const oran = BigInt(Math.round(s.vatRate));
-      const dahil = satirTutari(s);
-      if (dahil <= 0n) throw new DefterHatasi('TUTAR', `${s.productName}: satır tutarı sıfır ya da eksi`);
-      // KDV dahil tutardan birim matrah: (dahil × 100 / (100 + oran)) / miktar, kuruşa yuvarlanır.
-      // Miktar 1'den büyükse kuruş yuvarlaması toplamı kaydırabilir: komşu birim fiyatlardan toplamı en yakın olan seçilir.
-      const q = BigInt(s.quantity);
-      const tahmin = oranla(dahil * 100n, 1n, (100n + oran) * q);
-      const toplamI = (b: bigint) => b * q + oranla(b * q, oran, 100n);
-      const birim = [tahmin, tahmin - 1n, tahmin + 1n].filter(b => b > 0n).sort((a, b) => { const fa = toplamI(a) - dahil, fb = toplamI(b) - dahil; return Number((fa < 0n ? -fa : fa) - (fb < 0n ? -fb : fb)); })[0]!;
-      const kart = stokKarti(depo, s);
-      if (!kart) uyarilar.push(`${s.productName} (${s.barcode ?? s.stockCode ?? 'barkodsuz'}) için stok kartı bulunamadı; stoktan düşülmedi`);
-      return {
-        aciklama: s.productName.slice(0, 200), miktar: String(s.quantity), birim: kart?.birim ?? 'C62', birimFiyat: birim, kdvOrani: oran,
-        ...(oran === 0n ? { istisnaKodu: '350' } : {}), ...(kart ? { stokKodu: kart.kod } : {}),
-      };
-    });
-    const r = satisFaturasiKes(depo, defter, { cariKodu: alici.kod, tarih, teslimTarihi: tarih, kalemler, not: `${ad} sipariş ${p.orderNumber}, paket ${paketId}` }, kim, simdi);
+    const kalemler: FaturaKalemi[] = duzen.kalemler?.length ? duzen.kalemler : paketKalemleri(depo, p, uyarilar);
+    const r = satisFaturasiKes(depo, defter, { cariKodu: alici.kod, tarih, teslimTarihi: tarih, kalemler, not: duzen.not?.trim() || `${ad} sipariş ${p.orderNumber}, paket ${paketId}`, ...(duzen.no ? { no: duzen.no } : {}), ekBilgi: { ...(duzen.ekBilgi ?? {}), siparisNo: p.orderNumber, kaynak: `${ad} paket ${paketId}` } }, kim, simdi);
     uyarilar.push(...r.uyarilar);
     const fark = r.fatura.toplam.odenecekTL - k.tutar;
     if (fark !== 0n) uyarilar.push(`Fatura toplamı ${ad} tutarından ${tlYaz(fark < 0n ? -fark : fark)} TL ${fark < 0n ? 'az' : 'fazla'} (birim fiyat yuvarlaması)`);

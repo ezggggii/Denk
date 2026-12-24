@@ -2,6 +2,7 @@ import { DefterHatasi, type Fis, type Kullanici } from '../cekirdek/defter.ts';
 import { tlYaz } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { csvYaz } from '../genel/excel.ts';
+import { faturaOku } from '../belge/fatura.ts';
 
 /**
  * Muhasebe programına aktarım (hizmet: musavir.aktarim). Mali müşavir kendi programını (Luca, Zirve, Logo, Mikro, ETA) kullanmaya
@@ -12,13 +13,46 @@ import { csvYaz } from '../genel/excel.ts';
  * gerçek şablon dosyalarıyla karşılaştırılıp gerekirse bu tablo düzeltilecek. Bu yüzden her dosyanın ilk satırı başlıktır;
  * kullanıcı hedef programın aktarma ekranında sütunları elle de eşleyebilir.
  */
-export type HedefProgram = 'luca' | 'zirve' | 'logo' | 'mikro' | 'eta' | 'genel';
+type TemelSablon = 'luca' | 'zirve' | 'logo' | 'mikro' | 'eta' | 'genel';
+/**
+ * Hedef programlar (kullanıcı 24 Ara: "hepsi eklenecek"). Aynı firmanın ürünleri aynı fiş şablonunu paylaşır (Logo Tiger/Go/Netsis,
+ * Mikro Run/Fly/Jump, ETA SQL/V8); şablonu belli olmayanlar başlıklı genel CSV alır ve programın "Excel'den fiş aktar"
+ * ekranında sütunlar elle eşlenir. Hiçbirinin şablonu gerçek dosyayla doğrulanmadı (araştırma 12).
+ */
+export const PROGRAM_BILGISI = {
+  luca: { ad: 'Luca', grup: 'Mali müşavir programları', sablon: 'luca' },
+  zirve: { ad: 'Zirve', grup: 'Mali müşavir programları', sablon: 'zirve' },
+  eta: { ad: 'ETA SQL', grup: 'Mali müşavir programları', sablon: 'eta' },
+  'eta-v8': { ad: 'ETA V8', grup: 'Mali müşavir programları', sablon: 'eta' },
+  bilsa: { ad: 'Bilsa', grup: 'Mali müşavir programları', sablon: 'genel' },
+  orka: { ad: 'Orka', grup: 'Mali müşavir programları', sablon: 'genel' },
+  logo: { ad: 'Logo Go 3', grup: 'Logo', sablon: 'logo' },
+  'logo-tiger': { ad: 'Logo Tiger', grup: 'Logo', sablon: 'logo' },
+  netsis: { ad: 'Logo Netsis', grup: 'Logo', sablon: 'logo' },
+  mikro: { ad: 'Mikro Run', grup: 'Mikro', sablon: 'mikro' },
+  'mikro-fly': { ad: 'Mikro Fly', grup: 'Mikro', sablon: 'mikro' },
+  'mikro-jump': { ad: 'Mikro Jump', grup: 'Mikro', sablon: 'mikro' },
+  akinsoft: { ad: 'Akınsoft', grup: 'Diğer işletme programları', sablon: 'genel' },
+  vega: { ad: 'Vega', grup: 'Diğer işletme programları', sablon: 'genel' },
+  dia: { ad: 'Dia', grup: 'Diğer işletme programları', sablon: 'genel' },
+  uyumsoft: { ad: 'Uyumsoft', grup: 'Diğer işletme programları', sablon: 'genel' },
+  nebim: { ad: 'Nebim', grup: 'Diğer işletme programları', sablon: 'genel' },
+  link: { ad: 'Link', grup: 'Diğer işletme programları', sablon: 'genel' },
+  sentez: { ad: 'Sentez', grup: 'Diğer işletme programları', sablon: 'genel' },
+  ofisnet: { ad: 'Ofisnet', grup: 'Diğer işletme programları', sablon: 'genel' },
+  'sap-b1': { ad: 'SAP Business One', grup: 'Kurumsal (ERP)', sablon: 'genel' },
+  canias: { ad: 'Canias', grup: 'Kurumsal (ERP)', sablon: 'genel' },
+  parasut: { ad: 'Paraşüt', grup: 'Ön muhasebe (fiş almaz)', sablon: 'genel', not: 'Paraşüt yevmiye fişi içe almaz; defter müşavirin programında tutulur. Bu dosya kontrol ve arşiv içindir.' },
+  'kolay-bi-hesap': { ad: "Kolay Bi'Hesap", grup: 'Ön muhasebe (fiş almaz)', sablon: 'genel', not: "Kolay Bi'Hesap yevmiye fişi içe almaz; bu dosya kontrol ve arşiv içindir." },
+  genel: { ad: 'Genel (CSV)', grup: 'Genel', sablon: 'genel' },
+} as const satisfies Record<string, { ad: string; grup: string; sablon: TemelSablon; not?: string }>;
+export type HedefProgram = keyof typeof PROGRAM_BILGISI;
 interface Sablon { baslik: string[]; satir: (f: Fis, s: Fis['satirlar'][number], hesap: string, sira: number) => unknown[]; tarih: (t: string) => string }
 
 const gga = (t: string) => `${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(0, 4)}`;
 const tutar = (k: bigint) => (k ? tlYaz(k).replace(/\./g, '') : '0,00');
 
-export const AKTARIM_SABLONLARI: Record<HedefProgram, Sablon> = {
+const TEMEL_SABLONLAR: Record<TemelSablon, Sablon> = {
   luca: { baslik: ['Fiş No', 'Fiş Tarihi', 'Fiş Açıklama', 'Hesap Kodu', 'Evrak No', 'Evrak Tarihi', 'Detay Açıklama', 'Borç', 'Alacak'], tarih: gga,
     satir: (f, s, h) => [f.yevmiyeNo, gga(f.tarih), f.aciklama, h, f.kaynakBelge ?? '', gga(f.tarih), s.aciklama ?? f.aciklama, tutar(s.borc), tutar(s.alacak)] },
   zirve: { baslik: ['Tarih', 'Fiş No', 'Hesap Kodu', 'Açıklama', 'Belge No', 'Borç', 'Alacak'], tarih: gga,
@@ -32,6 +66,8 @@ export const AKTARIM_SABLONLARI: Record<HedefProgram, Sablon> = {
   genel: { baslik: ['Yevmiye No', 'Tarih', 'Fiş Açıklama', 'Hesap', 'Satır Açıklama', 'Belge', 'Borç', 'Alacak'], tarih: t => t,
     satir: (f, s, h) => [f.yevmiyeNo, f.tarih, f.aciklama, h, s.aciklama ?? '', f.kaynakBelge ?? '', tutar(s.borc), tutar(s.alacak)] },
 };
+
+export const AKTARIM_SABLONLARI = Object.fromEntries(Object.entries(PROGRAM_BILGISI).map(([k, b]) => [k, TEMEL_SABLONLAR[b.sablon]])) as Record<HedefProgram, Sablon>;
 
 const KART = 'aktarim';
 interface AktarimIsareti { anahtar: string; hedef: HedefProgram; yevmiyeNo: number; zaman: string; kim: string; paket: string }
@@ -52,11 +88,14 @@ export function aktarimHazirla(depo: TamDepo, hedef: HedefProgram, bas: string, 
   let fisler = tum.filter(f => !yapilan.has(f.yevmiyeNo));
   const esle = (h: string) => o.hesapEsleme?.get(h) ?? o.hesapEsleme?.get(h.slice(0, 3)) ?? h;
   const eksik = o.hedefHesaplar ? [...new Set(fisler.flatMap(f => f.satirlar.map(s => esle(s.hesap))).filter(h => !o.hedefHesaplar!.has(h)))].sort() : [];
-  const uyarilar: string[] = ['Sütun düzeni hedef programın şablonuyla doğrulanmadı; ilk aktarımda birkaç fişle deneyin.'];
+  const bilgi: { sablon: TemelSablon; ad: string; not?: string } = PROGRAM_BILGISI[hedef];
+  const uyarilar: string[] = [bilgi.sablon === 'genel' && hedef !== 'genel'
+    ? `${bilgi.ad} için hazır şablon yok: dosya başlıklı genel düzende; programın "Excel'den fiş aktar" ekranında sütunları eşleyin ve önce birkaç fişle deneyin.`
+    : 'Sütun düzeni hedef programın şablonuyla doğrulanmadı; ilk aktarımda birkaç fişle deneyin.', ...(bilgi.not ? [bilgi.not] : [])];
   if (eksik.length) return { hedef, dosya: '', fisler: [], atlanan, eksikHesaplar: eksik, uyarilar: [...uyarilar, `Hedef planda olmayan hesaplar: ${eksik.join(', ')}`] };
   const satirlar: unknown[][] = [sab.baslik];
   if (o.gunlukBirlestir) {
-    const satis = fisler.filter(f => /^NZ[FA]/.test(f.kaynakBelge ?? '') && !f.tersKayitOlduguFis);
+    const satis = fisler.filter(f => !!f.kaynakBelge && faturaOku(depo, f.kaynakBelge)?.tur === 'satis' && !f.tersKayitOlduguFis);
     const diger = fisler.filter(f => !satis.includes(f));
     const gunler = new Map<string, Fis[]>();
     for (const f of satis) gunler.set(f.tarih, [...(gunler.get(f.tarih) ?? []), f]);

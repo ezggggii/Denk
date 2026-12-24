@@ -16,7 +16,7 @@ import { miktarOku, stokHareketiKontrol, stokHareketiOku, stokHareketiYaz, stokO
  * Satış ve alış faturası (hizmetler: fatura.satis, fatura.alis, fatura.tevkifat, fatura.dovizli).
  *
  * Kurallar:
- * - Satış faturası numarası GİB biçiminde: 3 harf seri + 4 hane yıl + 9 hane sıra (NZF2026000000001).
+ * - Satış faturası numarası GİB biçiminde: 3 harf seri + 4 hane yıl + 9 hane sıra (DNF2026000000001).
  *   Seri yıl içinde atlamaz, tekrar etmez; yeni faturanın tarihi aynı serideki son faturadan önce olamaz.
  * - Fatura kesinleşince değiştirilemez ve silinemez (veritabanı tetikleyicisi); iptal ters kayıtla, numara yeniden kullanılmaz.
  * - Alıcı e-Fatura kullanıcısıysa e-Fatura, değilse e-Arşiv. Kâğıt fatura modülü yoktur.
@@ -69,10 +69,24 @@ export interface FaturaGirdisi {
   kur?: { kur: string; kaynak?: string };
   kalemler: FaturaKalemi[];
   not?: string;
+  /** Faturanın başlık ve ayrıntı bilgileri (Logo düzenindeki form): belge no, sipariş/irsaliye no, özel kod, satış elemanı, şube... */
+  ekBilgi?: Partial<Record<EkBilgiAlani, string>>;
+}
+export const EK_BILGI_ALANLARI = ['saat', 'belgeNo', 'ozelKod', 'yetkiKodu', 'ticariIslemGrubu', 'satisElemani', 'isyeri', 'ambar', 'siparisNo', 'siparisTarihi', 'irsaliyeNo', 'irsaliyeTarihi',
+  'sevkAdresi', 'tasiyici', 'odemeSekli', 'projeKodu', 'kaynak'] as const;
+export type EkBilgiAlani = typeof EK_BILGI_ALANLARI[number];
+/** Ek bilgiyi süzer: bilinen alanlar, metin, en çok 200 karakter. */
+export function ekBilgiSuz(v: unknown): FaturaGirdisi['ekBilgi'] | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const o: Partial<Record<EkBilgiAlani, string>> = {};
+  for (const a of EK_BILGI_ALANLARI) { const x = (v as Record<string, unknown>)[a]; if (typeof x === 'string' && x.trim()) o[a] = x.trim().slice(0, 200); }
+  return Object.keys(o).length ? o : undefined;
 }
 
 export interface SatisFaturasiGirdisi extends FaturaGirdisi {
   seri?: string;
+  /** Elle verilen fatura numarası (GİB biçimi: 3 harf seri + yıl + 9 hane). Yoksa seriden sıradaki numara verilir. */
+  no?: string;
   /** Stok irsaliyeyle (sevk gününde) düşürüldü; fatura stok hareketi yazmaz. Yalnız siparis.ts belgedenFatura verir. */
   stokIrsaliyedeDustu?: boolean;
 }
@@ -107,6 +121,7 @@ export interface Fatura {
   yevmiyeNo: number;
   kaydeden: string;
   not?: string;
+  ekBilgi?: FaturaGirdisi['ekBilgi'];
   /** Faturanın yazdığı stok hareketlerinin numaraları (iptalde tersine çevrilir) */
   stokHareketleri?: number[];
 }
@@ -186,8 +201,8 @@ function stokYaz(depo: TamDepo, defter: Defter, plan: StokPlani[], tur: FaturaTu
 }
 
 /** Alışta stoklu kalemin hesabı verilmemişse stok kartındaki hesap kullanılır. */
-function stokHesaplariniDoldur(depo: TamDepo, g: FaturaGirdisi): FaturaGirdisi {
-  return { ...g, kalemler: g.kalemler.map(k => (k.stokKodu && !k.hesap ? { ...k, hesap: stokOku(depo, k.stokKodu)?.stokHesabi ?? k.hesap } : k)) };
+function stokHesaplariniDoldur(depo: TamDepo, g: FaturaGirdisi, tur: 'alis' | 'satis' = 'alis'): FaturaGirdisi {
+  return { ...g, kalemler: g.kalemler.map(k => { if (!k.stokKodu || k.hesap) return k; const s = stokOku(depo, k.stokKodu); const h = tur === 'alis' ? s?.stokHesabi : s?.satisHesabi; return h ? { ...k, hesap: h } : k; }) };
 }
 
 const KART = 'fatura', IPTAL = 'fatura-iptal', AYAR = 'fatura-ayar';
@@ -195,7 +210,7 @@ const YAZABILIR = new Set(['sahip', 'calisan', 'mali-musavir', 'sistem']);
 const IPTAL_EDEBILIR = new Set(['sahip', 'mali-musavir']);
 
 export interface FaturaAyari { eFaturaSeri: string; eArsivSeri: string }
-export const VARSAYILAN_AYAR: FaturaAyari = { eFaturaSeri: 'NZF', eArsivSeri: 'NZA' };
+export const VARSAYILAN_AYAR: FaturaAyari = { eFaturaSeri: 'DNF', eArsivSeri: 'DNA' };
 export const faturaAyari = (depo: TamDepo) => depo.kart<FaturaAyari>(AYAR, AYAR) ?? VARSAYILAN_AYAR;
 export function faturaAyariYaz(depo: TamDepo, a: FaturaAyari) {
   for (const s of [a.eFaturaSeri, a.eArsivSeri]) if (!/^[A-Z0-9]{3}$/.test(s)) throw new DefterHatasi('SERI', `Seri 3 büyük harf ya da rakam olmalı: ${s}`);
@@ -335,6 +350,39 @@ function ortakKontrol(depo: TamDepo, g: FaturaGirdisi, kim: Kullanici, simdi: Da
 
 // ───────────────────────── Satış ─────────────────────────
 
+const GIB_NO = /^[A-Z0-9]{3}\d{4}\d{9}$/;
+
+/**
+ * Satış faturası numarası önerisi ve elle girilen numaranın denetimi (hizmet: fatura.numara). Numara ekranda görünür,
+ * otomatik dolu gelir, kişi düzeltebilir. Elle numarada: biçim (3 harf/rakam seri + fatura yılı + 9 hane), aynı numara
+ * var mı, sıra ileri atlıyor mu (arada boş numara kalır) ya da geri gidiyor mu denetlenir. Hata engeller, uyarı gösterilir.
+ */
+export function faturaNoDenetle(depo: TamDepo, g: { cariKodu?: string; tarih: string; no?: string; seri?: string }): { no: string; seri: string; belgeTuru: EBelgeTuru; siradaki: string; hata?: string; uyarilar: string[] } {
+  const cari = g.cariKodu ? cariOku(depo, g.cariKodu) : undefined;
+  const belgeTuru: EBelgeTuru = cari?.eFatura ? 'e-fatura' : 'e-arsiv';
+  const ayar = faturaAyari(depo);
+  const bulut = (depo as { bulutSerileri?: { eFatura: string; eArsiv: string } }).bulutSerileri;
+  const varsayilanSeri = bulut ? (belgeTuru === 'e-fatura' ? bulut.eFatura : bulut.eArsiv) : g.seri ?? (belgeTuru === 'e-fatura' ? ayar.eFaturaSeri : ayar.eArsivSeri);
+  const yil = (g.tarih || '').slice(0, 4);
+  const siradakiOf = (seri: string) => `${seri}${yil}${String(depo.seriSon(`fatura-${seri}-${yil}`) + 1).padStart(9, '0')}`;
+  const siradaki = siradakiOf(varsayilanSeri);
+  const uyarilar: string[] = [];
+  if (!g.no || g.no.trim().toUpperCase() === siradaki) return { no: siradaki, seri: varsayilanSeri, belgeTuru, siradaki, uyarilar };
+  const no = g.no.trim().toUpperCase().replace(/\s/g, '');
+  const sonuc = (hata?: string) => ({ no, seri: no.slice(0, 3), belgeTuru, siradaki, ...(hata ? { hata } : {}), uyarilar });
+  if (!GIB_NO.test(no)) return sonuc(`Fatura numarası 16 karakter olmalı: 3 harf ya da rakam seri, 4 hane yıl, 9 hane sıra (örnek ${siradaki})`);
+  if (no.slice(3, 7) !== yil) return sonuc(`Numaradaki yıl (${no.slice(3, 7)}) fatura tarihinin yılı (${yil}) olmalı`);
+  if (faturaOku(depo, no)) return sonuc(`${no} numaralı fatura zaten kesilmiş`);
+  const seri = no.slice(0, 3), sira = Number(no.slice(7));
+  if (sira < 1) return sonuc('Sıra numarası 000000001\'den başlar');
+  const son = depo.seriSon(`fatura-${seri}-${yil}`);
+  if (seri !== varsayilanSeri) uyarilar.push(`Bu müşteri için kullanılan seri ${varsayilanSeri}; ${seri} serisiyle kesilecek`);
+  // Kullanılmış seride numara atlayamaz ve geri gidemez (VUK 230, GİB kesintisiz sıra; depo tetikleyicisi de engeller).
+  if (son > 0) return sonuc(`${seri} serisinde sıradaki numara ${siradakiOf(seri)}. Kesilmiş faturası olan seride numara atlanamaz ve geri gidilemez; başka bir numara dizisi için seri harflerini değiştirin`);
+  if (sira > 1) uyarilar.push(`${seri} serisi ${yil} yılında ilk kez kullanılıyor ve ${sira} numarasından başlayacak. Bu, önceki programınızdaki son numaranın devamı olmalı; sonradan geri alınamaz`);
+  return sonuc();
+}
+
 /** Satış faturası keser: numara alır, kalemleri hesaplar, fişi yazar; hepsi tek işlemde. */
 export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasiGirdisi, kim: Kullanici, simdi = new Date()): FaturaSonucu {
   const { cari, uyarilar } = ortakKontrol(depo, g, kim, simdi);
@@ -346,7 +394,11 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
   // Bulut çalışanı (bilgisayar kapalıyken planlı fatura) her zaman kendi serisini kullanır: bilgisayar internetsizken aynı
   // seriden fatura keserse aynı numara iki faturaya verilmesin (src/bulut/calisan.ts).
   const bulut = (depo as { bulutSerileri?: { eFatura: string; eArsiv: string } }).bulutSerileri;
-  const seri = bulut ? (belgeTuru === 'e-fatura' ? bulut.eFatura : bulut.eArsiv) : g.seri ?? (belgeTuru === 'e-fatura' ? ayar.eFaturaSeri : ayar.eArsivSeri);
+  const elle = g.no ? faturaNoDenetle(depo, { cariKodu: g.cariKodu, tarih: g.tarih, no: g.no, ...(g.seri ? { seri: g.seri } : {}) }) : undefined;
+  if (elle?.hata) throw new DefterHatasi('NO', elle.hata);
+  const elleNo = elle && elle.no !== elle.siradaki ? elle.no : undefined;
+  if (elle) uyarilar.push(...elle.uyarilar);
+  const seri = elleNo ? elleNo.slice(0, 3) : bulut ? (belgeTuru === 'e-fatura' ? bulut.eFatura : bulut.eArsiv) : g.seri ?? (belgeTuru === 'e-fatura' ? ayar.eFaturaSeri : ayar.eArsivSeri);
   if (!/^[A-Z0-9]{3}$/.test(seri)) throw new DefterHatasi('SERI', `Seri 3 büyük harf ya da rakam olmalı: ${seri}`);
   const yil = g.tarih.slice(0, 4);
 
@@ -377,7 +429,7 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
   }
   const v = varsayilanlariUygula(depo, g, cari, uyarilar);
   g = v.g;
-  const h = kalemleriHesapla(g, 'satis');
+  const h = kalemleriHesapla(stokHesaplariniDoldur(depo, g, 'satis'), 'satis');
   uyarilar.push(...h.uyarilar);
   const firma = firmaOku(depo);
   if (firma) uyarilar.push(...naceKdvUyarilari(firma, g.kalemler, g.tarih));
@@ -388,13 +440,22 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
   const plan = g.stokIrsaliyedeDustu ? [] : stokPlani(depo, h.kalemler, 'satis', g.tarih, 'kontrol');
 
   return depo.islemde(() => {
-    const sira = depo.seriSonraki(`fatura-${seri}-${yil}`);
-    if (sira > 999_999_999) throw new DefterHatasi('SERI', `${seri} serisi ${yil} için doldu`);
-    const no = `${seri}${yil}${String(sira).padStart(9, '0')}`;
+    let no: string;
+    if (elleNo) {
+      if (faturaOku(depo, elleNo)) throw new DefterHatasi('MUKERRER', `${elleNo} numaralı fatura zaten kesilmiş`);
+      // Yeni seri elle verilen numaradan başlar; aynı işlemde o numara alınır (kesim hata verirse seri de açılmaz).
+      depo.seriBaslat(`fatura-${seri}-${yil}`, Number(elleNo.slice(7)) - 1);
+      if (depo.seriSonraki(`fatura-${seri}-${yil}`) !== Number(elleNo.slice(7))) throw new DefterHatasi('SERI', 'Numara serisi beklenmedik biçimde ilerlemiş');
+      no = elleNo;
+    } else {
+      const sira = depo.seriSonraki(`fatura-${seri}-${yil}`);
+      if (sira > 999_999_999) throw new DefterHatasi('SERI', `${seri} serisi ${yil} için doldu`);
+      no = `${seri}${yil}${String(sira).padStart(9, '0')}`;
+    }
     const taslak: Omit<Fatura, 'yevmiyeNo'> = {
       no, tur: 'satis', belgeTuru, ...(belgeTuru === 'e-fatura' && cari.eFaturaSenaryosu ? { senaryo: cari.eFaturaSenaryosu } : {}), cariKodu: cari.kod, cariUnvan: cari.unvan, ...(cari.vergiNo ? { cariVergiNo: cari.vergiNo } : {}),
       tarih: g.tarih, ...(g.teslimTarihi ? { teslimTarihi: g.teslimTarihi } : {}), ...(g.vadeTarihi ? { vadeTarihi: g.vadeTarihi } : {}),
-      paraBirimi: g.paraBirimi ?? 'TRY', ...(g.kur ? { kur: g.kur } : {}), kalemler: h.kalemler, toplam, kaydeden: kim.id, ...(g.not ? { not: g.not } : {}),
+      paraBirimi: g.paraBirimi ?? 'TRY', ...(g.kur ? { kur: g.kur } : {}), kalemler: h.kalemler, toplam, kaydeden: kim.id, ...(g.not ? { not: g.not } : {}), ...(g.ekBilgi ? { ekBilgi: g.ekBilgi } : {}),
     };
     const fis = defter.kaydet({ tarih: g.tarih, aciklama: `Satış faturası ${no} · ${cari.unvan}`, kaynakBelge: no, satirlar: satisFisSatirlari({ ...taslak, yevmiyeNo: 0 }, cari) }, kim);
     const sh = stokYaz(depo, defter, plan, 'satis', g.tarih, no, kim, uyarilar);
@@ -444,7 +505,7 @@ export function alisFaturasiKaydet(depo: TamDepo, defter: Defter, g: AlisFaturas
     const taslak: Omit<Fatura, 'yevmiyeNo'> = {
       no, tur: 'alis', cariKodu: cari.kod, cariUnvan: cari.unvan, ...(cari.vergiNo ? { cariVergiNo: cari.vergiNo } : {}),
       tarih: g.tarih, ...(g.vadeTarihi ? { vadeTarihi: g.vadeTarihi } : {}),
-      paraBirimi: g.paraBirimi ?? 'TRY', ...(g.kur ? { kur: g.kur } : {}), kalemler: h.kalemler, toplam, kaydeden: kim.id, ...(g.not ? { not: g.not } : {}),
+      paraBirimi: g.paraBirimi ?? 'TRY', ...(g.kur ? { kur: g.kur } : {}), kalemler: h.kalemler, toplam, kaydeden: kim.id, ...(g.not ? { not: g.not } : {}), ...(g.ekBilgi ? { ekBilgi: g.ekBilgi } : {}),
     };
     const fis = defter.kaydet({ tarih: g.tarih, aciklama: `Alış faturası ${no} · ${cari.unvan}`, kaynakBelge: no, satirlar: alisFisSatirlari({ ...taslak, yevmiyeNo: 0 }, cari) }, kim);
     const sh = stokYaz(depo, defter, plan, 'alis', g.tarih, no, kim, uyarilar);

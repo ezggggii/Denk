@@ -43,7 +43,7 @@ test('motor: ana sayfa özeti deneme verisiyle tutarlı', async () => {
   assert.equal(v.nakitToplam, String(v.nakit.reduce((a: bigint, h: any) => a + BigInt(h.bakiye), 0n)));
   assert.equal(v.kdv.donem, '2026-11');
   assert.ok(v.takvim.every((t: any) => t.sonGun >= '2026-11-30'));
-  assert.equal(v.bekleyenBelge, 2);
+  assert.equal(v.bekleyenBelge, 3);
 });
 
 test('motor: cari listesinde kişisel verinin kimlik numarası gönderilmez', async () => {

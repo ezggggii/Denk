@@ -17,7 +17,7 @@ ornek(['stok.kart', 'VUK-274-275'], 'stok: ondalık miktar, ağırlıklı ortala
   stokHareketiYaz(depo, { stokKodu: kahve.kod, tarih: '2026-11-01', tur: 'giris', miktar: miktarOku('10'), tutar: 100_000n, belge: 'A1' }, mert);
   stokHareketiYaz(depo, { stokKodu: kahve.kod, tarih: '2026-11-05', tur: 'giris', miktar: miktarOku('10'), tutar: 140_000n, belge: 'A2' }, mert);
   assert.equal(stokDurumu(depo, kahve.kod).ortalamaMaliyet, 12_000n);
-  const c = stokHareketiYaz(depo, { stokKodu: kahve.kod, tarih: '2026-11-06', tur: 'cikis', miktar: miktarOku('18.5'), belge: 'NZA1' }, mert);
+  const c = stokHareketiYaz(depo, { stokKodu: kahve.kod, tarih: '2026-11-06', tur: 'cikis', miktar: miktarOku('18.5'), belge: 'DNA1' }, mert);
   assert.equal(c.hareket.tutar, 222_000n);
   assert.match(c.uyari!, /kritik seviyede: 1.5 KGM/);
   assert.throws(() => stokHareketiYaz(depo, { stokKodu: kahve.kod, tarih: '2026-11-07', tur: 'cikis', miktar: miktarOku('2'), belge: 'X' }, mert), hata('STOK_EKSI'));
@@ -31,7 +31,7 @@ test('stok: sürekli envanterde çıkış 621/153 maliyet fişi yazar; yöntem h
   envanterYontemiYaz(depo, 'surekli', mert);
   const k = stokKartiAc(depo, { ad: 'Defter', birim: 'C62', kdvOrani: 20n }, mert);
   stokHareketiYaz(depo, { stokKodu: k.kod, tarih: '2026-11-01', tur: 'giris', miktar: miktarOku('4'), tutar: 4_000n, belge: 'A1' }, mert, defter);
-  const r = stokHareketiYaz(depo, { stokKodu: k.kod, tarih: '2026-11-02', tur: 'cikis', miktar: miktarOku('1'), belge: 'NZA1' }, mert, defter);
+  const r = stokHareketiYaz(depo, { stokKodu: k.kod, tarih: '2026-11-02', tur: 'cikis', miktar: miktarOku('1'), belge: 'DNA1' }, mert, defter);
   assert.deepEqual(r.fis!.satirlar.map(s => [s.hesap, s.borc, s.alacak]), [['621', 1_000n, 0n], ['153', 0n, 1_000n]]);
   assert.throws(() => envanterYontemiYaz(depo, 'aralikli', mert), hata('YONTEM'));
 });

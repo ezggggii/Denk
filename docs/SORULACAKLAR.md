@@ -162,6 +162,7 @@ Resmî metin sütunu doluysa değer Resmî Gazete metniyle karşılaştırılıp
 | Yıllık ücretli izin | 2003-06-10 | 4857 s.K. md. 53 (6552 öncesi metin) |  |
 | Yıllık ücretli izin | 2014-09-11 | 4857 s.K. md. 53 (yer altı eki 6552 s.K. md. 5) ve md. 56 | 2026-12-14: mevzuat.gov.tr güncel metin 4857 md. 53: en az bir yıl çalışana; 1-5 yıl (5 dahil) 14, 5'ten fazla 15'ten az 20, 15 (dahil) ve fazla 26 gün; yer altında dörder gün fazla; 18 ve küçük, 50 ve yukarı yaşta 20 günden az olamaz |
 | SGK prim belgesi gecikme cezası | 2008-10-01 | 5510 s.K. md. 102/1-m ve ikinci paragraf | 2026-12-14: mevzuat.gov.tr güncel metin 5510 md. 102/1-m: asıl belgede sigortalı başına asgari ücretin beşte biri, ek belgede sekizde biri, işyeri başına iki asgari ücreti geçmez; tebliğden itibaren 15 gün içinde ödenirse dörtte üçü |
+| Bordro ekleri | 2026-01-01 | GVK 31 ve 332 Seri No.lu GVGT (RG 31.12.2025/33124 5. mük.): 12.000 / 7.000 / 3.000 TL; 5510 md. 30 SGDP %7,5 + %24,75; 4632 ek md. 2 %3 — alomaliye 2026 engellilik indirimi ve SGK primleri rehberi, okundu 2026-12-24 |  |
 | Kıdem tazminatı tavanı | 2025-01-01 | Hazine ve Maliye Bakanlığı genelgesi (Ocak 2025); PwC Pratik bilgiler "Kıdem tazminatı tavanı" tablosu, okundu 2026-12-17 |  |
 | Kıdem tazminatı tavanı | 2025-07-01 | Hazine ve Maliye Bakanlığı genelgesi (Temmuz 2025); PwC Pratik bilgiler tablosu, okundu 2026-12-17 |  |
 | Kıdem tazminatı tavanı | 2026-01-01 | Hazine ve Maliye Bakanlığı genelgesi (Ocak 2026); PwC Vergi Bülteni 2026/05 ve Pratik bilgiler tablosu, okundu 2026-12-17 |  |
