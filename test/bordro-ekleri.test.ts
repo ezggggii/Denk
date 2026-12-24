@@ -4,7 +4,7 @@ import { ortam, mert, mm, hata } from './yardim/ortam.ts';
 import { bordroHesapla, bordroOnizle, bordroKaydet, personelEkle, personeller, odenecekNet } from '../src/bordro/bordro.ts';
 
 // Kullanıcı 24 Ara: bordroda engellilik derecesi, emekli (SGDP), BES, icra ve fazla mesai. 2026: engellilik aylık 12.000 / 7.000 /
-// 3.000 TL (GVK 31, 332 GVGT); SGDP işçi %7,5, işveren %24,75; BES %3; fazla çalışma saat ücreti (brüt / 225) × 1,5.
+// 3.000 TL (GVK 31, 332 GVGT); SGDP işçi %7,5, işveren %24,75; BES %3; fazla çalışma (FAZLA_MESAI) saat ücreti (brüt / 225) × 1,5.
 // Brüt 60.000 TL, ocak-mart arası kümülatif yok: SGK işçi 8.400, işsizlik 600, GV matrahı 51.000, GV %15 = 7.650,
 // asgari ücret istisnası 4.211,33 → GV 3.438,67; damga 455,40 − 250,70 = 204,70; net 47.356,63.
 const T = '2026-03-31';
@@ -37,18 +37,17 @@ ornek(['BORDRO_EKLERI', 'SGK-5510', 'genel.bordro'], 'emekli çalışan: SGDP i�
   assert.equal(s.net, 6_000_000n - 450_000n - 411_367n - 20_470n);
 });
 
-ornek(['BORDRO_EKLERI', 'genel.bordro'], 'fazla mesai, BES ve maaş haczi: tutarlar, fiş (335/336) ve icra borcunun azalması', () => {
+ornek(['BORDRO_EKLERI', 'FAZLA_MESAI', 'genel.bordro'], 'fazla mesai, BES ve maaş haczi: tutarlar, fiş (335/336) ve icra borcunun azalması', () => {
   const { depo, defter } = ortam();
   const p = personelEkle(depo, { ad: 'Ayşe Yılmaz', tckn: '10000000146', giris: '2026-01-01', brut: 6_000_000n, sgkGiris: '2025-12-31', bes: true,
     icra: { daire: 'İstanbul 5. İcra', dosyaNo: '2026/123', kalan: 500_000n }, iban: 'TR330006100519786457841326' }, mert);
   assert.throws(() => personelEkle(depo, { ad: 'Ali Demir', tckn: '12345678950', giris: '2026-01-01', brut: 6_000_000n, iban: 'TR11' }, mert), hata('ALAN'));
   assert.throws(() => personelEkle(depo, { ad: 'Ali Demir', tckn: '12345678950', giris: '2026-01-01', brut: 6_000_000n, icra: { daire: 'X', dosyaNo: '1', kalan: 1n, oran: 40 } }, mert), hata('ALAN'));
   // 10 saat fazla mesai: 60.000 / 225 × 1,5 × 10 = 4.000,00 TL brüte eklenir
-  const o = bordroOnizle(depo, '2026-03', { [p.kod]: { fazlaMesaiSaat: 10 } });
+  const o = bordroOnizle(depo, '2026-03', { [p.kod]: { fazlaMesai: { fazlaCalismaSaat: 10 } } });
   const r = o.satirlar[0]!;
-  assert.equal(r.fazlaMesai, 400_000n);
+  assert.equal(r.fazlaMesai?.tutar, 400_000n);
   assert.equal(r.s.brut, 6_400_000n);
-  assert.equal(r.prim, undefined);
   // BES: prime esas kazanç 64.000 × %3 = 1.920; icra kalan 5.000 (net çeyreği daha büyük) → 5.000
   assert.equal(r.bes, 192_000n);
   assert.equal(r.icra, 500_000n);

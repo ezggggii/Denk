@@ -257,6 +257,36 @@ export const YUKUMLULUKLER: readonly Yukumluluk[] = [
     hizmetler: ['vergi.kkeg', 'fatura.alis', 'vergi.beyanname'], mevzuat: ['KVK-11'], kaynaklar: ['mevzuat-gov'], kuralTablosu: 'KKEG_KALEMLERI', uygulama: 'kodda',
   },
   {
+    kimlik: 'kidem-tazminati', kural: 'En az bir yıl çalışan işçinin sözleşmesi kıdeme hak kazandıran bir nedenle sona erince her tam yıl için 30 günlük giydirilmiş ücret ödenir; tavan çıkış günündeki genelgeyle belirlenir. Yalnız damga vergisi kesilir.',
+    programdaKarsiligi: 'Çıkış nedeni ve süreden hak belirlenir, tavan KIDEM_TAVANI tablosundan, kıst süre ay ve gün oranıyla; deftere 770/372 / 335, 360.',
+    hizmetler: ['bordro.tazminat'], mevzuat: ['IS-1475-14', 'GVK-25'], kaynaklar: ['mevzuat-gov'], kuralTablosu: 'KIDEM_TAVANI', uygulama: 'kodda',
+  },
+  {
+    kimlik: 'ihbar-suresi', kural: 'Belirsiz süreli sözleşmeyi bildirim süresi vermeden fesheden taraf 2, 4, 6 ya da 8 haftalık ücret tutarında ihbar tazminatı öder.',
+    programdaKarsiligi: 'Hizmet süresine göre hafta seçilir; gelir vergisi kümülatif matrahla, damga vergisi kesilir.',
+    hizmetler: ['bordro.tazminat'], mevzuat: ['IS-4857-17'], kaynaklar: ['mevzuat-gov'], kuralTablosu: 'IHBAR_SURELERI', uygulama: 'kodda',
+  },
+  {
+    kimlik: 'fazla-calisma', kural: 'Fazla çalışma %50, fazla sürelerle çalışma %25 zamlı ödenir; yılda 270 saati geçemez; işçinin yazılı onayı gerekir.',
+    programdaKarsiligi: 'Bordroda saat girilince ek ödeme hesaplanır, 270 saati aşınca ve onay için uyarı verilir.',
+    hizmetler: ['bordro.tazminat', 'genel.bordro'], mevzuat: ['IS-4857-41'], kaynaklar: ['mevzuat-gov'], kuralTablosu: 'FAZLA_MESAI', uygulama: 'kodda',
+  },
+  {
+    kimlik: 'reeskont', kural: 'Senet reeskontu iç iskontoyla TCMB reeskont faiziyle yapılır; alacak senetlerini reeskont eden borç senetlerini de reeskont etmek zorundadır.',
+    programdaKarsiligi: 'Reeskont alacak ve borç senetlerine birlikte uygulanır; ertesi gün ters kayıtla açılır.',
+    hizmetler: ['defter.donem-sonu'], mevzuat: ['VUK-281-285'], kaynaklar: ['mevzuat-gov'], uygulama: 'kodda',
+  },
+  {
+    kimlik: 'yasal-yedek', kural: 'Yıllık kârın %5\'i sermayenin %20\'sine kadar 1. tertip; ortaklara sermayenin %5\'ini aşan dağıtımın %10\'u 2. tertip yasal yedek olarak ayrılır.',
+    programdaKarsiligi: 'Kâr dağıtımında yedekler hesaplanıp 540\'a yazılır; kâr yetmezse dağıtım yazılmaz.',
+    hizmetler: ['defter.kar-dagitimi'], mevzuat: ['TTK-519'], kaynaklar: ['mevzuat-gov'], uygulama: 'kodda',
+  },
+  {
+    kimlik: 'yil-sonu-kapanis', kural: 'Gelir tablosu hesapları dönem sonunda 690 üzerinden kapatılır, net sonuç 590/591\'e aktarılır; bilanço hesapları kapanış fişiyle kapatılıp yeni yıl açılış fişiyle açılır.',
+    programdaKarsiligi: 'Yıl sonu kapanışı adım adım fiş yazar, açılış e-Defter\'in ilk maddesi olur.',
+    hizmetler: ['defter.kapanis'], mevzuat: ['THP', 'TTK-64'], kaynaklar: ['mevzuat-gov'], uygulama: 'kodda',
+  },
+  {
     kimlik: 'ortak-adat', kural: 'Ortaklara faizsiz ya da emsalin altında faizle borç verilmesi örtülü kazanç dağıtımı sayılabilir; dönem sonunda faiz hesaplanıp fatura edilir.',
     programdaKarsiligi: '131 hesabının günlük bakiyesinden adat ve faiz çıkarılır, faiz faturası kesilir; çeyrek sonunda bakiye varsa hatırlatma, dijital denetimde uyarı.',
     hizmetler: ['rapor.adat', 'rapor.dijital-denetim'], mevzuat: ['KVK-13'], kaynaklar: ['mevzuat-gov'], uygulama: 'kodda',

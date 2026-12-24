@@ -57,7 +57,7 @@ Türkiye'deki işletmelerin ve mali müşavirlerin muhasebesini, vergi kurallar�
 
 ## Hizmet kataloğu
 
-Toplam 89 hizmet: 50 temel muhasebe işlevi, 39 Denk farkı.
+Toplam 97 hizmet: 58 temel muhasebe işlevi, 39 Denk farkı.
 
 ### Defter
 
@@ -160,6 +160,39 @@ Toplam 89 hizmet: 50 temel muhasebe işlevi, 39 Denk farkı.
 - **Mevzuat:** VUK mük. 298
 - **Nasıl çalışır:** Katsayılar referans veri tablosunda; düzeltme fişi ayrı ve geri alınabilir.
 - **Yeri:** Raporlar > Muhasebe > Enflasyon düzeltmesi · Faz 4 · çalışıyor
+
+#### Yıl sonu kapanış ve yeni yıl açılışı
+
+- **Amaç:** Yılı yasal sırayla kapatmak: gider yansıtması, vergi karşılığı, gelir tablosu ve bilanço kapanışı, yeni yılın açılış fişi.
+- **Kim kullanır:** mali müşavir, işletme sahibi
+- **Ne için:** Aralık sonunda defteri kapatmak; Yeni yılın açılış fişini yazmak; Kârı geçmiş yıllara devretmek
+- **Otomasyon:** 7xx giderlerini yansıtma hesaplarıyla 6xx'e aktarır; 6xx hesaplarını 690-692 üzerinden 590/591'e kapatır; Bütün bilanço hesaplarını kapatıp 1 Ocak açılış fişini yazar; Açılışı e-Defter'in ilk, kapanışı son maddesi yapar; Kapanışı ters kayıtla geri alır
+- **Kurallar:** Kapanıştan sonra raporlar aynı rakamı verir (kapanış fişleri raporda sayılmaz); Vergi karşılığını mali müşavir verir; 193 peşin vergi 371'e mahsup edilir; Bir yıl bir kez kapatılır
+- **Mevzuat:** MSUGT, TTK 64
+- **Nasıl çalışır:** src/defter/kapanis.ts; etiketler YANSITMA-, VERGI-KARSILIGI-, KAPANIS-GELIR-, KAPANIS-BILANCO-, ACILIS-.
+- **Yeri:** Muhasebe > Dönem sonu > Yıl sonu kapanışı · Faz 5 · çalışıyor
+
+#### Dönem sonu değerleme ve tahakkuklar
+
+- **Amaç:** Dönemsellik ilkesine uygun kâr: senet reeskontu, peşin ödenen gider ve peşin alınan gelirin aylara dağıtımı, kredi faiz tahakkuku.
+- **Kim kullanır:** mali müşavir
+- **Ne için:** Yıl sonunda vadeli senetleri bugünkü değere indirmek; Peşin kira ve sigortayı aylara yaymak; Kredi faizini tahakkuk ettirmek
+- **Otomasyon:** Portföydeki senetlerden reeskontu iç iskontoyla hesaplar ve ertesi gün ters kaydını yazar; Peşin gider/geliri her ay 180-280 (380-480) arasında kaydırır; İşlenmemiş ayları sırayla işler, tekrar işlemez
+- **Kurallar:** Alacak senetlerini reeskonta tabi tutan borç senetlerini de tutar (VUK 285); Reeskont oranı TCMB reeskont faizidir, kullanıcı girer; 180/380 gelecek 12 ayı, 280/480 sonrasını gösterir
+- **Mevzuat:** VUK 281, 285, MSUGT
+- **Nasıl çalışır:** src/defter/reeskont.ts, src/defter/dagitim.ts, src/banka/kredi.ts faizTahakkuku. Şüpheli alacak karşılığı cari.tahsilat'ta; kur değerlemesi banka.degerleme'de.
+- **Yeri:** Muhasebe > Dönem sonu · Faz 5 · çalışıyor
+
+#### Kâr dağıtımı ve yasal yedek
+
+- **Amaç:** Genel kurul kararıyla kârı yasal yedek, ortak payları ve stopajla doğru dağıtmak.
+- **Kim kullanır:** mali müşavir, işletme sahibi
+- **Ne için:** Önceki yıl kârını ortaklara dağıtmak; Yasal yedek tutarını bulmak; Kâr payı stopajını hesaplamak
+- **Otomasyon:** 1. ve 2. tertip yasal yedeği hesaplar; Gerçek kişi ortakta %15 stopajı keser, kurum ortakta kesmez; Dağıtılmayan kârı 570'e aktarır
+- **Kurallar:** 1. tertip: kârın %5'i, yedek sermayenin %20'sine ulaşana kadar; 2. tertip: dağıtılandan sermayenin %5'i düşülünce kalanın %10'u; Kâr payı stopajı muhtasarda 061 koduyla
+- **Mevzuat:** TTK 519, GVK 94
+- **Nasıl çalışır:** src/defter/karDagitimi.ts; stopaj oranı STOPAJ_ORANLARI kar-payi.
+- **Yeri:** Muhasebe > Dönem sonu > Kâr dağıtımı · Faz 5 · çalışıyor
 
 ### Faturalar
 
@@ -392,6 +425,17 @@ Toplam 89 hizmet: 50 temel muhasebe işlevi, 39 Denk farkı.
 - **Nasıl çalışır:** Uygulama fatura.ts varsayilanlariUygula; öneriler FaturaSonucu.oneriler ile ekrana gelir.
 - **Yeri:** Cari Hesaplar > Kart · Faz 5 · çalışıyor
 
+#### Cari hesap mutabakatı
+
+- **Amaç:** Dönem sonunda müşteri ve tedarikçiyle bakiyede uzlaşmak, farkları yakalamak.
+- **Kim kullanır:** işletme sahibi, mali müşavir, müşavir ofis çalışanı
+- **Ne için:** Mutabakat mektubu hazırlamak; Toplu mutabakat; Karşı tarafın cevabını işlemek
+- **Otomasyon:** Tarihteki bakiyeyi ve yönünü mektuba yazar; Bakiyesi olan bütün carilere toplu hazırlar; Karşı bakiyeyle farkı çıkarır
+- **Kurallar:** Mektup taslaktır, gönderim kullanıcı onayıyla
+- **Mevzuat:** TTK 64
+- **Nasıl çalışır:** src/kartlar/mutabakat.ts.
+- **Yeri:** Cari Hesaplar > Mutabakat · Faz 5 · çalışıyor
+
 ### Kasa ve Banka
 
 #### Banka hareketleri ve eşleştirme (fark)
@@ -483,6 +527,17 @@ Toplam 89 hizmet: 50 temel muhasebe işlevi, 39 Denk farkı.
 - **Nasıl çalışır:** Kaydı engellemez (para el değiştirmiş olabilir); bildirim kutusuna kritik yazar. Tutarlar TEVSIK_ZORUNLULUGU tablosunda.
 - **Yeri:** Kasa ve Banka > Kasa · Faz 5 · çalışıyor
 
+#### Banka kredileri
+
+- **Amaç:** Kredinin ödeme planını, taksitlerini, faiz giderini ve kısa-uzun vade ayrımını defterde doğru izlemek.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Kredi ödeme planını görmek; Taksiti tek tıkla kaydetmek; Yıl sonu faiz tahakkuku
+- **Otomasyon:** Eşit taksitli ya da eşit anaparalı planı çıkarır; Taksitte anapara, faiz, BSMV ve KKDF'yi ayırır; Her taksitte 13. taksiti 400'den 303'e aktarır; Dönem sonu faizini 381'e tahakkuk ettirir
+- **Kurallar:** 12 ay içinde ödenecek anapara kısa vadeli (300/303), sonrası 400; BSMV ve KKDF oranlarını banka belirler
+- **Mevzuat:** MSUGT
+- **Nasıl çalışır:** src/banka/kredi.ts; bankanın kendi planı da girilebilir.
+- **Yeri:** Kasa ve Banka > Krediler · Faz 5 · çalışıyor
+
 ### Stok
 
 #### Stok takibi
@@ -527,6 +582,28 @@ Toplam 89 hizmet: 50 temel muhasebe işlevi, 39 Denk farkı.
 - **Kurallar:** Fiyat öneridir, faturada değiştirilebilir
 - **Nasıl çalışır:** Liste geçerlilik aralığıyla saklanır, geçmiş fiyatlar kaybolmaz.
 - **Yeri:** Stok > Fiyat listeleri · Faz 2 · çalışıyor
+
+#### Üretim ve reçete
+
+- **Amaç:** Üreten işletmede hammaddeyi reçeteyle mamule dönüştürmek ve mamulün maliyetini bulmak.
+- **Kim kullanır:** işletme sahibi, çalışan, mali müşavir
+- **Ne için:** Ürün reçetesi tanımlamak; Üretim fişi kesmek; Birim maliyeti görmek
+- **Otomasyon:** Hammaddeyi ortalama maliyetle stoktan düşer; Mamulü hammadde, işçilik ve genel üretim gideriyle stoka alır; Stok yetmezse üretimi durdurur
+- **Kurallar:** Mamul maliyet bedeliyle değerlenir; İşçilik ve GÜG yansıtma hesaplarıyla yüklenir
+- **Mevzuat:** VUK 274, MSUGT
+- **Nasıl çalışır:** src/stok/uretim.ts.
+- **Yeri:** Stok > Üretim · Faz 5 · çalışıyor
+
+#### İthalat dosyası ve maliyet dağıtımı
+
+- **Amaç:** İthal malın maliyetine navlun, sigorta, gümrük ve masrafları doğru dağıtmak.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** İthalat dosyasını kapatmak; Kalem bazında maliyet görmek
+- **Otomasyon:** Mal bedelini kurla TL'ye çevirir; Masrafları değer ya da miktarla dağıtır; Stok girişlerini ve 153/159 fişini yazar
+- **Kurallar:** Gümrük vergisi ve masraflar maliyete girer, gümrükte ödenen KDV girmez
+- **Mevzuat:** VUK 274
+- **Nasıl çalışır:** src/stok/ithalat.ts.
+- **Yeri:** Stok > İthalat · Faz 5 · çalışıyor
 
 ### Raporlar
 
@@ -1065,6 +1142,17 @@ Toplam 89 hizmet: 50 temel muhasebe işlevi, 39 Denk farkı.
 - **Nasıl çalışır:** src/bordro/aphbDuzeltme.ts sgkDuzeltmeHazirla; muhsgkHazirla sgkDuzeltme seçeneğiyle satırları düzeltme beyannamesine ekler; ceza oranları SGK_APHB_CEZA tablosunda.
 - **Yeri:** Personel > SGK düzeltme · Faz 5 · çalışıyor
 
+#### Kıdem ve ihbar tazminatı, fazla mesai
+
+- **Amaç:** İşten ayrılan çalışanın kıdem ve ihbar tazminatını tavan, süre ve vergiyle doğru hesaplamak; fazla mesaiyi bordroya katmak.
+- **Kim kullanır:** işletme sahibi, mali müşavir
+- **Ne için:** Çıkışta ödenecek tazminatı görmek; Kıdem tazminatı karşılığını ayırmak; Fazla mesai ve bayram çalışmasını ödemek
+- **Otomasyon:** Hizmet süresini yıl-ay-gün çıkarır; Çıkış nedenine göre kıdem ve ihbar hakkını belirler; Kıdem tavanını çıkış gününe göre uygular; İhbar süresini kıdeme göre seçer; Fazla mesaiyi %50 / %25 zamla hesaplar, 270 saat sınırında uyarır
+- **Kurallar:** Kıdem için en az bir yıl; istifa ve haklı fesihte yok; Kıdemden yalnız damga vergisi kesilir; İhbardan gelir ve damga vergisi kesilir; Saat ücreti aylık brüt / 225
+- **Mevzuat:** 1475 m. 14, 4857 m. 17, 4857 m. 41, GVK 25/7
+- **Nasıl çalışır:** src/bordro/tazminat.ts; tablolar KIDEM_TAVANI, IHBAR_SURELERI, FAZLA_MESAI.
+- **Yeri:** Personel > Çıkış ve tazminat · Faz 5 · çalışıyor
+
 ## Yasal yükümlülükler
 
 Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural tablolarında durur; hepsi ikincil kaynaktan, teyit bekliyor.
@@ -1114,6 +1202,12 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 | e-Tebligat kutuya düştüğü günü izleyen 5. günün sonunda tebliğ sayılır. Vergi/ceza ihbarnamesinde dava, uzlaşma ve VUK 376 indirim başvurusu 30 gün; ödeme emrinde 15 gün; SGK idari para cezasında itiraz ve indirimli ödeme 15 gün. | Kaydedilen her tebligat için tebliğ günü ve son günler çıkarılır (tatilde izleyen iş günü), bildirim kutusuna 7 gün kala uyarı, 2 gün kala kritik. | Tebligat ve itiraz süresi takvimi, Süre ve mevzuat uyarıları | TEBLIGAT_SURELERI | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
 | Faturaya 8 gün içinde itiraz edilmezse içeriği kabul edilmiş sayılır; ticari e-Faturada red yanıtı da 8 gün içinde verilir. | Gelen fatura denetlenir; sorun varsa son gün bildirilir, ticari faturada red yanıtı, temel faturada itiraz yazısı taslağı. Yanıtlanmış fatura ikinci kez yanıtlanamaz. | Gelen faturada 8 gün itiraz bekçisi, e-Fatura, e-Arşiv ve diğer e-belgeler | TICARI_FATURA_YANIT | [GİB e-Belge portalı (UBL-TR paketi, kod listeleri, kılavuzlar)](https://ebelge.gib.gov.tr) | kodda |
 | Para ve vergi cezaları, gecikme zammı ve faizleri kurum kazancından indirilemez (kanunen kabul edilmeyen gider). | Gider ve ödeme kaydında açıklamadan tanınan kalemler 689'a yazılır, geçici ve yıllık beyanda matraha eklenir; yıl sonu dökümü. | Kanunen kabul edilmeyen giderleri otomatik ayırma, Alış ve gider faturası, Beyanname hazırlığı ve gönderimi | KKEG_KALEMLERI | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
+| En az bir yıl çalışan işçinin sözleşmesi kıdeme hak kazandıran bir nedenle sona erince her tam yıl için 30 günlük giydirilmiş ücret ödenir; tavan çıkış günündeki genelgeyle belirlenir. Yalnız damga vergisi kesilir. | Çıkış nedeni ve süreden hak belirlenir, tavan KIDEM_TAVANI tablosundan, kıst süre ay ve gün oranıyla; deftere 770/372 / 335, 360. | Kıdem ve ihbar tazminatı, fazla mesai | KIDEM_TAVANI | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
+| Belirsiz süreli sözleşmeyi bildirim süresi vermeden fesheden taraf 2, 4, 6 ya da 8 haftalık ücret tutarında ihbar tazminatı öder. | Hizmet süresine göre hafta seçilir; gelir vergisi kümülatif matrahla, damga vergisi kesilir. | Kıdem ve ihbar tazminatı, fazla mesai | IHBAR_SURELERI | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
+| Fazla çalışma %50, fazla sürelerle çalışma %25 zamlı ödenir; yılda 270 saati geçemez; işçinin yazılı onayı gerekir. | Bordroda saat girilince ek ödeme hesaplanır, 270 saati aşınca ve onay için uyarı verilir. | Kıdem ve ihbar tazminatı, fazla mesai, Bordro | FAZLA_MESAI | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
+| Senet reeskontu iç iskontoyla TCMB reeskont faiziyle yapılır; alacak senetlerini reeskont eden borç senetlerini de reeskont etmek zorundadır. | Reeskont alacak ve borç senetlerine birlikte uygulanır; ertesi gün ters kayıtla açılır. | Dönem sonu değerleme ve tahakkuklar |  | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
+| Yıllık kârın %5'i sermayenin %20'sine kadar 1. tertip; ortaklara sermayenin %5'ini aşan dağıtımın %10'u 2. tertip yasal yedek olarak ayrılır. | Kâr dağıtımında yedekler hesaplanıp 540'a yazılır; kâr yetmezse dağıtım yazılmaz. | Kâr dağıtımı ve yasal yedek |  | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
+| Gelir tablosu hesapları dönem sonunda 690 üzerinden kapatılır, net sonuç 590/591'e aktarılır; bilanço hesapları kapanış fişiyle kapatılıp yeni yıl açılış fişiyle açılır. | Yıl sonu kapanışı adım adım fiş yazar, açılış e-Defter'in ilk maddesi olur. | Yıl sonu kapanış ve yeni yıl açılışı |  | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
 | Ortaklara faizsiz ya da emsalin altında faizle borç verilmesi örtülü kazanç dağıtımı sayılabilir; dönem sonunda faiz hesaplanıp fatura edilir. | 131 hesabının günlük bakiyesinden adat ve faiz çıkarılır, faiz faturası kesilir; çeyrek sonunda bakiye varsa hatırlatma, dijital denetimde uyarı. | Ortak borcu adat faizi, Dijital denetim |  | [Mevzuat Bilgi Sistemi (kanunların güncel metni)](https://www.mevzuat.gov.tr) | kodda |
 | Dövizli işlemde tahsilat ya da ödemede doğan kur farkı KDV matrahına girer; lehine fark doğan taraf, asıl işlemin oranıyla fatura düzenler. | Tahsilat/ödeme kaydında dövizli faturası olan cariye hatırlatma, farkın oranlara bölünmesi, 646 hesabına kur farkı faturası. | Kur farkı faturası, Dövizli fatura |  | [GİB mevzuat sitesi (kanun, tebliğ, sirküler, özelge)](https://www.gib.gov.tr/mevzuat) | kodda |
 | Brüt satış hasılatı eşiği (2025 ve sonrası 3 milyon TL, internetten satışta 500 bin TL) aşılırsa izleyen yılın 1 Temmuz'unda e-Fatura, ertesi yıl başında e-Defter zorunlu; e-Fatura kullanıcısına e-Arşiv düzenlenemez. | Brüt satış izlenir, %90'da uyarı, aşınca geçiş tarihleri; e-Arşiv göndermeden hemen önce alıcı GİB listesinde sorgulanır. | e-Belge türü son kontrolü ve e-Fatura eşiği, e-Fatura, e-Arşiv ve diğer e-belgeler | EBELGE_ESIKLERI | [GİB e-Belge portalı (UBL-TR paketi, kod listeleri, kılavuzlar)](https://ebelge.gib.gov.tr) | kodda |
@@ -1174,7 +1268,7 @@ Programın uymak zorunda olduğu kurallar. Rakamlar yürürlük tarihli kural ta
 
 ## Rakiplerin yaptıklarının karşılığı
 
-Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfalarından (fiyat tablosu, ana sayfa, entegrasyonlar, DBS, API, SSS) 104 madde ile Logo GO 3, Paraşüt, Luca, Logo İşbaşı ve Evobulut'un 33 çekirdek özelliğinin her biri bizde en az bir hizmete bağlı.
+Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfalarından (fiyat tablosu, ana sayfa, entegrasyonlar, DBS, API, SSS) 104 madde ile Logo GO 3, Paraşüt, Luca, Logo İşbaşı ve Evobulut'un 41 çekirdek özelliğinin her biri bizde en az bir hizmete bağlı.
 
 | Rakip | Özellik | Bizdeki hizmet |
 | --- | --- | --- |
@@ -1388,6 +1482,14 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 | Logo İşbaşı | Kasa, banka, cari, stok, teklif, sipariş | Kasa, banka hesapları ve fiş serileri, Cari hesaplar, Stok takibi, Teklif, sipariş ve irsaliye |
 | Logo İşbaşı | Sesli komutla fatura | Asistan |
 | Evobulut | e-Defter, hesap bakiyeleri, bilanço | e-Defter ve Defter Beyan Sistemi, Hesap bakiyeleri, gelir tablosu, bilanço |
+| Luca | Dönem sonu işlemleri: yansıtma, gelir tablosu ve bilanço kapanışı, açılış fişi | Yıl sonu kapanış ve yeni yıl açılışı |
+| Luca | Senet reeskontu, gelecek aylara ait gider/gelir dağıtımı | Dönem sonu değerleme ve tahakkuklar |
+| Luca | Kıdem ve ihbar tazminatı, fazla mesai | Kıdem ve ihbar tazminatı, fazla mesai |
+| Logo GO 3 | Banka kredileri ve ödeme planı | Banka kredileri |
+| Logo GO 3 | Üretim: ürün reçetesi ve üretim fişi | Üretim ve reçete |
+| Logo GO 3 | İthalat dosyası ve maliyet dağıtımı | İthalat dosyası ve maliyet dağıtımı |
+| Logo GO 3 | Cari hesap mutabakatı (e-mutabakat) | Cari hesap mutabakatı |
+| Luca | Kâr dağıtımı ve yasal yedek | Kâr dağıtımı ve yasal yedek |
 
 ### Entegrasyon hedefleri
 
@@ -1468,6 +1570,7 @@ Mihsap'ın Tüm Özellikler sayfasındaki 73 maddesi, sitenin diğer sayfaların
 - [Logo Tiger 3 tanıtım broşürü](https://cdn.logo.com.tr/files/logocomtr/Uploads/Documents/logo-tiger-3-tanitim-brosuru-tr.pdf) (okundu 2026-12-10)
 - [Paraşüt özellikleri](https://www.parasut.com/kullanim-kilavuzu/parasut-on-muhasebe-programi-ozellikleri) (okundu 2026-11-28)
 - [Paraşüt yapay zekâ özellikleri](https://www.parasut.com/yapay-zeka-ozellikleri) (okundu 2026-11-28)
+- [Luca, Logo, Mikro, Zirve dönem sonu, bordro ve stok modülleri (genel bilgiyle derlendi; tanıtım sayfalarıyla karşılaştırılacak)](https://www.logo.com.tr)
 - [Luca genel broşür](https://www.turmobeimza.com.tr/upload/docs/genel_brosur_luca.pdf) (okundu 2026-11-28)
 - [Karekod: 2026 ön muhasebe listesi](https://www.karekod.org/blog/en-iyi-on-muhasebe-programlari/) (okundu 2026-11-28)
 - [ikas: Ön muhasebe programları](https://ikas.com/tr/blog/en-iyi-on-muhasebe-programlari) (okundu 2026-11-28)
@@ -1552,6 +1655,12 @@ Hiçbiri henüz resmî metinle doğrulanmadı.
 | 4447 geç. 10 (6111) | 4447 sayılı İşsizlik Sigortası Kanunu geçici madde 10 (6111 sayılı Kanunla) | Genç, kadın ve mesleki belge sahibi istihdamında işveren hissesinin Fondan karşılanması, süreler |
 | 4857 m. 30 | 4857 sayılı İş Kanunu madde 30 | Engelli çalıştırma zorunluluğu ve engelli sigortalının işveren hissesinin alt sınır üzerinden Hazineden karşılanması (14857) |
 | 5510 geç. 112 | 5510 sayılı Kanun geçici madde 109 ve 112 | Asgari ücret desteği: prim gün sayısı başına günlük destek (2025: 33,33 TL, 2026: 42,33 TL) |
+| VUK 281, 285 | VUK madde 281 ve 285 | Alacak ve borç senetlerinin reeskontu (iç iskonto, TCMB reeskont faizi) |
+| 1475 m. 14 | 1475 sayılı İş Kanunu madde 14 (4857 geçici madde 6 ile yürürlükte) | Kıdem tazminatı hakkı, tutarı ve tavanı |
+| 4857 m. 17 | 4857 sayılı İş Kanunu madde 17 | Bildirim (ihbar) süreleri ve ihbar tazminatı |
+| 4857 m. 41 | 4857 sayılı İş Kanunu madde 41 ve 47, Fazla Çalışma Yönetmeliği | Fazla çalışma ve fazla sürelerle çalışma ücreti, yıllık 270 saat sınırı, genel tatil ücreti |
+| GVK 25/7 | GVK madde 25/7 | Kıdem tazminatının gelir vergisinden istisnası |
+| TTK 519 | TTK madde 519 ve 608-610 | Yasal yedek akçeler (1. ve 2. tertip) ve kâr payı dağıtımı |
 | 4857 m. 53 | 4857 sayılı İş Kanunu madde 53-59 ve ek madde 2 | Yıllık ücretli izin hakkı ve süresi, izin günlerinin sayımı, ayrılışta kullanılmayan izin ücreti, mazeret izinleri |
 | 4857 m. 32 | 4857 sayılı İş Kanunu madde 32 ve 34 | Ücretin ödenmesi; avans ve ücretten yapılan kesintiler, ücret ödemenin gecikmesi |
 | 5510 m. 102/1-m | 5510 sayılı Kanun madde 86 ve 102/1-m | Aylık prim ve hizmet belgesinin ek ve iptal bildirimi; süresinde verilmeyen asıl ve ek belgenin idari para cezası |

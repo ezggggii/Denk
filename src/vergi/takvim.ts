@@ -25,10 +25,20 @@ export interface SureUzatma { ad: string; donem: string; yeniSonGun: string; sir
 const tarih = (y: number, a: number, g: number) => new Date(Date.UTC(y, a - 1, g)).toISOString().slice(0, 10);
 const ayinSonGunu = (y: number, a: number) => new Date(Date.UTC(y, a, 0)).getUTCDate();
 
+/** 2429 sayılı Kanun md. 2'deki her yıl aynı günlü tatiller (ay-gün). Tablosu olmayan yılda en azından bunlar sayılır. */
+export const SABIT_TATILLER = ['01-01', '04-23', '05-01', '05-19', '07-15', '08-30', '10-29'] as const;
+
+/** Tatil tablosu var mı? Yoksa dini bayramlar bilinmiyor demektir; takvim uyarı göstermeli. */
+export function tatilTablosuVar(t: string): boolean {
+  try { RESMI_TATILLER.gecerli(t); return true; } catch { return false; }
+}
+
 export function isGunu(t: string): boolean {
   const g = new Date(`${t}T00:00:00Z`).getUTCDay();
   if (g === 0 || g === 6) return false;
-  try { return !RESMI_TATILLER.gecerli(t).deger.includes(t); } catch { return true; }
+  if (tatilTablosuVar(t)) return !RESMI_TATILLER.gecerli(t).deger.includes(t);
+  // Tablo yoksa sessizce "her gün iş günü" sayılmaz: sabit tatiller yine düşülür, dini bayramlar için takvim uyarır.
+  return !(SABIT_TATILLER as readonly string[]).includes(t.slice(5));
 }
 export function ilkIsGunu(t: string): string {
   let x = t;

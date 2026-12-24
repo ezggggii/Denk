@@ -328,7 +328,7 @@ export function bordroOzeti(depo: TamDepo, donem: string, ekler: Record<string, 
       ucretTuru: p.ucretTuru, sozlesme: p.sozlesme, kumulatifDevir: p.kumulatifDevir })),
     cikisNedenleri: CIKIS_NEDENLERI, sgkSicilVar: !!firmaOku(depo)?.sgkSicil,
     satirlar: satirlar.map(r => ({ personel: r.personel, ad: r.ad, ...r.s, gun: r.gun ?? 30, eksikGunNedeni: r.eksikGunNedeni, prim: r.prim, fazlaMesai: r.fazlaMesai, bes: r.bes, icra: r.icra, avans: r.avans, odenecek: odenecekNet(r) })),
-    ...(onizleme ? { tesvikUyarilari: onizleme.tesvikUyarilari } : {}),
+    ...(onizleme ? { tesvikUyarilari: onizleme.tesvikUyarilari, mesaiUyarilari: onizleme.mesaiUyarilari } : {}),
   };
 }
 
@@ -398,7 +398,9 @@ function bordroEkleri(x: unknown): Record<string, BordroEki> {
     if (v.ek !== undefined && v.ek !== '') e.ek = sayi(v.ek, 'Prim/ikramiye');
     if (v.yemekNakit !== undefined && v.yemekNakit !== '') e.yemekNakit = sayi(v.yemekNakit, 'Nakit yemek');
     if (v.avansKesintisi !== undefined && v.avansKesintisi !== '') e.avansKesintisi = sayi(v.avansKesintisi, 'Avans kesintisi');
-    if (v.fazlaMesaiSaat !== undefined && v.fazlaMesaiSaat !== '') { const n = Number(String(v.fazlaMesaiSaat).replace(',', '.')); if (!Number.isFinite(n)) throw new DefterHatasi('GIRDI', 'Fazla mesai saati sayı olmalı'); e.fazlaMesaiSaat = n; }
+    const saat = (a: string) => { if (v[a] === undefined || v[a] === '') return undefined; const n = Number(String(v[a]).replace(',', '.')); if (!Number.isFinite(n) || n < 0) throw new DefterHatasi('GIRDI', 'Fazla mesai saati/günü sayı olmalı'); return n; };
+    const fc = saat('fazlaMesaiSaat'), fs = saat('fazlaSureSaat'), gt = saat('genelTatilGunu');
+    if (fc || fs || gt) e.fazlaMesai = { ...(fc ? { fazlaCalismaSaat: fc } : {}), ...(fs ? { fazlaSureSaat: fs } : {}), ...(gt ? { genelTatilGunu: gt } : {}) };
     r[k] = e;
   }
   return r;

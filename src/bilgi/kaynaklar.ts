@@ -77,6 +77,7 @@ const liste: Kaynak[] = [
   { kimlik: 'logo-tiger3', ad: 'Logo Tiger 3 tanıtım broşürü', adres: 'https://cdn.logo.com.tr/files/logocomtr/Uploads/Documents/logo-tiger-3-tanitim-brosuru-tr.pdf', tur: 'rakip', okundu: '2026-12-10' },
   { kimlik: 'parasut-ozellik', ad: 'Paraşüt özellikleri', adres: 'https://www.parasut.com/kullanim-kilavuzu/parasut-on-muhasebe-programi-ozellikleri', tur: 'rakip', okundu: OKUNDU },
   { kimlik: 'parasut-ai', ad: 'Paraşüt yapay zekâ özellikleri', adres: 'https://www.parasut.com/yapay-zeka-ozellikleri', tur: 'rakip', okundu: OKUNDU },
+  { kimlik: 'rakip-moduller-derleme', ad: 'Luca, Logo, Mikro, Zirve dönem sonu, bordro ve stok modülleri (genel bilgiyle derlendi; tanıtım sayfalarıyla karşılaştırılacak)', adres: 'https://www.logo.com.tr', tur: 'rakip' },
   { kimlik: 'luca-brosur', ad: 'Luca genel broşür', adres: 'https://www.turmobeimza.com.tr/upload/docs/genel_brosur_luca.pdf', tur: 'rakip', okundu: OKUNDU },
   { kimlik: 'karekod-liste', ad: 'Karekod: 2026 ön muhasebe listesi', adres: 'https://www.karekod.org/blog/en-iyi-on-muhasebe-programlari/', tur: 'rakip', okundu: OKUNDU },
   { kimlik: 'ikas-liste', ad: 'ikas: Ön muhasebe programları', adres: 'https://ikas.com/tr/blog/en-iyi-on-muhasebe-programlari', tur: 'rakip', okundu: OKUNDU },

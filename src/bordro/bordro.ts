@@ -1,4 +1,5 @@
 import { DefterHatasi, type Defter, type Fis, type Kullanici } from '../cekirdek/defter.ts';
+import { fazlaMesaiTutari, type FazlaMesaiGirdisi } from './tazminat.ts';
 import { oranla, type Kurus } from '../cekirdek/para.ts';
 import { BORDRO, BORDRO_EKLERI, SGK_BILDIRIM } from '../cekirdek/kurallar.ts';
 import { tlYaz } from '../cekirdek/para.ts';
@@ -261,14 +262,14 @@ export interface BordroEki {
   gun?: number; ek?: Kurus; yemekNakit?: Kurus; eksikGunNedeni?: string;
   /** Bu ay netten en çok bu kadar avans düşülsün (verilmezse açık avansın tamamı, net kadar; 0 ise hiç). avans.ts */
   avansKesintisi?: Kurus;
-  /** %50 zamlı fazla çalışma saati (4857 md. 41); tutarı brüte eklenir. */
-  fazlaMesaiSaat?: number;
+  /** Fazla çalışma ve genel tatil çalışması (tazminat.ts fazlaMesaiTutari); tutarı ek ödemeye eklenir. */
+  fazlaMesai?: FazlaMesaiGirdisi;
 }
 /**
  * `avans`: net ücretten düşülen personel avansı. `bes` BES katkı payı, `icra` maaş haczi; ikisi de netten düşülür.
  * Ödenecek = s.net − avans − bes − icra.
  */
-export interface BordroKisi { personel: string; ad: string; s: BordroSatiri; gun?: number; eksikGunNedeni?: string; prim?: Kurus; avans?: Kurus; fazlaMesai?: Kurus; bes?: Kurus; icra?: Kurus }
+export interface BordroKisi { personel: string; ad: string; s: BordroSatiri; gun?: number; eksikGunNedeni?: string; prim?: Kurus; avans?: Kurus; fazlaMesai?: { saat: number; tutar: Kurus }; bes?: Kurus; icra?: Kurus }
 export const odenecekNet = (r: BordroKisi) => r.s.net - (r.avans ?? 0n) - (r.bes ?? 0n) - (r.icra ?? 0n);
 export interface AylikBordro { donem: string; satirlar: BordroKisi[]; yevmiyeNo: number }
 export const bordrolar = (depo: TamDepo) => depo.kartlar<AylikBordro>(BORDRO_KART);
@@ -285,7 +286,7 @@ export function bordroOnizle(depo: TamDepo, donem: string, ekler: Record<string,
   const aktif = personeller(depo).filter(p => p.giris <= sonGun && (!p.cikis || p.cikis >= `${donem}-01`));
   const onceki = bordrolar(depo).filter(b => b.donem.startsWith(`${y}-`) && b.donem < donem);
   const ilkGun = `${donem}-01`, ayGun = Number(sonGun.slice(8));
-  const tesvikUyarilari: string[] = [];
+  const tesvikUyarilari: string[] = [], mesaiUyarilari: string[] = [];
   const satirlar = aktif.map(p => {
     const kum = onceki.flatMap(b => b.satirlar).filter(x => x.personel === p.kod);
     const son = kum.at(-1)?.s;
@@ -293,12 +294,15 @@ export function bordroOnizle(depo: TamDepo, donem: string, ekler: Record<string,
     const bas = p.giris > ilkGun ? p.giris : ilkGun, bit = p.cikis && p.cikis < sonGun ? p.cikis : sonGun;
     const fiili = Math.round((Date.parse(bit) - Date.parse(bas)) / 86_400_000) + 1;
     const varsayilanGun = fiili >= ayGun ? 30 : Math.min(fiili, 30);
-    const { eksikGunNedeni: elleNeden, avansKesintisi: _avans, fazlaMesaiSaat, ...e } = ekler[p.kod] ?? {};
+    const { eksikGunNedeni: elleNeden, avansKesintisi: _avans, fazlaMesai, ...e } = ekler[p.kod] ?? {};
+    let fm: ReturnType<typeof fazlaMesaiTutari> | undefined;
+    if (fazlaMesai) {
+      const onceSaat = kum.reduce((t, x) => t + (x.fazlaMesai?.saat ?? 0), 0);
+      fm = fazlaMesaiTutari(p.brut, sonGun, { ...fazlaMesai, yilIcindeOnceki: fazlaMesai.yilIcindeOnceki ?? onceSaat });
+      if (fm.toplam) e.ek = (e.ek ?? 0n) + fm.toplam;
+      mesaiUyarilari.push(...fm.uyarilar.map(u => `${p.ad}: ${u}`));
+    }
     const ekk = BORDRO_EKLERI.gecerli(sonGun).deger;
-    if (fazlaMesaiSaat !== undefined && !(fazlaMesaiSaat >= 0 && fazlaMesaiSaat <= 270)) throw new DefterHatasi('ALAN', `${p.ad}: fazla çalışma saati 0-270 arası olmalı (yılda en çok 270 saat)`);
-    // Fazla çalışma: saat ücreti (brüt / 225) × 1,5 × saat, kuruşa yuvarlanır
-    const fazlaMesai = fazlaMesaiSaat ? oranla(p.brut * BigInt(Math.round(fazlaMesaiSaat * 100)), BigInt(Math.round(ekk.fazlaMesaiKat * 100)), BigInt(ekk.saatBolen) * 10_000n) : 0n;
-    if (fazlaMesai) e.ek = (e.ek ?? 0n) + fazlaMesai;
     // Kayıtlı ücretsiz izin, rapor ve devamsızlık günleri (izin.ts) ekranda elle gün girilmediyse prim gününden düşer
     const iz = ayinIzinleri(depo, donem, p);
     const izinliGun = e.gun === undefined && iz.eksikGun ? (iz.eksikGun >= fiili ? 0 : Math.max(0, varsayilanGun - iz.eksikGun)) : undefined;
@@ -312,17 +316,16 @@ export function bordroOnizle(depo: TamDepo, donem: string, ekler: Record<string,
       else tesvikUyarilari.push(`${p.ad}: ${p.kanun} teşviki bu ay uygulanmadı (${[...u.gerekce.slice(-1), ...u.eksik].join('; ')}); 05510 ile hesaplandı`);
     }
     const s = bordroHesapla({ brut: p.brut, tarih: sonGun, ...(p.imalat ? { imalat: true } : {}), ...(p.engellilikDerecesi ? { engellilik: p.engellilikDerecesi } : {}), ...(p.emekli ? { emekli: true } : {}), ...(son ? { kumulatifMatrah: son.yeniKumulatifMatrah, kumulatifAsgariMatrah: son.yeniKumulatifAsgariMatrah } : devirMatrahi(p, donem) ?? {}), ...e, gun, ...(tesvik ? { tesvik } : {}) });
-    const prim = (e.ek ?? 0n) - fazlaMesai;
     const bes = p.bes && s.brut > 0n ? oranla(s.sgkMatrahi, BigInt(Math.round(ekk.besOran * 100)), 10_000n) : 0n;
     // Maaş haczi: net ücretin oranı kadar (BES'ten sonra kalan nete göre), en çok kalan borç
     let icra = 0n;
     if (p.icra && p.icra.kalan > 0n && s.net > bes) { const t = oranla(s.net - bes, BigInt(Math.round((p.icra.oran ?? 25) * 100)), 10_000n); icra = t < p.icra.kalan ? t : p.icra.kalan; }
-    const r: BordroKisi = { personel: p.kod, ad: p.ad, s, gun, ...(eksikGunNedeni ? { eksikGunNedeni } : {}), ...(prim ? { prim } : {}), ...(fazlaMesai ? { fazlaMesai } : {}), ...(bes ? { bes } : {}), ...(icra ? { icra } : {}) };
+    const r: BordroKisi = { personel: p.kod, ad: p.ad, s, gun, ...(eksikGunNedeni ? { eksikGunNedeni } : {}), ...(e.ek ? { prim: e.ek } : {}), ...(fm?.toplam ? { fazlaMesai: { saat: (fazlaMesai!.fazlaCalismaSaat ?? 0) + (fazlaMesai!.fazlaSureSaat ?? 0), tutar: fm.toplam } } : {}), ...(bes ? { bes } : {}), ...(icra ? { icra } : {}) };
     return r;
   });
   // İşe giriş bildirgesi verildi işareti olmayan personel: bordro hesaplanır ama uyarılır.
   const sgkUyarilari = aktif.filter(p => !p.sgkGiris).map(p => `${p.ad}: işe giriş bildirgesinin SGK'ya verildiği işaretlenmemiş (son gün ${sgkSonGun(p, 'giris')})`);
-  return { sonGun, aktif, satirlar, sgkUyarilari, tesvikUyarilari };
+  return { sonGun, aktif, satirlar, sgkUyarilari, tesvikUyarilari, mesaiUyarilari };
 }
 
 /**
