@@ -1057,6 +1057,7 @@ const SAYFALAR = {
   // Mali Müşavirim: müşavirin açtığı talepler (eksik belge, bilgi, onay, ödeme), mesajlar ve muhasebe programına aktarım.
   async musavir() {
     const m = await api('/musavir');
+    for (const h of m.hedefler ?? []) if (h.ad) PROGRAM_ADI[h.hedef] = h.ad;
     if (m.okunmamis) { try { await api('/mesaj/okundu', {}); } catch { /* okundu işareti bir sonraki açılışta yeniden denenir */ } }
     MUSAVIR.rol = m.rol; rozet.musavir = m.talepler.filter(t => t.durum === 'acik').length || '';
     const mm = m.rol === 'mali-musavir';
@@ -1066,7 +1067,7 @@ const SAYFALAR = {
     const aktarim = `<form class="card" id="aktarimFormu" style="margin-top:14px"><h2>Muhasebe programına aktarım</h2>
       <p class="sub">Mali müşaviriniz kendi programını kullanmaya devam eder; Denk fişleri o programın içe aktarma dosyasına çevirir. Aktarıldı diye işaretlenen fiş bir daha gelmez. Sütun düzenleri programların şablonlarıyla henüz doğrulanmadı; ilk seferde birkaç fişle deneyin.</p>
       <div class="grid two">
-        <label>Program<select name="hedef">${m.hedefler.map(h => `<option value="${h.hedef}" ${h.hedef === AKTARIM.hedef ? 'selected' : ''}>${PROGRAM_ADI[h.hedef] ?? h.hedef}${h.aktarilan ? ` (${h.aktarilan} fiş aktarıldı)` : ''}</option>`).join('')}</select></label>
+        <label>Program<select name="hedef">${[...new Set(m.hedefler.map(h => h.grup ?? ''))].map(g => `<optgroup label="${esc(g)}">${m.hedefler.filter(h => (h.grup ?? '') === g).map(h => `<option value="${h.hedef}" ${h.hedef === AKTARIM.hedef ? 'selected' : ''}>${esc(h.ad ?? PROGRAM_ADI[h.hedef] ?? h.hedef)}${h.aktarilan ? ` (${h.aktarilan} fiş aktarıldı)` : ''}</option>`).join('')}</optgroup>`).join('')}</select></label>
         <label><span><input type="checkbox" name="gunluk" ${AKTARIM.gunluk ? 'checked' : ''}> Aynı günün satış faturalarını tek fişte topla</span></label>
         <label>Başlangıç<input type="date" name="bas" value="${esc(AKTARIM.bas)}" required></label><label>Bitiş<input type="date" name="bit" value="${esc(AKTARIM.bit)}" required></label>
       </div>
@@ -2864,7 +2865,7 @@ $('#sayfa').addEventListener('click', async e => {
   }
   if (e.target.closest('[data-aktarim-isaretle]')) {
     const d = e.target.closest('[data-aktarim-isaretle]'); d.disabled = true;
-    try { const r = await api('/aktarim/isaretle', AKTARIM.son); $('#aktarimSonuc').innerHTML = `<p class="sub">${r.fisler} fiş ${PROGRAM_ADI[r.hedef]} için aktarıldı olarak işaretlendi. Hata olursa mali müşaviriniz işareti geri alabilir.</p>`; }
+    try { const r = await api('/aktarim/isaretle', AKTARIM.son); $('#aktarimSonuc').innerHTML = `<p class="sub">${r.fisler} fiş ${PROGRAM_ADI[r.hedef] ?? r.hedef} için aktarıldı olarak işaretlendi. Hata olursa mali müşaviriniz işareti geri alabilir.</p>`; }
     catch (er) { musavirHata('#aktarimHata', er.message); d.disabled = false; }
     return;
   }

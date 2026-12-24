@@ -76,7 +76,7 @@ import { mesajGonder, mesajlar, mesajlariOku, talepAc, talepKapat, talepler, tal
 import { ebelgeVekaleti, vekaletAcik, vekaletVer } from '../ebelge/vekalet.ts';
 import { kartiDene, kartlariListele, type MuhurKoprusu } from '../edefter/kart.ts';
 import { isletmeKipi, isletmeKipiYaz, calisanAta, calisanEkle, donemKontrol, gorulebilirMukellefler, mukellefDefteri, mukellefEkle, mukellefleriIceAl, mukellefPasifle, ofisCalisanlari, type Mukellef, type OfisBaglantisi } from '../musavir/panel.ts';
-import { AKTARIM_SABLONLARI, secilenleriIsaretle, aktarimHazirla, aktarilanlar, type HedefProgram } from '../musavir/aktarim.ts';
+import { AKTARIM_SABLONLARI, PROGRAM_BILGISI, secilenleriIsaretle, aktarimHazirla, aktarilanlar, type HedefProgram } from '../musavir/aktarim.ts';
 
 /**
  * Masaüstü arayüzün motoru. Tauri penceresi (ya da geliştirmede tarayıcı) iş kurallarına yalnız bu yerel sunucu
@@ -440,7 +440,7 @@ export function musavirOzeti(depo: TamDepo, kim: Kullanici) {
     talepler: talepler(depo).sort((a, b) => b.no - a.no),
     mesajlar: ms.sort((a, b) => a.no - b.no).map(({ okundu, ...m }) => ({ ...m, okundu: okundu.includes(kim.id) })),
     okunmamis: ms.filter(m => !m.okundu.includes(kim.id)).length,
-    hedefler: (Object.keys(AKTARIM_SABLONLARI) as HedefProgram[]).map(h => ({ hedef: h, aktarilan: aktarilanlar(depo, h).length })),
+    hedefler: (Object.keys(AKTARIM_SABLONLARI) as HedefProgram[]).map(h => ({ hedef: h, ad: PROGRAM_BILGISI[h].ad, grup: PROGRAM_BILGISI[h].grup, aktarilan: aktarilanlar(depo, h).length })),
   };
 }
 const TALEP_TURLERI = new Set<TalepTuru>(['eksik-belge', 'bilgi', 'onay', 'odeme']);
