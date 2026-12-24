@@ -69,6 +69,18 @@ export interface FaturaGirdisi {
   kur?: { kur: string; kaynak?: string };
   kalemler: FaturaKalemi[];
   not?: string;
+  /** Faturanın başlık ve ayrıntı bilgileri (Logo düzenindeki form): belge no, sipariş/irsaliye no, özel kod, satış elemanı, şube... */
+  ekBilgi?: Partial<Record<EkBilgiAlani, string>>;
+}
+export const EK_BILGI_ALANLARI = ['saat', 'belgeNo', 'ozelKod', 'yetkiKodu', 'ticariIslemGrubu', 'satisElemani', 'isyeri', 'ambar', 'siparisNo', 'siparisTarihi', 'irsaliyeNo', 'irsaliyeTarihi',
+  'sevkAdresi', 'tasiyici', 'odemeSekli', 'projeKodu', 'kaynak'] as const;
+export type EkBilgiAlani = typeof EK_BILGI_ALANLARI[number];
+/** Ek bilgiyi süzer: bilinen alanlar, metin, en çok 200 karakter. */
+export function ekBilgiSuz(v: unknown): FaturaGirdisi['ekBilgi'] | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const o: Partial<Record<EkBilgiAlani, string>> = {};
+  for (const a of EK_BILGI_ALANLARI) { const x = (v as Record<string, unknown>)[a]; if (typeof x === 'string' && x.trim()) o[a] = x.trim().slice(0, 200); }
+  return Object.keys(o).length ? o : undefined;
 }
 
 export interface SatisFaturasiGirdisi extends FaturaGirdisi {
@@ -109,6 +121,7 @@ export interface Fatura {
   yevmiyeNo: number;
   kaydeden: string;
   not?: string;
+  ekBilgi?: FaturaGirdisi['ekBilgi'];
   /** Faturanın yazdığı stok hareketlerinin numaraları (iptalde tersine çevrilir) */
   stokHareketleri?: number[];
 }
@@ -188,8 +201,8 @@ function stokYaz(depo: TamDepo, defter: Defter, plan: StokPlani[], tur: FaturaTu
 }
 
 /** Alışta stoklu kalemin hesabı verilmemişse stok kartındaki hesap kullanılır. */
-function stokHesaplariniDoldur(depo: TamDepo, g: FaturaGirdisi): FaturaGirdisi {
-  return { ...g, kalemler: g.kalemler.map(k => (k.stokKodu && !k.hesap ? { ...k, hesap: stokOku(depo, k.stokKodu)?.stokHesabi ?? k.hesap } : k)) };
+function stokHesaplariniDoldur(depo: TamDepo, g: FaturaGirdisi, tur: 'alis' | 'satis' = 'alis'): FaturaGirdisi {
+  return { ...g, kalemler: g.kalemler.map(k => { if (!k.stokKodu || k.hesap) return k; const s = stokOku(depo, k.stokKodu); const h = tur === 'alis' ? s?.stokHesabi : s?.satisHesabi; return h ? { ...k, hesap: h } : k; }) };
 }
 
 const KART = 'fatura', IPTAL = 'fatura-iptal', AYAR = 'fatura-ayar';
@@ -416,7 +429,7 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
   }
   const v = varsayilanlariUygula(depo, g, cari, uyarilar);
   g = v.g;
-  const h = kalemleriHesapla(g, 'satis');
+  const h = kalemleriHesapla(stokHesaplariniDoldur(depo, g, 'satis'), 'satis');
   uyarilar.push(...h.uyarilar);
   const firma = firmaOku(depo);
   if (firma) uyarilar.push(...naceKdvUyarilari(firma, g.kalemler, g.tarih));
@@ -442,7 +455,7 @@ export function satisFaturasiKes(depo: TamDepo, defter: Defter, g: SatisFaturasi
     const taslak: Omit<Fatura, 'yevmiyeNo'> = {
       no, tur: 'satis', belgeTuru, ...(belgeTuru === 'e-fatura' && cari.eFaturaSenaryosu ? { senaryo: cari.eFaturaSenaryosu } : {}), cariKodu: cari.kod, cariUnvan: cari.unvan, ...(cari.vergiNo ? { cariVergiNo: cari.vergiNo } : {}),
       tarih: g.tarih, ...(g.teslimTarihi ? { teslimTarihi: g.teslimTarihi } : {}), ...(g.vadeTarihi ? { vadeTarihi: g.vadeTarihi } : {}),
-      paraBirimi: g.paraBirimi ?? 'TRY', ...(g.kur ? { kur: g.kur } : {}), kalemler: h.kalemler, toplam, kaydeden: kim.id, ...(g.not ? { not: g.not } : {}),
+      paraBirimi: g.paraBirimi ?? 'TRY', ...(g.kur ? { kur: g.kur } : {}), kalemler: h.kalemler, toplam, kaydeden: kim.id, ...(g.not ? { not: g.not } : {}), ...(g.ekBilgi ? { ekBilgi: g.ekBilgi } : {}),
     };
     const fis = defter.kaydet({ tarih: g.tarih, aciklama: `Satış faturası ${no} · ${cari.unvan}`, kaynakBelge: no, satirlar: satisFisSatirlari({ ...taslak, yevmiyeNo: 0 }, cari) }, kim);
     const sh = stokYaz(depo, defter, plan, 'satis', g.tarih, no, kim, uyarilar);
@@ -492,7 +505,7 @@ export function alisFaturasiKaydet(depo: TamDepo, defter: Defter, g: AlisFaturas
     const taslak: Omit<Fatura, 'yevmiyeNo'> = {
       no, tur: 'alis', cariKodu: cari.kod, cariUnvan: cari.unvan, ...(cari.vergiNo ? { cariVergiNo: cari.vergiNo } : {}),
       tarih: g.tarih, ...(g.vadeTarihi ? { vadeTarihi: g.vadeTarihi } : {}),
-      paraBirimi: g.paraBirimi ?? 'TRY', ...(g.kur ? { kur: g.kur } : {}), kalemler: h.kalemler, toplam, kaydeden: kim.id, ...(g.not ? { not: g.not } : {}),
+      paraBirimi: g.paraBirimi ?? 'TRY', ...(g.kur ? { kur: g.kur } : {}), kalemler: h.kalemler, toplam, kaydeden: kim.id, ...(g.not ? { not: g.not } : {}), ...(g.ekBilgi ? { ekBilgi: g.ekBilgi } : {}),
     };
     const fis = defter.kaydet({ tarih: g.tarih, aciklama: `Alış faturası ${no} · ${cari.unvan}`, kaynakBelge: no, satirlar: alisFisSatirlari({ ...taslak, yevmiyeNo: 0 }, cari) }, kim);
     const sh = stokYaz(depo, defter, plan, 'alis', g.tarih, no, kim, uyarilar);

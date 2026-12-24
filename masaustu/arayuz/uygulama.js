@@ -161,14 +161,14 @@ const MENULER = {
     ['Satış ve alış', [['faturalar', 'Faturalar'], ['cariler', 'Müşteriler ve Tedarikçiler']]],
     ['Kasa ve Banka', [['kasa', 'Hesaplarım']]],
     ['Vergi', [['vergi', 'Vergiler ve Son Günler']]],
-    ['Daha fazla', [['stok', 'Stok'], ['pazaryeri', 'Pazaryeri'], ['bordro', 'Personel'], ['bakiyeler', 'Hesap Bakiyeleri'], ['raporlar', 'Mali Tablolar ve Raporlar']]],
+    ['Daha fazla', [['stok', 'Stok'], ['pazaryeri', 'Pazaryeri'], ['bordro', 'Personel'], ['bakiyeler', 'Hesap Bakiyeleri'], ['hesapPlani', 'Hesap Planı'], ['raporlar', 'Mali Tablolar ve Raporlar']]],
     ['Sistem', [['ayarlar', 'Ayarlar']]],
   ],
   buyuk: [
     ['Genel', [['ana', 'Ana Sayfa'], ['belgeler', 'Belgeler'], ['musavir', 'Mali Müşavirim']]],
     ['Satış ve alış', [['faturalar', 'Faturalar'], ['pazaryeri', 'Pazaryeri'], ['cariler', 'Cari Hesaplar'], ['stok', 'Stok']]],
     ['Finans', [['kasa', 'Kasa & Banka']]],
-    ['Muhasebe', [['bakiyeler', 'Hesap Bakiyeleri'], ['raporlar', 'Mali Tablolar'], ['vergi', 'Vergi & Beyanname']]],
+    ['Muhasebe', [['hesapPlani', 'Hesap Planı'], ['bakiyeler', 'Hesap Bakiyeleri'], ['raporlar', 'Mali Tablolar'], ['vergi', 'Vergi & Beyanname']]],
     ['Personel', [['bordro', 'Personel & Bordro']]],
     ['Sistem', [['ayarlar', 'Ayarlar']]],
   ],
@@ -214,13 +214,29 @@ window.denkOrnek = {
     if (g === 'musavir') await ofisListesiAl();
     await git(g === 'musavir' ? 'ofisAna' : 'ana'); zilYenile();
   } };
+// Alt başlıklar (kullanıcı 24 Ara): Faturalar'a tıklanınca altında Kestiğim / Gelen; Hesap Planı'nda sınıflar.
+const ALT_MENU = {
+  faturalar: () => [['satis', 'Kestiğim faturalar', FATURA.tur === 'satis'], ['alis', 'Gelen faturalar', FATURA.tur === 'alis']],
+  hesapPlani: () => Object.entries(HESAP_SINIFI).map(([k, ad]) => [k, ad, HESAP_PLANI.sinif === k]),
+};
+function altMenu(k, aktif) {
+  if (k !== aktif || !ALT_MENU[k]) return '';
+  return `<div class="nav-alt" role="group">${ALT_MENU[k]().map(([v, ad, secili]) => `<button class="nav alt" data-git="${k}" data-alt="${esc(v)}" ${secili ? 'aria-current="true"' : ''}><span class="ad">${esc(ad)}</span></button>`).join('')}</div>`;
+}
 function menuCiz(aktif) {
   $('#menu').classList.toggle('simgeli', simgeli());
   $('#menu').innerHTML = mukellefSecici() + menuGruplari().map(([g, ogeler]) => `<div class="grp">${g}</div>` + ogeler.map(([k, ad, sirada]) =>
-    `<button class="nav" data-git="${k}" ${sirada ? 'disabled' : ''} ${k === aktif ? 'aria-current="page"' : ''}>${simgeli() ? `<span class="simge">${MENU_SIMGE[k] ?? ''}</span>` : ''}<span class="ad">${ad}</span>${sirada ? `<span class="soon">${typeof sirada === 'string' ? sirada : 'sırada'}</span>` : rozet[k] ? `<span class="badge">${rozet[k]}</span>` : ''}</button>`).join('')).join('')
+    `<button class="nav" data-git="${k}" ${sirada ? 'disabled' : ''} ${k === aktif ? 'aria-current="page"' : ''} ${ALT_MENU[k] ? `aria-expanded="${k === aktif}"` : ''}>${simgeli() ? `<span class="simge">${MENU_SIMGE[k] ?? ''}</span>` : ''}<span class="ad">${ad}</span>${sirada ? `<span class="soon">${typeof sirada === 'string' ? sirada : 'sırada'}</span>` : rozet[k] ? `<span class="badge">${rozet[k]}</span>` : ''}</button>${altMenu(k, aktif)}`).join('')).join('')
     + menuDoviz() + `<div class="foot">${WEB ? 'Kayıtlar Türkiye\'deki Denk sunucusunda, şifreli.' : 'Kayıtlar bu bilgisayarda.'}<br>Tutarlar doğrulanmamış kural tablolarına dayanır; mali müşavir incelemesi bekleniyor.</div>`;
 }
-$('#menu').addEventListener('click', e => { const b = e.target.closest('[data-git]'); if (b && !b.disabled) git(b.dataset.git); });
+$('#menu').addEventListener('click', e => {
+  const b = e.target.closest('[data-git]'); if (!b || b.disabled) return;
+  if (b.dataset.alt !== undefined) {
+    if (b.dataset.git === 'faturalar') { FATURA.tur = b.dataset.alt; FATURA.kesim = false; SECENEK = undefined; }
+    if (b.dataset.git === 'hesapPlani') { HESAP_PLANI.sinif = b.dataset.alt; if (aktif === 'hesapPlani') { menuCiz(aktif); return hesapPlaniKaydir(); } }
+  }
+  git(b.dataset.git);
+});
 // Sayfa içindeki kısayollar (ana sayfa kutuları gibi) da aynı yolla açılır.
 // Kutunun içindeki kendi düğmesi (ör. "Borçlulara hatırlat") kutunun ekran geçişini tetiklemez.
 $('#sayfa').addEventListener('click', e => { const b = e.target.closest('[data-git]'); if (b && !(e.target.closest('button, a') && e.target.closest('button, a') !== b)) git(b.dataset.git); });
@@ -347,16 +363,16 @@ function faturalarKucuk(l, tur) {
   const ay = (BUGUN || '').slice(0, 7);
   const buAy = acik.filter(f => f.tarih.startsWith(ay)), gecen = acik.filter(f => f.vadeTarihi && f.vadeTarihi < BUGUN);
   const top = a => a.reduce((t, f) => t + BigInt(f.odenecek), 0n);
-  const durum = f => f.iptal ? '<span class="pill p-bad">İptal</span>' : f.vadeTarihi && f.vadeTarihi < BUGUN ? `<span class="pill p-warn">Vadesi geçti</span>` : f.vadeTarihi ? `<span class="pill p-ink">Vade ${tarih(f.vadeTarihi)}</span>` : '<span class="pill p-ok">Kesildi</span>';
+  const durum = f => (f.iptal ? '<span class="pill p-bad">İptal</span>' : f.vadeTarihi && f.vadeTarihi < BUGUN ? `<span class="pill p-warn">Vadesi geçti</span>` : f.vadeTarihi ? `<span class="pill p-ink">Vade ${tarih(f.vadeTarihi)}</span>` : '<span class="pill p-ok">Kesildi</span>') + gonderimRozeti(f);
   const satis = tur === 'satis', kim = satis ? 'Müşteri' : 'Satıcı';
-  const sekme = `<div class="segment">${[['satis', 'Kestiğim faturalar'], ['alis', 'Gelen faturalar']].map(([k, ad]) => `<button class="${tur === k ? 'secili' : ''}" data-fatura-tur="${k}" aria-pressed="${tur === k}">${ad}</button>`).join('')}</div>`;
-  const bas = `<div class="head"><div><h1>Faturalar</h1><div class="sub">${satis ? 'Müşterilerinize kestiğiniz faturalar' : 'Size gelen alış faturaları'}</div></div>
-    <button class="btn pri buyuk-dugme" data-fatura-yeni>${satis ? '+ Yeni fatura kes' : '+ Alış faturası gir'}</button></div>`;
+  const sekme = ''; // Kestiğim / Gelen seçimi sol menüde Faturalar'ın alt başlığı (kullanıcı 24 Ara)
+  const bas = `<div class="head"><div><h1>${satis ? 'Kestiğim faturalar' : 'Gelen faturalar'}</h1><div class="sub">${satis ? 'Müşterilerinize kestiğiniz faturalar' : 'Size gelen alış faturaları'}</div></div>
+    ${faturaYeniDugme(satis, 'btn pri buyuk-dugme')}</div>`;
   const ozet = `<div class="ozet-serit">
     <div><small>${AY_ADI[Number(ay.slice(5)) - 1] ?? 'Bu ay'} ayında</small><b class="num">${tl(top(buAy))}</b><span class="sub">${buAy.length} fatura</span></div>
     <div><small>Bu yıl toplam</small><b class="num">${tl(top(acik))}</b><span class="sub">${acik.length} fatura</span></div>
     <div class="${gecen.length ? 'uyari' : ''}"><small>Vadesi geçen</small><b class="num">${tl(top(gecen))}</b><span class="sub">${gecen.length ? `${gecen.length} fatura${satis ? ' · tahsil edilmedi' : ' · ödenmedi'}` : 'yok'}</span></div></div>`;
-  const panel = '<div id="faturaPanel"></div>';
+  const panel = '';
   const bos = `<div class="card empty">${satis ? 'Henüz fatura kesmediniz. Sağ üstteki düğmeyle ilk faturanızı kesin.' : 'Gelen fatura yok. e-Faturalar her gece kendiliğinden gelir.'}</div>`;
   if (sira === 1) return `${bas}${sekme}${ozet}${panel}${l.length ? `<div class="fatura-kartlar">${l.map(f => `<button class="fatura-kart ${f.iptal ? 'iptal' : ''}" data-fatura="${esc(f.anahtar)}">
       <div class="fk-ust"><b>${esc(f.cariUnvan)}</b>${durum(f)}</div><div class="fk-tutar num">${tl(f.odenecek)}</div>
@@ -626,14 +642,14 @@ function hesapSecenekleri(sik, secili, kodlu = true) {
   const siniflar = Object.entries(HESAP_SINIFI).map(([n, ad]) => [ad, tum.filter(h => h.kod[0] === n)]).filter(([, l]) => l.length);
   return `<optgroup label="Sık kullanılanlar">${sik.map(op).join('')}</optgroup>` + siniflar.map(([ad, l]) => `<optgroup label="${esc(ad)}">${l.map(h => `<option value="${esc(h.kod)}" ${h.kod === secili ? 'selected' : ''}>${esc(h.kod)} ${esc(h.ad)}</option>`).join('')}</optgroup>`).join('');
 }
-function kalemSatiriKucuk() {
+function kalemSatiriKucuk(on = {}) {
   const s = SECENEK, alis = FATURA.tur === 'alis';
   const vt = !alis ? (FATURA.cariler ?? []).find(c => c.kod === $('#faturaFormu')?.cariKodu?.value)?.tevkifatIsTuru ?? '' : '';
-  return `<tr class="kalem"><td><input name="aciklama" required placeholder="Ne sattınız? Örn. Doğum günü pastası"></td>
-    <td><input name="miktar" value="1" inputmode="decimal" size="4" required></td>
-    <td><select name="birim">${s.birimler.map(b => `<option value="${b.kod}">${esc(b.ad)}</option>`).join('')}</select></td>
-    <td><input name="birimFiyat" inputmode="decimal" placeholder="0,00" size="9" required></td>
-    <td><select name="kdvOrani">${s.kdvOranlari.map(o => `<option value="${o}">%${o}</option>`).join('')}</select></td>
+  return `<tr class="kalem"><td><input name="aciklama" required value="${esc(on.aciklama ?? '')}" placeholder="${alis ? 'Ne aldınız? Örn. Un 25 kg' : 'Ne sattınız? Örn. Doğum günü pastası'}">${on.stokKodu ? `<input type="hidden" name="stokKodu" value="${esc(on.stokKodu)}">` : ''}</td>
+    <td><input name="miktar" value="${esc(on.miktar ?? '1')}" inputmode="decimal" size="4" required></td>
+    <td><select name="birim">${s.birimler.map(b => `<option value="${b.kod}" ${b.kod === (on.birim ?? 'C62') ? 'selected' : ''}>${esc(b.ad)}</option>`).join('')}</select></td>
+    <td><input name="birimFiyat" inputmode="decimal" placeholder="0,00" size="9" required value="${on.birimFiyat ? esc(tl(on.birimFiyat).replace(/\s?₺/, '')) : ''}"></td>
+    <td><select name="kdvOrani">${s.kdvOranlari.map(o => `<option value="${o}" ${Number(on.kdvOrani ?? s.kdvOranlari[0]) === o ? 'selected' : ''}>%${o}</option>`).join('')}</select></td>
     <td class="gel"><select name="tevkifatIsTuru"><option value="">Yok</option>${s.tevkifat.map(t => `<option value="${t.kod}" ${t.kod === vt ? 'selected' : ''}>${esc(TEVKIFAT_ADI[t.kod] ?? t.kod)} (${t.oran}/10)</option>`).join('')}</select></td>
     ${alis ? `<td><select name="hesap">${hesapSecenekleri(s.alisHesaplari, undefined, false)}</select></td>` : ''}
     <td class="gel"><input name="istisnaKodu" size="4" placeholder="KDV 0 ise" title="KDV %0 ise GİB istisna kodu (örn. 301 ihracat)"></td>
@@ -648,15 +664,15 @@ function faturaFormuKucuk(cariler, satis) {
   const gelismis = `<details class="gelismis"><summary>Gelişmiş: tevkifat, KDV istisnası${satis ? ', teslim günü, faturada not' : ''}</summary><div class="grid two" style="margin-top:8px">
       ${satis ? `<label>Teslim ya da hizmet günü<input name="teslimTarihi" type="date" value="${esc(BUGUN)}"></label><label>Faturada görünecek not<input name="not" placeholder="Örn. IBAN, sipariş no"></label>` : ''}</div>
       <p class="sub">Tevkifat ve istisna sütunları tabloda açıldı. Bilmiyorsanız boş bırakın; mali müşaviriniz kontrol eder.</p></details>`;
-  const dugmeler = `<div class="form-dugme"><button class="btn pri buyuk-dugme" type="submit">${satis ? 'Faturayı kes' : 'Kaydet'}</button><button type="button" class="btn" data-fatura-kapat>Vazgeç</button><span class="sub">${satis ? 'Kesmeden önce kontrol edilir: tarih, KDV oranı, e-Fatura ya da e-Arşiv.' : ''}</span></div><div class="err" id="faturaHata" hidden></div>`;
-  if (kagit) return `<form class="card kagit-fatura" id="faturaFormu"><div class="kf-ust"><div><span class="kf-et">${satis ? 'Faturayı kesen' : 'Faturayı kesen (satıcı)'}</span>${satis ? `<b>${esc(f?.unvan ?? '')}</b><small class="sub">VKN ${esc(f?.vergiNo ?? '')} · ${esc(f?.vergiDairesi ?? '')}</small>` : cari}</div>
-      <div class="kf-orta"><b>${satis ? 'FATURA' : 'ALIŞ FATURASI'}</b><small class="sub">${satis ? 'Numara kesilince verilir' : ''}</small></div>
+  const dugmeler = `<div class="form-dugme"><button class="btn pri buyuk-dugme" type="submit">${satis ? 'Faturayı kes' : 'Kaydet'}</button><button type="button" class="btn" data-fatura-kapat>Vazgeç</button><span class="sub">${satis ? 'Kesmeden önce kontrol edilir. Kesilen fatura kendiliğinden gönderilmez; kontrol edip "Gönder" dersiniz.' : ''}</span></div><div class="err" id="faturaHata" hidden></div>`;
+  if (kagit) return `<form class="card kagit-fatura" id="faturaFormu"><div class="lf-bas"><span class="sp"></span><button type="button" class="btn sm" data-fatura-ayrintili>Ayrıntılı</button></div><div class="kf-ust"><div><span class="kf-et">${satis ? 'Faturayı kesen' : 'Faturayı kesen (satıcı)'}</span>${satis ? `<b>${esc(f?.unvan ?? '')}</b><small class="sub">VKN ${esc(f?.vergiNo ?? '')} · ${esc(f?.vergiDairesi ?? '')}</small>` : cari}</div>
+      <div class="kf-orta"><b>${satis ? 'FATURA' : 'ALIŞ FATURASI'}</b><small class="sub">${satis ? 'Kesilen fatura kendiliğinden gönderilmez' : ''}</small></div>
       <div><span class="kf-et">${satis ? 'Müşteri' : 'Alıcı'}</span>${satis ? cari : `<b>${esc(f?.unvan ?? '')}</b>`}</div></div>
-    <div class="kf-tarih">${satis ? '' : '<label>Fatura no<input name="no" required></label>'}<label>Tarih<input name="tarih" type="date" value="${esc(BUGUN)}" required></label><label>Son ödeme günü<input name="vadeTarihi" type="date"></label></div>
+    <div class="kf-tarih">${faturaNoAlani(satis)}<label>Tarih<input name="tarih" type="date" value="${esc(BUGUN)}" required></label><label>Son ödeme günü<input name="vadeTarihi" type="date"></label></div>
     <div class="tbl-wrap"><table class="kalem-tablo gel-kapali"><thead>${basliklar}</thead><tbody id="kalemler">${kalemSatiriKucuk()}</tbody></table></div>
     <div class="kf-alt"><div><button type="button" class="btn sm" data-kalem-ekle>+ Satır ekle</button>${gelismis}</div>${toplam}</div>${dugmeler}</form>`;
-  return `<form class="card sade-form" id="faturaFormu"><h2>${satis ? 'Yeni fatura' : 'Gelen faturayı gir'}</h2>
-    <div class="grid three"><label>${satis ? 'Kime' : 'Kimden'}${cari}</label>${satis ? '' : '<label>Fatura no<input name="no" required></label>'}<label>Tarih<input name="tarih" type="date" value="${esc(BUGUN)}" required></label><label>Son ödeme günü <small class="sub">(isteğe bağlı)</small><input name="vadeTarihi" type="date"></label></div>
+  return `<form class="card sade-form" id="faturaFormu"><div class="lf-bas"><h2>${satis ? 'Yeni fatura' : 'Gelen faturayı gir'}</h2><span class="sp"></span><button type="button" class="btn sm" data-fatura-ayrintili title="Belge no, sipariş, depo, iskonto, döviz gibi bütün alanlar">Ayrıntılı</button></div>
+    <div class="grid three"><label>${satis ? 'Kime' : 'Kimden'}${cari}</label>${faturaNoAlani(satis)}<label>Tarih<input name="tarih" type="date" value="${esc(BUGUN)}" required></label><label>Son ödeme günü <small class="sub">(isteğe bağlı)</small><input name="vadeTarihi" type="date"></label></div>
     <div class="tbl-wrap"><table class="kalem-tablo gel-kapali"><thead>${basliklar}</thead><tbody id="kalemler">${kalemSatiriKucuk()}</tbody></table></div>
     <div class="kf-alt"><div><button type="button" class="btn sm" data-kalem-ekle>+ Satır ekle</button>${gelismis}</div>${toplam}</div>${dugmeler}</form>`;
 }
@@ -664,20 +680,26 @@ let FIRMA_BILGI = null;
 // Tutar yazdıkça satır tutarı ve genel toplam (yalnız gösterim; asıl hesap kaydederken motorda yapılır).
 function faturaToplamGuncelle() {
   const f = $('#faturaFormu'); if (!f || !$('#faturaToplam')) return;
-  let m = 0n, k = 0n;
+  const yuzde = v => Math.min(100, Math.max(0, Number(String(v ?? '').replace(',', '.')) || 0));
+  const genel = yuzde(f.genelIskonto?.value);
+  let brut = 0n, isk = 0n, m = 0n, k = 0n;
   for (const tr of f.querySelectorAll('tr.kalem')) {
+    if (tr.querySelector('[name=tur]')?.value === 'aciklama') { tr.querySelector('.kalem-tutar').textContent = '–'; continue; }
     const fiyat = BigInt(kurusOku(tr.querySelector('[name=birimFiyat]').value) ?? 0);
     const miktar = Number(String(tr.querySelector('[name=miktar]').value).replace(',', '.')) || 0;
-    const satir = BigInt(Math.round(Number(fiyat) * miktar)), kdv = satir * BigInt(tr.querySelector('[name=kdvOrani]').value) / 100n;
-    tr.querySelector('.kalem-tutar').textContent = tl(satir + kdv); m += satir; k += kdv;
+    const b = BigInt(Math.round(Number(fiyat) * miktar));
+    const oran = 1 - (1 - yuzde(tr.querySelector('[name=iskonto]')?.value) / 100) * (1 - genel / 100);
+    const i = BigInt(Math.round(Number(b) * oran)), satir = b - i, kdv = satir * BigInt(tr.querySelector('[name=kdvOrani]').value) / 100n;
+    tr.querySelector('.kalem-tutar').textContent = tl(satir + kdv); brut += b; isk += i; m += satir; k += kdv;
   }
-  const t = $('#faturaToplam'); t.querySelector('[data-t=matrah]').textContent = tl(m); t.querySelector('[data-t=kdv]').textContent = tl(k); t.querySelector('[data-t=toplam]').textContent = tl(m + k);
+  const t = $('#faturaToplam'), y = (a, v) => { const e = t.querySelector(`[data-t=${a}]`); if (e) e.textContent = tl(v); };
+  y('brut', brut); y('iskonto', isk); y('matrah', m); y('kdv', k); y('toplam', m + k);
+  const dv = f.paraBirimi && f.paraBirimi.value !== 'TRY';
+  if (dv) { const kur = Number(String(f.kur.value).replace(',', '.')) || 0; y('tl', BigInt(Math.round(Number(m + k) * kur))); for (const a of ['brut', 'iskonto', 'matrah', 'kdv', 'toplam']) { const e = t.querySelector(`[data-t=${a}]`); if (e) e.textContent = e.textContent.replace('₺', f.paraBirimi.value); } }
 }
 $('#sayfa').addEventListener('input', e => { if (e.target.closest('#faturaFormu')) faturaToplamGuncelle(); });
 $('#sayfa').addEventListener('change', e => {
   if (e.target.closest('#faturaFormu')) faturaToplamGuncelle();
-  if (e.target.name === 'cariKodu' && $('#cariNot')) { const c = (FATURA.cariler ?? []).find(x => x.kod === e.target.value);
-    $('#cariNot').textContent = !c || FATURA.tur !== 'satis' ? '' : c.eFatura ? 'e-Fatura kullanıyor: fatura GİB üzerinden doğrudan ona gider.' : 'e-Fatura kullanmıyor: e-Arşiv fatura kesilir, size PDF ve bağlantı verilir.'; }
 });
 $('#sayfa').addEventListener('toggle', e => { if (e.target.matches?.('details.gelismis')) e.target.closest('form').querySelector('.kalem-tablo')?.classList.toggle('gel-kapali', !e.target.open); }, true);
 
@@ -847,18 +869,10 @@ const SAYFALAR = {
   async faturalar() {
     const tur = FATURA.tur;
     const l = await api(`/faturalar?tur=${tur}`);
-    if (GORUNUM === 'kucuk') return faturalarKucuk(l, tur);
-    if (ornek('faturalar')) return faturalarBuyuk(ornek('faturalar'), l, tur);
-    const BELGE = { 'e-fatura': 'e-Fatura', 'e-arsiv': 'e-Arşiv' };
-    const sekme = (k, ad) => `<button class="${tur === k ? 'btn pri sm' : 'btn sm'}" data-fatura-tur="${k}" aria-pressed="${tur === k}">${ad}</button>`;
-    const acik = l.filter(f => !f.iptal);
-    const toplam = acik.reduce((a, f) => a + BigInt(f.odenecek), 0n);
-    return `<div class="head"><div><h1>Faturalar</h1><div class="sub">${acik.length} fatura · toplam ${tl(toplam)}${l.length > acik.length ? ` · ${l.length - acik.length} iptal` : ''}</div></div>
-      <div class="sp"></div>${sekme('satis', 'Satış')} ${sekme('alis', 'Alış')} <button class="btn ai" data-fatura-yeni>${tur === 'satis' ? 'Yeni satış faturası' : 'Alış faturası gir'}</button></div>
-    <div id="faturaPanel"></div>
-    <div class="card tbl-wrap"><table><thead><tr><th>Tarih</th><th>No</th><th>${tur === 'satis' ? 'Müşteri' : 'Tedarikçi'}</th><th>Belge</th><th class="r">Matrah</th><th class="r">KDV</th><th class="r">Toplam</th><th>Durum</th></tr></thead><tbody>
-    ${l.length ? l.map(f => `<tr class="tikla" data-fatura="${esc(f.anahtar)}" tabindex="0"><td class="num">${tarih(f.tarih)}</td><td class="num">${esc(f.no)}</td><td>${esc(f.cariUnvan)}</td><td>${BELGE[f.belgeTuru] ?? '–'}</td><td class="r num">${tl(f.matrah)}</td><td class="r num">${tl(f.kdv)}</td><td class="r num">${tl(f.odenecek)}</td><td>${f.iptal ? '<span class="pill p-bad">İptal</span>' : f.vadeTarihi && f.vadeTarihi < BUGUN ? '<span class="pill p-warn">Vadesi geçti</span>' : '<span class="pill p-ok">Kayıtlı</span>'}</td></tr>`).join('') : `<tr><td colspan="8" class="empty">${tur === 'satis' ? 'Satış faturası yok.' : 'Alış faturası yok.'}</td></tr>`}
-    </tbody></table></div>`;
+    FATURA.liste = l;
+    const html = GORUNUM === 'kucuk' ? faturalarKucuk(l, tur) : ornek('faturalar') ? faturalarBuyuk(ornek('faturalar'), l, tur) : faturalarKlasik(l, tur);
+    const onceki = SONRA; SONRA = async () => { faturaKabuk(); await onceki?.(); };
+    return html;
   },
 
   // Stok: kartlar, eldeki miktar ve maliyet, kritik seviye; hareketler ve yeni kart.
@@ -1256,88 +1270,478 @@ let SECENEK;
 const TEVKIFAT_ADI = { yapim: 'Yapım işleri', 'etut-plan': 'Etüt, proje, danışmanlık', 'makine-bakim': 'Makine bakım ve onarım', yemek: 'Yemek servisi', organizasyon: 'Organizasyon', isgucu: 'İşgücü temini', 'ozel-guvenlik': 'Özel güvenlik', 'yapi-denetim': 'Yapı denetimi', 'fason-tekstil': 'Fason tekstil ve ayakkabı', 'turistik-magaza': 'Turistik mağaza müşteri bulma', 'spor-kulubu': 'Spor kulübü yayın ve reklam', temizlik: 'Temizlik', 'cevre-bahce': 'Çevre ve bahçe bakım', 'yuk-tasimaciligi': 'Yük taşımacılığı', 'servis-tasimaciligi': 'Servis taşımacılığı', 'baski-basim': 'Baskı ve basım', 'diger-hizmet': 'Diğer hizmetler (kamu, banka alıcı)', 'ticari-reklam': 'Ticari reklam', 'hurda-kulce': 'Hurda metalden külçe (teslim)', 'metal-kulce': 'Bakır, çinko, demir-çelik, alüminyum, kurşun külçe (teslim)', 'metal-urun': 'Bakır, çinko, alüminyum ürünleri (teslim)', 'hurda-istisnadan-vazgecen': 'İstisnadan vazgeçenin hurda ve atık teslimi', 'hurda-hammadde': 'Hurda ve atıktan elde edilen hammadde (teslim)', 'pamuk-deri': 'Pamuk, tiftik, yün, yapağı, ham post ve deri (teslim)', 'agac-orman': 'Ağaç ve orman ürünleri (teslim)', 'diger-teslim': 'Diğer teslimler (kamu, banka alıcı)', 'demir-celik': 'Demir-çelik ürünleri (teslim)' };
 const faturaHata = (m) => { const h = $('#faturaHata'); if (h) { h.hidden = !m; h.textContent = m ?? ''; } };
 
-function kalemSatiri() {
-  const s = SECENEK;
-  // Seçili carinin varsayılan tevkifatı yeni kaleme de gelir.
-  const vt = FATURA.tur === 'satis' ? (FATURA.cariler ?? []).find(c => c.kod === $('#faturaFormu')?.cariKodu?.value)?.tevkifatIsTuru ?? '' : '';
-  return `<tr class="kalem"><td><input name="aciklama" required placeholder="Mal ya da hizmet"></td>
-    <td><input name="miktar" value="1" inputmode="decimal" size="5" required></td>
-    <td><select name="birim">${s.birimler.map(b => `<option value="${b.kod}">${esc(b.ad)}</option>`).join('')}</select></td>
-    <td><input name="birimFiyat" inputmode="decimal" placeholder="0,00" size="10" required></td>
-    <td><select name="kdvOrani">${s.kdvOranlari.map(o => `<option value="${o}">%${o}</option>`).join('')}</select></td>
-    <td><select name="tevkifatIsTuru"><option value="">Yok</option>${s.tevkifat.map(t => `<option value="${t.kod}" ${t.kod === vt ? 'selected' : ''}>${esc(TEVKIFAT_ADI[t.kod] ?? t.kod)} (${t.oran}/10)</option>`).join('')}</select></td>
-    ${FATURA.tur === 'alis' ? `<td><select name="hesap">${hesapSecenekleri(s.alisHesaplari)}</select></td>` : ''}
-    <td><input name="istisnaKodu" size="4" placeholder="KDV 0 ise" title="KDV %0 ise GİB istisna kodu (örn. 301 ihracat)"></td>
-    <td><button type="button" class="x" data-kalem-sil aria-label="Kalemi sil">×</button></td></tr>`;
+// ── Fatura formu. Büyük işletme ve mali müşavirde Logo düzeni (kullanıcı 24 Ara: Logo Go 3 satış/satın alma faturasına benzesin,
+// görünüm Denk'in): başlıkta numara, tarih, saat, belge no, özel kod, cari, vade, satış elemanı, şube, ambar, para birimi;
+// Fatura / Detaylar / Detaylar II sekmeleri; satırlarda tür, kod, açıklama 1-2, miktar, birim, fiyat, iskonto, KDV, tevkifat,
+// depo, tutar; altta brüt, iskonto, matrah, KDV, tevkifat, net. Küçük işletmede sade form kalır, "Ayrıntılı" aynı formu açar.
+// Kolaylıklar: stok kodu ya da barkod yazınca satır dolar; cari seçince vade, tevkifat, para birimi gelir; "Son faturasını
+// kopyala"; Enter sonraki hücreye geçer, son hücrede yeni satır açar; her alanın ipucu ve örnek değeri. ──
+const SATIR_TURU = [['malzeme', 'Malzeme'], ['hizmet', 'Hizmet'], ['masraf', 'Masraf'], ['aciklama', 'Açıklama satırı']];
+function faturaKalemSatiri(on = {}) { return GORUNUM === 'kucuk' && !FATURA.ayrintili ? kalemSatiriKucuk(on) : kalemSatiriLogo(on); }
+function kalemSatiriLogo(on = {}) {
+  const s = SECENEK, alis = FATURA.tur === 'alis';
+  const vt = !alis ? (FATURA.cariler ?? []).find(c => c.kod === $('#faturaFormu')?.cariKodu?.value)?.tevkifatIsTuru ?? '' : '';
+  const sec = (ad, l, v) => `<select name="${ad}">${l.map(([k, a]) => `<option value="${k}" ${String(v ?? '') === String(k) ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>`;
+  return `<tr class="kalem">
+    <td>${sec('tur', SATIR_TURU, on.tur ?? (on.stokKodu ? 'malzeme' : 'hizmet'))}</td>
+    <td><input name="stokKodu" list="stokListe" size="9" value="${esc(on.stokKodu ?? '')}" placeholder="Kod / barkod" title="Stok kodu ya da barkod; yazınca ad, birim, fiyat ve KDV karttan gelir"></td>
+    <td><input name="aciklama" required value="${esc(on.aciklama ?? '')}" placeholder="Örn. Filtre kahve 250 g"></td>
+    <td class="gel2"><input name="aciklama2" size="10" value="${esc(on.aciklama2 ?? '')}" placeholder="Renk, beden, not"></td>
+    <td><input name="miktar" value="${esc(on.miktar ?? '1')}" inputmode="decimal" size="5" required class="num"></td>
+    <td><select name="birim">${s.birimler.map(b => `<option value="${b.kod}" ${b.kod === (on.birim ?? 'C62') ? 'selected' : ''}>${esc(b.ad)}</option>`).join('')}</select></td>
+    <td><input name="birimFiyat" inputmode="decimal" placeholder="0,00" size="9" required class="num" value="${on.birimFiyat ? esc(tl(on.birimFiyat).replace(/\s?₺/, '')) : ''}"></td>
+    <td><input name="iskonto" inputmode="decimal" size="3" class="num" value="${esc(on.iskonto ?? '')}" placeholder="%" title="Satır iskontosu, yüzde (örn. 10 ya da 2,5)"></td>
+    <td><select name="kdvOrani">${s.kdvOranlari.map(o => `<option value="${o}" ${Number(on.kdvOrani ?? s.kdvOranlari[0]) === o ? 'selected' : ''}>%${o}</option>`).join('')}</select></td>
+    <td class="gel"><select name="tevkifatIsTuru"><option value="">Yok</option>${s.tevkifat.map(t => `<option value="${t.kod}" ${t.kod === (on.tevkifatIsTuru ?? vt) ? 'selected' : ''}>${esc(TEVKIFAT_ADI[t.kod] ?? t.kod)} (${t.oran}/10)</option>`).join('')}</select></td>
+    ${alis ? `<td><select name="hesap">${hesapSecenekleri(s.alisHesaplari, on.hesap)}</select></td>` : ''}
+    <td class="gel">${(FATURA.depolar ?? []).length > 1 ? `<select name="depoKodu"><option value="">Merkez</option>${FATURA.depolar.map(d => `<option value="${esc(d.kod)}">${esc(d.ad)}</option>`).join('')}</select>` : '<span class="sub">Merkez</span>'}</td>
+    <td class="gel"><input name="istisnaKodu" size="4" value="${esc(on.istisnaKodu ?? '')}" placeholder="KDV 0" title="KDV %0 ise GİB istisna kodu (örn. 301 ihracat, 350 diğer)"></td>
+    <td class="r num kalem-tutar">0,00 ₺</td><td><button type="button" class="x" data-kalem-sil aria-label="Satırı sil">×</button></td></tr>`;
 }
-
-async function faturaFormu() {
+async function faturaFormVerisi() {
   SECENEK ??= await api('/fatura-secenekleri');
-  const cariler = (await api('/cariler')).filter(c => FATURA.tur === 'satis' ? c.tur !== 'tedarikci' : c.tur !== 'musteri');
-  FATURA.cariler = cariler;
   const satis = FATURA.tur === 'satis';
-  if (GORUNUM === 'kucuk') { FIRMA_BILGI ??= (await api('/firma')).firma; $('#faturaPanel').innerHTML = faturaFormuKucuk(cariler, satis); return; }
-  $('#faturaPanel').innerHTML = `<form class="card" id="faturaFormu" style="margin-bottom:14px"><h2>${satis ? 'Yeni satış faturası' : 'Alış faturası'}</h2>
-    <div class="grid two">
-      <label>${satis ? 'Müşteri' : 'Tedarikçi'}<select name="cariKodu" required><option value="">Seçin</option>${cariler.map(c => `<option value="${esc(c.kod)}">${esc(c.unvan)}${c.eFatura ? ' (e-Fatura)' : ''}</option>`).join('')}</select></label>
-      ${satis ? '' : '<label>Tedarikçinin fatura numarası<input name="no" required></label>'}
-      <label>Fatura tarihi<input name="tarih" type="date" value="${esc(BUGUN)}" required></label>
-      ${satis ? `<label>Teslim ya da hizmet günü<input name="teslimTarihi" type="date" value="${esc(BUGUN)}"></label>` : ''}
-      <label>Vade<input name="vadeTarihi" type="date"></label>
-      ${satis ? '<label>Not<input name="not" placeholder="Faturada görünür"></label>' : ''}
-    </div>
-    <div class="tbl-wrap"><table><thead><tr><th>Açıklama</th><th>Miktar</th><th>Birim</th><th>Birim fiyat (KDV hariç)</th><th>KDV</th><th>Tevkifat</th>${satis ? '' : '<th>Hesap</th>'}<th>İstisna</th><th></th></tr></thead><tbody id="kalemler">${kalemSatiri()}</tbody></table></div>
-    <button type="button" class="btn sm" data-kalem-ekle>Kalem ekle</button>
-    <p class="sub">Tutarlar, KDV ve tevkifat kaydederken hesaplanır; 7 gün, KDV oranı ve e-Fatura/e-Arşiv seçimi kontrol edilir.</p>
-    <button class="btn pri" type="submit">${satis ? 'Faturayı kes' : 'Kaydet'}</button> <button type="button" class="btn" data-fatura-kapat>Vazgeç</button>
-    <div class="err" id="faturaHata" hidden></div></form>`;
+  FATURA.cariler = (await api('/cariler')).filter(c => satis ? c.tur !== 'tedarikci' : c.tur !== 'musteri');
+  try { FATURA.stoklar = (await api('/stoklar')).stoklar; } catch { FATURA.stoklar = []; }
+  try { FATURA.depolar = (await api('/depolar')).depolar ?? []; } catch { FATURA.depolar = []; }
+  FIRMA_BILGI ??= (await api('/firma')).firma;
 }
+function stokDatalist() {
+  return `<datalist id="stokListe">${(FATURA.stoklar ?? []).map(k => `<option value="${esc(k.kod)}">${esc(k.ad)}${k.barkod ? ` · ${esc(k.barkod)}` : ''}</option>`).join('')}</datalist>
+    <datalist id="cariListe">${(FATURA.cariler ?? []).map(c => `<option value="${esc(c.unvan)}">${esc(c.kod)}${c.vergiNo ? ` · ${esc(c.vergiNo)}` : ''}</option>`).join('')}</datalist>`;
+}
+async function faturaFormu(on) {
+  await faturaFormVerisi();
+  const satis = FATURA.tur === 'satis', kucuk = GORUNUM === 'kucuk';
+  if (on) FATURA.on = on; else FATURA.on = null;
+  $('#faturaKes').innerHTML = (kucuk && !FATURA.ayrintili ? faturaFormuKucuk(FATURA.cariler, satis) : faturaFormuLogo(satis)) + stokDatalist();
+  const kalemler = FATURA.on?.kalemler;
+  if (kalemler?.length) $('#kalemler').innerHTML = kalemler.map(k => faturaKalemSatiri(k)).join('');
+  if (FATURA.on?.cariKodu) cariSec(FATURA.on.cariKodu);
+  if (FATURA.on?.not && $('#faturaFormu').not) $('#faturaFormu').not.value = FATURA.on.not;
+  faturaToplamGuncelle(); faturaNoGuncelle();
+}
+function cariSec(kod) {
+  const f = $('#faturaFormu'), c = (FATURA.cariler ?? []).find(x => x.kod === kod); if (!f || !c) return;
+  if (f.cariKodu.tagName === 'SELECT') f.cariKodu.value = kod; else { f.cariKodu.value = kod; if (f.cariAra) f.cariAra.value = c.unvan; }
+  cariBilgisiGoster(c);
+}
+function cariBilgisiGoster(c) {
+  const n = $('#cariNot'); if (!n) return;
+  if (!c) { n.textContent = ''; return; }
+  const b = BigInt(c.alacak ?? 0) - BigInt(c.borc ?? 0);
+  n.innerHTML = `${esc(c.kod)}${c.vergiNo ? ` · VKN ${esc(c.vergiNo)}` : ''} · bakiye ${tl(b < 0n ? -b : b)} ${b > 0n ? '(size borçlu)' : b < 0n ? '(siz borçlusunuz)' : ''}${FATURA.tur === 'satis' ? `<br>${c.eFatura ? 'e-Fatura kullanıyor: fatura GİB üzerinden ona gider.' : 'e-Fatura kullanmıyor: e-Arşiv fatura kesilir.'}` : ''}${c.tevkifatIsTuru ? '<br>Varsayılan tevkifat satırlara geldi.' : ''}`;
+}
+function faturaFormuLogo(satis) {
+  const f = FIRMA_BILGI ?? {}, saat = new Date().toTimeString().slice(0, 5);
+  const ip = (t) => `<span class="ipucu-i" tabindex="0" title="${esc(t)}" aria-label="${esc(t)}">?</span>`;
+  const vadeDugme = [0, 15, 30, 60, 90].map(g => `<button type="button" class="cip" data-vade-gun="${g}">${g ? `${g} gün` : 'Peşin'}</button>`).join('');
+  return `<form class="card logo-form" id="faturaFormu" autocomplete="off">
+    <div class="lf-bas"><h2>${satis ? 'Satış faturası' : 'Satın alma faturası'}</h2><span class="sub">${satis ? `${esc(f.unvan ?? '')} adına kesilir` : 'Tedarikçinin faturasını aynen girin'}</span><span class="sp"></span>
+      ${GORUNUM === 'kucuk' ? '<button type="button" class="btn sm" data-fatura-ayrintili>Sade forma dön</button>' : ''}<button type="button" class="btn sm" data-son-kopyala title="Seçili carinin son faturasındaki satırları getirir">Son faturasını kopyala</button></div>
+    <div class="lf-sekmeler" role="tablist"><button type="button" role="tab" class="secili" data-lf-sekme="fatura" aria-selected="true">Fatura</button><button type="button" role="tab" data-lf-sekme="detay" aria-selected="false">Detaylar</button><button type="button" role="tab" data-lf-sekme="detay2" aria-selected="false">Detaylar II</button></div>
+    <div class="lf-panel" data-lf-panel="fatura">
+      <div class="lf-baslik">
+        <fieldset><legend>Belge</legend>
+          ${faturaNoAlani(satis)}
+          <div class="ikili-alan"><label>Tarih ${ip('Faturanın düzenlendiği gün. İleri tarih verilemez.')}<input name="tarih" type="date" value="${esc(BUGUN)}" required></label><label>Saat<input name="ek_saat" type="time" value="${saat}"></label></div>
+          <div class="ikili-alan"><label>Belge no ${ip('Kendi iç belge numaranız; faturada görünmez, aramada bulunur.')}<input name="ek_belgeNo" placeholder="Örn. SF-1024"></label><label>Özel kod ${ip('Raporlarda gruplamak için serbest kod (bölge, kampanya).')}<input name="ek_ozelKod" placeholder="Örn. İZMİR"></label></div>
+        </fieldset>
+        <fieldset><legend>${satis ? 'Müşteri' : 'Satıcı'}</legend>
+          <label>Cari hesap ${ip('Unvan, kod ya da vergi no yazın; listeden seçin.')}<input name="cariAra" list="cariListe" required placeholder="${satis ? 'Müşteri adı, kodu ya da vergi no' : 'Satıcı adı, kodu ya da vergi no'}"><input type="hidden" name="cariKodu"></label>
+          <small class="sub" id="cariNot"></small>
+          <label>Vade ${ip('Son ödeme günü. Hızlı seçim düğmeleri fatura tarihine gün ekler.')}<input name="vadeTarihi" type="date"></label><div class="cipler">${vadeDugme}</div>
+          ${satis ? '<label>Teslim / hizmet günü ' + ip('Mal teslimi ya da hizmetin yapıldığı gün; 7 gün kuralı buna göre denetlenir.') + `<input name="teslimTarihi" type="date" value="${esc(BUGUN)}"></label>` : ''}
+        </fieldset>
+        <fieldset><legend>İşlem</legend>
+          <div class="ikili-alan"><label>Satış elemanı<input name="ek_satisElemani" list="elemanListe" placeholder="Seçin ya da yazın"></label><label>İşyeri / şube<input name="ek_isyeri" value="Merkez"></label></div>
+          <div class="ikili-alan"><label>Ambar ${ip('Malın çıktığı ya da girdiği depo. Satırda ayrı depo da seçilebilir.')}<select name="ek_ambar"><option value="">Merkez</option>${(FATURA.depolar ?? []).map(d => `<option value="${esc(d.kod)}">${esc(d.ad)}</option>`).join('')}</select></label>
+            <label>Ticari işlem grubu<input name="ek_ticariIslemGrubu" placeholder="Örn. Toptan"></label></div>
+          <div class="ikili-alan"><label>Para birimi<select name="paraBirimi"><option value="TRY">TL</option><option value="USD">Dolar (USD)</option><option value="EUR">Euro (EUR)</option><option value="GBP">Sterlin (GBP)</option></select></label>
+            <label class="kur-alani" hidden>Kur ${ip('TCMB döviz satış kuru; fatura tarihinin bir önceki iş günü bülteni. Değiştirilebilir.')}<input name="kur" inputmode="decimal" placeholder="42,4280"></label></div>
+        </fieldset>
+      </div>
+    </div>
+    <div class="lf-panel" data-lf-panel="detay" hidden><div class="grid three">
+      <label>Sipariş no<input name="ek_siparisNo"></label><label>Sipariş tarihi<input name="ek_siparisTarihi" type="date"></label><label>Ödeme şekli<select name="ek_odemeSekli"><option value="">Seçin</option><option>Nakit</option><option>Havale / EFT</option><option>Kredi kartı</option><option>Çek</option><option>Senet</option><option>Açık hesap</option></select></label>
+      <label>İrsaliye no<input name="ek_irsaliyeNo"></label><label>İrsaliye tarihi<input name="ek_irsaliyeTarihi" type="date"></label><label>Taşıyıcı / kargo<input name="ek_tasiyici" placeholder="Örn. Yurtiçi Kargo"></label>
+      <label class="span2">Sevk adresi<input name="ek_sevkAdresi" placeholder="Boşsa carinin adresi"></label><label>Genel iskonto %<input name="genelIskonto" inputmode="decimal" placeholder="0" title="Bütün satırlara uygulanır; satır iskontosuyla birlikte hesaplanır"></label>
+      <label class="span3">Faturada görünecek not<input name="not" placeholder="Örn. IBAN TR.. · teslimat saat 10:00"></label></div></div>
+    <div class="lf-panel" data-lf-panel="detay2" hidden><div class="grid three">
+      <label>Yetki kodu ${ip('Bu faturayı kimlerin görebileceğini sınırlamak için.')}<input name="ek_yetkiKodu"></label><label>Proje kodu<input name="ek_projeKodu"></label>
+      <label>Belge türü<input disabled value="${satis ? 'Cariye göre e-Fatura ya da e-Arşiv' : 'Alış faturası'}"></label></div>
+      <p class="sub">Tevkifat, depo ve istisna sütunları tabloda açıldı. Bilmiyorsanız boş bırakın; mali müşaviriniz kontrol eder.</p></div>
+    <div class="tbl-wrap"><table class="kalem-tablo logo-tablo gel-kapali"><thead><tr><th>Tür</th><th>Kod</th><th>Açıklama</th><th class="gel2">Açıklama 2</th><th>Miktar</th><th>Birim</th><th>Birim fiyat</th><th>İsk. %</th><th>KDV</th><th class="gel">Tevkifat</th>${satis ? '' : '<th>Hesap</th>'}<th class="gel">Depo</th><th class="gel">İstisna</th><th class="r">Tutar</th><th></th></tr></thead><tbody id="kalemler">${kalemSatiriLogo()}</tbody></table></div>
+    <div class="kf-alt"><div><button type="button" class="btn sm" data-kalem-ekle>+ Satır ekle</button> <span class="sub">Kod alanına barkod okutabilirsiniz. Enter sonraki hücreye geçer.</span></div>
+      <div class="fatura-toplam" id="faturaToplam"><div><span>Toplam</span><b class="num" data-t="brut">0,00 ₺</b></div><div><span>İskonto</span><b class="num" data-t="iskonto">0,00 ₺</b></div><div><span>Ara toplam (matrah)</span><b class="num" data-t="matrah">0,00 ₺</b></div><div><span>KDV</span><b class="num" data-t="kdv">0,00 ₺</b></div><div class="genel"><span>Genel toplam</span><b class="num" data-t="toplam">0,00 ₺</b></div><div class="doviz-karsilik" hidden><span>TL karşılığı</span><b class="num" data-t="tl">0,00 ₺</b></div></div></div>
+    <div class="form-dugme"><button class="btn pri" type="submit">${satis ? 'Faturayı kes' : 'Kaydet'}</button><button type="button" class="btn" data-fatura-kapat>Vazgeç</button><span class="sub">${satis ? 'Kesilen fatura kendiliğinden gönderilmez; kontrol edip "Gönder" dersiniz.' : ''}</span></div>
+    <div class="err" id="faturaHata" hidden></div><datalist id="elemanListe"></datalist></form>`;
+}
+// Form içi kolaylıklar
+$('#sayfa').addEventListener('click', async e => {
+  const t = e.target.closest('[data-lf-sekme]');
+  if (t) { const f = t.closest('form'); f.querySelectorAll('[data-lf-sekme]').forEach(b => { b.classList.toggle('secili', b === t); b.setAttribute('aria-selected', b === t); }); f.querySelectorAll('[data-lf-panel]').forEach(p => { p.hidden = p.dataset.lfPanel !== t.dataset.lfSekme; }); f.querySelector('.kalem-tablo').classList.toggle('gel-kapali', t.dataset.lfSekme !== 'detay2'); return; }
+  const v = e.target.closest('[data-vade-gun]');
+  if (v) { const f = v.closest('form'), d = new Date(`${f.tarih.value || BUGUN}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + Number(v.dataset.vadeGun)); f.vadeTarihi.value = Number(v.dataset.vadeGun) ? d.toISOString().slice(0, 10) : ''; return; }
+  if (e.target.closest('[data-fatura-ayrintili]')) { FATURA.ayrintili = !FATURA.ayrintili; return faturaFormu(FATURA.on); }
+  if (e.target.closest('[data-son-kopyala]')) {
+    const f = $('#faturaFormu'), kod = f.cariKodu.value;
+    if (!kod) return faturaHata('Önce cariyi seçin');
+    const son = (await api(`/faturalar?tur=${FATURA.tur}`)).find(x => x.cariKodu === kod && !x.iptal);
+    if (!son) return faturaHata('Bu carinin önceki faturası yok');
+    const d = await api(`/fatura?anahtar=${encodeURIComponent(son.anahtar)}`);
+    $('#kalemler').innerHTML = d.kalemler.map(k => faturaKalemSatiri({ ...k, kdvOrani: Number(k.kdvOrani), iskonto: k.iskonto ?? '' })).join('');
+    faturaHata(null); faturaToplamGuncelle(); return;
+  }
+});
+$('#sayfa').addEventListener('change', e => {
+  const f = e.target.closest('#faturaFormu'); if (!f) return;
+  if (e.target.name === 'cariAra') {
+    const m = kucukHarf(e.target.value).trim(), c = (FATURA.cariler ?? []).find(x => kucukHarf(x.unvan) === m || kucukHarf(x.kod) === m || x.vergiNo === e.target.value.trim());
+    f.cariKodu.value = c?.kod ?? ''; cariBilgisiGoster(c); faturaNoGuncelle();
+    if (c?.tevkifatIsTuru) f.querySelectorAll('[name=tevkifatIsTuru]').forEach(s => { if (!s.value) s.value = c.tevkifatIsTuru; });
+  }
+  if (e.target.name === 'cariKodu' && e.target.tagName === 'SELECT') cariBilgisiGoster((FATURA.cariler ?? []).find(x => x.kod === e.target.value));
+  if (e.target.name === 'paraBirimi') { const dv = e.target.value !== 'TRY'; f.querySelector('.kur-alani').hidden = !dv; f.kur.required = dv; f.querySelector('.doviz-karsilik').hidden = !dv; kurOner(f); }
+  if (e.target.name === 'stokKodu') stokSatiriDoldur(e.target.closest('tr'), e.target.value);
+  if (e.target.name === 'tur') { const tr = e.target.closest('tr'); const ac = e.target.value === 'aciklama'; tr.classList.toggle('aciklama-satiri', ac); tr.querySelectorAll('[name=birimFiyat],[name=miktar]').forEach(x => { x.required = !ac; }); }
+});
+async function kurOner(f) {
+  if (f.paraBirimi.value === 'TRY' || f.kur.value) return;
+  try { const k = await api('/kurlar'); const x = (k.kurlar ?? k.liste ?? []).find(y => y.kod === f.paraBirimi.value); if (x) f.kur.value = String(x.satis ?? x.alis ?? '').replace('.', ','); } catch { /* kur elle yazılır */ }
+}
+/** Kod ya da barkod yazılınca satır stok kartından dolar (ad, birim, satış fiyatı, KDV). */
+function stokSatiriDoldur(tr, deger) {
+  const v = String(deger ?? '').trim(); if (!v || !tr) return false;
+  const k = (FATURA.stoklar ?? []).find(s => s.kod === v || s.barkod === v || (s.barkodlar ?? []).includes(v) || kucukHarf(s.ad) === kucukHarf(v));
+  if (!k) return false;
+  const set = (ad, x) => { const el = tr.querySelector(`[name=${ad}]`); if (el && x !== undefined && x !== null && x !== '') el.value = x; };
+  set('stokKodu', k.kod); set('aciklama', k.ad); set('birim', k.birim); set('tur', 'malzeme');
+  set('kdvOrani', String(k.kdvOrani));
+  if (FATURA.tur === 'satis' && k.satisFiyati) set('birimFiyat', tl(k.satisFiyati).replace(/\s?₺/, ''));
+  if (FATURA.tur === 'alis' && k.stokHesabi) set('hesap', k.stokHesabi);
+  faturaToplamGuncelle(); return true;
+}
+// Enter sonraki hücreye geçer; son satırın son hücresinde yeni satır açar (Logo'daki gibi klavyeyle hızlı giriş).
+$('#sayfa').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.closest?.('#kalemler') || e.target.tagName === 'BUTTON') return;
+  e.preventDefault();
+  if (e.target.name === 'stokKodu') stokSatiriDoldur(e.target.closest('tr'), e.target.value);
+  const alanlar = [...$('#kalemler').querySelectorAll('input:not([type=hidden]), select')].filter(x => x.offsetParent);
+  const i = alanlar.indexOf(e.target);
+  if (i === alanlar.length - 1) { $('#kalemler').insertAdjacentHTML('beforeend', faturaKalemSatiri()); faturaToplamGuncelle(); $('#kalemler tr:last-child input, #kalemler tr:last-child select')?.focus(); }
+  else alanlar[i + 1]?.focus();
+});
 
-async function faturaGoster(anahtar) {
+// ── Faturalar kabuğu (kullanıcı 24 Ara): Kestiğim / Gelen sol menüde Faturalar'ın alt başlığı. "Yeni fatura kes" listeyi ve
+// özet kutularını gizler, yalnız temiz kesme ekranı kalır; aynı düğme listeye geri getirir. Listede tıklanan fatura listenin
+// altında sekme olarak açılır (birden çok fatura yan yana sekmede). Arama alan seçmeli; süzülen liste dışa aktarılır. ──
+function faturaYeniDugme(satis, sinif) {
+  return `<button class="${sinif}" data-fatura-yeni aria-pressed="${FATURA.kesim ? 'true' : 'false'}">${FATURA.kesim ? '← Faturalara dön' : satis ? '+ Yeni fatura kes' : '+ Alış faturası gir'}</button>`;
+}
+const GONDERIM = { taslak: ['Gönderilmedi', 'p-warn'], hazir: ['Gönderilmedi', 'p-warn'], gonderiliyor: ['Gönderiliyor', 'p-ink'], belirsiz: ['Durumu belirsiz', 'p-warn'],
+  gonderildi: ['Gönderildi', 'p-ok'], teslim: ['Teslim edildi', 'p-ok'], kabul: ['Kabul edildi', 'p-ok'], red: ['Reddedildi', 'p-bad'], hata: ['Gönderilemedi', 'p-bad'], iptal: ['İptal', 'p-bad'] };
+function gonderimRozeti(f) { if (!f.gonderim || f.iptal) return ''; const [ad, c] = GONDERIM[f.gonderim] ?? [f.gonderim, 'p-ink']; return ` <span class="pill ${c}" title="e-Fatura / e-Arşiv gönderimi">${ad}</span>`; }
+function faturaKabuk() {
+  const s = $('#sayfa'), head = s.querySelector('.head'); if (!head) return;
+  const bolmeli = !!s.querySelector('.bl-detay');
+  const liste = document.createElement('div'); liste.id = 'faturaListe';
+  [...s.children].filter(c => c !== head).forEach(c => liste.append(c));
+  const kes = document.createElement('div'); kes.id = 'faturaKes';
+  head.after(kes); kes.after(liste);
+  liste.insertAdjacentHTML('afterbegin', aramaCubugu('fatura'));
+  if (!bolmeli) { liste.insertAdjacentHTML('afterend', '<div id="faturaSekmeler" class="f-sekmeler-kutu"></div>'); sekmeleriCiz(); }
+  aramaUygula('fatura');
+  if (FATURA.kesim) faturaKesimAc().catch(er => { $('#faturaKes').innerHTML = `<div class="err">${esc(er.message)}</div>`; });
+}
+async function faturaKesimAc(on) {
+  FATURA.kesim = true;
+  $('#faturaListe').hidden = true; if ($('#faturaSekmeler')) $('#faturaSekmeler').hidden = true;
+  const d = $('[data-fatura-yeni]'); if (d) { d.textContent = '← Faturalara dön'; d.setAttribute('aria-pressed', 'true'); }
+  await faturaFormu(on);
+  $('#faturaKes').scrollIntoView({ block: 'start' });
+}
+function faturaKesimKapat() {
+  FATURA.kesim = false; $('#faturaKes').innerHTML = '';
+  $('#faturaListe').hidden = false; if ($('#faturaSekmeler')) $('#faturaSekmeler').hidden = false;
+  const d = $('[data-fatura-yeni]'); if (d) { d.textContent = FATURA.tur === 'satis' ? '+ Yeni fatura kes' : '+ Alış faturası gir'; d.setAttribute('aria-pressed', 'false'); }
+}
+FATURA.sekmeler = []; FATURA.aktifSekme = null;
+function sekmeleriCiz() {
+  const k = $('#faturaSekmeler'); if (!k) return;
+  if (!FATURA.sekmeler.length) { k.innerHTML = ''; return; }
+  k.innerHTML = `<div class="f-sekmeler" role="tablist" aria-label="Açık faturalar">${FATURA.sekmeler.map(t => `<div class="f-sekme ${t.anahtar === FATURA.aktifSekme ? 'secili' : ''}" role="tab" aria-selected="${t.anahtar === FATURA.aktifSekme}" tabindex="0" data-sekme="${esc(t.anahtar)}"><span>${esc(t.baslik)}</span><button type="button" class="x" data-sekme-kapat="${esc(t.anahtar)}" aria-label="Sekmeyi kapat">×</button></div>`).join('')}
+    ${FATURA.sekmeler.length > 1 ? '<button type="button" class="btn sm" data-sekme-hepsi>Hepsini kapat</button>' : ''}</div><div id="faturaPanel" role="tabpanel"></div>`;
+}
+function faturaAyrintiHtml(f) {
+  const birimAdi = k => SECENEK.birimler.find(b => b.kod === k)?.ad ?? k;
+  const dv = f.paraBirimi !== 'TRY', satis = f.tur === 'satis';
+  const gidebilir = satis && !f.iptal && ['taslak', 'hazir', 'hata', 'belirsiz'].includes(f.gonderim);
+  const gonderim = satis && !f.iptal ? `<div class="gonderim-kutu ${gidebilir ? 'bekliyor' : ''}"><div><b>${f.belgeTuru === 'e-fatura' ? 'e-Fatura' : 'e-Arşiv'}</b> ${gonderimRozeti(f)}
+      <small class="sub">${gidebilir ? 'Fatura kesildi ama alıcıya ve GİB\'e gitmedi. Kontrol edin, doğruysa gönderin.' : f.gonderimGecmisi?.length ? `Son işlem ${esc(new Date(f.gonderimGecmisi.at(-1).zaman).toLocaleString('tr-TR'))}` : ''}</small></div>
+      ${gidebilir ? `<button type="button" class="btn pri" data-ebelge-gonder="${esc(f.no)}">${f.gonderim === 'hata' || f.gonderim === 'belirsiz' ? 'Yeniden gönder' : 'Gönder'}</button>` : ''}</div>` : '';
+  return `<div class="card fatura-ayrinti"><div class="fa-ust"><div><small class="sub">${satis ? 'Satış faturası' : 'Alış faturası'}</small><h2>${esc(f.cariUnvan)} ${f.iptal ? '<span class="pill p-bad">İptal</span>' : ''}</h2></div>
+      <div class="fa-no"><small class="sub">Fatura numarası</small><b class="num">${esc(f.no)}</b></div></div>
+    <div class="sub">Tarih ${tarih(f.tarih)}${f.teslimTarihi ? ` · teslim ${tarih(f.teslimTarihi)}` : ''}${f.vadeTarihi ? ` · vade ${tarih(f.vadeTarihi)}` : ''} · yevmiye ${f.yevmiyeNo}${dv ? ` · ${esc(f.paraBirimi)}, kur ${esc(f.kur?.kur)}` : ''}${f.not ? ` · ${esc(f.not)}` : ''}</div>
+    ${gonderim}<div class="err" id="faturaUyari" hidden></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Açıklama</th><th class="r">Miktar</th><th>Birim</th><th class="r">Matrah</th><th class="r">KDV</th><th class="r">Tevkifat</th></tr></thead><tbody>
+    ${f.kalemler.map((k, i) => `<tr data-kalem-menu="${i}" title="Sağ tıklayın: stok kartı ya da hesap ekle"><td>${esc(k.aciklama)}${k.stokKodu ? ` <small class="sub">${esc(k.stokKodu)}</small>` : ''}</td><td class="r num">${esc(k.miktar)}</td><td>${esc(birimAdi(k.birim))}</td><td class="r num">${tl(k.matrahTL)}</td><td class="r num">${tl(k.kdvTL)} <small>%${esc(k.kdvOrani)}</small></td><td class="r num">${BigInt(k.tevkifatTL) ? tl(k.tevkifatTL) : '–'}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td colspan="3">Ödenecek</td><td class="r num">${tl(f.toplam.matrahTL)}</td><td class="r num">${tl(f.toplam.kdvTL)}</td><td class="r num">${tl(f.toplam.odenecekTL)}</td></tr></tfoot></table></div>
+    <p class="sub ipucu">İpucu: bir satıra sağ tıklayıp ürünü stok kartı olarak ya da hesap planına ekleyebilirsiniz.</p>
+    <div class="fa-alt"><span class="sp"></span>${disaAktarDugmesi('tekFatura')}</div>
+    ${f.iptal ? `<p class="sub">İptal ${tarih(f.iptal.tarih)}: ${esc(f.iptal.gerekce)}</p>` : `<details class="gelismis"><summary>Faturayı iptal et</summary><form id="iptalFormu" data-anahtar="${esc(f.anahtar)}" class="row"><input name="gerekce" placeholder="İptal gerekçesi" required> <input name="tarih" type="date" value="${esc(BUGUN)}" required> <button class="btn sm">İptal et</button></form>
+      <p class="sub">İptal kaydı ters fişle yapılır; asıl kayıt silinmez. ${f.gonderim && !['taslak', 'hazir'].includes(f.gonderim) ? 'Fatura gönderildi: karşı tarafın da reddetmesi ya da iade faturası gerekir.' : 'Fatura henüz gönderilmedi.'}</p></details>`}
+    <div class="err" id="faturaHata" hidden></div></div>`;
+}
+async function faturaGoster(anahtar, uyarilar) {
   const f = await api(`/fatura?anahtar=${encodeURIComponent(anahtar)}`);
   SECENEK ??= await api('/fatura-secenekleri');
-  const birimAdi = k => SECENEK.birimler.find(b => b.kod === k)?.ad ?? k;
-  const dv = f.paraBirimi !== 'TRY';
-  $('#faturaPanel').innerHTML = `<div class="card" style="margin-bottom:14px"><h2>${esc(f.no)} · ${esc(f.cariUnvan)} ${f.iptal ? '<span class="pill p-bad">İptal</span>' : ''}</h2>
-    <div class="sub">Tarih ${tarih(f.tarih)}${f.teslimTarihi ? ` · teslim ${tarih(f.teslimTarihi)}` : ''}${f.vadeTarihi ? ` · vade ${tarih(f.vadeTarihi)}` : ''} · yevmiye ${f.yevmiyeNo}${dv ? ` · ${esc(f.paraBirimi)}, kur ${esc(f.kur?.kur)}` : ''}${f.not ? ` · ${esc(f.not)}` : ''}</div>
-    <div class="tbl-wrap"><table><thead><tr><th>Açıklama</th><th class="r">Miktar</th><th>Birim</th><th class="r">Matrah</th><th class="r">KDV</th><th class="r">Tevkifat</th></tr></thead><tbody>
-    ${f.kalemler.map(k => `<tr><td>${esc(k.aciklama)}</td><td class="r num">${esc(k.miktar)}</td><td>${esc(birimAdi(k.birim))}</td><td class="r num">${tl(k.matrahTL)}</td><td class="r num">${tl(k.kdvTL)} <small>%${esc(k.kdvOrani)}</small></td><td class="r num">${BigInt(k.tevkifatTL) ? tl(k.tevkifatTL) : '–'}</td></tr>`).join('')}
-    </tbody><tfoot><tr><td colspan="3">Ödenecek</td><td class="r num">${tl(f.toplam.matrahTL)}</td><td class="r num">${tl(f.toplam.kdvTL)}</td><td class="r num">${tl(f.toplam.odenecekTL)}</td></tr></tfoot></table></div>
-    ${f.iptal ? `<p class="sub">İptal ${tarih(f.iptal.tarih)}: ${esc(f.iptal.gerekce)}</p>` : `<form id="iptalFormu" data-anahtar="${esc(f.anahtar)}" class="row"><input name="gerekce" placeholder="İptal gerekçesi" required> <input name="tarih" type="date" value="${esc(BUGUN)}" required> <button class="btn sm">Faturayı iptal et</button></form>
-      <p class="sub">İptal kaydı ters fişle yapılır; asıl kayıt silinmez. e-Fatura gönderildiyse karşı tarafın da reddetmesi ya da iade faturası gerekir.</p>`}
-    <button type="button" class="btn sm" data-fatura-kapat>Kapat</button><div class="err" id="faturaHata" hidden></div></div>`;
+  FATURA.goster = f;
+  if (!$('.bl-detay')) {
+    if (!FATURA.sekmeler.some(t => t.anahtar === anahtar)) FATURA.sekmeler.push({ anahtar, baslik: `${f.no} · ${f.cariUnvan}` });
+    FATURA.aktifSekme = anahtar; sekmeleriCiz();
+  }
+  const p = $('#faturaPanel'); if (!p) return;
+  p.innerHTML = faturaAyrintiHtml(f);
+  if (uyarilar?.length) { const u = p.querySelector('#faturaUyari'); u.hidden = false; u.innerHTML = uyarilar.map(esc).join('<br>'); }
+  if (!$('.bl-detay')) $('#faturaSekmeler').scrollIntoView({ block: 'nearest' });
+}
+function sekmeKapat(anahtar) {
+  const i = FATURA.sekmeler.findIndex(t => t.anahtar === anahtar); if (i < 0) return;
+  FATURA.sekmeler.splice(i, 1);
+  if (FATURA.aktifSekme === anahtar) { const s = FATURA.sekmeler[Math.min(i, FATURA.sekmeler.length - 1)]; FATURA.aktifSekme = s?.anahtar ?? null; sekmeleriCiz(); if (s) faturaGoster(s.anahtar); }
+  else { sekmeleriCiz(); if (FATURA.aktifSekme) faturaGoster(FATURA.aktifSekme); }
 }
 
-$('#sayfa').addEventListener('click', async e => {
-  const t = e.target.closest('[data-fatura-tur]'); if (t) { FATURA.tur = t.dataset.faturaTur; SECENEK = undefined; return git('faturalar'); }
-  if (e.target.closest('[data-fatura-yeni]')) { try { await faturaFormu(); } catch (er) { $('#faturaPanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; } return; }
-  if (e.target.closest('[data-fatura-kapat]')) { $('#faturaPanel').innerHTML = ''; return; }
-  if (e.target.closest('[data-kalem-ekle]')) { $('#kalemler').insertAdjacentHTML('beforeend', GORUNUM === 'kucuk' ? kalemSatiriKucuk() : kalemSatiri()); faturaToplamGuncelle(); return; }
-  const sil = e.target.closest('[data-kalem-sil]'); if (sil) { if ($('#kalemler').children.length > 1) sil.closest('tr').remove(); faturaToplamGuncelle(); return; }
-  const r = e.target.closest('[data-fatura]'); if (r) { try { await faturaGoster(r.dataset.fatura); $('#faturaPanel').scrollIntoView({ block: 'start' }); } catch (er) { $('#faturaPanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; } }
+// ── Arama ve süzgeç (kullanıcı 24 Ara): aranacak alan seçilir (her yerde, unvan, fatura no, tutar...), ayrıntılı süzgeçte tarih ve
+// tutar aralığı, durum, belge türü. Süzgeç ekranda ne gösteriyorsa dışa aktarma o satırları verir. ──
+const ARA = { fatura: { metin: '', alan: 'hepsi', min: '', max: '', bas: '', bit: '', durum: '', belge: '' }, cari: { metin: '', alan: 'hepsi', min: '', max: '', durum: '', tur: '' } };
+const ARA_ALANLARI = { fatura: [['hepsi', 'Her yerde'], ['unvan', 'Firma adı (unvan)'], ['no', 'Fatura numarası'], ['tutar', 'Tutar'], ['aciklama', 'Cari kodu / vergi no']],
+  cari: [['hepsi', 'Her yerde'], ['unvan', 'Unvan'], ['kod', 'Cari kodu'], ['vergiNo', 'Vergi / T.C. no'], ['tutar', 'Bakiye']] };
+function aramaCubugu(ne) {
+  const a = ARA[ne], f = ne === 'fatura';
+  const ip = f ? 'Firma adı, fatura no ya da tutar yazın' : 'Unvan, kod ya da vergi no yazın';
+  return `<div class="arama-cubugu card" data-arama="${ne}">
+    <div class="ac-satir"><label class="ac-ara"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg>
+      <input type="search" data-ara-metin value="${esc(a.metin)}" placeholder="${ip}" aria-label="Ara"></label>
+      <select data-ara-alan aria-label="Nerede aransın">${ARA_ALANLARI[ne].map(([k, ad]) => `<option value="${k}" ${a.alan === k ? 'selected' : ''}>${ad}</option>`).join('')}</select>
+      <button type="button" class="btn sm" data-ara-ayrinti aria-expanded="${a.acik ? 'true' : 'false'}">Süzgeç${['min', 'max', 'bas', 'bit', 'durum', 'belge', 'tur'].some(k => a[k]) ? ' •' : ''}</button>
+      <span class="sp"></span><span class="sub" data-ara-sonuc></span>${disaAktarDugmesi(ne)}</div>
+    <div class="ac-ayrinti" ${a.acik ? '' : 'hidden'}>
+      ${f ? `<label>Tarih<span class="ikili"><input type="date" data-ara="bas" value="${esc(a.bas)}" aria-label="Başlangıç"><input type="date" data-ara="bit" value="${esc(a.bit)}" aria-label="Bitiş"></span></label>` : ''}
+      <label>${f ? 'Tutar (KDV dahil)' : 'Bakiye'}<span class="ikili"><input data-ara="min" inputmode="decimal" placeholder="en az" value="${esc(a.min)}"><input data-ara="max" inputmode="decimal" placeholder="en çok" value="${esc(a.max)}"></span></label>
+      <label>Durum<select data-ara="durum">${(f ? [['', 'Hepsi'], ['vadesi-gecen', 'Vadesi geçen'], ['vadeli', 'Vadesi gelmemiş'], ['iptal', 'İptal edilen'], ...(FATURA.tur === 'satis' ? [['gonderilmedi', 'Gönderilmeyen'], ['gonderildi', 'Gönderilen']] : [])]
+        : [['', 'Hepsi'], ['alacak', 'Bize borçlu olanlar'], ['borc', 'Bizim borçlu olduklarımız'], ['vadesi-gecen', 'Vadesi geçen var']]).map(([k, ad]) => `<option value="${k}" ${a.durum === k ? 'selected' : ''}>${ad}</option>`).join('')}</select></label>
+      ${f ? `<label>Belge<select data-ara="belge">${[['', 'Hepsi'], ['e-fatura', 'e-Fatura'], ['e-arsiv', 'e-Arşiv']].map(([k, ad]) => `<option value="${k}" ${a.belge === k ? 'selected' : ''}>${ad}</option>`).join('')}</select></label>`
+        : `<label>Tür<select data-ara="tur">${[['', 'Hepsi'], ['musteri', 'Müşteri'], ['tedarikci', 'Tedarikçi'], ['musteri-tedarikci', 'İkisi de']].map(([k, ad]) => `<option value="${k}" ${a.tur === k ? 'selected' : ''}>${ad}</option>`).join('')}</select></label>`}
+      <button type="button" class="btn sm" data-ara-temizle>Temizle</button></div></div>`;
+}
+const kucukHarf = x => String(x ?? '').toLocaleLowerCase('tr');
+const tutarMetni = k => tl(k).replace(/[^\d,]/g, ''); // "1.250,00 ₺" → "1250,00"
+function aramaEslesir(ne, x) {
+  const a = ARA[ne], m = kucukHarf(a.metin).trim();
+  const tutar = BigInt(ne === 'fatura' ? x.odenecek : (x.bakiye?.net ?? 0));
+  const mutlak = tutar < 0n ? -tutar : tutar;
+  if (m) {
+    const sayi = kurusOku(a.metin);
+    const alanlar = ne === 'fatura' ? { unvan: [x.cariUnvan], no: [x.no], tutar: [], aciklama: [x.cariKodu, x.cariVergiNo] } : { unvan: [x.unvan], kod: [x.kod], vergiNo: [x.vergiNo], tutar: [] };
+    const tutarTut = () => sayi !== null && sayi !== undefined ? [x.odenecek, x.matrah, x.kdv, x.bakiye?.net, x.bakiye?.alacak, x.bakiye?.borc].filter(v => v !== undefined).some(v => { const b = BigInt(v); return (b < 0n ? -b : b) === BigInt(sayi); }) || tutarMetni(mutlak).startsWith(m.replace(/\./g, '')) : false;
+    const metinTut = l => l.some(v => kucukHarf(v).includes(m));
+    const tut = a.alan === 'hepsi' ? metinTut(Object.values(alanlar).flat()) || tutarTut() : a.alan === 'tutar' ? tutarTut() : metinTut(alanlar[a.alan] ?? []);
+    if (!tut) return false;
+  }
+  const min = kurusOku(a.min), max = kurusOku(a.max);
+  if (a.min && min !== null && min !== undefined && mutlak < BigInt(min)) return false;
+  if (a.max && max !== null && max !== undefined && mutlak > BigInt(max)) return false;
+  if (ne === 'fatura') {
+    if (a.bas && x.tarih < a.bas) return false; if (a.bit && x.tarih > a.bit) return false;
+    if (a.belge && x.belgeTuru !== a.belge) return false;
+    const gecti = !x.iptal && x.vadeTarihi && x.vadeTarihi < BUGUN;
+    if (a.durum === 'vadesi-gecen' && !gecti) return false;
+    if (a.durum === 'vadeli' && !(x.vadeTarihi && x.vadeTarihi >= BUGUN && !x.iptal)) return false;
+    if (a.durum === 'iptal' && !x.iptal) return false;
+    if (a.durum === 'gonderilmedi' && !(['taslak', 'hazir', 'hata'].includes(x.gonderim) && !x.iptal)) return false;
+    if (a.durum === 'gonderildi' && !(x.gonderim && !['taslak', 'hazir', 'hata'].includes(x.gonderim))) return false;
+  } else {
+    const net = BigInt(x.bakiye?.net ?? 0);
+    if (a.tur && x.tur !== a.tur) return false;
+    if (a.durum === 'alacak' && net <= 0n) return false;
+    if (a.durum === 'borc' && net >= 0n) return false;
+    if (a.durum === 'vadesi-gecen' && !BigInt(x.vadesiGecen ?? 0)) return false;
+  }
+  return true;
+}
+function aramaSonuclari(ne) { return (ne === 'fatura' ? FATURA.liste : CARI_LISTE ?? []).filter(x => aramaEslesir(ne, x)); }
+function aramaUygula(ne) {
+  const kok = ne === 'fatura' ? $('#faturaListe') : $('#sayfa'); if (!kok) return;
+  const l = aramaSonuclari(ne), tutan = new Set(l.map(x => ne === 'fatura' ? x.anahtar : x.kod));
+  const nitelik = ne === 'fatura' ? 'data-fatura' : 'data-cari';
+  for (const el of kok.querySelectorAll(`[${nitelik}]`)) {
+    if (el.closest('.arama-cubugu')) continue;
+    const satir = el.closest('tr, .fatura-kart, .ay-satir, .bl-satir, .cari-kart, .bk-kart') ?? el;
+    satir.hidden = !tutan.has(el.getAttribute(nitelik));
+  }
+  for (const g of kok.querySelectorAll('.ay-grup')) g.hidden = ![...g.querySelectorAll('.ay-satir')].some(x => !x.hidden);
+  const tum = (ne === 'fatura' ? FATURA.liste : CARI_LISTE ?? []).length, top = l.reduce((t, x) => t + BigInt(ne === 'fatura' ? x.odenecek : 0), 0n);
+  const sonuc = kok.querySelector('[data-ara-sonuc]');
+  if (sonuc) sonuc.textContent = l.length === tum ? `${tum} kayıt` : `${l.length} / ${tum} kayıt${ne === 'fatura' ? ` · toplam ${tl(top)}` : ''}`;
+}
+$('#sayfa').addEventListener('input', e => {
+  const c = e.target.closest('.arama-cubugu'); if (!c) return;
+  const ne = c.dataset.arama, a = ARA[ne];
+  if (e.target.matches('[data-ara-metin]')) a.metin = e.target.value;
+  else if (e.target.matches('[data-ara-alan]')) a.alan = e.target.value;
+  else if (e.target.dataset.ara) a[e.target.dataset.ara] = e.target.value;
+  aramaUygula(ne);
 });
-$('#sayfa').addEventListener('keydown', e => { const r = e.target.closest?.('[data-fatura]'); if (r && e.key === 'Enter') r.click(); });
+$('#sayfa').addEventListener('click', e => {
+  const c = e.target.closest('.arama-cubugu'); if (!c) return;
+  const ne = c.dataset.arama, a = ARA[ne];
+  if (e.target.closest('[data-ara-ayrinti]')) { a.acik = !a.acik; c.querySelector('.ac-ayrinti').hidden = !a.acik; e.target.closest('[data-ara-ayrinti]').setAttribute('aria-expanded', a.acik); }
+  if (e.target.closest('[data-ara-temizle]')) { Object.assign(a, { metin: '', alan: 'hepsi', min: '', max: '', bas: '', bit: '', durum: '', belge: '', tur: '' }); c.outerHTML = aramaCubugu(ne); aramaUygula(ne); }
+});
+
+// ── Dışa aktarma (kullanıcı 24 Ara): Excel, CSV, PDF (yazdır → PDF olarak kaydet), Word, XML, yazdır. Süzgeçten geçen satırlar. ──
+const DISA_BICIMLER = [['xlsx', 'Excel (.xlsx)'], ['csv', 'CSV (Excel, Numbers)'], ['pdf', 'PDF'], ['doc', 'Word (.doc)'], ['xml', 'XML'], ['yazdir', 'Yazdır']];
+function disaAktarDugmesi(ne) {
+  return `<details class="disa-aktar"><summary class="btn sm">Dışa aktar ▾</summary><div class="da-menu" role="menu">${DISA_BICIMLER.map(([k, ad]) => `<button type="button" role="menuitem" data-disa="${ne}" data-bicim="${k}">${ad}</button>`).join('')}
+    ${ne === 'fatura' && FATURA.tur === 'satis' ? '<small class="sub">Faturaların kendisi (UBL-XML ve PDF) e-Fatura bağlantısından sonra toplu indirilir.</small>' : ''}</div></details>`;
+}
+function disaVeri(ne) {
+  const para = k => Number(BigInt(k ?? 0)) / 100;
+  if (ne === 'fatura') {
+    const satis = FATURA.tur === 'satis';
+    return { baslik: satis ? 'Kestiğim faturalar' : 'Gelen faturalar', dosya: satis ? 'satis-faturalari' : 'alis-faturalari',
+      sutunlar: ['Tarih', 'Fatura no', 'Belge', satis ? 'Müşteri' : 'Satıcı', 'Cari kodu', 'Matrah', 'KDV', 'Tevkifat', 'Toplam', 'Vade', 'Durum', ...(satis ? ['Gönderim'] : [])],
+      para: [5, 6, 7, 8],
+      satirlar: aramaSonuclari('fatura').map(f => [tarih(f.tarih), f.no, f.belgeTuru === 'e-fatura' ? 'e-Fatura' : f.belgeTuru === 'e-arsiv' ? 'e-Arşiv' : 'Alış', f.cariUnvan, f.cariKodu, para(f.matrah), para(f.kdv), para(f.tevkifat), para(f.odenecek), f.vadeTarihi ? tarih(f.vadeTarihi) : '', f.iptal ? 'İptal' : f.vadeTarihi && f.vadeTarihi < BUGUN ? 'Vadesi geçti' : 'Açık', ...(satis ? [GONDERIM[f.gonderim]?.[0] ?? ''] : [])]) };
+  }
+  if (ne === 'tekFatura') {
+    const f = FATURA.goster;
+    return { baslik: `Fatura ${f.no} · ${f.cariUnvan} · ${tarih(f.tarih)}`, dosya: `fatura-${f.no}`, sutunlar: ['Açıklama', 'Miktar', 'Birim', 'Matrah', 'KDV oranı', 'KDV', 'Tevkifat'], para: [3, 5, 6],
+      satirlar: [...f.kalemler.map(k => [k.aciklama, k.miktar, SECENEK.birimler.find(b => b.kod === k.birim)?.ad ?? k.birim, para(k.matrahTL), `%${k.kdvOrani}`, para(k.kdvTL), para(k.tevkifatTL)]), ['Toplam', '', '', para(f.toplam.matrahTL), '', para(f.toplam.kdvTL), para(f.toplam.tevkifatTL)], ['Ödenecek', '', '', para(f.toplam.odenecekTL), '', '', '']] };
+  }
+  return { baslik: 'Cari hesaplar', dosya: 'cariler', sutunlar: ['Kod', 'Unvan', 'Tür', 'Vergi / T.C. no', 'Alacak', 'Borç', 'Net bakiye', 'Vadesi geçen'], para: [4, 5, 6, 7],
+    satirlar: aramaSonuclari('cari').map(c => [c.kod, c.unvan, CARI_TUR[c.tur] ?? c.tur, c.vergiNo ?? '', para(c.bakiye?.alacak), para(c.bakiye?.borc), para(c.bakiye?.net), para(c.vadesiGecen)]) };
+}
+const xmlKac = v => String(v ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]);
+const trSayi = v => typeof v === 'number' ? v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(v ?? '');
+function dosyaIndir(ad, icerik, tur) {
+  const url = URL.createObjectURL(new Blob([icerik], { type: tur }));
+  const a = document.createElement('a'); a.href = url; a.download = ad; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+function tabloHtml(v, yazdir) {
+  return `<h1 style="font:600 16px sans-serif;margin:0 0 4px">${xmlKac(v.baslik)}</h1><p style="font:12px sans-serif;color:#555;margin:0 0 10px">${xmlKac(FIRMA_BILGI?.unvan ?? $('#firma')?.textContent ?? '')} · ${xmlKac(tarih(BUGUN))} · ${v.satirlar.length} satır</p>
+  <table style="border-collapse:collapse;font:12px sans-serif;width:100%"${yazdir ? '' : ' border="1"'}><thead><tr>${v.sutunlar.map(s => `<th style="text-align:left;border-bottom:1px solid #999;padding:4px 6px">${xmlKac(s)}</th>`).join('')}</tr></thead>
+  <tbody>${v.satirlar.map(r => `<tr>${r.map((h, i) => `<td style="padding:3px 6px;border-bottom:1px solid #ddd;${v.para.includes(i) ? 'text-align:right' : ''}">${xmlKac(v.para.includes(i) ? trSayi(h) : h)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+function disaAktar(ne, bicim) {
+  const v = disaVeri(ne), ad = `${v.dosya}-${BUGUN}`;
+  if (bicim === 'csv') return dosyaIndir(`${ad}.csv`, '\ufeff' + [v.sutunlar, ...v.satirlar].map(r => r.map(h => { const x = typeof h === 'number' ? trSayi(h).replace(/\./g, '') : String(h ?? ''); return /[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; }).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+  if (bicim === 'xlsx') return dosyaIndir(`${ad}.xlsx`, xlsxYaz(v), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  if (bicim === 'xml') {
+    const et = s => s.toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[^a-z0-9]+(.)?/g, (_, c) => c ? c.toUpperCase() : '');
+    return dosyaIndir(`${ad}.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<Liste ad="${xmlKac(v.baslik)}" tarih="${xmlKac(BUGUN)}">\n${v.satirlar.map(r => `  <Kayit>${r.map((h, i) => `<${et(v.sutunlar[i])}>${xmlKac(typeof h === 'number' ? h.toFixed(2) : h)}</${et(v.sutunlar[i])}>`).join('')}</Kayit>`).join('\n')}\n</Liste>\n`, 'application/xml');
+  }
+  if (bicim === 'doc') return dosyaIndir(`${ad}.doc`, `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${xmlKac(v.baslik)}</title></head><body>${tabloHtml(v)}</body></html>`, 'application/msword');
+  // PDF ve yazdır: düzenli bir sayfa yazdırma penceresine gönderilir; macOS ve Windows yazdırma penceresinde "PDF olarak kaydet" vardır.
+  const ifr = document.createElement('iframe'); ifr.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0'; document.body.append(ifr);
+  ifr.contentDocument.write(`<!doctype html><html><head><meta charset="utf-8"><title>${xmlKac(ad)}</title><style>@page{size:A4 ${v.sutunlar.length > 8 ? 'landscape' : 'portrait'};margin:14mm}</style></head><body>${tabloHtml(v, true)}</body></html>`);
+  ifr.contentDocument.close();
+  setTimeout(() => { try { ifr.contentWindow.focus(); ifr.contentWindow.print(); } catch { /* yazdırma kapalı */ } setTimeout(() => ifr.remove(), 60_000); }, 50);
+}
+$('#sayfa').addEventListener('click', e => {
+  const d = e.target.closest('[data-disa]'); if (!d) return;
+  d.closest('details').open = false;
+  try { disaAktar(d.dataset.disa, d.dataset.bicim); } catch (er) { alertSatir(`Dışa aktarılamadı: ${er.message}`); }
+});
+// Basit .xlsx yazıcı: tek sayfa, metin satır içi, tutarlar sayı. ZIP sıkıştırmasız (stored) yazılır; Excel ve Numbers açar.
+const CRC_TABLO = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xffffffff; for (const x of b) c = CRC_TABLO[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function zipYazIstemci(dosyalar) {
+  const enc = new TextEncoder(), parcalar = [], merkez = []; let ofset = 0;
+  const u16 = n => [n & 255, (n >>> 8) & 255], u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  for (const [ad, metin] of dosyalar) {
+    const veri = enc.encode(metin), adB = enc.encode(ad), crc = crc32(veri);
+    const bas = [...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(veri.length), ...u32(veri.length), ...u16(adB.length), ...u16(0)];
+    parcalar.push(new Uint8Array(bas), adB, veri);
+    merkez.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(veri.length), ...u32(veri.length), ...u16(adB.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(ofset)]), adB);
+    ofset += bas.length + adB.length + veri.length;
+  }
+  const mBoy = merkez.reduce((t, p) => t + p.length, 0);
+  return new Blob([...parcalar, ...merkez, new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(dosyalar.length), ...u16(dosyalar.length), ...u32(mBoy), ...u32(ofset), ...u16(0)])]);
+}
+function xlsxYaz(v) {
+  const sut = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const hucre = (h, r, c, stil) => typeof h === 'number' ? `<c r="${sut(c)}${r}" s="1"><v>${h}</v></c>` : `<c r="${sut(c)}${r}" t="inlineStr"${stil ? ` s="${stil}"` : ''}><is><t>${xmlKac(h)}</t></is></c>`;
+  const satirlar = [v.sutunlar, ...v.satirlar].map((r, i) => `<row r="${i + 1}">${r.map((h, c) => hucre(h, i + 1, c, i === 0 ? 2 : 0)).join('')}</row>`).join('');
+  return zipYazIstemci([
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xmlKac(v.baslik.slice(0, 31).replace(/[\\/?*[\]:]/g, ' '))}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf numFmtId="164" applyNumberFormat="1"/><xf fontId="1" applyFont="1"/></cellXfs></styleSheet>'],
+    ['xl/worksheets/sheet1.xml', `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><sheetData>${satirlar}</sheetData></worksheet>`],
+  ]);
+}
+
+// Faturalar ekranı olayları
+$('#sayfa').addEventListener('click', async e => {
+  const t = e.target.closest('[data-fatura-tur]'); if (t) { FATURA.tur = t.dataset.faturaTur; SECENEK = undefined; FATURA.kesim = false; return git('faturalar'); }
+  if (e.target.closest('[data-fatura-yeni]')) { if (FATURA.kesim) return faturaKesimKapat(); try { await faturaKesimAc(); } catch (er) { $('#faturaKes').innerHTML = `<div class="err">${esc(er.message)}</div>`; } return; }
+  if (e.target.closest('[data-fatura-kapat]')) { if ($('#faturaKes')?.contains(e.target)) faturaKesimKapat(); else if (FATURA.aktifSekme) sekmeKapat(FATURA.aktifSekme); else $('#faturaPanel').innerHTML = ''; return; }
+  if (e.target.closest('[data-kalem-ekle]')) { $('#kalemler').insertAdjacentHTML('beforeend', faturaKalemSatiri()); faturaToplamGuncelle(); return; }
+  const sil = e.target.closest('[data-kalem-sil]'); if (sil) { if ($('#kalemler').children.length > 1) sil.closest('tr').remove(); faturaToplamGuncelle(); return; }
+  const sk = e.target.closest('[data-sekme-kapat]'); if (sk) { e.stopPropagation(); return sekmeKapat(sk.dataset.sekmeKapat); }
+  if (e.target.closest('[data-sekme-hepsi]')) { FATURA.sekmeler = []; FATURA.aktifSekme = null; return sekmeleriCiz(); }
+  const sg = e.target.closest('[data-sekme]'); if (sg) { FATURA.aktifSekme = sg.dataset.sekme; sekmeleriCiz(); return faturaGoster(sg.dataset.sekme); }
+  const gn = e.target.closest('[data-ebelge-gonder]');
+  if (gn) {
+    gn.disabled = true; gn.textContent = 'Gönderiliyor…';
+    try { const r = await api('/ebelge/gonder', { no: gn.dataset.ebelgeGonder }); const a = FATURA.aktifSekme ?? gn.dataset.ebelgeGonder; await git('faturalar'); await faturaGoster(a, r.durum === 'hata' || r.durum === 'belirsiz' ? [r.gecmis?.at(-1)?.aciklama ?? 'Gönderilemedi'] : []); }
+    catch (er) { faturaHata(er.message); gn.disabled = false; gn.textContent = 'Gönder'; }
+    return;
+  }
+  const r = e.target.closest('[data-fatura]');
+  if (r && !r.closest('.arama-cubugu')) {
+    $('.bl-satir.secili')?.classList.remove('secili'); r.closest('.bl-satir')?.classList.add('secili');
+    try { await faturaGoster(r.dataset.fatura); } catch (er) { if ($('#faturaPanel')) $('#faturaPanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; }
+  }
+});
+$('#sayfa').addEventListener('keydown', e => { const r = e.target.closest?.('[data-fatura], [data-sekme]'); if (r && e.key === 'Enter' && !e.target.matches('input, select, button')) r.click(); });
 $('#sayfa').addEventListener('submit', async e => {
   if (e.target.id === 'faturaFormu') {
     e.preventDefault();
     const f = e.target, v = Object.fromEntries(new FormData(f));
     const kalemler = [];
     for (const [i, tr] of [...f.querySelectorAll('tr.kalem')].entries()) {
-      const k = Object.fromEntries([...tr.querySelectorAll('input,select')].map(x => [x.name, x.value.trim()]));
+      const k = Object.fromEntries([...tr.querySelectorAll('input,select')].filter(x => x.name).map(x => [x.name, x.value.trim()]));
+      if (k.tur === 'aciklama') continue; // açıklama satırı faturada yazı olarak görünür, tutarı yok
       const birimFiyat = kurusOku(k.birimFiyat);
-      if (!birimFiyat) return faturaHata(`${i + 1}. kalemin birim fiyatı okunamadı (örnek: 1.250,00)`);
-      kalemler.push({ aciklama: k.aciklama, miktar: k.miktar.replace(',', '.'), birim: k.birim, birimFiyat, kdvOrani: Number(k.kdvOrani),
+      if (!birimFiyat) return faturaHata(`${i + 1}. satırın birim fiyatı okunamadı (örnek: 1.250,00)`);
+      kalemler.push({ aciklama: [k.aciklama, k.aciklama2].filter(Boolean).join(' · '), miktar: k.miktar.replace(',', '.'), birim: k.birim, birimFiyat, kdvOrani: Number(k.kdvOrani),
         // Satışta "Yok" da gönderilir: carinin varsayılan tevkifatı ekranda kaldırıldıysa motor yeniden eklemesin.
-        ...(k.tevkifatIsTuru || FATURA.tur === 'satis' ? { tevkifatIsTuru: k.tevkifatIsTuru ?? '' } : {}), ...(k.istisnaKodu ? { istisnaKodu: k.istisnaKodu } : {}), ...(k.hesap ? { hesap: k.hesap } : {}) });
+        ...(k.tevkifatIsTuru || FATURA.tur === 'satis' ? { tevkifatIsTuru: k.tevkifatIsTuru ?? '' } : {}), ...(k.istisnaKodu ? { istisnaKodu: k.istisnaKodu } : {}), ...(k.hesap ? { hesap: k.hesap } : {}),
+        ...(iskontoBirlesik(k.iskonto, v.genelIskonto) ? { iskonto: iskontoBirlesik(k.iskonto, v.genelIskonto) } : {}), ...(k.stokKodu ? { stokKodu: k.stokKodu } : {}), ...(k.depoKodu || v.ek_ambar ? { depoKodu: k.depoKodu || v.ek_ambar } : {}),
+        ...(tr.dataset.lotlar ? { lotlar: JSON.parse(tr.dataset.lotlar) } : {}) });
     }
+    if (!kalemler.length) return faturaHata('En az bir tutarlı satır girin');
     const g = { cariKodu: v.cariKodu, tarih: v.tarih, kalemler };
     for (const a of ['no', 'teslimTarihi', 'vadeTarihi', 'not']) if (v[a]) g[a] = v[a];
+    if (!g.cariKodu) return faturaHata(FATURA.tur === 'satis' ? 'Müşteriyi listeden seçin' : 'Satıcıyı listeden seçin');
+    const ek = Object.fromEntries(Object.entries(v).filter(([a, x]) => a.startsWith('ek_') && String(x).trim()).map(([a, x]) => [a.slice(3), String(x).trim()]));
+    const aciklamaSatirlari = [...f.querySelectorAll('tr.kalem')].filter(tr => tr.querySelector('[name=tur]')?.value === 'aciklama').map(tr => tr.querySelector('[name=aciklama]').value.trim()).filter(Boolean);
+    if (aciklamaSatirlari.length) g.not = [g.not, ...aciklamaSatirlari].filter(Boolean).join(' · ');
+    if (FATURA.siparis) ek.kaynak = FATURA.siparis;
+    if (Object.keys(ek).length) g.ekBilgi = ek;
+    if (v.paraBirimi && v.paraBirimi !== 'TRY') { g.paraBirimi = v.paraBirimi; g.kur = String(v.kur).replace(',', '.').trim(); }
     const d = f.querySelector('[type=submit]'); d.disabled = true; faturaHata(null);
     try {
       const r = await api(`/fatura/${FATURA.tur}`, g);
+      FATURA.kesim = false; FATURA.siparis = null;
       await git('faturalar');
-      await faturaGoster(r.anahtar ?? r.fatura.no);
-      if (r.uyarilar?.length) $('#faturaPanel .card').insertAdjacentHTML('afterbegin', `<div class="err" style="margin-bottom:8px">${r.uyarilar.map(esc).join('<br>')}</div>`);
+      await faturaGoster(r.anahtar ?? r.fatura.no, r.uyarilar);
     } catch (er) { faturaHata(er.message); d.disabled = false; }
   }
   if (e.target.id === 'iptalFormu') {
@@ -1348,6 +1752,32 @@ $('#sayfa').addEventListener('submit', async e => {
     catch (er) { faturaHata(er.message); d.disabled = false; }
   }
 });
+
+/** Satır iskontosu ile genel iskontoyu birleştirir: %10 ve %5 → %14,5 (motor tek oran alır, en çok 2 hane). */
+function iskontoBirlesik(satir, genel) {
+  const y = x => Math.min(100, Math.max(0, Number(String(x ?? '').replace(',', '.')) || 0));
+  const o = (1 - (1 - y(satir) / 100) * (1 - y(genel) / 100)) * 100;
+  return o > 0 ? String(Math.round(o * 100) / 100) : '';
+}
+// Fatura numarası alanı: sıradaki numara kendiliğinden gelir; kişi değiştirirse program yazdıkça denetler (biçim, tekrar, sıra).
+let NO_SAYAC;
+async function faturaNoGuncelle(yeniden) {
+  const f = $('#faturaFormu'); const no = f?.querySelector('[name=no][data-satis-no]'); if (!no || FATURA.tur !== 'satis') return;
+  const elle = no.dataset.elle === '1' && !yeniden;
+  const q = new URLSearchParams({ tarih: f.tarih.value || BUGUN, ...(f.cariKodu.value ? { cari: f.cariKodu.value } : {}), ...(elle && no.value ? { no: no.value } : {}) });
+  let r; try { r = await api(`/fatura/no?${q}`); } catch { return; }
+  if (!elle) { no.value = r.no; no.dataset.elle = '0'; }
+  const n = $('#noNot');
+  if (n) { n.className = `sub no-not ${r.hata ? 'down' : r.uyarilar.length ? 'uyari' : ''}`; n.innerHTML = r.hata ? esc(r.hata) : r.uyarilar.length ? r.uyarilar.map(esc).join('<br>') : elle ? 'Numara uygun.' : `${r.belgeTuru === 'e-fatura' ? 'e-Fatura' : 'e-Arşiv'} serisinden sıradaki numara. İsterseniz değiştirin.`; }
+  const geri = $('[data-no-otomatik]'); if (geri) geri.hidden = !elle;
+}
+$('#sayfa').addEventListener('input', e => { if (e.target.matches('[data-satis-no]')) { e.target.dataset.elle = '1'; clearTimeout(NO_SAYAC); NO_SAYAC = setTimeout(() => faturaNoGuncelle(), 250); } });
+$('#sayfa').addEventListener('change', e => { if (e.target.closest('#faturaFormu') && (e.target.name === 'cariKodu' || e.target.name === 'tarih')) faturaNoGuncelle(); });
+$('#sayfa').addEventListener('click', e => { if (e.target.closest('[data-no-otomatik]')) { const n = $('[data-satis-no]'); n.dataset.elle = '0'; faturaNoGuncelle(true); } });
+function faturaNoAlani(satis) {
+  if (!satis) return '<label>Fatura no <small class="sub">(satıcının faturasındaki)</small><input name="no" required placeholder="Örn. ABC2026000000123" autocomplete="off"></label>';
+  return `<label class="no-alani">Fatura numarası<span class="no-satir"><input name="no" data-satis-no data-elle="0" class="num" maxlength="16" autocomplete="off" spellcheck="false" aria-describedby="noNot"><button type="button" class="link" data-no-otomatik hidden>Otomatik numaraya dön</button></span><small class="sub no-not" id="noNot">Numara geliyor…</small></label>`;
+}
 
 // ── Stok ekranı ──
 async function stokFormu() {
@@ -2268,14 +2698,14 @@ const MENU_DEPARTMAN = [
   ['Satış', [['faturalar', 'Faturalar'], ['pazaryeri', 'Pazaryeri'], ['cariler', 'Müşteriler ve Tedarikçiler']]],
   ['Satın alma ve gider', [['belgeler', 'Gelen Belgeler'], ['stok', 'Stok ve Depo']]],
   ['Finans', [['kasa', 'Kasa & Banka'], ['raporlar', 'Mali Tablolar']]],
-  ['Vergi ve muhasebe', [['vergi', 'Vergi & Beyanname'], ['bakiyeler', 'Hesap Bakiyeleri']]],
+  ['Vergi ve muhasebe', [['vergi', 'Vergi & Beyanname'], ['hesapPlani', 'Hesap Planı'], ['bakiyeler', 'Hesap Bakiyeleri']]],
   ['İnsan kaynakları', [['bordro', 'Personel & Bordro']]],
   ['Sistem', [['ayarlar', 'Ayarlar']]],
 ];
 MENULER.musavir = {
   ofis: ['Ofis', [['ofisAna', 'Ofis Paneli'], ['mukellefler', 'Mükellefler'], ['isTakvimi', 'Beyanname Takvimi'], ['ofisIstekler', 'İstekler ve Mesajlar']]],
   defter: [['Mükellef defteri', [['ana', 'Özet'], ['belgeler', 'Belgeler'], ['faturalar', 'Faturalar'], ['cariler', 'Cari Hesaplar'], ['kasa', 'Kasa & Banka'], ['stok', 'Stok']]],
-    ['Muhasebe', [['bakiyeler', 'Hesap Bakiyeleri'], ['raporlar', 'Mali Tablolar'], ['vergi', 'Vergi & Beyanname'], ['bordro', 'Personel & Bordro'], ['musavir', 'Mükellefle Yazışma']]]],
+    ['Muhasebe', [['hesapPlani', 'Hesap Planı'], ['bakiyeler', 'Hesap Bakiyeleri'], ['raporlar', 'Mali Tablolar'], ['vergi', 'Vergi & Beyanname'], ['bordro', 'Personel & Bordro'], ['musavir', 'Mükellefle Yazışma']]]],
   sistem: ['Sistem', [['ayarlar', 'Ayarlar']]],
 };
 const sv = d => `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -2284,7 +2714,7 @@ const MENU_SIMGE = {
   musavir: sv('<path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/>'), faturalar: sv('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
   pazaryeri: sv('<path d="M4 9h16l-1 11H5z"/><path d="M8 9V7a4 4 0 0 1 8 0v2"/>'), cariler: sv('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.6 3.6 5.2"/>'),
   stok: sv('<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>'), kasa: sv('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>'),
-  bakiyeler: sv('<path d="M12 4v16M5 8h14"/><path d="M5 8l-2.5 6h5zM19 8l-2.5 6h5z"/>'), raporlar: sv('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+  bakiyeler: sv('<path d="M12 4v16M5 8h14"/><path d="M5 8l-2.5 6h5zM19 8l-2.5 6h5z"/>'), hesapPlani: sv('<path d="M4 5h4v4H4zM4 15h4v4H4z"/><path d="M8 7h12M14 12h6M8 17h12M6 9v6M10 12h4"/>'), raporlar: sv('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
   vergi: sv('<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M4 9h16M9 2v4M15 2v4M9 14l2 2 4-4"/>'), bordro: sv('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'),
   ayarlar: sv('<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/>'),
   ofisAna: sv('<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>'),
@@ -2368,19 +2798,28 @@ function anaBuyuk(s, o, ay, yuzde, AYLAR) {
 
 // ── Büyük işletme: Faturalar ──
 FATURA.filtre ??= 'tumu';
+function faturalarKlasik(l, tur) {
+  const BELGE = { 'e-fatura': 'e-Fatura', 'e-arsiv': 'e-Arşiv' };
+  const acik = l.filter(f => !f.iptal);
+  const toplam = acik.reduce((a, f) => a + BigInt(f.odenecek), 0n);
+  return `<div class="head"><div><h1>${tur === 'satis' ? 'Satış faturaları' : 'Alış faturaları'}</h1><div class="sub">${acik.length} fatura · toplam ${tl(toplam)}${l.length > acik.length ? ` · ${l.length - acik.length} iptal` : ''}</div></div>
+    <div class="sp"></div>${faturaYeniDugme(tur === 'satis', 'btn ai')}</div>
+  <div class="card tbl-wrap"><table><thead><tr><th>Tarih</th><th>No</th><th>${tur === 'satis' ? 'Müşteri' : 'Tedarikçi'}</th><th>Belge</th><th class="r">Matrah</th><th class="r">KDV</th><th class="r">Toplam</th><th>Durum</th></tr></thead><tbody>
+  ${l.length ? l.map(f => `<tr class="tikla" data-fatura="${esc(f.anahtar)}" tabindex="0"><td class="num">${tarih(f.tarih)}</td><td class="num">${esc(f.no)}</td><td>${esc(f.cariUnvan)}</td><td>${BELGE[f.belgeTuru] ?? '–'}</td><td class="r num">${tl(f.matrah)}</td><td class="r num">${tl(f.kdv)}</td><td class="r num">${tl(f.odenecek)}</td><td>${f.iptal ? '<span class="pill p-bad">İptal</span>' : f.vadeTarihi && f.vadeTarihi < BUGUN ? '<span class="pill p-warn">Vadesi geçti</span>' : '<span class="pill p-ok">Kayıtlı</span>'}${gonderimRozeti(f)}</td></tr>`).join('') : `<tr><td colspan="8" class="empty">${tur === 'satis' ? 'Satış faturası yok.' : 'Alış faturası yok.'}</td></tr>`}
+  </tbody></table></div>`;
+}
 function faturalarBuyuk(s, l, tur) {
   const BELGE = { 'e-fatura': 'e-Fatura', 'e-arsiv': 'e-Arşiv' };
-  const sekme = (k, ad) => `<button class="${tur === k ? 'btn pri sm' : 'btn sm'}" data-fatura-tur="${k}" aria-pressed="${tur === k}">${ad}</button>`;
-  const head = `<div class="head"><div><h1>Faturalar</h1><div class="sub">${l.filter(f => !f.iptal).length} fatura · toplam ${tl(l.filter(f => !f.iptal).reduce((a, f) => a + BigInt(f.odenecek), 0n))}</div></div>
-    <div class="sp"></div>${sekme('satis', 'Satış')} ${sekme('alis', 'Alış')} <button class="btn ai" data-fatura-yeni>${tur === 'satis' ? 'Yeni satış faturası' : 'Alış faturası gir'}</button></div>`;
-  const durum = f => f.iptal ? '<span class="pill p-bad">İptal</span>' : f.vadeTarihi && f.vadeTarihi < BUGUN ? '<span class="pill p-warn">Vadesi geçti</span>' : '<span class="pill p-ok">Kayıtlı</span>';
+  const head = `<div class="head"><div><h1>${tur === 'satis' ? 'Satış faturaları' : 'Alış faturaları'}</h1><div class="sub">${l.filter(f => !f.iptal).length} fatura · toplam ${tl(l.filter(f => !f.iptal).reduce((a, f) => a + BigInt(f.odenecek), 0n))}</div></div>
+    <div class="sp"></div>${faturaYeniDugme(tur === 'satis', 'btn ai')}</div>`;
+  const durum = f => (f.iptal ? '<span class="pill p-bad">İptal</span>' : f.vadeTarihi && f.vadeTarihi < BUGUN ? '<span class="pill p-warn">Vadesi geçti</span>' : '<span class="pill p-ok">Kayıtlı</span>') + gonderimRozeti(f);
   if (s === 1) {
     const buAy = (BUGUN || '').slice(0, 7);
     const F = { tumu: ['Tümü', () => true], gecikmis: ['Vadesi geçen', f => !f.iptal && f.vadeTarihi && f.vadeTarihi < BUGUN], buay: ['Bu ay', f => f.tarih.startsWith(buAy)], efatura: ['e-Fatura', f => f.belgeTuru === 'e-fatura'], earsiv: ['e-Arşiv', f => f.belgeTuru === 'e-arsiv'], iptal: ['İptal', f => f.iptal] };
     const sec = F[FATURA.filtre] ?? F.tumu, g = l.filter(sec[1]);
-    return `${head}<div id="faturaPanel"></div>
+    return `${head}
       <div class="bk-filtre">${Object.entries(F).map(([k, [ad, fn]]) => `<button class="cip ${FATURA.filtre === k ? 'secili' : ''}" data-fatura-filtre="${k}">${ad} <b>${l.filter(fn).length}</b></button>`).join('')}
-        <span class="sp"></span><input class="bk-ara" placeholder="Fatura no ya da cari ara" data-tablo-ara="fTablo"></div>
+</div>
       <div class="card tbl-wrap"><div class="bk-toplu" id="fToplu"><span><b id="fSecSay">0</b> fatura seçili · toplam <b id="fSecTop">0,00 ₺</b></span><button class="btn sm" disabled>PDF indir</button><button class="btn sm" disabled>E-postayla gönder</button><button class="btn sm" disabled>Excel'e aktar</button></div>
       <table id="fTablo"><thead><tr><th style="width:28px"><input type="checkbox" data-fsec-hepsi aria-label="Hepsini seç"></th><th>Tarih</th><th>No</th><th>${tur === 'satis' ? 'Müşteri' : 'Tedarikçi'}</th><th>Vade</th><th class="r">Matrah</th><th class="r">KDV</th><th class="r">Toplam</th><th>Durum</th></tr></thead><tbody>
       ${g.length ? g.map(f => `<tr data-ara="${esc((f.no + ' ' + f.cariUnvan).toLocaleLowerCase('tr'))}"><td><input type="checkbox" data-fsec="${esc(f.odenecek)}"></td><td class="num">${tarih(f.tarih)}</td><td class="num"><button class="link" data-fatura="${esc(f.anahtar)}">${esc(f.no)}</button><small class="sub" style="display:block">${BELGE[f.belgeTuru] ?? ''}</small></td><td>${esc(f.cariUnvan)}</td>
@@ -2390,7 +2829,7 @@ function faturalarBuyuk(s, l, tur) {
   // s === 2: Bölmeli
   if (l.length) SONRA = async () => { await faturaGoster(l[0].anahtar); document.querySelector('.bl-satir')?.classList.add('secili'); };
   return `${head}<div class="bk-bolmeli">
-    <div class="card bl-liste"><input class="bk-ara" placeholder="Ara" data-liste-ara="bl-satir">${l.map(f => `<div class="bl-satir tikla" data-fatura="${esc(f.anahtar)}" data-ara="${esc((f.no + ' ' + f.cariUnvan).toLocaleLowerCase('tr'))}" tabindex="0"><div><b>${esc(f.cariUnvan)}</b><small class="sub">${esc(f.no)} · ${tarih(f.tarih)}</small></div><div class="r"><b class="num">${tl(f.odenecek)}</b>${durum(f)}</div></div>`).join('') || '<div class="empty">Fatura yok.</div>'}</div>
+    <div class="card bl-liste">${l.map(f => `<div class="bl-satir tikla" data-fatura="${esc(f.anahtar)}" data-ara="${esc((f.no + ' ' + f.cariUnvan).toLocaleLowerCase('tr'))}" tabindex="0"><div><b>${esc(f.cariUnvan)}</b><small class="sub">${esc(f.no)} · ${tarih(f.tarih)}</small></div><div class="r"><b class="num">${tl(f.odenecek)}</b>${durum(f)}</div></div>`).join('') || '<div class="empty">Fatura yok.</div>'}</div>
     <div id="faturaPanel" class="bl-detay"></div></div>`;
 }
 

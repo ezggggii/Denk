@@ -34,6 +34,79 @@ export interface StokKarti {
   /** Seri numarası (her birim tek numara: cihaz, telefon) ya da lot/parti (son kullanma tarihli gıda, ilaç) takibi */
   takip?: 'seri' | 'lot';
   pasif: boolean;
+  /** Ek barkodlar (aynı ürünün koli, farklı tedarikçi barkodu); ana barkod `barkod` alanında */
+  barkodlar?: string[];
+  /** Tedarikçi faturasında ürünün yazılan adları: belge okunurken ya da faturadan eklenirken bu karta eşleşir */
+  faturaAdlari?: { ad: string; cariKodu?: string }[];
+  /** Satışta gelir hesabı (yoksa 600) ve satılan malın maliyeti hesabı (yoksa stok hesabına göre 620/621/623) */
+  satisHesabi?: string;
+  maliyetHesabi?: string;
+  /** Son alış fiyatı (KDV hariç, kuruş); faturadan karta eklenince gelir */
+  alisFiyati?: Kurus;
+}
+
+/** EAN-8 / EAN-13 / UPC-A kontrol hanesi doğru mu? (sayısal ve 8, 12, 13 haneli kodlar için; diğerleri serbest iç kod) */
+export function barkodGecerliMi(b: string): boolean {
+  if (!/^\d+$/.test(b) || ![8, 12, 13].includes(b.length)) return true;
+  const r = [...b.slice(0, -1)].reverse().reduce((t, c, i) => t + Number(c) * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - (r % 10)) % 10 === Number(b.at(-1));
+}
+/** Barkodu olmayan ürüne iç barkod: 20 ile başlayan (mağaza içi aralık) EAN-13, kontrol haneli. */
+export function icBarkodUret(depo: TamDepo): string {
+  for (;;) {
+    const govde = `20${String(depo.seriSonraki('ic-barkod')).padStart(10, '0')}`;
+    const r = [...govde].reverse().reduce((t, c, i) => t + Number(c) * (i % 2 === 0 ? 3 : 1), 0);
+    const b = govde + String((10 - (r % 10)) % 10);
+    if (!barkodSahibi(depo, b)) return b;
+  }
+}
+/** Barkodun (ana ya da ek) ait olduğu stok kartı */
+export function barkodSahibi(depo: TamDepo, b: string): StokKarti | undefined {
+  return depo.kartlar<StokKarti>(KART).find(s => s.barkod === b || s.barkodlar?.includes(b));
+}
+/** Faturadaki ürün adından (ve satıcıdan) stok kartını bulur: önce aynı satıcının eşleşmesi, sonra herhangi biri. */
+export function faturaAdindanBul(depo: TamDepo, ad: string, cariKodu?: string): StokKarti | undefined {
+  const k = ad.trim().toLocaleLowerCase('tr');
+  const l = depo.kartlar<StokKarti>(KART).filter(s => !s.pasif);
+  return l.find(s => s.faturaAdlari?.some(f => f.ad.toLocaleLowerCase('tr') === k && f.cariKodu === cariKodu))
+    ?? l.find(s => s.faturaAdlari?.some(f => f.ad.toLocaleLowerCase('tr') === k)) ?? l.find(s => s.ad.toLocaleLowerCase('tr') === k);
+}
+function stokAlanKontrol(depo: TamDepo, g: Partial<StokKarti>, kod?: string) {
+  for (const b of [g.barkod, ...(g.barkodlar ?? [])].filter((x): x is string => !!x)) {
+    if (!/^[A-Za-z0-9\-]{3,40}$/.test(b)) throw new DefterHatasi('BARKOD', `Barkod hatalı: ${b}`);
+    if (!barkodGecerliMi(b)) throw new DefterHatasi('BARKOD', `${b} barkodunun son hanesi (kontrol hanesi) tutmuyor; okutmayı tekrarlayın`);
+    const sahip = barkodSahibi(depo, b);
+    if (sahip && sahip.kod !== kod) throw new DefterHatasi('TEKRAR', `${b} barkodu ${sahip.kod} ${sahip.ad} kartında kayıtlı`);
+  }
+  const bl = [g.barkod, ...(g.barkodlar ?? [])].filter(Boolean);
+  if (new Set(bl).size !== bl.length) throw new DefterHatasi('TEKRAR', 'Aynı barkod kartta iki kez yazılmış');
+  if (g.satisHesabi && (!['600', '601', '602'].includes(g.satisHesabi.slice(0, 3)) || !anaHesap(g.satisHesabi))) throw new DefterHatasi('HESAP', `Satış hesabı 60x grubundan olmalı: ${g.satisHesabi}`);
+  if (g.maliyetHesabi && (!['620', '621', '622', '623'].includes(g.maliyetHesabi.slice(0, 3)) || !anaHesap(g.maliyetHesabi))) throw new DefterHatasi('HESAP', `Maliyet hesabı 62x grubundan olmalı: ${g.maliyetHesabi}`);
+  for (const f of g.faturaAdlari ?? []) if (!f.ad.trim() || f.ad.length > 200) throw new DefterHatasi('STOK', 'Faturadaki ad boş ya da çok uzun');
+}
+
+/** Stok kartını günceller (hareketi olan kartta birim ve takip türü değişmez). */
+export function stokKartiGuncelle(depo: TamDepo, kod: string, d: Partial<Omit<StokKarti, 'kod'>>, kim: Kullanici): StokKarti {
+  if (!YAZABILIR.has(kim.rol)) throw new DefterHatasi('YETKI', `${kim.rol} rolü stok kartı değiştiremez`);
+  const k = stokOku(depo, kod); if (!k) throw new DefterHatasi('BULUNAMADI', `Stok kartı yok: ${kod}`);
+  const hareketli = stokHareketleri(depo, kod).length > 0;
+  if (hareketli && d.birim && d.birim !== k.birim) throw new DefterHatasi('STOK', 'Hareketi olan kartın birimi değiştirilemez');
+  if (hareketli && 'takip' in d && d.takip !== k.takip) throw new DefterHatasi('STOK', 'Hareketi olan kartın seri/lot takibi değiştirilemez');
+  if (d.stokHesabi && (!['150', '151', '152', '153', '157'].includes(d.stokHesabi.slice(0, 3)) || !anaHesap(d.stokHesabi))) throw new DefterHatasi('HESAP', `Stok hesabı 15x grubundan olmalı: ${d.stokHesabi}`);
+  if (hareketli && d.stokHesabi && d.stokHesabi.slice(0, 3) !== k.stokHesabi.slice(0, 3)) throw new DefterHatasi('HESAP', 'Hareketi olan kartın stok ana hesabı değiştirilemez; alt hesap değişebilir');
+  if (d.ad !== undefined && !d.ad.trim()) throw new DefterHatasi('STOK', 'Stok adı boş olamaz');
+  if (d.kdvOrani !== undefined && !kdvOraniGecerliMi(turkiyeGunu(new Date()), d.kdvOrani)) throw new DefterHatasi('KDV_ORANI', `%${d.kdvOrani} geçerli KDV oranı değil`);
+  const yeni: StokKarti = { ...k, ...d, kod };
+  stokAlanKontrol(depo, yeni, kod);
+  depo.kartYaz(KART, kod, yeni);
+  return yeni;
+}
+/** Faturadaki adı karta ekler (aynı satıcıyla aynı ad varsa bir şey yapmaz). */
+export function faturaAdiEkle(depo: TamDepo, kod: string, ad: string, cariKodu: string | undefined, kim: Kullanici): StokKarti {
+  const k = stokOku(depo, kod); if (!k) throw new DefterHatasi('BULUNAMADI', `Stok kartı yok: ${kod}`);
+  const l = k.faturaAdlari ?? [];
+  if (l.some(f => f.ad.toLocaleLowerCase('tr') === ad.trim().toLocaleLowerCase('tr') && f.cariKodu === cariKodu)) return k;
+  return stokKartiGuncelle(depo, kod, { faturaAdlari: [...l, { ad: ad.trim(), ...(cariKodu ? { cariKodu } : {}) }] }, kim);
 }
 
 /** Lot (parti) ya da seri numarası payı. Seride miktar her zaman 1 birimdir (MIKTAR_OLCEGI). */
@@ -116,7 +189,7 @@ export function stokKartiAc(depo: TamDepo, g: Omit<StokKarti, 'kod' | 'pasif' | 
   if (!['150', '151', '152', '153', '157'].includes(stokHesabi.slice(0, 3)) || !anaHesap(stokHesabi)) throw new DefterHatasi('HESAP', `Stok hesabı 15x grubundan olmalı: ${stokHesabi}`);
   if (!kdvOraniGecerliMi(turkiyeGunu(new Date()), g.kdvOrani)) throw new DefterHatasi('KDV_ORANI', `%${g.kdvOrani} geçerli KDV oranı değil`);
   if (g.gtip !== undefined && !/^\d{4,12}$/.test(g.gtip.replace(/[.\s]/g, ''))) throw new DefterHatasi('GTIP', `GTİP 4-12 haneli olmalı: ${g.gtip}`);
-  if (g.barkod && depo.kartlar<StokKarti>(KART).some(s => s.barkod === g.barkod)) throw new DefterHatasi('TEKRAR', `${g.barkod} barkodlu ürün zaten var`);
+  stokAlanKontrol(depo, g);
   if (g.takip === 'seri' && g.birim !== 'C62') throw new DefterHatasi('STOK', 'Seri numarası takibi yalnız adet (C62) birimli üründe olur');
   return depo.islemde(() => {
     const kod = g.kod ?? `S${String(depo.seriSonraki('stok')).padStart(5, '0')}`;
@@ -321,7 +394,7 @@ export function stokHareketiYaz(depo: TamDepo, g: StokHareketGirdisi, kim: Kulla
     let fis: Fis | undefined;
     if (defter && g.tur === 'cikis' && !g.transferNo && envanterYontemi(depo) === 'surekli' && tutar > 0n) {
       fis = defter.kaydet({ tarih: g.tarih, aciklama: `Satılan malın maliyeti · ${kart.ad} · ${g.belge}`, kaynakBelge: g.belge, satirlar: [
-        { hesap: smmHesabi(kart.stokHesabi), borc: tutar, alacak: 0n }, { hesap: kart.stokHesabi, borc: 0n, alacak: tutar }] }, kim);
+        { hesap: kart.maliyetHesabi ?? smmHesabi(kart.stokHesabi), borc: tutar, alacak: 0n }, { hesap: kart.stokHesabi, borc: 0n, alacak: tutar }] }, kim);
     }
     const no = depo.seriSonraki('stok-hareket');
     const hareket: StokHareketi = {
