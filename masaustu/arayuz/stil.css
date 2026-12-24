@@ -636,3 +636,15 @@ h2 .sag{float:right;font-weight:700}
 .bk-neden{display:block;max-width:200px;white-space:normal;line-height:1.35}
 #asistanAc{white-space:nowrap}
 .bk-genis th,.bk-genis td{padding-left:6px;padding-right:6px}
+
+/* Ana sayfa döviz köşesi (TCMB kuru, günde bir) */
+.dv-serit{margin-left:auto;margin-right:12px;display:flex;align-items:center;gap:14px;padding:7px 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dv-serit + #asistanAc{margin-left:0}
+.dv-kalem b{color:var(--ink);font-weight:700;margin-right:2px}
+.dv-fark{color:var(--muted);font-size:12px;margin-left:4px}
+.dv-tarih{color:var(--muted);font-size:12px;border-left:1px solid var(--line);padding-left:12px}
+.dv-kart{margin-bottom:16px}
+.dv-kart h2 .sub{font-weight:400;font-size:12px;margin-left:6px}
+.dv-kart .row .dv-fark{font-size:13px}
+.dv-ust{display:flex;align-items:center;gap:12px;margin-right:14px;font-size:13px;color:var(--fg);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dv-ust .dv-tarih{padding-left:10px}

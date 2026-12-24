@@ -200,10 +200,10 @@ const ornekAnahtar = s => GORUNUM === 'kucuk' ? s : `${GORUNUM}.${s}`;
 const ornek = s => ORNEK[ornekAnahtar(s)] ?? 0;
 let SONRA = null; // sayfa çizildikten sonra çalışacak iş (örneğin ilk belgeyi açmak)
 // Bir sayfada birden çok seçim grubu olabilir (ör. Faturalar sayfası ve fatura kesme formu).
-const EK_ORNEKLER = { faturalar: [['faturaFormu', 'Fatura kesme formu', [['Sade form', 'Sayfanın içinde açılır; yalnız gerekli alanlar, tutar yazdıkça toplam görünür; tevkifat ve istisna "Gelişmiş" altında.'], ['Kâğıt fatura gibi', 'Form, basılı bir faturaya benzer: üstte siz ve müşteri, ortada kalemler, sağ altta toplam.']]]] };
+const EK_ORNEKLER = { ana: [['doviz', 'Döviz köşesi', [['Başlıkta', 'Selamın sağında küçük bir şerit: dolar ve euro, önceki güne göre değişim, kurun tarihi.'], ['Kart', 'Vergi günlerinin üstünde küçük bir kart; alış ve satış ayrı görünür.'], ['Üst çubukta', 'Tarihin yanında; her ekranda görünür, ana sayfaya yer kaplamaz.']]]], faturalar: [['faturaFormu', 'Fatura kesme formu', [['Sade form', 'Sayfanın içinde açılır; yalnız gerekli alanlar, tutar yazdıkça toplam görünür; tevkifat ve istisna "Gelişmiş" altında.'], ['Kâğıt fatura gibi', 'Form, basılı bir faturaya benzer: üstte siz ve müşteri, ortada kalemler, sağ altta toplam.']]]] };
 window.denkOrnek = {
   durum: () => { const [O, E] = ornekListe(); return { gorunum: GORUNUM, sayfa: aktif, sayfaAdi: sayfaAdi(aktif), gruplar: [...(O[aktif] ? [[aktif, null, O[aktif]]] : []), ...(E[aktif] ?? [])].map(([k, ad, o]) => ({ anahtar: k, ad, ornekler: o, secili: ornek(k) })) }; },
-  sec: async (k, i) => { ORNEK[ornekAnahtar(k)] = i; if (k === 'menu') { menuCiz(aktif); window.dispatchEvent(new Event('denk-sayfa')); return; } if (k === aktif) return git(aktif); if (k === 'faturaFormu') { await git('faturalar'); await faturaFormu(); } window.dispatchEvent(new Event('denk-sayfa')); },
+  sec: async (k, i) => { ORNEK[ornekAnahtar(k)] = i; if (k === 'menu') { menuCiz(aktif); window.dispatchEvent(new Event('denk-sayfa')); return; } if (k === 'doviz') { await dovizYerlestir(); window.dispatchEvent(new Event('denk-sayfa')); return; } if (k === aktif) return git(aktif); if (k === 'faturaFormu') { await git('faturalar'); await faturaFormu(); } window.dispatchEvent(new Event('denk-sayfa')); },
   // Önizlemede görünüm değiştirme (programda ilk kurulum sorularından gelecek).
   gorunum: async g => {
     if (g === GORUNUM) return;
@@ -742,6 +742,40 @@ $('#sayfa').addEventListener('click', async e => {
 });
 $('#sayfa').addEventListener('click', e => { const b = e.target.closest('[data-fazla-ac]'); if (!b) return; for (const x of document.querySelectorAll('[data-fazla]')) x.hidden = false; b.remove(); });
 
+// Ana sayfa döviz köşesi: TCMB gösterge kuru (günde bir, 15:30). Anlık piyasa kuru değildir; ekranda bülten tarihi yazar.
+const kurYaz = v => { const [t, k = ''] = String(v).split('.'); return `${Number(t).toLocaleString('tr-TR')},${k.padEnd(4, '0').slice(0, 4)}`; };
+const DOVIZ_IMI = { USD: ['$', 'Dolar'], EUR: ['€', 'Euro'] };
+let KUR = null;
+async function dovizYerlestir() {
+  document.querySelectorAll('[data-doviz]').forEach(x => x.remove());
+  const sec = ornek('doviz');
+  try { KUR = (await api('/kurlar')).kur; } catch { KUR = null; }
+  const k = KUR;
+  const degisim = r => { if (!r.yuzde) return ''; const n = Number(r.yuzde); const yon = n > 0 ? '▲' : n < 0 ? '▼' : '•';
+    return `<span class="dv-fark" title="Önceki bültene göre ${r.fark.startsWith('-') ? '' : '+'}${kurYaz(r.fark.replace('-', ''))} TL">${yon} %${Math.abs(n).toFixed(2).replace('.', ',')}</span>`; };
+  const tarihi = k ? `TCMB · ${tarih(k.tarih)}` : '';
+  const yok = '<span class="sub">Kur alınamadı; internete bağlanınca gelir.</span>';
+  const kalem = r => `<span class="dv-kalem"><b>${DOVIZ_IMI[r.kod]?.[0] ?? r.kod}</b> ${kurYaz(r.satis)} ${degisim(r)}</span>`;
+  if (sec === 2) {
+    const yer = document.createElement('span'); yer.className = 'dv-ust'; yer.dataset.doviz = '';
+    yer.title = 'TCMB döviz satış kuru, günde bir yayımlanır (15:30). Anlık piyasa kuru değildir.';
+    yer.innerHTML = k ? `${k.kurlar.map(kalem).join('')}<span class="dv-tarih">TCMB ${tarih(k.tarih)}</span>` : '';
+    $('#tarih').before(yer); return;
+  }
+  if (sec === 1) {
+    const kart = document.createElement('div'); kart.className = 'card dv-kart'; kart.dataset.doviz = '';
+    kart.innerHTML = `<h2>Döviz kurları <span class="sub">${tarihi}</span></h2>${k ? `<div class="list">${k.kurlar.map(r => `<div class="row"><div><b>${DOVIZ_IMI[r.kod]?.[1] ?? r.ad}</b><small>Alış ${kurYaz(r.alis ?? '0')} · Satış ${kurYaz(r.satis)}</small></div>${degisim(r)}</div>`).join('')}</div><small class="sub">Günde bir yayımlanır; anlık piyasa kuru değildir.</small>` : yok}`;
+    const hedef = [...document.querySelectorAll('#sayfa .card')].find(c => /vergi günleri/i.test(c.querySelector('h2')?.textContent ?? ''));
+    if (hedef) { hedef.before(kart); hedef.parentElement.classList.add('dv-sutun'); } else $('#sayfa .head')?.after(kart);
+    return;
+  }
+  const serit = document.createElement('div'); serit.className = 'dv-serit'; serit.dataset.doviz = '';
+  serit.title = 'TCMB döviz satış kuru, günde bir yayımlanır (15:30). Anlık piyasa kuru değildir.';
+  serit.innerHTML = k ? `${k.kurlar.map(kalem).join('')}<span class="dv-tarih">${tarihi}</span>` : yok;
+  const bas = $('#sayfa .head'); const dugme = bas?.querySelector('#asistanAc');
+  if (dugme) dugme.before(serit); else bas?.append(serit);
+}
+
 // ── Sayfalar ──
 const SAYFALAR = {
   async ana() {
@@ -755,6 +789,7 @@ const SAYFALAR = {
     const enBuyuk = ay.reduce((m, x) => { const a = BigInt(x.gelir), b = BigInt(x.gider); return a > m ? a : b > m ? b : m; }, 1n);
     const yuzde = v => Number((BigInt(v) * 100n) / enBuyuk);
     const AYLAR = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+    SONRA = dovizYerlestir;
     if (GORUNUM === 'kucuk') return anaKucuk(o);
     if (ornek('ana')) return anaBuyuk(ornek('ana'), o, ay, yuzde, AYLAR);
     return `<div class="head"><div><h1>Ana Sayfa</h1><div class="sub">${esc(o.firma?.unvan ?? '')}</div></div></div>
@@ -2195,7 +2230,7 @@ const ORNEKLER_MUSAVIR = {
   isTakvimi: [['Güne göre', 'Son günler sırayla; her günün altında o gün verilecek beyannameler mükellef mükellef.'], ['Izgara', 'Mükellefler satırda, beyannameler sütunda; her hücrede durum.']],
   ofisIstekler: [['Gelen kutusu', 'Bütün mükelleflerden gelen talepler, mesajlar ve okunamayan belgeler tek listede, en yenisi üstte.'], ['Mükellefe göre', 'Her mükellef bir kart: açık talepleri, son mesajı, okunamayan belgeleri.']],
 };
-const EK_BUYUK = { ana: [['menu', 'Menü düzeni', [['Modüllere göre', 'Genel, Satış ve alış, Finans, Muhasebe, Personel, Sistem.'], ['Departmanlara göre', 'Satış, Satın alma ve gider, Finans, Vergi ve muhasebe, İnsan kaynakları: her departman kendi başlığında.'], ['Simgeli', 'Modüllere göre, her satırın başında kobalt simge.']]]] };
+const EK_BUYUK = { ana: [['doviz', 'Döviz köşesi', [['Başlıkta', 'Selamın sağında küçük bir şerit: dolar ve euro, önceki güne göre değişim, kurun tarihi.'], ['Kart', 'Vergi günlerinin üstünde küçük bir kart; alış ve satış ayrı görünür.'], ['Üst çubukta', 'Tarihin yanında; her ekranda görünür, ana sayfaya yer kaplamaz.']]], ['menu', 'Menü düzeni', [['Modüllere göre', 'Genel, Satış ve alış, Finans, Muhasebe, Personel, Sistem.'], ['Departmanlara göre', 'Satış, Satın alma ve gider, Finans, Vergi ve muhasebe, İnsan kaynakları: her departman kendi başlığında.'], ['Simgeli', 'Modüllere göre, her satırın başında kobalt simge.']]]] };
 const EK_MUSAVIR = { ofisAna: [['menu', 'Menü düzeni', [['Önce ofis', 'Üstte ofis ekranları; bir mükellefin defteri açılınca onun ekranları altta belirir.'], ['Mükellef seçici', 'Menünün en üstünde mükellef seçme kutusu; defter ekranları hep görünür, mükellef seçilince açılır.'], ['Simgeli', 'Önce ofis düzeni, her satırın başında kobalt simge.']]]] };
 const ornekListe = () => GORUNUM === 'kucuk' ? [ORNEKLER, EK_ORNEKLER] : GORUNUM === 'buyuk' ? [ORNEKLER_BUYUK, EK_BUYUK] : [ORNEKLER_MUSAVIR, EK_MUSAVIR];
 const MENU_DEPARTMAN = [

@@ -35,6 +35,7 @@ import { tevsikIhlalleri, tevsikMetni } from '../vergi/tevsik.ts';
 import { eFaturaGecisi } from '../vergi/ebelgeGecis.ts';
 import { gelenFaturaKontrolleri } from '../ebelge/gelenKontrol.ts';
 import { kurFarkiHesapla, kurFarkiFaturasiKes } from '../belge/kurFarki.ts';
+import { KurServisi, internettenGetir, kurOzeti, type Getirici } from '../kur/tcmb.ts';
 import { adatHesapla, adatFaturasiKes } from '../rapor/adat.ts';
 import { kkegDokumu } from '../vergi/kkeg.ts';
 import { kdvIadeDurumu, indirilecekKdvListesiCsv, satisFaturalariListesiCsv } from '../vergi/kdvIade.ts';
@@ -101,6 +102,8 @@ export interface MotorAyari {
   defter?: Defter;
   /** Saat (testte sabitlenir) */
   saat?: () => Date;
+  /** TCMB kurlarını getiren; false ise internete çıkılmaz, yalnız saklı bülten gösterilir (deneme, test). */
+  kurGetir?: Getirici | false;
   /** Bugünün tarihi (YYYY-AA-GG); testte ve deneme verisinde sabitlenir. */
   bugun?: () => string;
   /** Verilirse arayüz dosyaları da bu klasörden sunulur (geliştirme kipi, Tauri'siz). */
@@ -562,6 +565,12 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       const entegratorAl = !mukellef ? a.entegrator
         : vekaletAcik(depo) && sirKasasi && a.entegrator ? (d: TamDepo) => a.entegrator!(d, sirKasasi) : undefined;
 
+      if (req.method === 'GET' && yol === '/kurlar') {
+        // Ana sayfa döviz köşesi. Bugünün bülteni saklı değilse bir kez denenir; olmazsa saklı en yeni bülten gösterilir.
+        const son = kurOzeti(depo);
+        if (a.kurGetir !== false && (!son || son.tarih < g)) { try { await new KurServisi(depo, a.kurGetir ?? internettenGetir, saat).guncel(); } catch { /* internet yok: saklı kur */ } }
+        return gonder(200, { kur: kurOzeti(depo), not: 'TCMB gösterge kuru, günde bir yayımlanır (15:30). Anlık piyasa kuru değildir.' });
+      }
       if (req.method === 'GET' && yol === '/ana-sayfa') return gonder(200, { ...anaSayfa(depo, g), ofis: !!ofisB, mukellef: mukellef ? { vkn: mukellef.vkn, unvan: mukellef.unvan } : null, ...(guvenlik ? { guvenlik } : {}) });
       if (req.method === 'GET' && yol === '/cariler') return gonder(200, cariListesi(depo, g));
       if (req.method === 'GET' && yol === '/belgeler') return gonder(200, belgeListesi(depo));
