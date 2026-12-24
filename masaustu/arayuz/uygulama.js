@@ -80,6 +80,7 @@ async function firmaEkrani() {
   try { d = await webIstek('/durum'); }
   catch (e) { $('#sayfa').innerHTML = kart(`<h1>${esc(document.title)}</h1><p class="sub">${esc(e.message)}</p>`); return false; }
   if (d.onizleme || d.firma) { if (d.firma) $('#firma').textContent = d.firma.unvan; return true; }
+  tamEkranKapat();
   $('#sayfa').innerHTML = kart(`<h1>Firma kodu</h1>
     <p class="sub">İşletme sahibinin masaüstündeki Denk programında, Ayarlar > Bulut bölümünde görünen firma kodunu girin.</p>
     <form id="girisFormu"><label>Firma kodu<input name="kod" autocomplete="organization" autocapitalize="characters" placeholder="ABCDE-12345" required></label>
@@ -101,6 +102,7 @@ function formBekle(gonder) {
 
 // Veritabanı bu bilgisayarın kasasındaki anahtarla açılamadıysa (yeni bilgisayar, kasa silinmiş): kurtarma anahtarı istenir.
 async function kilitEkrani() {
+  tamEkranKapat();
   $('#sayfa').innerHTML = kart(`<h1>Kayıtlar kilitli</h1>
     <p class="sub">Kayıtlarınız şifreli. Bu bilgisayarda anahtar bulunamadı. Kurulumda yazdığınız 24 karakterlik kurtarma anahtarını girin.</p>
     <form id="girisFormu"><label>Kurtarma anahtarı<input name="kurtarma" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" required></label>
@@ -110,6 +112,7 @@ async function kilitEkrani() {
 
 // Kurtarma anahtarı: işletme sahibine bir kez gösterilir, yazdığını onaylayana kadar her girişte sorulur.
 async function kurtarmaEkrani() {
+  tamEkranKapat();
   let { kod } = await api('/kurtarma-anahtari');
   if (!kod) {
     $('#sayfa').innerHTML = kart(`<h1>Kurtarma anahtarı</h1>
@@ -133,22 +136,17 @@ async function girisEkrani() {
   if (o.kilitli) { await kilitEkrani(); o = await api('/oturum'); }
   if (o.kullanici) { if (o.guvenlik?.kurtarmaOnayBekliyor && o.kullanici.rol === 'sahip') await kurtarmaEkrani(); return true; }
   const kurulum = o.kurulumGerekli;
-  $('#sayfa').innerHTML = `<div class="card" style="max-width:380px;margin:40px auto;padding:20px">
-    <h1>${kurulum ? 'İlk kurulum' : 'Giriş'}</h1>
-    <p class="sub">${kurulum ? 'İşletme sahibi hesabını oluşturun. Parola en az 10 karakter.' : 'Kullanıcı adınız ve parolanızla girin.'}</p>
-    <form id="girisFormu">${kurulum && o.ofisSecilebilir ? `<fieldset style="border:0;padding:0;margin:0 0 10px"><legend class="sub">Denk'i ne için kuruyorsunuz? Sonradan değişmez.</legend>
-      <label><span><input type="radio" name="kip" value="isletme" checked> Kendi işletmemin muhasebesi</span></label>
-      <label><span><input type="radio" name="kip" value="ofis"> Mali müşavir ofisi (mükelleflerimin defterleri)</span></label></fieldset>` : ''}<label>Kullanıcı adı<input name="ad" autocomplete="username" required></label>
-    <label>Parola<input name="parola" type="password" autocomplete="${kurulum ? 'new-password' : 'current-password'}" required></label>
-    ${kurulum ? '' : '<label>İki adımlı kod (açıksa)<input name="kod" inputmode="numeric" autocomplete="one-time-code"></label>'}
-    <button class="btn pri" type="submit">${kurulum ? 'Hesabı oluştur' : 'Giriş yap'}</button><div class="err" id="girisHata" hidden></div></form></div>`;
+  const ekran = tamEkran(girisHtml({ kurulum, ofisSecilebilir: o.ofisSecilebilir }), 'gr'); girisOlaylari(ekran);
   return new Promise(ok => $('#girisFormu').addEventListener('submit', async e => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
     if (!f.kod) delete f.kod;
     try {
       const r = await api(kurulum ? '/kurulum' : '/giris', f); OTURUM = r.oturum;
+      try { localStorage.setItem('denk.sonGiren', JSON.stringify({ ad: f.ad })); } catch { /* saklanamazsa her seferinde sorulur */ }
+      tamEkranKapat();
       if (o.guvenlik?.kurtarmaOnayBekliyor && r.kullanici.rol === 'sahip') await kurtarmaEkrani();
+      acilisEkrani('Ana sayfa hazırlanıyor…');
       ok(true);
     }
     catch (er) { $('#girisHata').hidden = false; $('#girisHata').textContent = er.message; }
@@ -197,7 +195,9 @@ const ORNEKLER = {
 };
 const ORNEK = {};
 const ornekAnahtar = s => GORUNUM === 'kucuk' ? s : `${GORUNUM}.${s}`;
-const ornek = s => ORNEK[ornekAnahtar(s)] ?? 0;
+// Varsayılanı 0 olmayan gruplar (kullanıcıya öneri: döviz üst çubukta).
+const ORNEK_VARSAYILAN = { doviz: 2 };
+const ornek = s => ORNEK[ornekAnahtar(s)] ?? ORNEK_VARSAYILAN[s] ?? 0;
 let SONRA = null; // sayfa çizildikten sonra çalışacak iş (örneğin ilk belgeyi açmak)
 // Bir sayfada birden çok seçim grubu olabilir (ör. Faturalar sayfası ve fatura kesme formu).
 const EK_ORNEKLER = { ana: [['doviz', 'Döviz köşesi', [['Başlıkta', 'Selamın sağında küçük bir şerit: dolar ve euro, önceki güne göre değişim, kurun tarihi.'], ['Kart', 'Vergi günlerinin üstünde küçük bir kart; alış ve satış ayrı görünür.'], ['Üst çubukta', 'Tarihin yanında; her ekranda görünür, ana sayfaya yer kaplamaz.'], ['Sol menüde', 'Menünün altında liste: dolar ve euro alt alta, değişim ve kurun tarihi; her ekranda görünür.']]]], faturalar: [['faturaFormu', 'Fatura kesme formu', [['Sade form', 'Sayfanın içinde açılır; yalnız gerekli alanlar, tutar yazdıkça toplam görünür; tevkifat ve istisna "Gelişmiş" altında.'], ['Kâğıt fatura gibi', 'Form, basılı bir faturaya benzer: üstte siz ve müşteri, ortada kalemler, sağ altta toplam.']]]] };
@@ -675,6 +675,18 @@ $('#sayfa').addEventListener('toggle', e => { if (e.target.matches?.('details.ge
 // ── Küçük işletme Ana Sayfası: "bugün ne yapmam lazım". Sıra: hızlı işlemler (hap düğmeler), yapılacaklar (kartlar), dört rakam, bu ayın kazancı,
 // vergi günleri. Uyarılar yalnız "Bugün yapılacaklar"da görünür (iki yerde tekrar yok). Hiçbir uyarı gizlenmez: ilk 3'ten
 // fazlası "hepsini göster" ile açılır. Tutarlar motordan; ekran hesap yapmaz, yalnız ayın gelir-gider farkını gösterir. ──
+/** Kutucuğun altındaki "geçen aya göre" satırı. iyi: 'yukari' (artış iyi), 'asagi' (azalış iyi), 'notr' (renksiz). */
+function gecenAyFarki(simdi, once, iyi = 'notr', ne = 'geçen ay sonuna göre') {
+  if (once === undefined || once === null) return '';
+  const a = BigInt(simdi ?? 0), b = BigInt(once);
+  if (b === 0n) return a === 0n ? '' : `<div class="fark-satir">Geçen ay ${tl(0)}</div>`;
+  const binde = ((a - b) * 1000n) / (b < 0n ? -b : b); // binde, yuvarlamasız
+  const yuzde = (Number(binde < 0n ? -binde : binde) / 10).toFixed(1).replace('.', ',').replace(/,0$/, '');
+  const yon = binde > 0n ? 'up' : binde < 0n ? 'down' : '';
+  const renk = !yon || iyi === 'notr' ? '' : (iyi === 'yukari') === (yon === 'up') ? 'iyi' : 'kotu';
+  return `<div class="fark-satir ${renk}" title="${esc(tarih(String(OZET_GECEN_TARIH ?? '')))} itibarıyla ${tl(b)}">${yon === 'up' ? '▲' : yon === 'down' ? '▼' : '•'} %${yuzde} <span>${ne}</span></div>`;
+}
+let OZET_GECEN_TARIH = '';
 const AY_ADI = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const YAPILACAK_DUGME = { belge: 'Belgeye git', vergi: 'Vergiye git', musavir: 'Yanıtla', stok: 'Stoğa bak', kasa: 'Hesaba git', banka: 'Hesaba git', cari: 'Kişiye git', fatura: 'Faturaya git', bordro: 'Personele git', pazaryeri: 'Pazaryerine git' };
 const HIZLI = [
@@ -705,10 +717,10 @@ function anaKucuk(o) {
   const yapKart = `<h2 class="bolum">Bugün yapılacaklar ${isler.length ? `<span class="sub">${isler.length} iş</span>` : ''}</h2>
     ${isler.length ? `<div class="is-kartlar">${isler.map((u, i) => isKart(u, i >= 3)).join('')}</div>${isler.length > 3 ? `<button class="btn sm bagla" data-fazla-ac>Hepsini göster (${isler.length - 3} iş daha)</button>` : ''}` : '<div class="card empty">Bugün yapılacak iş yok. Her şey yolunda.</div>'}`;
   const rakamlar = `<div class="grid kpis">
-      <div class="card kpi tikla" data-git="kasa" tabindex="0"><div class="l">Kasada ve bankada</div><div class="v">${tl(o.nakitToplam)}</div><div class="d">${o.nakit.map(h => `${esc(h.ad)}: ${tl(h.bakiye)}`).join(' · ')}</div></div>
-      <div class="card kpi tikla" data-git="cariler" tabindex="0"><div class="l">Alacağım</div><div class="v">${tl(o.alacak)}</div><div class="d ${BigInt(o.vadesiGecen) ? 'down' : ''}">${BigInt(o.vadesiGecen) ? `Vadesi geçen ${tl(o.vadesiGecen)}` : 'Vadesi geçen yok'}</div>${BigInt(o.vadesiGecen) ? '<button class="btn sm hatirlat" data-hatirlat>Borçlulara hatırlat</button>' : ''}</div>
-      <div class="card kpi tikla" data-git="cariler" tabindex="0"><div class="l">Borcum</div><div class="v">${tl(o.borc)}</div><div class="d">Tedarikçilere</div></div>
-      <div class="card kpi tikla" data-git="vergi" tabindex="0"><div class="l">Bu ay ödenecek KDV</div><div class="v">${o.kdv ? tl(o.kdv.odenecek) : '–'}</div><div class="d">${o.kdv ? `${ayAdi(o.kdv.donem)} dönemi, taslak` : 'Hesaplanmadı'}</div></div>
+      <div class="card kpi tikla" data-git="kasa" tabindex="0"><div class="l">Kasada ve bankada</div><div class="v">${tl(o.nakitToplam)}</div>${gecenAyFarki(o.nakitToplam, o.gecenAy?.nakitToplam, 'yukari')}<div class="d">${o.nakit.map(h => `${esc(h.ad)}: ${tl(h.bakiye)}`).join(' · ')}</div></div>
+      <div class="card kpi tikla" data-git="cariler" tabindex="0"><div class="l">Alacağım</div><div class="v">${tl(o.alacak)}</div>${gecenAyFarki(o.alacak, o.gecenAy?.alacak, 'notr')}<div class="d ${BigInt(o.vadesiGecen) ? 'down' : ''}">${BigInt(o.vadesiGecen) ? `Vadesi geçen ${tl(o.vadesiGecen)}` : 'Vadesi geçen yok'}</div>${BigInt(o.vadesiGecen) ? '<button class="btn sm hatirlat" data-hatirlat>Borçlulara hatırlat</button>' : ''}</div>
+      <div class="card kpi tikla" data-git="cariler" tabindex="0"><div class="l">Borcum</div><div class="v">${tl(o.borc)}</div>${gecenAyFarki(o.borc, o.gecenAy?.borc, 'asagi')}<div class="d">Tedarikçilere</div></div>
+      <div class="card kpi tikla" data-git="vergi" tabindex="0"><div class="l">Bu ay ödenecek KDV</div><div class="v">${o.kdv ? tl(o.kdv.odenecek) : '–'}</div>${o.kdv ? gecenAyFarki(o.kdv.odenecek, o.gecenAy?.kdv, 'notr', 'geçen ayın KDV\'sine göre') : ''}<div class="d">${o.kdv ? `${ayAdi(o.kdv.donem)} dönemi, taslak` : 'Hesaplanmadı'}</div></div>
     </div>`;
   const panel = `<div class="card hatirlat-panel" id="hatirlatPanel" hidden></div>`;
   const alt = `<div class="grid two">
@@ -789,7 +801,7 @@ const SAYFALAR = {
   async ana() {
     const o = await api('/ana-sayfa');
     $('#firma').textContent = o.firma?.unvan ?? 'Firma tanımlı değil';
-    BUGUN = o.bugun; OFIS = !!o.ofis; $('#tarih').textContent = tarih(o.bugun);
+    BUGUN = o.bugun; OFIS = !!o.ofis; $('#tarih').textContent = tarih(o.bugun); OZET_GECEN_TARIH = o.gecenAy?.tarih ?? '';
     seritCiz(o.mukellef);
     rozet.belgeler = o.bekleyenBelge || '';
     rozet.musavir = o.acikTalep || '';
@@ -802,9 +814,9 @@ const SAYFALAR = {
     if (ornek('ana')) return anaBuyuk(ornek('ana'), o, ay, yuzde, AYLAR);
     return `<div class="head"><div><h1>Ana Sayfa</h1><div class="sub">${esc(o.firma?.unvan ?? '')}</div></div></div>
     <div class="grid kpis">
-      <div class="card kpi tikla" data-git="kasa" tabindex="0"><div class="l">Kasa ve banka</div><div class="v">${tl(o.nakitToplam)}</div><div class="d">${o.nakit.map(h => `${esc(h.ad)}: ${tl(h.bakiye)}`).join(' · ')}</div></div>
-      <div class="card kpi tikla" data-git="cariler" tabindex="0"><div class="l">Müşterilerden alacak</div><div class="v">${tl(o.alacak)}</div><div class="d ${BigInt(o.vadesiGecen) ? 'down' : ''}">Vadesi geçen ${tl(o.vadesiGecen)}</div></div>
-      <div class="card kpi tikla" data-git="cariler" tabindex="0"><div class="l">Tedarikçilere borç</div><div class="v">${tl(o.borc)}</div></div>
+      <div class="card kpi tikla" data-git="kasa" tabindex="0"><div class="l">Kasa ve banka</div><div class="v">${tl(o.nakitToplam)}</div>${gecenAyFarki(o.nakitToplam, o.gecenAy?.nakitToplam, 'yukari')}<div class="d">${o.nakit.map(h => `${esc(h.ad)}: ${tl(h.bakiye)}`).join(' · ')}</div></div>
+      <div class="card kpi tikla" data-git="cariler" tabindex="0"><div class="l">Müşterilerden alacak</div><div class="v">${tl(o.alacak)}</div>${gecenAyFarki(o.alacak, o.gecenAy?.alacak, 'notr')}<div class="d ${BigInt(o.vadesiGecen) ? 'down' : ''}">Vadesi geçen ${tl(o.vadesiGecen)}</div></div>
+      <div class="card kpi tikla" data-git="cariler" tabindex="0"><div class="l">Tedarikçilere borç</div><div class="v">${tl(o.borc)}</div>${gecenAyFarki(o.borc, o.gecenAy?.borc, 'asagi')}</div>
       <div class="card kpi tikla" data-git="vergi" tabindex="0"><div class="l">${o.kdv ? `${esc(o.kdv.donem)} KDV (taslak)` : 'KDV'}</div><div class="v">${o.kdv ? tl(o.kdv.odenecek) : '–'}</div><div class="d">${o.kdv && BigInt(o.kdv.devreden) ? `Sonraki aya devreden ${tl(o.kdv.devreden)}` : 'Ödenecek tutar'}</div></div>
     </div>
     <div class="grid two">
@@ -2723,13 +2735,17 @@ function asistanDugmesiYerlestir() {
   if (bas) bas.append(d); else $('.toolbar').append(d);
   $('.toolbar').hidden = !$('.toolbar').contains(d) && $('#mukellefSerit').hidden;
 }
+// Sayfa gelene kadar soluk gri kutular (boş ekran yerine). Ekran okuyucuya "yükleniyor" denir.
+const ISKELET = `<div class="iskelet" aria-busy="true" aria-label="Yükleniyor"><div class="isk-baslik"><i style="width:180px;height:22px"></i><i style="width:300px"></i></div>
+  <div class="isk-satir">${'<i class="isk-dugme"></i>'.repeat(4)}</div><div class="isk-kutular">${'<i class="isk-kutu"></i>'.repeat(4)}</div>
+  <div class="isk-iki"><i class="isk-buyuk"></i><i class="isk-buyuk"></i></div></div>`;
 async function git(k) {
   $('.toolbar').append($('#asistanAc')); // sayfa yeniden çizilirken düğme silinmesin
   aktif = k; menuCiz(k);
-  $('#sayfa').innerHTML = '<div class="empty">Yükleniyor…</div>';
+  $('#sayfa').innerHTML = ISKELET;
   try { SONRA = null; $('#sayfa').innerHTML = await SAYFALAR[k](); menuCiz(k); asistanDugmesiYerlestir(); const s = SONRA; SONRA = null; await s?.(); window.dispatchEvent(new Event('denk-sayfa')); }
   catch (e) {
-    if (e.kod === 'GIRIS' || e.kod === 'FIRMA') { await girisEkrani(); return git(k); }
+    if (e.kod === 'GIRIS' || e.kod === 'FIRMA') { await girisEkrani(); tamEkranKapat(); return git(k); }
     $('#sayfa').innerHTML = `<div class="err">Motora ulaşılamadı: ${esc(e.message)}</div>`;
   }
 }
@@ -2750,6 +2766,7 @@ $('#soruFormu').addEventListener('submit', async e => {
   e.preventDefault();
   const soru = $('#soru').value.trim(); if (!soru) return;
   $('#soru').value = ''; mesaj('ben', soru);
+  if (await faturaTaslagiMi(soru)) return;
   try { const c = await api('/asistan', { soru }); mesaj('o', c.cevap, [c.kaynak === 'yerel' ? 'Kendi kayıtlarınızdan' : 'Yapay zekâ', ...c.notlar].join(' · ')); }
   catch (er) { mesaj('o', `Cevap alınamadı: ${er.message}`); }
 });
@@ -2799,7 +2816,12 @@ async function guncellemeDenetle() {
     // İki adım: ilk basışta ne olacağı söylenir, ikinci basışta kurulur (pencere içi onay kutusu her sistemde çalışmaz).
     if (!onay) { onay = true; d.textContent = `${y.surum} kurulsun mu? Program yeniden açılır, kayıtlar etkilenmez. Onay için tekrar basın`; return; }
     d.disabled = true; d.textContent = 'İndiriliyor…';
-    try { await invoke('guncelleme_kur'); } catch (e) { d.disabled = false; d.textContent = 'Güncelleme olmadı'; d.title = String(e); }
+    const notlar = String(y.notlar ?? '').split(/\n+/).map(x => x.replace(/^[-*•]\s*/, '').trim()).filter(Boolean).slice(0, 4);
+    guncellemeEkrani({ yeni: y.surum, simdiki: y.simdiki, ilerleme: null, notlar });
+    const dinle = window.__TAURI__?.event?.listen;
+    const birak = dinle ? await dinle('guncelleme-ilerleme', ev => { const [n, top] = ev.payload ?? []; const yuzde = top ? Math.min(99, Math.floor((n * 100) / top)) : null;
+      guncellemeEkrani({ yeni: y.surum, simdiki: y.simdiki, ilerleme: yuzde, notlar, asama: yuzde === 99 ? 'kuruluyor' : 'indiriliyor' }); }) : null;
+    try { await invoke('guncelleme_kur'); } catch (e) { birak?.(); tamEkranKapat(); d.disabled = false; d.textContent = 'Güncelleme olmadı'; d.title = String(e); }
   };
 }
 
@@ -2840,11 +2862,200 @@ $('#kisiPanel').addEventListener('click', async e => {
   OTURUM = ''; location.reload();
 });
 
+// ── Asistan: "Ayşe Demir'e 1.500 TL'lik pasta için fatura kes" gibi bir istekten fatura TASLAĞI hazırlar.
+// Hiçbir şey kesilmez ve kaydedilmez: taslak fatura formunda açılır, kişi kontrol edip kendisi keser. ──
+const trKucuk = t => String(t ?? '').toLocaleLowerCase('tr');
+function tutarBul(metin) {
+  const m = metin.match(/(\d{1,3}(?:[.\s]\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)\s*(?:tl|₺|lira|türk lirası)/i);
+  if (!m) return null;
+  const k = kurusOku(m[1].replace(/\s/g, '.'));
+  return k ? BigInt(k) : null;
+}
+async function faturaTaslagiMi(soru) {
+  const k = trKucuk(soru);
+  if (!/fatura/.test(k) || !/(kes|hazırla|oluştur|yaz|düzenle)/.test(k)) return false;
+  let cariler = [];
+  try { cariler = (await api('/cariler')).filter(c => c.tur !== 'tedarikci'); } catch { /* aşağıda sorulur */ }
+  // Kişi: unvanın ilk kelimesi (en az 3 harf) metinde geçiyorsa. Birden çok eşleşirse en çok kelimesi tutan seçilir.
+  const puan = c => trKucuk(c.unvan).split(/[\s.,]+/).filter(w => w.length >= 3 && !['ltd', 'şti', 'a.ş'].includes(w)).filter(w => k.includes(w)).length;
+  const aday = cariler.map(c => [c, puan(c)]).filter(([, p]) => p > 0).sort((a, b) => b[1] - a[1]);
+  const cari = aday[0]?.[0];
+  const tutar = tutarBul(soru);
+  const oranM = k.match(/%\s?(\d{1,2})|(\d{1,2})\s*kdv/);
+  const oran = oranM ? Number(oranM[1] ?? oranM[2]) : 20;
+  const dahil = /kdv dahil|kdv'li|kdvli/.test(k);
+  const ne = (soru.match(/([^\d,.;]{3,40}?)\s+için/i)?.[1] ?? '').replace(/^.*?(?:lik|lık|luk|lük)\s+/i, '').trim();
+  const matrah = tutar === null ? null : dahil ? (tutar * 100n + (100n + BigInt(oran)) / 2n) / (100n + BigInt(oran)) : tutar;
+  const kdv = matrah === null ? null : (matrah * BigInt(oran) + 50n) / 100n;
+  const eksik = [!cari && 'kime kesileceği', tutar === null && 'tutar'].filter(Boolean);
+  const d = document.createElement('div'); d.className = 'msg o taslak-kart';
+  d.innerHTML = `<b>Fatura taslağı ${eksik.length ? '(eksik var)' : 'hazır'}</b>
+    <dl><dt>Kime</dt><dd>${cari ? esc(cari.unvan) : '<span class="down">Bulamadım, formda seçin</span>'}</dd>
+    ${ne ? `<dt>Ne için</dt><dd>${esc(ne)}</dd>` : ''}
+    <dt>Tutar</dt><dd>${matrah === null ? '<span class="down">Yazmadınız, formda girin</span>' : `${tl(matrah)} + %${oran} KDV ${tl(kdv)} = <b>${tl(matrah + kdv)}</b>`}</dd></dl>
+    <div class="taslak-dugme"><button class="btn sm pri" data-taslak-ac>Taslağı aç</button><button class="btn sm" data-taslak-vazgec>Vazgeç</button></div>
+    <span class="not">Fatura kesilmedi. Formda kontrol edip siz kesersiniz.</span>`;
+  $('#mesajlar').append(d); d.scrollIntoView({ block: 'end' });
+  d.querySelector('[data-taslak-vazgec]').onclick = () => { d.querySelector('.taslak-dugme').innerHTML = '<span class="sub">Vazgeçildi.</span>'; };
+  d.querySelector('[data-taslak-ac]').onclick = async () => {
+    FATURA.tur = 'satis'; await git('faturalar');
+    try { await faturaFormu(); } catch (er) { mesaj('o', `Form açılamadı: ${er.message}`); return; }
+    const f = $('#faturaFormu'); if (!f) return;
+    if (cari) f.cariKodu.value = cari.kod;
+    const tr = f.querySelector('tr.kalem');
+    if (tr) {
+      if (ne) tr.querySelector('[name=aciklama]').value = ne.charAt(0).toLocaleUpperCase('tr') + ne.slice(1);
+      tr.querySelector('[name=miktar]').value = '1';
+      if (matrah !== null) tr.querySelector('[name=birimFiyat]').value = tl(matrah).replace(/\s*₺/, '');
+      const sec = tr.querySelector('[name=kdvOrani]'); if ([...sec.options].some(o => o.value === String(oran))) sec.value = String(oran);
+    }
+    f.cariKodu.dispatchEvent(new Event('change', { bubbles: true })); faturaToplamGuncelle();
+    f.classList.add('taslaktan'); f.scrollIntoView({ block: 'start' });
+  };
+  return true;
+}
+
+// ── Hızlı arama (⌘K / Ctrl+K): ekranlar, sık işler ve kişiler tek kutuda. Ok tuşlarıyla seçilir, Enter ile açılır. ──
+const HIZLI_ISLER = [['Fatura kes', 'faturalar', 'fatura kes yeni satış'], ['Fiş ya da fatura yükle', 'belgeler', 'belge fiş yükle fotoğraf'], ['Tahsilat al', 'kasa', 'para girişi tahsilat'], ['Ödeme yap', 'kasa', 'para çıkışı ödeme'],
+  ['KDV ne kadar?', 'vergi', 'kdv beyanname vergi'], ['Vergi günleri', 'vergi', 'takvim son gün'], ['Kim borçlu?', 'cariler', 'alacak borçlu hatırlat']];
+let ARAMA_KISI = null;
+async function hizliAramaAc() {
+  if ($('#hizliArama')) return;
+  const d = document.createElement('div'); d.id = 'hizliArama'; d.className = 'ha-perde';
+  d.innerHTML = `<div class="ha-kutu" role="dialog" aria-label="Hızlı arama"><div class="ha-giris"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+    <input id="haSoru" placeholder="Ekran, iş ya da kişi arayın…" autocomplete="off" spellcheck="false"><kbd>esc</kbd></div><div class="ha-liste" id="haListe" role="listbox"></div>
+    <div class="ha-alt"><span><kbd>↑</kbd><kbd>↓</kbd> seç</span><span><kbd>↵</kbd> aç</span><span>Asistana sormak için yazıp <kbd>⇧↵</kbd></span></div></div>`;
+  document.body.append(d);
+  const kapat = () => d.remove();
+  d.addEventListener('mousedown', e => { if (e.target === d) kapat(); });
+  if (!ARAMA_KISI) { try { ARAMA_KISI = await api('/cariler'); } catch { ARAMA_KISI = []; } }
+  const ekranlar = menuGruplari().flatMap(([g, o]) => o.filter(x => !x[2]).map(([k, ad]) => ({ tur: 'Ekran', ad, alt: g, git: k })));
+  const isler = HIZLI_ISLER.map(([ad, k, ek]) => ({ tur: 'İş', ad, alt: sayfaAdi(k), git: k, ek }));
+  const kisiler = (ARAMA_KISI ?? []).map(c => ({ tur: 'Kişi', ad: c.unvan, alt: c.tur === 'tedarikci' ? 'Tedarikçi' : 'Müşteri', git: 'cariler' }));
+  let secili = 0, sonuc = [];
+  const ciz = () => {
+    const q = trKucuk($('#haSoru').value.trim());
+    const uy = x => !q || trKucuk(`${x.ad} ${x.alt} ${x.ek ?? ''}`).split(/\s+/).some(w => w.startsWith(q)) || trKucuk(x.ad).includes(q);
+    sonuc = [...isler.filter(uy).slice(0, q ? 6 : 4), ...ekranlar.filter(uy).slice(0, q ? 8 : 6), ...(q ? kisiler.filter(uy).slice(0, 6) : [])];
+    if (q) sonuc.push({ tur: 'Asistan', ad: `“${$('#haSoru').value.trim()}” diye asistana sor`, alt: '', soru: $('#haSoru').value.trim() });
+    secili = Math.min(secili, Math.max(0, sonuc.length - 1));
+    let son = '';
+    $('#haListe').innerHTML = sonuc.map((x, i) => { const bas = x.tur !== son ? `<div class="ha-grup">${x.tur === 'İş' ? 'Sık işler' : x.tur === 'Ekran' ? 'Ekranlar' : x.tur === 'Kişi' ? 'Kişiler' : 'Bulamadınız mı?'}</div>` : ''; son = x.tur;
+      return `${bas}<button class="ha-oge ${i === secili ? 'secili' : ''}" role="option" aria-selected="${i === secili}" data-ha="${i}"><span>${esc(x.ad)}</span><small>${esc(x.alt)}</small></button>`; }).join('') || '<div class="ha-bos">Bir şey bulunamadı.</div>';
+    $('#haListe .secili')?.scrollIntoView({ block: 'nearest' });
+  };
+  const ac = x => { if (!x) return; kapat(); if (x.soru) { asistanGoster(true); $('#soru').value = x.soru; $('#soruFormu').requestSubmit(); } else git(x.git); };
+  $('#haSoru').addEventListener('input', () => { secili = 0; ciz(); });
+  $('#haSoru').addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { secili = (secili + 1) % Math.max(1, sonuc.length); ciz(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { secili = (secili - 1 + sonuc.length) % Math.max(1, sonuc.length); ciz(); e.preventDefault(); }
+    else if (e.key === 'Enter') { e.preventDefault(); ac(e.shiftKey ? sonuc.find(x => x.soru) : sonuc[secili]); }
+    else if (e.key === 'Escape') kapat();
+  });
+  $('#haListe').addEventListener('click', e => { const b = e.target.closest('[data-ha]'); if (b) ac(sonuc[+b.dataset.ha]); });
+  ciz(); $('#haSoru').focus();
+}
+document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#hizliArama') ? $('#hizliArama').remove() : hizliAramaAc(); } });
+$('#aramaAc')?.addEventListener('click', hizliAramaAc);
+if (!/Mac|iPhone|iPad/.test(navigator.platform)) { const k = $('#aramaKisayol'); if (k) k.textContent = 'Ctrl K'; }
+
+// ── Tam ekranlar: açılış, giriş, güncelleme. Her birinin seçenekleri önizlemede denkOrnek.ekran() ile gösterilir;
+// seçim yapılınca seçilmeyenler silinir. Program açılırken açılış ekranı, girişte giriş ekranı, güncellemede güncelleme ekranı çıkar. ──
+const LOGO_SVG = (b = 64) => `<svg viewBox="0 0 64 64" width="${b}" height="${b}" aria-hidden="true"><rect width="64" height="64" rx="15" fill="var(--logo-kare,#121417)"/><circle cx="24.5" cy="36.5" r="10" fill="none" stroke="var(--logo-harf,#fff)" stroke-width="6.5"/><path d="M35 14v34" stroke="var(--logo-harf,#fff)" stroke-width="6.5" stroke-linecap="round"/><circle cx="46" cy="44.5" r="4.2" fill="var(--logo-nokta,#2348c4)"/></svg>`;
+const SURUM = '1.0.0';
+const EKRAN_ORNEKLERI = {
+  acilis: ['Program açılırken', [['Sade beyaz', 'Beyaz ekranın ortasında logo, altında ince yükleme çizgisi ve ne yapıldığı ("Kayıtlar açılıyor").'], ['Kobalt', 'Tüm ekran bizim mavimiz; logo ve yazı beyaz. Güçlü bir marka ilk izlenimi.'], ['Küçük pencere', 'Masaüstünde ortada küçük bir pencere: solda logo, sağda ad ve sürüm, altta yükleme çubuğu. Mac ve Windows programlarındaki gibi.']]],
+  giris: ['Giriş ekranı', [['Ortada kart', 'Açık gri zemin, ortada beyaz kart: kullanıcı adı, parola, giriş. Sade ve tanıdık.'], ['İki bölmeli', 'Solda mavi bölmede logo ve üç güvence cümlesi, sağda form. Daha "ürün" hissi verir.'], ['Son giren kişi', 'Bu bilgisayarda en son giren kişinin adı ve baş harfleri hazır gelir; yalnız parola yazılır. "Başka kullanıcı" ile değişir.']]],
+  guncelleme: ['Güncelleme yüklenirken', [['Tam ekran', 'Program kapanmadan önce tüm ekranda: yeni sürüm, yüzde ile ilerleme, "kayıtlarınız etkilenmez", bu sürümde neler var.'], ['Köşede kart', 'Çalışmanız sürerken sağ altta küçük kart indirir; bitince "Yeniden başlat" ya da "Sonra" sorar.'], ['Üst şerit', 'Sayfanın üstünde ince mavi şerit: "Yeni sürüm hazır". İndirme arka planda, kurulum kapatırken de olabilir.']]],
+};
+const EKRAN = { acilis: 0, giris: 0, guncelleme: 0 };
+let GN_SAYAC = null; // önizlemede güncelleme benzetiminin sayacı
+function tamEkranKapat() { clearInterval(GN_SAYAC); GN_SAYAC = null; document.querySelectorAll('[data-tam-ekran]').forEach(x => x.remove()); }
+function tamEkran(html, sinif = '') { document.querySelectorAll('[data-tam-ekran]').forEach(x => x.remove()); const d = document.createElement('div'); d.className = `tam-ekran ${sinif}`; d.dataset.tamEkran = ''; d.innerHTML = html; document.body.append(d); return d; }
+
+function acilisEkrani(durum = 'Kayıtlar açılıyor…') {
+  const v = EKRAN.acilis;
+  if (v === 2) return tamEkran(`<div class="ac-pencere"><div class="ac-p-ust">${LOGO_SVG(56)}<div><b class="ac-ad">denk</b><small>Ön muhasebe ve muhasebe · Sürüm ${SURUM}</small></div></div>
+    <div class="ac-cizgi"><i></i></div><small class="ac-durum">${esc(durum)}</small></div>`, 'ac ac-masaustu');
+  return tamEkran(`<div class="ac-orta">${LOGO_SVG(v === 1 ? 72 : 64)}<b class="ac-ad">denk</b><div class="ac-cizgi"><i></i></div><small class="ac-durum">${esc(durum)}</small></div>
+    <small class="ac-surum">Sürüm ${SURUM}${WEB ? '' : ' · Kayıtlar bu bilgisayarda, şifreli'}</small>`, `ac ${v === 1 ? 'ac-kobalt' : ''}`);
+}
+
+const GOZ = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+/** Giriş ekranının HTML'i. kurulum: ilk açılışta işletme sahibi hesabı oluşturulur. */
+function girisHtml({ kurulum = false, ofisSecilebilir = false, firma = '' } = {}) {
+  const v = kurulum ? Math.min(EKRAN.giris, 1) : EKRAN.giris;
+  let son = null; try { son = JSON.parse(localStorage.getItem('denk.sonGiren') ?? 'null'); } catch { /* yok */ }
+  if (v === 2 && !son && window.__DENK__?.belirtec === 'onizleme') son = { ad: 'Ayşe Kaya' }; // önizleme: daha önce giren biri varmış gibi
+  const kisiHazir = v === 2 && son;
+  const bas = n => String(n).split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0].toLocaleUpperCase('tr')).join('');
+  const parola = `<label class="gr-alan">Parola<span class="gr-parola"><input name="parola" type="password" autocomplete="${kurulum ? 'new-password' : 'current-password'}" required ${kisiHazir ? 'autofocus' : ''}><button type="button" class="gr-goz" data-parola-goster aria-label="Parolayı göster">${GOZ}</button></span></label>`;
+  const form = `<form id="girisFormu" class="gr-form">
+    ${kurulum && ofisSecilebilir ? `<fieldset class="gr-kip"><legend>Denk'i ne için kuruyorsunuz? <small>Sonradan değişmez.</small></legend>
+      <label><input type="radio" name="kip" value="isletme" checked><span><b>Kendi işletmem</b><small>Kendi defterimi tutacağım</small></span></label>
+      <label><input type="radio" name="kip" value="ofis"><span><b>Mali müşavir ofisi</b><small>Mükelleflerimin defterleri</small></span></label></fieldset>` : ''}
+    ${kisiHazir ? `<div class="gr-kisi"><span class="gr-avatar">${esc(bas(son.ad))}</span><div><b>${esc(son.ad)}</b><button type="button" class="gr-baglanti" data-baska-kullanici>Başka kullanıcı</button></div><input type="hidden" name="ad" value="${esc(son.ad)}"></div>`
+      : `<label class="gr-alan">Kullanıcı adı<input name="ad" autocomplete="username" required autofocus></label>`}
+    ${parola}
+    ${kurulum ? '<p class="gr-ipucu">En az 10 karakter. Bir cümle ya da birkaç kelime kolay hatırlanır.</p>' : `<details class="gr-kod"><summary>İki adımlı doğrulama açtıysanız</summary><label class="gr-alan">Telefonunuzdaki 6 haneli kod<input name="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123 456"></label></details>`}
+    <button class="btn pri gr-dugme" type="submit">${kurulum ? 'Hesabı oluştur' : 'Giriş yap'}</button>
+    <div class="err" id="girisHata" hidden></div>
+    ${kurulum ? '' : '<button type="button" class="gr-baglanti gr-unuttum" data-parola-unuttum>Parolamı unuttum</button><p class="gr-unuttum-not" hidden>Parolanızı işletme sahibi Ayarlar › Kullanıcılar bölümünden sıfırlayabilir. İşletme sahibiyseniz kurtarma anahtarınızla girebilirsiniz. Güvenlik için parolanızı biz de bilmeyiz.</p>'}
+  </form>`;
+  const baslik = kurulum ? 'Hoş geldiniz' : kisiHazir ? 'Tekrar hoş geldiniz' : 'Giriş yapın';
+  const alt = kurulum ? 'Önce işletme sahibi hesabını oluşturalım. Sonra çalışanlarınızı ve mali müşavirinizi ekleyebilirsiniz.' : firma ? esc(firma) : 'Kayıtlarınızı açmak için giriş yapın.';
+  const guvence = `<p class="gr-guvence"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>${WEB ? 'Kayıtlar Türkiye\'deki Denk sunucusunda, şifreli.' : 'Kayıtlar bu bilgisayarda, şifreli.'}</p>`;
+  if (v === 1) return `<div class="gr-bolmeli"><div class="gr-sol">${LOGO_SVG(44)}<b class="gr-marka">denk</b><h2>Defteriniz her gün denk.</h2>
+      <ul><li>Vergi günlerini kaçırmazsınız; Denk günü gelmeden hatırlatır.</li><li>Fişinizi çekin, gerisini Denk okusun.</li><li>Mali müşavirinizle aynı defter, aynı rakamlar.</li></ul><small>Sürüm ${SURUM}</small></div>
+    <div class="gr-sag"><div class="gr-icerik"><h1>${baslik}</h1><p class="sub">${alt}</p>${form}${guvence}</div></div></div>`;
+  return `<div class="gr-ortala"><div class="gr-logo">${LOGO_SVG(36)}<b class="gr-marka">denk</b></div><div class="gr-kart"><h1>${baslik}</h1><p class="sub">${alt}</p>${form}</div>${guvence}<small class="gr-surum">Sürüm ${SURUM}</small></div>`;
+}
+function girisOlaylari(kok) {
+  kok.querySelector('[data-parola-goster]')?.addEventListener('click', e => { const i = e.currentTarget.previousElementSibling; i.type = i.type === 'password' ? 'text' : 'password'; e.currentTarget.setAttribute('aria-label', i.type === 'password' ? 'Parolayı göster' : 'Parolayı gizle'); i.focus(); });
+  kok.querySelector('[data-parola-unuttum]')?.addEventListener('click', () => { kok.querySelector('.gr-unuttum-not').hidden = false; });
+  kok.querySelector('[data-baska-kullanici]')?.addEventListener('click', () => { const k = kok.querySelector('.gr-kisi'); k.outerHTML = '<label class="gr-alan">Kullanıcı adı<input name="ad" autocomplete="username" required></label>'; kok.querySelector('[name=ad]').focus(); });
+}
+
+/** Güncelleme ekranı. ilerleme: 0-100 ya da null (bilinmiyor). */
+function guncellemeEkrani({ yeni = '1.1.0', simdiki = SURUM, ilerleme = 46, notlar = ['Fatura taslağını asistan hazırlayabiliyor', 'Hızlı arama (⌘K)', 'Kutucuklarda geçen aya göre fark'], asama = 'indiriliyor' } = {}) {
+  const v = EKRAN.guncelleme;
+  const yuzde = ilerleme === null ? '' : `%${ilerleme}`;
+  const cubuk = `<div class="gn-cubuk ${ilerleme === null ? 'belirsiz' : ''}"><i style="width:${ilerleme ?? 30}%"></i></div>`;
+  const yazi = asama === 'kuruluyor' ? 'Kuruluyor; program birazdan yeniden açılacak' : asama === 'hazir' ? 'İndirildi, kurulmaya hazır' : `İndiriliyor ${yuzde}`;
+  if (v === 1) { document.querySelectorAll('[data-tam-ekran]').forEach(x => x.remove()); const d = document.createElement('div'); d.className = 'gn-kose'; d.dataset.tamEkran = '';
+    d.innerHTML = `<div class="gn-kose-ust">${LOGO_SVG(28)}<div><b>Denk ${esc(yeni)}</b><small>${esc(yazi)}</small></div></div>${asama === 'hazir' ? '' : cubuk}
+      <div class="gn-kose-dugme">${asama === 'hazir' ? '<button class="btn sm pri" data-gn-baslat>Yeniden başlat</button><button class="btn sm" data-gn-sonra>Kapatırken kur</button>' : '<span class="sub">Çalışmaya devam edebilirsiniz.</span>'}</div>`;
+    document.body.append(d); return d; }
+  if (v === 2) { document.querySelectorAll('[data-tam-ekran]').forEach(x => x.remove()); const d = document.createElement('div'); d.className = 'gn-serit'; d.dataset.tamEkran = '';
+    d.innerHTML = `<span><b>Yeni sürüm ${esc(yeni)}</b> ${asama === 'hazir' ? 'hazır. Yeniden başlatınca kurulur, kayıtlarınız etkilenmez.' : `${esc(yazi)}…`}</span>${asama === 'hazir' ? '<button class="btn sm" data-gn-baslat>Şimdi yeniden başlat</button><button class="gn-x" data-gn-sonra aria-label="Sonra">Sonra</button>' : `<span class="gn-mini">${cubuk}</span>`}`;
+    const ana = $('.main') ?? document.body; ana.prepend(d); return d; }
+  return tamEkran(`<div class="gn-orta">${LOGO_SVG(56)}<h1>Denk güncelleniyor</h1><p class="sub">Sürüm ${esc(simdiki)} → <b>${esc(yeni)}</b></p>${cubuk}
+    <div class="gn-bilgi"><span>${esc(yazi)}</span><span>${ilerleme === null ? '' : `${yuzde}`}</span></div>
+    <p class="gn-guven">Kayıtlarınız etkilenmez. Bitince program kendiliğinden açılır; bilgisayarı kapatmayın.</p>
+    ${notlar.length ? `<div class="gn-notlar"><b>Bu sürümde</b><ul>${notlar.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}</div>`, 'gn');
+}
+
+// Önizleme: ekranları ve seçeneklerini göstermek için (programda kendi zamanında çıkarlar).
+window.denkOrnek.ekranlar = () => Object.entries(EKRAN_ORNEKLERI).map(([k, [ad, o]]) => ({ anahtar: k, ad, ornekler: o, secili: EKRAN[k] }));
+window.denkOrnek.ekran = (k, i = EKRAN[k]) => {
+  EKRAN[k] = i;
+  if (k === 'acilis') { const d = acilisEkrani(); d.addEventListener('click', tamEkranKapat); return; }
+  if (k === 'giris') { const d = tamEkran(girisHtml({ firma: 'Lezzet Durağı Gıda Ltd. Şti.' }), 'gr'); girisOlaylari(d);
+    d.querySelector('#girisFormu').addEventListener('submit', e => { e.preventDefault(); tamEkranKapat(); }); return; }
+  if (k === 'guncelleme') { tamEkranKapat(); let n = 12; guncellemeEkrani({ ilerleme: n });
+    GN_SAYAC = setInterval(() => { n += 11; if (n < 100) return guncellemeEkrani({ ilerleme: n });
+      const t = GN_SAYAC; GN_SAYAC = null; clearInterval(t); guncellemeEkrani({ ilerleme: 100, asama: EKRAN.guncelleme === 0 ? 'kuruluyor' : 'hazir' }); }, 450); }
+
+};
+window.denkOrnek.ekranKapat = tamEkranKapat;
+document.addEventListener('click', e => { if (e.target.closest('[data-gn-sonra]') || (window.__DENK__?.belirtec === 'onizleme' && e.target.closest('.gn, [data-gn-baslat]'))) tamEkranKapat(); });
+
+acilisEkrani();
 girisEkrani().then(async () => {
   try { kisiCiz((await api('/oturum')).kullanici); } catch { /* menü boş kalır */ }
   zilYenile(); setInterval(zilYenile, 5 * 60 * 1000);
   // Ofis kipinde açılış sayfası Mükellefler (bir mükellefin defterine geçilmediyse).
   let ilk = 'ana';
   try { const o = await api('/ana-sayfa'); if (o.ofis && !o.mukellef) { OFIS = true; ilk = 'mukellefler'; } } catch { /* sayfa hatayı gösterir */ }
-  git(ilk); guncellemeDenetle();
-}).catch(e => { $('#sayfa').innerHTML = `<div class="err">Motora ulaşılamadı: ${esc(e.message)}</div>`; });
+  await git(ilk); tamEkranKapat(); guncellemeDenetle();
+}).catch(e => { tamEkranKapat(); $('#sayfa').innerHTML = `<div class="err">Motora ulaşılamadı: ${esc(e.message)}</div>`; });

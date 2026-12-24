@@ -183,13 +183,25 @@ export function anaSayfa(depo: TamDepo, bugun: string) {
   const borc = cariler(depo).reduce((a, c) => { const b = cariBakiyesi(fisler, c, bugun).borc; return a + (b > 0n ? b : 0n); }, 0n);
   let kdv: { donem: string; odenecek: bigint; devreden: bigint } | undefined;
   try { const k = kdvBeyani(depo, bugun.slice(0, 7)); kdv = { donem: k.donem, odenecek: k.odenecek, devreden: k.sonrakiDevreden }; } catch { /* firma tanımlı değil */ }
+  // Geçen ay sonu: kutucukların altındaki "geçen aya göre" farkı için aynı rakamlar bir önceki ayın son günü itibarıyla.
+  const ilk = new Date(`${bugun.slice(0, 7)}-01T00:00:00Z`); ilk.setUTCDate(0);
+  const gecenAySonu = ilk.toISOString().slice(0, 10);
+  let gecenKdv: bigint | undefined;
+  try { gecenKdv = kdvBeyani(depo, gecenAySonu.slice(0, 7)).odenecek; } catch { /* firma tanımlı değil */ }
+  const gecenAy = {
+    tarih: gecenAySonu,
+    nakitToplam: nakitHesaplar(depo).reduce((a, h) => a + nakitBakiyesi(fisler, h, gecenAySonu).tl, 0n),
+    alacak: yaslandirma(depo, gecenAySonu).reduce((a, x) => a + x.toplam, 0n),
+    borc: cariler(depo).reduce((a, c) => { const b = cariBakiyesi(fisler, c, gecenAySonu).borc; return a + (b > 0n ? b : 0n); }, 0n),
+    kdv: gecenKdv,
+  };
   const yil = Number(bugun.slice(0, 4));
   const takvim = firma ? yaklasanlar([...vergiTakvimi(firma, yil - 1, stopajKayitlari(depo).length > 0), ...vergiTakvimi(firma, yil, stopajKayitlari(depo).length > 0)], bugun, 30) : [];
   return {
     urun: URUN.ad, bugun,
     firma: firma ? { unvan: firma.unvan, vergiNo: firma.vergiNo, defterTuru: firma.defterTuru } : null,
     nakit, nakitToplam: nakit.reduce((a, h) => a + h.bakiye, 0n),
-    alacak, vadesiGecen, borc, kdv,
+    alacak, vadesiGecen, borc, kdv, gecenAy,
     gelirGider: gelirGiderOzeti(fisler, yil),
     takvim: takvim.map(t => ({ ad: t.ad, donem: t.donem, sonGun: t.sonGun, mevzuat: t.mevzuat })),
     bekleyenBelge: kuyruk(depo, 'okundu').length + kuyruk(depo, 'okunamadi').length,

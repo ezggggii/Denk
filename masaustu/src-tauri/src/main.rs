@@ -39,7 +39,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 #[derive(Clone, Serialize, Deserialize)]
 struct MotorBilgisi {
@@ -465,8 +465,17 @@ async fn guncelleme_kur(app: tauri::AppHandle) -> Result<(), String> {
         .ok_or("Yeni sürüm yok")?;
     // İndirme ve imza doğrulaması motor çalışırken yapılır; kurulumdan hemen önce motor kapatılır (Windows'ta
     // kurulum programı çalışan dosyaların üzerine yazamaz).
+    // İlerleme pencereye "guncelleme-ilerleme" olayıyla gider: [indirilen bayt, toplam bayt (bilinmiyorsa null)].
+    let pencere = app.clone();
+    let mut indirilen: u64 = 0;
     let paket = u
-        .download(|_, _| {}, || {})
+        .download(
+            move |parca, toplam| {
+                indirilen += parca as u64;
+                let _ = pencere.emit("guncelleme-ilerleme", (indirilen, toplam));
+            },
+            || {},
+        )
         .await
         .map_err(|e| format!("Güncelleme indirilemedi ya da imzası doğrulanamadı: {e}"))?;
     motoru_durdur(&app);
