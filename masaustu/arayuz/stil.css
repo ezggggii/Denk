@@ -765,3 +765,30 @@ h2 .sag{float:right;font-weight:700}
 [data-stil="b"][data-theme="dark"] .btn.pri,[data-stil="b"][data-theme="dark"] .hizli.cip .birinci,[data-stil="b"][data-theme="dark"] .hizli.cip .birinci svg{color:var(--panel)}
 :root[data-theme="dark"] .logo svg rect{fill:#2a2d33}
 :root[data-theme="dark"] .logo svg circle[fill="#2348c4"]{fill:#8ea8f5}
+
+/* Normal program ölçüleri (kullanıcı 24 Ara): yazılar küçük ve net, yan sütunlar dar,
+   orta alan en çok 1160px; geniş ekranda orta boş kalabilir. */
+.body{grid-template-columns:200px minmax(0,1fr) 300px}
+.body.ai-closed{grid-template-columns:200px minmax(0,1fr) 0}
+.content>*{max-width:1160px}
+[data-stil="b"] body{font-size:13px}
+[data-stil="b"] .titlebar{height:44px;font-size:12.5px}
+[data-stil="b"] .ust-dugme{width:30px;height:30px}
+[data-stil="b"] .grp{font-size:11.5px;padding:14px 10px 4px}
+[data-stil="b"] .nav{padding:5px 10px;font-size:13px}
+[data-stil="b"] .foot{font-size:11px}
+[data-stil="b"] h1{font-size:19px}
+[data-stil="b"] h1.selam{font-size:22px;letter-spacing:-.02em}
+[data-stil="b"] h2{font-size:13.5px}
+[data-stil="b"] .sub{font-size:12.5px}
+[data-stil="b"] .content{padding:20px 28px}
+[data-stil="b"] .card{padding:14px 16px}
+[data-stil="b"] .kpi .l{font-size:12px}
+[data-stil="b"] .kpi .v{font-size:20px;margin-top:4px}
+[data-stil="b"] .kpi .d{font-size:11.5px}
+[data-stil="b"] .btn{padding:4px 10px;font-size:12.5px}
+[data-stil="b"] .hizli.cip .hizli-dugme{min-height:32px;padding:4px 12px 4px 9px;font-size:13px}
+[data-stil="b"] .hizli.cip .hizli-dugme svg{width:16px;height:16px}
+[data-stil="b"] .hizli-dugme{min-height:40px}
+[data-stil="b"] th,[data-stil="b"] td{font-size:12.5px}
+[data-stil="b"] .pill{font-size:12px}
