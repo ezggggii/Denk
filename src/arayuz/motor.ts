@@ -27,7 +27,7 @@ import { geciciVergiTaslagi } from '../vergi/beyanname.ts';
 import { beyannamePaketi, geciciVergiHazirla, kdv1Hazirla } from '../vergi/ebeyanname.ts';
 import { ImapIstemci, epostaBelgeleriniCek, epostaKasaAdi, type Baglayici, type ImapAyari } from '../belge/eposta.ts';
 import { tesvikRaporu, tesvikSorulari } from '../bordro/tesvik.ts';
-import { personeller, personelEkle, personelGuncelle, personelCikis, bordroOnizle, bordroOku, bordroKaydet, bordrolar, nettenBrute, CIKIS_NEDENLERI, sgkBildirimiIsaretle, sgkBildirimleri, sgkSonGun, type BordroEki, type Personel } from '../bordro/bordro.ts';
+import { personeller, personelEkle, personelGuncelle, personelCikis, bordroOnizle, bordroOku, bordroKaydet, bordrolar, nettenBrute, odenecekNet, devirMatrahi, CIKIS_NEDENLERI, sgkBildirimiIsaretle, sgkBildirimleri, sgkSonGun, type BordroEki, type Personel } from '../bordro/bordro.ts';
 import { iseGirisXml, istenCikisXml } from '../bordro/sgkBildirge.ts';
 import { muhsgkHazirla } from '../vergi/muhsgk.ts';
 import { tebligatKaydet, tebligatKapat, tebligatlar, tebligatSureleri, tebligGunu, type TebligatTuru } from '../vergi/tebligat.ts';
@@ -310,22 +310,24 @@ export function vergiOzeti(depo: TamDepo, donem: string, bugun: string) {
 const tcknMaske = (t: string) => `${t.slice(0, 3)}******${t.slice(-2)}`;
 
 /** Personel ve bordro ekranı: personel listesi, seçilen ayın kayıtlı bordrosu ya da önizlemesi. */
-export function bordroOzeti(depo: TamDepo, donem: string) {
+export function bordroOzeti(depo: TamDepo, donem: string, ekler: Record<string, BordroEki> = {}) {
   const kayitli = bordroOku(depo, donem);
-  const onizleme = kayitli ? undefined : bordroOnizle(depo, donem);
+  const onizleme = kayitli ? undefined : bordroOnizle(depo, donem, ekler);
   const satirlar = kayitli ? kayitli.satirlar : onizleme!.satirlar;
   // Yılın önceki aylarında çalışıp bordrosu kaydedilmemiş personel varsa kümülatif gelir vergisi matrahı eksik başlar.
   const yil = donem.slice(0, 4), onceki = bordrolar(depo).filter(b => b.donem.startsWith(yil) && b.donem < donem);
   const kumulatifEksik = !kayitli && donem.slice(5) !== '01' && satirlar.some(r => {
     const p = personeller(depo).find(x => x.kod === r.personel);
-    return p && p.giris < `${donem}-01` && !onceki.some(b => b.satirlar.some(x => x.personel === r.personel));
+    return p && p.giris < `${donem}-01` && !onceki.some(b => b.satirlar.some(x => x.personel === r.personel)) && !devirMatrahi(p, donem);
   });
   return {
     donem, kayitli: !!kayitli, kumulatifEksik, ...(kayitli ? { yevmiyeNo: kayitli.yevmiyeNo } : {}),
     personel: personeller(depo).map(p => ({ kod: p.kod, ad: p.ad, tckn: tcknMaske(p.tckn), giris: p.giris, cikis: p.cikis, cikisNedeni: p.cikisNedeni, brut: p.brut, imalat: !!p.imalat, engelli: !!p.engelli, soyad: p.soyad, meslekKodu: p.meslekKodu, belgeTuru: p.belgeTuru ?? '01', kanun: p.kanun ?? '05510',
-      dogumTarihi: p.dogumTarihi, cinsiyet: p.cinsiyet, meslekiBelge: p.meslekiBelge, issizAltiAy: p.issizAltiAy, iskurKayitli: p.iskurKayitli, tesvik6111Kullanildi: p.tesvik6111Kullanildi, ilaveIstihdam: p.ilaveIstihdam })),
+      dogumTarihi: p.dogumTarihi, cinsiyet: p.cinsiyet, meslekiBelge: p.meslekiBelge, issizAltiAy: p.issizAltiAy, iskurKayitli: p.iskurKayitli, tesvik6111Kullanildi: p.tesvik6111Kullanildi, ilaveIstihdam: p.ilaveIstihdam,
+      engellilikDerecesi: p.engellilikDerecesi, emekli: !!p.emekli, bes: !!p.bes, icra: p.icra, iban: p.iban, telefon: p.telefon, adres: p.adres, uyruk: p.uyruk, gorevAdi: p.gorevAdi, departman: p.departman,
+      ucretTuru: p.ucretTuru, sozlesme: p.sozlesme, kumulatifDevir: p.kumulatifDevir })),
     cikisNedenleri: CIKIS_NEDENLERI, sgkSicilVar: !!firmaOku(depo)?.sgkSicil,
-    satirlar: satirlar.map(r => ({ personel: r.personel, ad: r.ad, ...r.s })),
+    satirlar: satirlar.map(r => ({ personel: r.personel, ad: r.ad, ...r.s, gun: r.gun ?? 30, eksikGunNedeni: r.eksikGunNedeni, prim: r.prim, fazlaMesai: r.fazlaMesai, bes: r.bes, icra: r.icra, avans: r.avans, odenecek: odenecekNet(r) })),
     ...(onizleme ? { tesvikUyarilari: onizleme.tesvikUyarilari } : {}),
   };
 }
@@ -376,7 +378,13 @@ function personelSgkAlanlari(b: Record<string, unknown>): Partial<Personel> {
     ogrenim: n('ogrenim'), mezuniyetYili: n('mezuniyetYili'), gorev: n('gorev'), csgbIskolu: n('csgbIskolu'), ...(typeof b.eskiHukumlu === 'boolean' ? { eskiHukumlu: b.eskiHukumlu } : {}),
     // SGK teşvik uygunluğu (bordro.tesvik)
     dogumTarihi: m('dogumTarihi'), cinsiyet: m('cinsiyet') as Personel['cinsiyet'], meslekiBelge: m('meslekiBelge') as Personel['meslekiBelge'],
-    ...Object.fromEntries((['issizAltiAy', 'iskurKayitli', 'tesvik6111Kullanildi', 'ilaveIstihdam'] as const).filter(k => typeof b[k] === 'boolean').map(k => [k, b[k]])) };
+    ...Object.fromEntries((['issizAltiAy', 'iskurKayitli', 'tesvik6111Kullanildi', 'ilaveIstihdam', 'emekli', 'bes', 'engelli', 'imalat'] as const).filter(k => typeof b[k] === 'boolean').map(k => [k, b[k]])),
+    // Kimlik, iletişim, sözleşme (kullanıcı 24 Ara)
+    iban: m('iban')?.replace(/\s/g, '').toUpperCase(), telefon: m('telefon'), adres: m('adres'), uyruk: m('uyruk'), gorevAdi: m('gorevAdi'), departman: m('departman'),
+    ucretTuru: m('ucretTuru') as Personel['ucretTuru'], sozlesme: m('sozlesme') as Personel['sozlesme'],
+    ...(b.engellilikDerecesi !== undefined && b.engellilikDerecesi !== '' ? { engellilikDerecesi: Number(b.engellilikDerecesi) as 1 | 2 | 3 } : {}),
+    ...(b.icra && typeof b.icra === 'object' ? { icra: { daire: metin((b.icra as any).daire, 'İcra dairesi'), dosyaNo: metin((b.icra as any).dosyaNo, 'Dosya no'), kalan: sayi((b.icra as any).kalan, 'İcra borcu'), ...((b.icra as any).oran ? { oran: Number((b.icra as any).oran) } : {}), ...((b.icra as any).nafaka === true ? { nafaka: true } : {}) } } : {}),
+    ...(b.kumulatifDevir && typeof b.kumulatifDevir === 'object' ? { kumulatifDevir: { donem: metin((b.kumulatifDevir as any).donem, 'Devir ayı'), matrah: sayi((b.kumulatifDevir as any).matrah, 'Kümülatif matrah') } } : {}) };
   return Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined)) as Partial<Personel>;
 }
 /** Bordro kaydında kişi başı ekler: { P0001: { gun: 25, eksikGunNedeni: '21' } } */
@@ -388,6 +396,9 @@ function bordroEkleri(x: unknown): Record<string, BordroEki> {
     if (v.gun !== undefined && v.gun !== '') e.gun = Number(v.gun);
     if (typeof v.eksikGunNedeni === 'string' && v.eksikGunNedeni) e.eksikGunNedeni = v.eksikGunNedeni;
     if (v.ek !== undefined && v.ek !== '') e.ek = sayi(v.ek, 'Prim/ikramiye');
+    if (v.yemekNakit !== undefined && v.yemekNakit !== '') e.yemekNakit = sayi(v.yemekNakit, 'Nakit yemek');
+    if (v.avansKesintisi !== undefined && v.avansKesintisi !== '') e.avansKesintisi = sayi(v.avansKesintisi, 'Avans kesintisi');
+    if (v.fazlaMesaiSaat !== undefined && v.fazlaMesaiSaat !== '') { const n = Number(String(v.fazlaMesaiSaat).replace(',', '.')); if (!Number.isFinite(n)) throw new DefterHatasi('GIRDI', 'Fazla mesai saati sayı olmalı'); e.fazlaMesaiSaat = n; }
     r[k] = e;
   }
   return r;
@@ -661,7 +672,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
           kkeg: kkegDokumu(depo, `${yil}-01-01`, g),
         });
       }
-      if (req.method === 'GET' && yol === '/bordro') return gonder(200, bordroOzeti(depo, url.searchParams.get('donem') ?? g.slice(0, 7)));
+      if (req.method === 'GET' && yol === '/bordro') { let ek: unknown; try { ek = JSON.parse(url.searchParams.get('ekler') ?? '{}'); } catch { throw new DefterHatasi('GIRDI', 'Bordro ekleri okunamadı'); } return gonder(200, bordroOzeti(depo, url.searchParams.get('donem') ?? g.slice(0, 7), bordroEkleri(ek))); }
       // SGK işe giriş / işten ayrılış toplu XML'i (uyg.sgk.gov.tr/SgkTescil4a'ya yüklenir); kod=P0001,P0002
       if (req.method === 'GET' && yol === '/bordro/sgk-bildirge') {
         const tur = url.searchParams.get('tur'), kodlar = metin(url.searchParams.get('kod'), 'Personel').split(',').map(x => x.trim()).filter(Boolean);
@@ -1075,7 +1086,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
             ...(typeof b.kod === 'string' && b.kod.trim() ? { kod: b.kod.trim() } : {}), ...(typeof b.stokHesabi === 'string' ? { stokHesabi: b.stokHesabi } : {}),
             ...(typeof b.barkod === 'string' && b.barkod.trim() ? { barkod: b.barkod.trim() } : {}), ...(typeof b.kritikSeviye === 'string' && b.kritikSeviye.trim() ? { kritikSeviye: miktarOku(b.kritikSeviye) } : {}),
             ...(b.satisFiyati !== undefined && b.satisFiyati !== '' ? { satisFiyati: sayi(b.satisFiyati, 'Satış fiyatı') } : {}), ...(b.takip === 'seri' || b.takip === 'lot' ? { takip: b.takip } : {}), ...stokEkAlanlari(b, false) }, kim);
-          if (yol === '/personel') { const p = personelEkle(depo, { ad: metin(b.ad, 'Ad soyad'), tckn: metin(b.tckn, 'T.C. kimlik no'), giris: metin(b.giris, 'İşe giriş'), brut: sayi(b.brut, 'Brüt ücret'), ...(b.imalat === true ? { imalat: true } : {}), ...(b.engelli === true ? { engelli: true } : {}) }, kim); return { ...p, tckn: tcknMaske(p.tckn) }; }
+          if (yol === '/personel') { const p = personelEkle(depo, { ad: metin(b.ad, 'Ad soyad'), tckn: metin(b.tckn, 'T.C. kimlik no'), giris: metin(b.giris, 'İşe giriş'), brut: sayi(b.brut, 'Brüt ücret'), ...(b.imalat === true ? { imalat: true } : {}), ...(b.engelli === true ? { engelli: true } : {}), ...personelSgkAlanlari(b) }, kim); return { ...p, tckn: tcknMaske(p.tckn) }; }
           if (yol === '/personel/sgk') return { ...sgkBildirimiIsaretle(depo, metin(b.kod, 'Personel'), b.tur === 'cikis' ? 'cikis' : 'giris', metin(b.tarih, 'Tarih'), kim), tckn: '***' };
           if (yol === '/tebligat') return tebligatKaydet(depo, { tur: metin(b.tur, 'Tebligat türü') as TebligatTuru, kutuTarihi: metin(b.kutuTarihi, 'Tarih'), kurum: metin(b.kurum, 'Kurum'), konu: metin(b.konu, 'Konu'), ...(b.elden === true ? { elden: true } : {}), ...(b.tutar !== undefined && b.tutar !== '' ? { tutar: sayi(b.tutar, 'Tutar') } : {}), ...(typeof b.yaziSuresi === 'number' ? { yaziSuresi: b.yaziSuresi } : {}) }, kim);
           if (yol === '/tebligat/kapat') return tebligatKapat(depo, metin(b.no, 'Tebligat'), metin(b.sonuc, 'Sonuç'));

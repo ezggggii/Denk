@@ -1,9 +1,9 @@
 import { DefterHatasi, type Defter, type Fis, type Kullanici } from '../cekirdek/defter.ts';
 import { oranla, type Kurus } from '../cekirdek/para.ts';
-import { BORDRO, SGK_BILDIRIM } from '../cekirdek/kurallar.ts';
+import { BORDRO, BORDRO_EKLERI, SGK_BILDIRIM } from '../cekirdek/kurallar.ts';
 import { tlYaz } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
-import { tcknGecerli } from '../kartlar/kimlik.ts';
+import { ibanGecerli, tcknGecerli } from '../kartlar/kimlik.ts';
 import { gelirVergisi } from '../vergi/hesaplayici.ts';
 import { stopajKaydet } from '../vergi/muhtasar.ts';
 import { ayinIzinleri } from './izin.ts';
@@ -50,6 +50,26 @@ export interface Personel {
   ilaveIstihdam?: boolean;
   /** Yer altı işlerinde çalışıyor (yıllık izin dört gün fazla, 4857 md. 53). */
   yeralti?: boolean;
+  /** Engellilik derecesi (sağlık kurulu raporu): 1 (%80+), 2 (%60-79), 3 (%40-59). GVK 31 indirimi bordroda uygulanır. */
+  engellilikDerecesi?: 1 | 2 | 3;
+  /** Emekli olup çalışıyor: SGDP (belge türü 02), işsizlik primi ve hazine indirimi yok. */
+  emekli?: boolean;
+  /** BES otomatik katılım kesintisi yapılır (45 yaş altı zorunlu katılım; cayan kişide kaldırılır). */
+  bes?: boolean;
+  /** Maaş haczi: icra dairesinin bildirdiği borç. Aylık kesinti net ücretin `oran` yüzdesi (İİK 83; nafaka dışında en çok 25). */
+  icra?: { daire: string; dosyaNo: string; kalan: Kurus; oran?: number; nafaka?: boolean };
+  /** Kimlik ve iletişim; ödeme listesi için IBAN. */
+  iban?: string; telefon?: string; adres?: string; uyruk?: string;
+  /** İş yerindeki görev ve departman (SGK `gorev` kodundan ayrı, serbest metin). */
+  gorevAdi?: string; departman?: string;
+  /** Ücret anlaşması: brüt ya da net (net anlaşmada brüt, nettenBrute ile bulunup kaydedilir). */
+  ucretTuru?: 'brut' | 'net';
+  sozlesme?: 'belirsiz' | 'belirli' | 'kismi';
+  /**
+   * Yıl içinde Denk'e geçilen personelin önceki aylardan devreden kümülatif gelir vergisi matrahı (eski bordro pusulasındaki
+   * "kümülatif matrah"). `donem` devrin son ayı (YYYY-AA). Asgari ücret istisnasının kümülatifi verilmezse o aylar tam ay sayılarak hesaplanır.
+   */
+  kumulatifDevir?: { donem: string; matrah: Kurus; asgariMatrah?: Kurus };
 }
 
 const PER = 'personel', BORDRO_KART = 'bordro';
@@ -62,10 +82,38 @@ export function personelEkle(depo: TamDepo, p: Omit<Personel, 'kod'>, kim: Kulla
   // tablodaki ilk yılın asgari ücretiyle denetlenir; yoksa 2020'de girmiş biri hiç eklenemiyordu.
   const ilk = BORDRO.tumu()[0]!.baslangic;
   const asgari = BORDRO.gecerli(p.giris < ilk ? ilk : p.giris).deger.asgariBrut;
-  if (p.brut < asgari) throw new DefterHatasi('TUTAR', 'Brüt ücret asgari ücretin altında olamaz (tam süreli çalışma)');
+  if (p.brut < asgari && p.sozlesme !== 'kismi') throw new DefterHatasi('TUTAR', 'Brüt ücret asgari ücretin altında olamaz (tam süreli çalışma)');
+  personelAlanKontrol(p);
   const k: Personel = { ...p, kod: `P${String(depo.seriSonraki('personel')).padStart(4, '0')}` };
   depo.kartYaz(PER, k.kod, k);
   return k;
+}
+
+function personelAlanKontrol(p: Partial<Personel>) {
+  if (p.iban !== undefined && !ibanGecerli(p.iban)) throw new DefterHatasi('ALAN', 'IBAN geçersiz');
+  if (p.engellilikDerecesi !== undefined && ![1, 2, 3].includes(p.engellilikDerecesi)) throw new DefterHatasi('ALAN', 'Engellilik derecesi 1, 2 ya da 3');
+  if (p.icra) {
+    const o = p.icra.oran ?? 25;
+    if (!p.icra.daire?.trim() || !p.icra.dosyaNo?.trim()) throw new DefterHatasi('ALAN', 'İcra dairesi ve dosya numarası gerekli');
+    if (!(o > 0 && o <= (p.icra.nafaka ? 100 : 25))) throw new DefterHatasi('ALAN', 'Maaş haczi nafaka dışında net ücretin en çok dörtte biri (İİK 83)');
+    if (p.icra.kalan < 0n) throw new DefterHatasi('TUTAR', 'İcra borcu eksi olamaz');
+  }
+  if (p.kumulatifDevir && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(p.kumulatifDevir.donem) || p.kumulatifDevir.matrah < 0n)) throw new DefterHatasi('ALAN', 'Kümülatif matrah devri: dönem YYYY-AA, tutar eksi olamaz');
+}
+
+/** Devreden kümülatif matrahlar (yalnız aynı yıl ve devrin son ayından sonraki ilk Denk bordrosu için). */
+export function devirMatrahi(p: Personel, donem: string): { kumulatifMatrah: Kurus; kumulatifAsgariMatrah: Kurus } | undefined {
+  const d = p.kumulatifDevir;
+  if (!d || d.donem.slice(0, 4) !== donem.slice(0, 4) || d.donem >= donem) return undefined;
+  if (d.asgariMatrah !== undefined) return { kumulatifMatrah: d.matrah, kumulatifAsgariMatrah: d.asgariMatrah };
+  // Asgari ücret istisnasının kümülatifi: işe girişten (ya da ocaktan) devrin son ayına kadar her ay tam asgari ücret matrahı
+  let a = 0n;
+  const ilkAy = p.giris.slice(0, 4) === donem.slice(0, 4) ? Number(p.giris.slice(5, 7)) : 1;
+  for (let ay = ilkAy; ay <= Number(d.donem.slice(5, 7)); ay++) {
+    const t = `${donem.slice(0, 4)}-${String(ay).padStart(2, '0')}-15`, b = BORDRO.gecerli(t).deger;
+    a += b.asgariBrut - yuzde(b.asgariBrut, b.sgkIsci) - yuzde(b.asgariBrut, b.issizlikIsci);
+  }
+  return { kumulatifMatrah: d.matrah, kumulatifAsgariMatrah: a };
 }
 
 export const MESLEK_KODU = /^\d{4}\.\d{2}$/;
@@ -98,6 +146,7 @@ export function personelGuncelle(depo: TamDepo, kod: string, alanlar: Partial<Om
   if (alanlar.dogumTarihi !== undefined && !(/^\d{4}-\d{2}-\d{2}$/.test(alanlar.dogumTarihi) && alanlar.dogumTarihi < p.giris)) throw new DefterHatasi('ALAN', 'Doğum tarihi YYYY-AA-GG olmalı ve işe girişten önce olmalı');
   if (alanlar.cinsiyet !== undefined && alanlar.cinsiyet !== 'K' && alanlar.cinsiyet !== 'E') throw new DefterHatasi('ALAN', 'Cinsiyet K ya da E');
   if (alanlar.meslekiBelge !== undefined && alanlar.meslekiBelge !== 'yeterlik' && alanlar.meslekiBelge !== 'teknik') throw new DefterHatasi('ALAN', 'Mesleki belge: yeterlik ya da teknik');
+  personelAlanKontrol(alanlar);
   const y: Personel = { ...p, ...alanlar };
   depo.kartYaz(PER, kod, y);
   return y;
@@ -120,6 +169,10 @@ export interface BordroGirdisi {
   brut: Kurus; gun?: number; kumulatifMatrah?: Kurus; kumulatifAsgariMatrah?: Kurus; ek?: Kurus; yemekNakit?: Kurus; imalat?: boolean; tarih: string;
   /** Uygulanan SGK teşviki (uygunluğu tesvik.ts denetler). 06111: kalan işveren hissesinin tamamı; 14857: alt sınır üzerinden kalan işveren hissesi. */
   tesvik?: '06111' | '14857';
+  /** GVK 31 engellilik indirimi derecesi. */
+  engellilik?: 1 | 2 | 3;
+  /** Emekli çalışan: SGDP. */
+  emekli?: boolean;
 }
 export interface BordroSatiri {
   brut: Kurus; sgkMatrahi: Kurus; sgkIsci: Kurus; issizlikIsci: Kurus; gvMatrahi: Kurus; hesaplananGv: Kurus; asgariGvIstisnasi: Kurus; gv: Kurus;
@@ -127,6 +180,8 @@ export interface BordroSatiri {
   sgkIsveren: Kurus; issizlikIsveren: Kurus; hazineIndirimi: Kurus; isverenMaliyeti: Kurus;
   /** 81/ı indirimi dışındaki SGK teşviki (Fon ya da Hazine karşılar; gider yazılmaz). */
   tesvikIndirimi?: Kurus; tesvikKanun?: '06111' | '14857';
+  /** GV matrahından düşülen engellilik indirimi. */
+  engellilikIndirimi?: Kurus;
   yeniKumulatifMatrah: Kurus; yeniKumulatifAsgariMatrah: Kurus; notlar: string[];
 }
 
@@ -150,8 +205,15 @@ export function bordroHesapla(g: BordroGirdisi): BordroSatiri {
   const tavan = oranla(p.asgariBrut * BigInt(p.tavanKat), BigInt(gun), 30n);
   const sgkMatrahi = sgkBrut < tavan ? sgkBrut : tavan;
   if (sgkBrut > tavan) notlar.push('SGK prime esas kazanç tavanı uygulandı');
-  const sgkIsci = yuzde(sgkMatrahi, p.sgkIsci), issizlikIsci = yuzde(sgkMatrahi, p.issizlikIsci);
-  const gvMatrahi = brut - sgkIsci - issizlikIsci;
+  const ekk = BORDRO_EKLERI.gecerli(g.tarih).deger;
+  const sgkIsci = yuzde(sgkMatrahi, g.emekli ? ekk.sgdpIsci : p.sgkIsci), issizlikIsci = g.emekli ? 0n : yuzde(sgkMatrahi, p.issizlikIsci);
+  if (g.emekli) notlar.push('Emekli çalışan: sosyal güvenlik destek primi (işçi %7,5, işveren %24,75); işsizlik primi ve hazine indirimi yok');
+  // Engellilik indirimi (GVK 31) ücretin gelir vergisi matrahından düşülür; matrah eksiye inmez
+  const engelIst = g.engellilik ? ekk.engellilik[g.engellilik] : 0n;
+  const hamMatrah = brut - sgkIsci - issizlikIsci;
+  const engellilikIndirimi = engelIst > hamMatrah ? (hamMatrah > 0n ? hamMatrah : 0n) : engelIst;
+  if (engellilikIndirimi) notlar.push(`${g.engellilik}. derece engellilik indirimi ${tlYaz(engellilikIndirimi)} TL gelir vergisi matrahından düşüldü`);
+  const gvMatrahi = hamMatrah - engellilikIndirimi;
   const kum = g.kumulatifMatrah ?? 0n;
   const hesaplananGv = gelirVergisi(kum + gvMatrahi, yil, true).vergi - gelirVergisi(kum, yil, true).vergi;
   // Asgari ücret istisnası: aynı günlere isabet eden asgari ücretin GV matrahı üzerinden, kendi kümülatifiyle
@@ -163,13 +225,14 @@ export function bordroHesapla(g: BordroGirdisi): BordroSatiri {
   const hesaplananDamga = binde(brut, p.damgaBinde), asgariDamgaIstisnasi = binde(asgariBrut, p.damgaBinde);
   const damga = hesaplananDamga > asgariDamgaIstisnasi ? hesaplananDamga - asgariDamgaIstisnasi : 0n;
   const net = brut - sgkIsci - issizlikIsci - gv - damga;
-  const sgkIsveren = yuzde(sgkMatrahi, p.sgkIsveren), issizlikIsveren = yuzde(sgkMatrahi, p.issizlikIsveren);
-  const hazineIndirimi = yuzde(sgkMatrahi, g.imalat ? p.imalatIndirimi : p.hazineIndirimi);
-  const hazinePuan = g.imalat ? p.imalatIndirimi : p.hazineIndirimi;
-  notlar.push(`Hazine indirimi (${hazinePuan} puan) primlerin süresinde ödenmesi ve borç olmaması şartıyla`);
+  const sgkIsveren = yuzde(sgkMatrahi, g.emekli ? ekk.sgdpIsveren : p.sgkIsveren), issizlikIsveren = g.emekli ? 0n : yuzde(sgkMatrahi, p.issizlikIsveren);
+  const hazinePuan = g.emekli ? 0 : g.imalat ? p.imalatIndirimi : p.hazineIndirimi;
+  const hazineIndirimi = yuzde(sgkMatrahi, hazinePuan);
+  if (hazinePuan) notlar.push(`Hazine indirimi (${hazinePuan} puan) primlerin süresinde ödenmesi ve borç olmaması şartıyla`);
   // Teşvik 81/ı indiriminden sonra kalan işveren hissesine uygulanır (5510 md. 81/ı, 4447 geç. 10, 4857 md. 30)
   let tesvikIndirimi = 0n;
-  if (g.tesvik === '06111') {
+  if (g.emekli && g.tesvik) notlar.push('Emekli (SGDP) çalışanda 6111 ve 14857 teşviki uygulanmaz');
+  else if (g.tesvik === '06111') {
     tesvikIndirimi = sgkIsveren - hazineIndirimi;
     notlar.push('6111 teşviki: kalan işveren hissesi İşsizlik Sigortası Fonundan karşılanır; Fonun karşıladığı tutar gider yazılmaz');
   } else if (g.tesvik === '14857') {
@@ -180,7 +243,7 @@ export function bordroHesapla(g: BordroGirdisi): BordroSatiri {
   return {
     brut, sgkMatrahi, sgkIsci, issizlikIsci, gvMatrahi, hesaplananGv, asgariGvIstisnasi, gv, hesaplananDamga, asgariDamgaIstisnasi, damga, net,
     sgkIsveren, issizlikIsveren, hazineIndirimi, isverenMaliyeti: brut + sgkIsveren + issizlikIsveren - hazineIndirimi - tesvikIndirimi,
-    ...(g.tesvik ? { tesvikIndirimi, tesvikKanun: g.tesvik } : {}),
+    ...(g.tesvik && !g.emekli ? { tesvikIndirimi, tesvikKanun: g.tesvik } : {}), ...(engellilikIndirimi ? { engellilikIndirimi } : {}),
     yeniKumulatifMatrah: kum + gvMatrahi, yeniKumulatifAsgariMatrah: akum + asgariMatrah, notlar,
   };
 }
@@ -198,9 +261,15 @@ export interface BordroEki {
   gun?: number; ek?: Kurus; yemekNakit?: Kurus; eksikGunNedeni?: string;
   /** Bu ay netten en çok bu kadar avans düşülsün (verilmezse açık avansın tamamı, net kadar; 0 ise hiç). avans.ts */
   avansKesintisi?: Kurus;
+  /** %50 zamlı fazla çalışma saati (4857 md. 41); tutarı brüte eklenir. */
+  fazlaMesaiSaat?: number;
 }
-/** `avans`: net ücretten düşülen personel avansı (ödenecek = s.net − avans). */
-export interface BordroKisi { personel: string; ad: string; s: BordroSatiri; gun?: number; eksikGunNedeni?: string; prim?: Kurus; avans?: Kurus }
+/**
+ * `avans`: net ücretten düşülen personel avansı. `bes` BES katkı payı, `icra` maaş haczi; ikisi de netten düşülür.
+ * Ödenecek = s.net − avans − bes − icra.
+ */
+export interface BordroKisi { personel: string; ad: string; s: BordroSatiri; gun?: number; eksikGunNedeni?: string; prim?: Kurus; avans?: Kurus; fazlaMesai?: Kurus; bes?: Kurus; icra?: Kurus }
+export const odenecekNet = (r: BordroKisi) => r.s.net - (r.avans ?? 0n) - (r.bes ?? 0n) - (r.icra ?? 0n);
 export interface AylikBordro { donem: string; satirlar: BordroKisi[]; yevmiyeNo: number }
 export const bordrolar = (depo: TamDepo) => depo.kartlar<AylikBordro>(BORDRO_KART);
 export const bordroOku = (depo: TamDepo, donem: string) => depo.kart<AylikBordro>(BORDRO_KART, donem);
@@ -224,7 +293,12 @@ export function bordroOnizle(depo: TamDepo, donem: string, ekler: Record<string,
     const bas = p.giris > ilkGun ? p.giris : ilkGun, bit = p.cikis && p.cikis < sonGun ? p.cikis : sonGun;
     const fiili = Math.round((Date.parse(bit) - Date.parse(bas)) / 86_400_000) + 1;
     const varsayilanGun = fiili >= ayGun ? 30 : Math.min(fiili, 30);
-    const { eksikGunNedeni: elleNeden, avansKesintisi: _avans, ...e } = ekler[p.kod] ?? {};
+    const { eksikGunNedeni: elleNeden, avansKesintisi: _avans, fazlaMesaiSaat, ...e } = ekler[p.kod] ?? {};
+    const ekk = BORDRO_EKLERI.gecerli(sonGun).deger;
+    if (fazlaMesaiSaat !== undefined && !(fazlaMesaiSaat >= 0 && fazlaMesaiSaat <= 270)) throw new DefterHatasi('ALAN', `${p.ad}: fazla çalışma saati 0-270 arası olmalı (yılda en çok 270 saat)`);
+    // Fazla çalışma: saat ücreti (brüt / 225) × 1,5 × saat, kuruşa yuvarlanır
+    const fazlaMesai = fazlaMesaiSaat ? oranla(p.brut * BigInt(Math.round(fazlaMesaiSaat * 100)), BigInt(Math.round(ekk.fazlaMesaiKat * 100)), BigInt(ekk.saatBolen) * 10_000n) : 0n;
+    if (fazlaMesai) e.ek = (e.ek ?? 0n) + fazlaMesai;
     // Kayıtlı ücretsiz izin, rapor ve devamsızlık günleri (izin.ts) ekranda elle gün girilmediyse prim gününden düşer
     const iz = ayinIzinleri(depo, donem, p);
     const izinliGun = e.gun === undefined && iz.eksikGun ? (iz.eksikGun >= fiili ? 0 : Math.max(0, varsayilanGun - iz.eksikGun)) : undefined;
@@ -237,8 +311,13 @@ export function bordroOnizle(depo: TamDepo, donem: string, ekler: Record<string,
       if (u.durum === 'uygun') tesvik = p.kanun;
       else tesvikUyarilari.push(`${p.ad}: ${p.kanun} teşviki bu ay uygulanmadı (${[...u.gerekce.slice(-1), ...u.eksik].join('; ')}); 05510 ile hesaplandı`);
     }
-    const s = bordroHesapla({ brut: p.brut, tarih: sonGun, ...(p.imalat ? { imalat: true } : {}), ...(son ? { kumulatifMatrah: son.yeniKumulatifMatrah, kumulatifAsgariMatrah: son.yeniKumulatifAsgariMatrah } : {}), ...e, gun, ...(tesvik ? { tesvik } : {}) });
-    const r: BordroKisi = { personel: p.kod, ad: p.ad, s, gun, ...(eksikGunNedeni ? { eksikGunNedeni } : {}), ...(e.ek ? { prim: e.ek } : {}) };
+    const s = bordroHesapla({ brut: p.brut, tarih: sonGun, ...(p.imalat ? { imalat: true } : {}), ...(p.engellilikDerecesi ? { engellilik: p.engellilikDerecesi } : {}), ...(p.emekli ? { emekli: true } : {}), ...(son ? { kumulatifMatrah: son.yeniKumulatifMatrah, kumulatifAsgariMatrah: son.yeniKumulatifAsgariMatrah } : devirMatrahi(p, donem) ?? {}), ...e, gun, ...(tesvik ? { tesvik } : {}) });
+    const prim = (e.ek ?? 0n) - fazlaMesai;
+    const bes = p.bes && s.brut > 0n ? oranla(s.sgkMatrahi, BigInt(Math.round(ekk.besOran * 100)), 10_000n) : 0n;
+    // Maaş haczi: net ücretin oranı kadar (BES'ten sonra kalan nete göre), en çok kalan borç
+    let icra = 0n;
+    if (p.icra && p.icra.kalan > 0n && s.net > bes) { const t = oranla(s.net - bes, BigInt(Math.round((p.icra.oran ?? 25) * 100)), 10_000n); icra = t < p.icra.kalan ? t : p.icra.kalan; }
+    const r: BordroKisi = { personel: p.kod, ad: p.ad, s, gun, ...(eksikGunNedeni ? { eksikGunNedeni } : {}), ...(prim ? { prim } : {}), ...(fazlaMesai ? { fazlaMesai } : {}), ...(bes ? { bes } : {}), ...(icra ? { icra } : {}) };
     return r;
   });
   // İşe giriş bildirgesi verildi işareti olmayan personel: bordro hesaplanır ama uyarılır.
@@ -324,19 +403,24 @@ export function bordroKaydet(depo: TamDepo, defter: Defter, donem: string, kim: 
   const brut = top(s => s.brut), isveren = top(s => s.sgkIsveren + s.issizlikIsveren - s.hazineIndirimi - (s.tesvikIndirimi ?? 0n));
   const sgk = top(s => s.sgkIsci + s.issizlikIsci) + isveren, vergi = top(s => s.gv + s.damga), net = top(s => s.net);
   // Personel avansı: açık avans net ücretten düşülür (avans.ts); 335'e kalan net, 196'ya avans
-  const avansPlani = new Map(odenen.map(r => [r.personel, avansMahsupPlani(depo, r.personel, sonGun, r.s.net, ekler[r.personel]?.avansKesintisi)]));
+  const avansPlani = new Map(odenen.map(r => [r.personel, avansMahsupPlani(depo, r.personel, sonGun, r.s.net - (r.bes ?? 0n) - (r.icra ?? 0n), ekler[r.personel]?.avansKesintisi)]));
   for (const r of odenen) { const a = avansPlani.get(r.personel)!.toplam; if (a > 0n) r.avans = a; }
   const avansToplam = odenen.reduce((t, r) => t + (r.avans ?? 0n), 0n);
+  const besToplam = odenen.reduce((t, r) => t + (r.bes ?? 0n), 0n), icraToplam = odenen.reduce((t, r) => t + (r.icra ?? 0n), 0n);
+  const kesinti = avansToplam + besToplam + icraToplam;
   return depo.islemde(() => {
     const fis = defter.kaydet({ tarih: sonGun, aciklama: `${donem} ücret tahakkuku (${odenen.length} kişi)`, kaynakBelge: `BORDRO-${donem}`, satirlar: [
       { hesap: '770', borc: brut + isveren, alacak: 0n, aciklama: 'Ücret ve işveren SGK payı' },
-      ...(net - avansToplam > 0n ? [{ hesap: '335', borc: 0n, alacak: net - avansToplam, aciklama: 'Net ücretler' }] : []),
+      ...(net - kesinti > 0n ? [{ hesap: '335', borc: 0n, alacak: net - kesinti, aciklama: 'Net ücretler' }] : []),
       ...(avansToplam > 0n ? [{ hesap: '196', borc: 0n, alacak: avansToplam, aciklama: 'Ücretten düşülen personel avansları' }] : []),
+      ...(besToplam > 0n ? [{ hesap: '336', borc: 0n, alacak: besToplam, aciklama: 'BES katkı payı (emeklilik şirketine)' }] : []),
+      ...(icraToplam > 0n ? [{ hesap: '336', borc: 0n, alacak: icraToplam, aciklama: 'Maaş haczi (icra dairesine)' }] : []),
       ...(vergi ? [{ hesap: '360', borc: 0n, alacak: vergi, aciklama: 'Ücret gelir ve damga vergisi' }] : []),
       { hesap: '361', borc: 0n, alacak: sgk, aciklama: 'SGK primleri' },
     ] }, kim);
     for (const r of odenen) { const p = aktif.find(x => x.kod === r.personel)!; stopajKaydet(depo, { tarih: sonGun, tur: 'ucret', aliciAd: p.ad, aliciVkn: p.tckn, brut: r.s.brut, stopaj: r.s.gv, damga: r.s.damga, yevmiyeNo: fis.yevmiyeNo }); }
     for (const r of odenen) avansMahsupYaz(depo, avansPlani.get(r.personel)!.kalemler, donem, fis.yevmiyeNo);
+    for (const r of odenen) if (r.icra) { const p = depo.kart<Personel>(PER, r.personel)!; depo.kartYaz(PER, p.kod, { ...p, icra: { ...p.icra!, kalan: p.icra!.kalan - r.icra } }); }
     const b: AylikBordro = { donem, satirlar, yevmiyeNo: fis.yevmiyeNo };
     depo.kartYaz(BORDRO_KART, donem, b);
     return { bordro: b, fis };

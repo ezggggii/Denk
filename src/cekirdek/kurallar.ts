@@ -568,6 +568,26 @@ export const SGK_TESVIK_6111 = new KuralTablosu<{
     resmiMetin: { kaynak: 'mevzuat.gov.tr 4447 sayılı Kanun güncel metni, geçici md. 10 tam metin: süreler 48/36/24/24, İŞKUR +6 ve yalnız İŞKUR 6 ay, bir kez yararlanma, 81/ı sonrası kalan işveren hissesi, Fondan karşılanan tutar gider yazılmaz, 31.12.2028 (7495). Tuttu', okundu: '2026-12-14' } },
 ]);
 
+/**
+ * Bordro ekleri (kullanıcı 24 Ara "eksikleri bul"): engellilik indirimi (GVK 31), emekli çalışan SGDP (5510 md. 30), BES otomatik
+ * katılım (4632 ek md. 2), fazla çalışma (4857 md. 41). Tutarlar ikincil kaynaktan (alomaliye, okundu 2026-12-24); resmî metinle
+ * karşılaştırılmadı (SMMM listesinde). Engellilik indirimi aylık, ücret gelir vergisi matrahından düşülür; %40 altı indirim yok.
+ */
+export const BORDRO_EKLERI = new KuralTablosu<{
+  /** Aylık engellilik indirimi (kuruş), derece 1 (%80+), 2 (%60-79), 3 (%40-59). */
+  engellilik: Readonly<Record<1 | 2 | 3, bigint>>;
+  /** SGDP: işçi %7,5; işveren %22,5 + kısa vade %2,25 = %24,75. İşsizlik primi ve hazine indirimi yok. */
+  sgdpIsci: number; sgdpIsveren: number;
+  /** BES otomatik katılım: prime esas kazancın %3'ü, netten kesilir (vergi matrahından düşülmez). */
+  besOran: number;
+  /** Fazla çalışma: saat ücreti × 1,5 (md. 41); saat ücreti = aylık brüt / 225 (haftada 45 saat × 30/7). */
+  fazlaMesaiKat: number; saatBolen: number;
+}>('Bordro ekleri', [
+  { baslangic: Y2026, deger: { engellilik: { 1: 1_200_000n, 2: 700_000n, 3: 300_000n }, sgdpIsci: 7.5, sgdpIsveren: 24.75, besOran: 3, fazlaMesaiKat: 1.5, saatBolen: 225 },
+    kaynak: 'GVK 31 ve 332 Seri No.lu GVGT (RG 31.12.2025/33124 5. mük.): 12.000 / 7.000 / 3.000 TL; 5510 md. 30 SGDP %7,5 + %24,75; 4632 ek md. 2 %3; 4857 md. 41 — alomaliye 2026 engellilik indirimi ve SGK primleri rehberi, okundu 2026-12-24',
+    mevzuat: 'GVK', dogrulandi: false },
+]);
+
 /** 14857 engelli istihdamı: alt sınır üzerinden işveren hissesinin 81/ı sonrası kalan kısmı Hazineden. */
 export const SGK_TESVIK_ENGELLI = new KuralTablosu<{ altSinirUzerinden: boolean }>('14857 engelli istihdamı', [
   { baslangic: '2008-07-01', deger: { altSinirUzerinden: true },
@@ -595,6 +615,6 @@ export const KURAL_TABLOLARI = {
   STOPAJ_ORANLARI, MUSTAHSIL_STOPAJ, GELIR_VERGISI_TARIFESI, KURUMLAR_VERGISI_ORANI, BINEK_OTO, BA_BS_SINIRI, VERGI_TAKVIMI_KURALLARI, AMORTISMAN, GECIKME_ZAMMI, BORDRO, ENFLASYON_UYGULAMASI,
   ASGARI_KURUMLAR_VERGISI, GECICI_VERGI, GECICI_VERGI_DAMGA, NACE_KDV_KONTROLU,
   TEVSIK_ZORUNLULUGU, SGK_BILDIRIM, TEBLIGAT_SURELERI, TICARI_FATURA_YANIT, KKEG_KALEMLERI, KDV_IADE,
-  SGK_TESVIK_6111, SGK_TESVIK_ENGELLI, ASGARI_UCRET_DESTEGI, YILLIK_IZIN, SGK_APHB_CEZA,
+  SGK_TESVIK_6111, SGK_TESVIK_ENGELLI, ASGARI_UCRET_DESTEGI, YILLIK_IZIN, SGK_APHB_CEZA, BORDRO_EKLERI,
 } as const;
 export type KuralTablosuAdi = keyof typeof KURAL_TABLOLARI;
