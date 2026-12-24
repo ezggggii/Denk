@@ -1022,3 +1022,10 @@ label.yan{display:inline-flex;align-items:center;gap:6px;font-size:12.5px}
 .py-rozet{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.py-rozet i{width:8px;height:8px;border-radius:50%;display:inline-block}
 .siparis-bandi{border-left:3px solid var(--ink);margin-bottom:12px}.siparis-bandi .sub{margin:4px 0 0}
 .uyari-liste{margin:8px 0 0;padding-left:18px;color:var(--warn)}
+/* Bordro (24 Ara): personel tam genişlik, düğmeler sarar, puantaj */
+.personel-blok{display:grid;gap:14px}
+.islem-dugmeler{display:flex;flex-wrap:wrap;gap:6px}
+.puantaj summary{cursor:pointer}.puantaj .tbl-wrap{margin:10px 0}.puantaj-tablo input{width:76px;min-width:0}.puantaj-tablo td:nth-child(2) input{width:48px}.puantaj-tablo select{max-width:150px}
+.bordro-cikti{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--ok-bg)}
+#personelFormu fieldset,#sgkBilgiFormu fieldset{margin-bottom:12px}label.tam{grid-column:1/-1}
+.ay-secici{min-width:140px}

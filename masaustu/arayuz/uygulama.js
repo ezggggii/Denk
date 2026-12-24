@@ -574,7 +574,7 @@ function personelKucuk(b, ayrinti) {
   return `${bas}${ozet}<div class="cari-kartlar">${b.personel.map(p => { const r = satir(p.kod); return `<div class="cari-kart ${p.cikis ? 'cikti' : ''}"><div class="ck-ust"><span class="kisi-yuvarlak">${basHarf(p.ad)}</span><div><b>${esc(p.ad)}</b><small class="sub">${p.cikis ? `Çıktı ${tarih(p.cikis)}` : `${tarih(p.giris)}'den beri`}</small></div></div>
       <div class="pk-rakam"><span>Eline geçen</span><b class="num">${r ? tl(r.net) : '–'}</b><span>Size maliyeti</span><b class="num">${r ? tl(r.isverenMaliyeti) : '–'}</b></div>
       ${p.meslekKodu ? '' : '<div class="ck-uyari">Meslek kodu eksik (SGK için gerekli)</div>'}
-      <div class="ck-alt"><button class="btn sm" data-sgk-bilgi="${esc(p.kod)}">Bilgiler</button>${p.cikis ? '' : `<button class="btn sm" data-sgk-cikis="${esc(p.kod)}">İşten çıkış</button>`}</div></div>`; }).join('')}</div>${ayr}`;
+      <div class="ck-alt"><button class="btn sm" data-sgk-bilgi="${esc(p.kod)}">Bilgiler</button><button class="btn sm" data-personel-ayrinti="${esc(p.kod)}">İzin ve avans</button>${p.cikis ? `<button class="btn sm" data-tazminat="${esc(p.kod)}">Kıdem / ihbar</button>` : `<button class="btn sm" data-sgk-cikis="${esc(p.kod)}">İşten çıkış</button>`}</div></div>`; }).join('')}</div>${ayr}`;
 }
 
 const HESAP_SINIF = { 1: ['Elinizdeki varlıklar', 'Kasa, banka, alacaklar, stok: bir yıl içinde paraya dönenler'], 2: ['Uzun süreli varlıklar', 'Demirbaş, taşıt, makine'], 3: ['Kısa vadeli borçlar', 'Tedarikçilere, devlete, bankaya bir yıl içinde ödenecekler'], 4: ['Uzun vadeli borçlar', 'Bir yıldan uzun krediler'], 5: ['Sermaye', 'İşletmeye koyduğunuz para ve geçmiş yılların kârı'], 6: ['Gelirler ve satışlar', 'Bu dönem satışları ve diğer gelirler'], 7: ['Giderler', 'Kira, fatura, maaş gibi giderler'], 8: ['Diğer', ''], 9: ['Nazım hesaplar', 'Bilgi amaçlı kayıtlar'] };
@@ -899,7 +899,7 @@ const SAYFALAR = {
     const oranTablo = (l, bos) => l.length ? `<table><thead><tr><th>Oran</th><th class="r">Matrah</th><th class="r">KDV</th></tr></thead><tbody>${l.map(x => `<tr><td>%${esc(x.oran)}</td><td class="r num">${tl(x.matrah)}</td><td class="r num">${tl(x.kdv)}</td></tr>`).join('')}</tbody></table>` : `<div class="empty">${bos}</div>`;
     const g = v.gecici;
     const tam = `<div class="head"><div><h1>Vergi & Beyanname</h1><div class="sub">Taslaklar defterden hesaplanır; beyannameyi mali müşaviriniz kontrol edip verir.</div></div>
-      <div class="sp"></div><label class="yan">Dönem <input type="month" id="vergiDonem" value="${esc(v.donem)}"></label></div>
+      <div class="sp"></div><label class="yan">Dönem ${aySecici('vergiDonem', v.donem)}</label></div>
     <div class="grid kpis">
       <div class="card kpi"><div class="l">Hesaplanan KDV</div><div class="v">${tl(k.hesaplananToplam)}</div></div>
       <div class="card kpi"><div class="l">İndirilecek KDV</div><div class="v">${tl(k.indirilecekToplam)}</div><div class="d">Önceki aydan devreden ${tl(k.oncekiDevreden)}</div></div>
@@ -946,15 +946,17 @@ const SAYFALAR = {
   // Personel & Bordro: personel listesi, seçilen ayın bordrosu (kayıtlı ya da önizleme), netten brüt hesabı.
   async bordro() {
     BORDRO.donem ||= (BUGUN || new Date().toISOString()).slice(0, 7);
-    const b = await api(`/bordro?donem=${BORDRO.donem}`);
+    const b = await api(`/bordro?donem=${BORDRO.donem}${Object.keys(BORDRO.ekler ?? {}).length ? `&ekler=${encodeURIComponent(JSON.stringify(BORDRO.ekler))}` : ''}`);
     BORDRO.son = b;
     const top = f => b.satirlar.reduce((a, r) => a + BigInt(r[f]), 0n);
     const aktif = b.personel.filter(p => !p.cikis);
     const tam = `<div class="head"><div><h1>Personel & Bordro</h1><div class="sub">${aktif.length} çalışan · oranlar 2026 asgari ücret ve SGK tablolarından; bordroyu mali müşaviriniz kesinleştirir</div></div>
-      <div class="sp"></div><label class="yan">Dönem <input type="month" id="bordroDonem" value="${esc(b.donem)}"></label> <button class="btn" data-tesvik>Teşvik önerisi</button> <button class="btn ai" data-personel-yeni>Personel ekle</button></div>
+      <div class="sp"></div><label class="yan">Dönem ${aySecici('bordroDonem', b.donem)}</label> <button class="btn" data-tesvik>Teşvik önerisi</button> <button class="btn ai" data-personel-yeni>Personel ekle</button></div>
     <div id="bordroPanel"></div>
     ${b.tesvikUyarilari?.length ? `<div class="err" style="margin-bottom:14px">${b.tesvikUyarilari.map(esc).join('<br>')}</div>` : ''}
-    ${b.kumulatifEksik ? '<div class="err" style="margin-bottom:14px">Yılın önceki ayları için kaydedilmiş bordro yok; gelir vergisi bu ay ilk ay gibi hesaplandı. Önceki ayları sırayla kesinleştirin ya da mali müşavirinize yılbaşından kümülatif matrahı sorun.</div>' : ''}
+    ${b.kumulatifEksik ? '<div class="err" style="margin-bottom:14px">Yılın önceki ayları için kaydedilmiş bordro yok; gelir vergisi bu ay ilk ay gibi hesaplandı. Önceki ayları sırayla kesinleştirin ya da eski bordro pusulasındaki kümülatif matrahı her çalışanın Bilgiler &gt; Devreden kümülatif matrah alanına girin.</div>' : ''}
+    ${b.mesaiUyarilari?.length ? `<div class="err" style="margin-bottom:14px">${b.mesaiUyarilari.map(esc).join('<br>')}</div>` : ''}
+    ${b.kayitli ? '' : puantajKarti(b)}
     <div class="grid kpis">
       <div class="card kpi"><div class="l">Brüt ücretler</div><div class="v">${tl(top('brut'))}</div></div>
       <div class="card kpi"><div class="l">Ödenecek net</div><div class="v">${tl(top('net'))}</div></div>
@@ -962,13 +964,13 @@ const SAYFALAR = {
       <div class="card kpi"><div class="l">İşveren maliyeti</div><div class="v">${tl(top('isverenMaliyeti'))}</div><div class="d">Hazine indirimi düşülmüş</div></div>
     </div>
     <div class="card tbl-wrap" style="margin-top:14px"><h2>${esc(b.donem)} bordrosu ${b.kayitli ? `<span class="pill p-ok">Kesinleşti · yevmiye ${esc(b.yevmiyeNo)}</span>` : '<span class="pill p-warn">Önizleme</span>'}</h2>
-      ${b.satirlar.length ? `<table><thead><tr><th>Personel</th><th class="r">Brüt</th><th class="r">SGK + işsizlik (işçi)</th><th class="r">Gelir vergisi</th><th class="r">Damga</th><th class="r">Net</th><th class="r">İşveren maliyeti</th></tr></thead><tbody>
-      ${b.satirlar.map(r => `<tr title="${esc(r.notlar.join(' · '))}"><td>${esc(r.ad)}</td><td class="r num">${tl(r.brut)}</td><td class="r num">${tl(BigInt(r.sgkIsci) + BigInt(r.issizlikIsci))}</td><td class="r num">${tl(r.gv)}${BigInt(r.asgariGvIstisnasi) ? ` <small>istisna ${tl(r.asgariGvIstisnasi)}</small>` : ''}</td><td class="r num">${tl(r.damga)}</td><td class="r num"><b>${tl(r.net)}</b></td><td class="r num">${tl(r.isverenMaliyeti)}</td></tr>`).join('')}
-      </tbody></table>${b.kayitli ? '' : '<button class="btn pri" data-bordro-kaydet style="margin-top:10px">Bordroyu kesinleştir (mali müşavir)</button>'}` : '<div class="empty">Bu ayda çalışan personel yok.</div>'}
+      ${b.satirlar.length ? `<table><thead><tr><th>Personel</th><th class="r">Brüt</th><th class="r">SGK + işsizlik (işçi)</th><th class="r">Gelir vergisi</th><th class="r">Damga</th><th class="r">Net</th><th class="r">Kesinti</th><th class="r">Ödenecek</th><th class="r">İşveren maliyeti</th></tr></thead><tbody>
+      ${b.satirlar.map(r => `<tr title="${esc(r.notlar.join(' · '))}"><td>${esc(r.ad)}</td><td class="r num">${tl(r.brut)}</td><td class="r num">${tl(BigInt(r.sgkIsci) + BigInt(r.issizlikIsci))}</td><td class="r num">${tl(r.gv)}${BigInt(r.asgariGvIstisnasi) ? ` <small>istisna ${tl(r.asgariGvIstisnasi)}</small>` : ''}</td><td class="r num">${tl(r.damga)}</td><td class="r num"><b>${tl(r.net)}</b></td><td class="r num" title="${esc(kesintiAciklama(r))}">${kesintiToplam(r) ? tl(kesintiToplam(r)) : '–'}</td><td class="r num"><b>${tl(r.odenecek ?? r.net)}</b></td><td class="r num">${tl(r.isverenMaliyeti)}</td></tr>`).join('')}
+      </tbody></table>${b.kayitli ? bordroCiktilari(b) : '<button class="btn pri" data-bordro-kaydet style="margin-top:10px">Bordroyu kesinleştir (mali müşavir)</button>'}` : '<div class="empty">Bu ayda çalışan personel yok.</div>'}
     </div>
-    <div class="grid two" style="margin-top:14px">
+    <div class="personel-blok" style="margin-top:14px">
       <div class="card tbl-wrap"><h2>Personel</h2>${b.personel.length ? `<table><thead><tr><th>Kod</th><th>Ad soyad</th><th>T.C. kimlik</th><th>Giriş</th><th class="r">Brüt</th><th>SGK</th></tr></thead><tbody>${b.personel.map(p => `<tr><td class="num">${esc(p.kod)}</td><td>${esc(p.ad)}${p.imalat ? ' <small>imalat</small>' : ''}${p.cikis ? ` <span class="pill p-ink">Çıktı ${tarih(p.cikis)}</span>` : ''}${p.meslekKodu ? '' : ' <span class="pill p-warn">meslek kodu yok</span>'}</td><td class="num">${esc(p.tckn)}</td><td class="num">${tarih(p.giris)}</td><td class="r num">${tl(p.brut)}</td>
-        <td><button class="btn sm" data-sgk-bilgi="${esc(p.kod)}">Bilgiler</button> <button class="btn sm" data-sgk-bildirge="giris" data-kod="${esc(p.kod)}">Giriş bildirgesi</button> ${p.cikis ? `<button class="btn sm" data-sgk-bildirge="cikis" data-kod="${esc(p.kod)}">Çıkış bildirgesi</button>` : `<button class="btn sm" data-sgk-cikis="${esc(p.kod)}">Çıkış yap</button>`}</td></tr>`).join('')}</tbody></table>
+        <td><div class="islem-dugmeler"><button class="btn sm" data-sgk-bilgi="${esc(p.kod)}">Bilgiler</button><button class="btn sm" data-personel-ayrinti="${esc(p.kod)}">İzin ve avans</button><button class="btn sm" data-sgk-bildirge="giris" data-kod="${esc(p.kod)}">Giriş bildirgesi</button>${p.cikis ? `<button class="btn sm" data-sgk-bildirge="cikis" data-kod="${esc(p.kod)}">Çıkış bildirgesi</button><button class="btn sm" data-tazminat="${esc(p.kod)}">Kıdem / ihbar</button>` : `<button class="btn sm" data-sgk-cikis="${esc(p.kod)}">Çıkış yap</button>`}</div></td></tr>`).join('')}</tbody></table>
         ${b.sgkSicilVar ? '' : '<p class="sub">SGK bildirgeleri ve muhtasar için Ayarlar &gt; Firma bilgilerinde SGK işyeri sicil numarasını (26 hane) girin.</p>'}` : '<div class="empty">Personel yok.</div>'}</div>
       <form class="card" id="nettenBruteFormu"><h2>Netten brüt</h2><p class="sub">Elde edilmesi istenen net ücretten brütü bulur (yılın ilk ayı, eksik gün yok varsayımıyla).</p>
         <label>Net ücret<input name="net" inputmode="decimal" placeholder="0,00" required></label> <button class="btn sm">Hesapla</button><div id="nettenBruteSonuc" class="sub"></div></form>
@@ -1313,7 +1315,7 @@ let HP_SAYAC; $('#sayfa').addEventListener('input', e => { if (e.target.id === '
 
 const FATURA = { tur: 'satis' };
 const VERGI = { donem: '' };
-const BORDRO = { donem: '' };
+const BORDRO = { donem: '', ekler: {} };
 const RAPOR = { bas: '', bit: '' };
 $('#sayfa').addEventListener('change', e => { if ((e.target.id === 'raporBas' || e.target.id === 'raporBit') && e.target.value) { RAPOR[e.target.id === 'raporBas' ? 'bas' : 'bit'] = e.target.value; git('raporlar'); } });
 $('#sayfa').addEventListener('change', e => { if (e.target.id === 'vergiDonem' && e.target.value) { VERGI.donem = e.target.value; git('vergi'); } });
@@ -2263,14 +2265,178 @@ $('#sayfa').addEventListener('click', async e => {
 });
 
 // ── Personel & Bordro ──
-$('#sayfa').addEventListener('change', e => { if (e.target.id === 'bordroDonem' && e.target.value) { BORDRO.donem = e.target.value; git('bordro'); } });
+// ── Bordro: ay seçici, puantaj, personel alanları, çıktılar (kullanıcı 24 Ara "eksikleri bul") ──
+// Ay seçici: <input type="month"> Safari/WebKit'te (macOS masaüstü kabuğu) düz metin kutusu olarak görünüyor; liste her yerde aynı.
+function aySecici(id, deger) {
+  const aylar = ayListesi(BUGUN || new Date().toISOString().slice(0, 10), 24, 1);
+  if (deger && !aylar.includes(deger)) aylar.unshift(deger);
+  return `<select id="${id}" class="ay-secici">${aylar.slice().reverse().map(a => `<option value="${a}" ${a === deger ? 'selected' : ''}>${ayYaz(a)}</option>`).join('')}</select>`;
+}
+const EKSIK_GUN_NEDENI = [['', '—'], ['1', '01 İstirahat (rapor)'], ['3', '03 Disiplin cezası'], ['4', '04 Gözaltı'], ['5', '05 Tutukluluk'], ['6', '06 Kısmi istihdam'], ['7', '07 Puantaj kayıtları'], ['8', '08 Grev'], ['9', '09 Lokavt'],
+  ['10', '10 Genel hayatı etkileyen olaylar'], ['11', '11 Doğal afet'], ['12', '12 Birden fazla neden'], ['13', '13 Diğer'], ['15', '15 Devamsızlık'], ['16', '16 Fesih tarihinde çalışmamış'], ['18', '18 Kısa çalışma ödeneği'], ['19', '19 Ücretsiz doğum izni'], ['20', '20 Ücretsiz yol izni'], ['21', '21 Diğer ücretsiz izin']];
+function puantajKarti(b) {
+  const aktif = b.satirlar; if (!aktif.length) return '';
+  const e = BORDRO.ekler ?? {};
+  const g = (kod, ad, ph = '', w = 7) => `<input name="${ad}" data-pj="${esc(kod)}" value="${esc(e[kod]?.[ad] ?? '')}" placeholder="${ph}" size="${w}" inputmode="decimal">`;
+  return `<details class="card puantaj" ${Object.keys(e).length ? 'open' : ''} style="margin-bottom:14px"><summary><b>Bu ayın puantajı</b> <span class="sub">çalışılan gün, eksik gün nedeni, prim, fazla mesai, nakit yemek, avans kesintisi</span></summary>
+    <div class="tbl-wrap"><table class="puantaj-tablo"><thead><tr><th>Personel</th><th class="r" title="30 üzerinden; boşsa giriş/çıkış ve kayıtlı izinlerden">Gün</th><th>Eksik gün nedeni</th><th class="r">Prim / ikramiye</th><th class="r" title="%50 zamlı, haftalık 45 saati aşan">Fazla mesai (saat)</th><th class="r" title="%25 zamlı fazla süre">Fazla süre (saat)</th><th class="r" title="Genel tatilde çalışılan gün; her gün için bir günlük ilave ücret">Genel tatil (gün)</th><th class="r">Nakit yemek</th><th class="r" title="Boşsa açık avansın tamamı düşülür; 0 yazarsanız bu ay düşülmez">Avans kesintisi</th></tr></thead><tbody>
+    ${aktif.map(r => `<tr><td>${esc(r.ad)}${r.eksikGunNedeni ? ` <small class="sub">(${esc(r.gun)} gün)</small>` : ''}</td><td class="r">${g(r.personel, 'gun', String(r.gun ?? 30), 3)}</td>
+      <td><select name="eksikGunNedeni" data-pj="${esc(r.personel)}">${EKSIK_GUN_NEDENI.map(([k, a]) => `<option value="${k}" ${(e[r.personel]?.eksikGunNedeni ?? r.eksikGunNedeni ?? '') === k ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></td>
+      <td class="r">${g(r.personel, 'ek', '0,00', 9)}</td><td class="r">${g(r.personel, 'fazlaMesaiSaat', '0', 4)}</td><td class="r">${g(r.personel, 'fazlaSureSaat', '0', 4)}</td><td class="r">${g(r.personel, 'genelTatilGunu', '0', 3)}</td><td class="r">${g(r.personel, 'yemekNakit', '0,00', 8)}</td><td class="r">${g(r.personel, 'avansKesintisi', 'hepsi', 8)}</td></tr>`).join('')}
+    </tbody></table></div><button class="btn sm pri" data-puantaj-hesapla>Yeniden hesapla</button> <button class="btn sm" data-puantaj-sifirla>Temizle</button>
+    <span class="sub">Kayıtlı izinler ve rapor günleri gün sütunu boşsa kendiliğinden düşülür. Kesinleştirirken bu değerler kullanılır.</span></details>`;
+}
+const kesintiToplam = r => ['bes', 'icra', 'avans'].reduce((t, k) => t + BigInt(r[k] ?? 0), 0n);
+const kesintiAciklama = r => [['bes', 'BES'], ['icra', 'İcra'], ['avans', 'Avans']].filter(([k]) => r[k] && BigInt(r[k])).map(([k, a]) => `${a} ${tl(r[k])}`).join(' · ');
+function personelAlanlari(p, guncelle = false) {
+  return `${guncelle ? '' : ''}<label>Doğum tarihi<input name="dogumTarihi" type="date" value="${esc(p.dogumTarihi ?? '')}"></label>
+    <label>Cinsiyet<select name="cinsiyet"><option value="">Belirtilmedi</option><option value="K"${p.cinsiyet === 'K' ? ' selected' : ''}>Kadın</option><option value="E"${p.cinsiyet === 'E' ? ' selected' : ''}>Erkek</option></select></label>
+    <label>Uyruk<input name="uyruk" value="${esc(p.uyruk ?? '')}" placeholder="T.C. (yabancıysa ülke)"></label><label>Telefon<input name="telefon" value="${esc(p.telefon ?? '')}" inputmode="tel" placeholder="05xx xxx xx xx"></label>
+    <label class="tam">Adres<input name="adres" value="${esc(p.adres ?? '')}"></label><label>IBAN (maaş ödemesi)<input name="iban" value="${esc(p.iban ?? '')}" placeholder="TR00 0000 0000 0000 0000 0000 00" maxlength="34"></label>`;
+}
+function personelIsAlanlari(p) {
+  return `<label>Görevi<input name="gorevAdi" value="${esc(p.gorevAdi ?? '')}" placeholder="Örn. Barista"></label><label>Departman<input name="departman" value="${esc(p.departman ?? '')}" placeholder="Örn. Mutfak"></label>
+    <label>Sözleşme türü<select name="sozlesme">${[['belirsiz', 'Belirsiz süreli (tam zamanlı)'], ['belirli', 'Belirli süreli'], ['kismi', 'Kısmi süreli (yarı zamanlı)']].map(([k, a]) => `<option value="${k}" ${(p.sozlesme ?? 'belirsiz') === k ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+    <label>Meslek kodu (İŞKUR)<input name="meslekKodu" value="${esc(p.meslekKodu ?? '')}" placeholder="5223.08"></label>`;
+}
+function personelBordroAlanlari(p) {
+  const ic = p.icra ?? {};
+  return `<fieldset><legend>Bordroyu etkileyenler</legend><div class="grid two">
+    <label>Engellilik<select name="engellilikDerecesi"><option value="">Yok</option>${[[1, '1. derece (%80 ve üstü) · aylık 12.000 TL indirim'], [2, '2. derece (%60-79) · 7.000 TL'], [3, '3. derece (%40-59) · 3.000 TL']].map(([k, a]) => `<option value="${k}" ${p.engellilikDerecesi == k ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+    <label><span><input type="checkbox" name="emekli" ${p.emekli ? 'checked' : ''}> Emekli, çalışmaya devam ediyor (SGDP · belge türü 02)</span></label>
+    <label><span><input type="checkbox" name="bes" ${p.bes ? 'checked' : ''}> BES otomatik katılım (prime esas kazancın %3'ü kesilir; cayarsa kaldırın)</span></label>
+    <label><span><input type="checkbox" name="imalat" ${p.imalat ? 'checked' : ''}> İmalat sektöründe (hazine indirimi 5 puan)</span></label>
+    <label>Devreden kümülatif matrah (yıl içinde başka programdan geçişte)<span class="ikili-alan"><input name="devirMatrah" inputmode="decimal" placeholder="0,00" value="${p.kumulatifDevir ? esc(tl(p.kumulatifDevir.matrah).replace(/\s?₺/, '')) : ''}">${aySecici('', p.kumulatifDevir?.donem ?? '').replace('<select id=""', '<select name="devirDonem" title="Devrin son ayı"')}</span></label></div>
+    <details ${p.icra ? 'open' : ''}><summary>Maaş haczi (icra)</summary><div class="grid two">
+      <label>İcra dairesi<input name="icraDaire" value="${esc(ic.daire ?? '')}" placeholder="İstanbul 5. İcra Dairesi"></label><label>Dosya no<input name="icraDosya" value="${esc(ic.dosyaNo ?? '')}" placeholder="2026/1234 E."></label>
+      <label>Kalan borç<input name="icraKalan" inputmode="decimal" value="${ic.kalan !== undefined ? esc(tl(ic.kalan).replace(/\s?₺/, '')) : ''}" placeholder="0,00"></label><label>Kesinti oranı (netin %)<input name="icraOran" inputmode="numeric" value="${esc(ic.oran ?? 25)}" size="4"></label>
+      <label><span><input type="checkbox" name="icraNafaka" ${ic.nafaka ? 'checked' : ''}> Nafaka borcu (dörtte bir sınırı yok)</span></label></div>
+      <p class="sub">Haciz net ücretin en çok dörtte biridir (İİK 83); kesinti 336 hesabında toplanır, icra dairesine yatırılır.</p></details></fieldset>`;
+}
+function personelVerisi(v) {
+  const o = {};
+  for (const k of ['dogumTarihi', 'cinsiyet', 'uyruk', 'telefon', 'adres', 'iban', 'gorevAdi', 'departman', 'sozlesme', 'meslekKodu', 'ucretTuru']) if (v[k] !== undefined && String(v[k]).trim()) o[k] = String(v[k]).trim();
+  if (o.ucretTuru === 'brut') delete o.ucretTuru;
+  o.emekli = v.emekli === 'on'; o.bes = v.bes === 'on'; o.imalat = v.imalat === 'on';
+  if (v.engellilikDerecesi) { o.engellilikDerecesi = Number(v.engellilikDerecesi); o.engelli = true; }
+  if (v.devirMatrah && String(v.devirMatrah).trim()) { const m = kurusOku(v.devirMatrah); if (m === null || m === undefined) throw new Error('Devreden kümülatif matrah okunamadı'); if (!v.devirDonem) throw new Error('Devrin son ayını seçin'); o.kumulatifDevir = { donem: v.devirDonem, matrah: m }; }
+  if (v.icraDaire && String(v.icraDaire).trim()) { const k = kurusOku(v.icraKalan); if (!k) throw new Error('İcra kalan borcu okunamadı'); o.icra = { daire: v.icraDaire.trim(), dosyaNo: String(v.icraDosya ?? '').trim(), kalan: k, oran: Number(v.icraOran || 25), nafaka: v.icraNafaka === 'on' }; }
+  for (const k of ['devirMatrah', 'devirDonem', 'icraDaire', 'icraDosya', 'icraKalan', 'icraOran', 'icraNafaka']) delete v[k];
+  return o;
+}
+function bordroCiktilari(b) {
+  return `<div class="bordro-cikti"><b>Kesinleşti.</b> Şimdi:
+    <button class="btn sm" data-bordro-cikti="pusula">Bordro pusulaları (PDF)</button>
+    <button class="btn sm" data-bordro-cikti="banka">Banka ödeme listesi (Excel)</button>
+    <button class="btn sm" data-bordro-cikti="fis">Muhasebe fişi · yevmiye ${esc(b.yevmiyeNo)}</button>
+    <button class="btn sm" data-git="vergi">Muhtasar ve SGK bildirgesine git</button></div>`;
+}
+$('#sayfa').addEventListener('click', async e => {
+  if (e.target.closest('[data-puantaj-sifirla]')) { BORDRO.ekler = {}; return git('bordro'); }
+  if (e.target.closest('[data-puantaj-hesapla]')) {
+    const ek = {};
+    for (const x of document.querySelectorAll('[data-pj]')) {
+      const v = x.value.trim(); if (!v) continue;
+      const k = x.dataset.pj; ek[k] ||= {};
+      ek[k][x.name] = ['ek', 'yemekNakit', 'avansKesintisi'].includes(x.name) ? (v === '0' ? '0' : String(kurusOku(v) ?? v)) : v;
+    }
+    BORDRO.ekler = ek; return git('bordro').catch(er => { $('#bordroPanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; });
+  }
+  const c = e.target.closest('[data-bordro-cikti]'); if (!c) return;
+  const b = BORDRO.son, ad = kod => b.personel.find(p => p.kod === kod) ?? {};
+  if (c.dataset.bordroCikti === 'banka') {
+    const satir = b.satirlar.filter(r => BigInt(r.odenecek ?? r.net) > 0n).map(r => [r.ad, ad(r.personel).iban ?? '(IBAN eksik)', (Number(BigInt(r.odenecek ?? r.net)) / 100).toFixed(2).replace('.', ','), `${ayYaz(b.donem)} maaş`]);
+    const eksik = satir.filter(x => x[1].startsWith('(')).length;
+    dosyaIndir(`maas-odeme-${b.donem}.xlsx`, xlsxYaz({ sutunlar: ['Ad soyad', 'IBAN', 'Tutar (TL)', 'Açıklama'], satirlar: satir }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    if (eksik) bilgiSatir(`${eksik} çalışanın IBAN'ı eksik; Bilgiler'den girin`);
+    return;
+  }
+  if (c.dataset.bordroCikti === 'fis') { await git('bakiyeler'); return bilgiSatir(`Bordro fişi yevmiye ${b.yevmiyeNo}: 770 borç; 335, 336, 360, 361 alacak`); }
+  // Pusula: her çalışan için bir sayfa, yazdır penceresinden PDF
+  const f = FIRMA_BILGI ?? (await api('/firma').then(r => r.firma).catch(() => ({}))) ?? {};
+  const sat = (a, v, kalin) => `<tr><td>${a}</td><td class="r">${kalin ? '<b>' : ''}${tl(v ?? 0)}${kalin ? '</b>' : ''}</td></tr>`;
+  const html = b.satirlar.map(r => `<section class="pusula"><h2>Ücret bordrosu · ${esc(ayYaz(b.donem))}</h2><p>${esc(f.unvan ?? '')}<br><b>${esc(r.ad)}</b> · ${esc(ad(r.personel).tckn ?? '')} · ${esc(r.gun ?? 30)} gün</p>
+    <table>${sat('Brüt ücret', r.brut)}${r.prim ? sat('Prim / fazla mesai', r.prim) : ''}${sat('SGK işçi payı', r.sgkIsci)}${sat('İşsizlik işçi payı', r.issizlikIsci)}${r.engellilikIndirimi ? sat('Engellilik indirimi (matrahtan)', r.engellilikIndirimi) : ''}${sat('Gelir vergisi matrahı', r.gvMatrahi)}${sat('Gelir vergisi', r.gv)}${sat('Damga vergisi', r.damga)}${sat('Net ücret', r.net, true)}
+    ${r.bes ? sat('BES kesintisi', r.bes) : ''}${r.icra ? sat('İcra kesintisi', r.icra) : ''}${r.avans ? sat('Avans mahsubu', r.avans) : ''}${sat('Ödenecek', r.odenecek ?? r.net, true)}${sat('Kümülatif GV matrahı', r.yeniKumulatifMatrah)}</table>
+    <p class="imza">Tahakkuku yapılan ücretimi aldım. &nbsp; İmza: ____________________</p></section>`).join('');
+  const w = document.createElement('iframe'); w.style.display = 'none'; document.body.append(w);
+  w.contentDocument.write(`<!doctype html><html><head><meta charset="utf-8"><title>Bordro ${esc(b.donem)}</title><style>body{font:12px system-ui,sans-serif}.pusula{page-break-after:always;max-width:520px}table{width:100%;border-collapse:collapse}td{padding:3px 0;border-bottom:1px solid #ddd}.r{text-align:right}.imza{margin-top:28px}</style></head><body>${html}</body></html>`);
+  w.contentDocument.close(); setTimeout(() => { w.contentWindow.print(); setTimeout(() => w.remove(), 2000); }, 200);
+});
+// İzin ve avans; kıdem / ihbar
+$('#sayfa').addEventListener('click', async e => {
+  const pa = e.target.closest('[data-personel-ayrinti]');
+  if (pa) {
+    const p = BORDRO.son.personel.find(x => x.kod === pa.dataset.personelAyrinti);
+    try {
+      const [d, h] = await Promise.all([api(`/personel/ayrinti?kod=${encodeURIComponent(p.kod)}`), api('/kasa-banka').catch(() => [])]);
+      const TUR = { yillik: 'Yıllık izin', mazeret: 'Mazeret izni', ucretsiz: 'Ücretsiz izin', rapor: 'Rapor (istirahat)', 'dogum-ucretsiz': 'Ücretsiz doğum izni', 'yol-ucretsiz': 'Ücretsiz yol izni', devamsizlik: 'Devamsızlık' };
+      $('#bordroPanel').innerHTML = `<div class="card" style="margin-bottom:14px"><h2>${esc(p.ad)} · izin ve avans</h2><div class="grid two">
+        <div><h3>Yıllık izin</h3><p><b>${esc(d.izinHakki.kalan)}</b> gün kaldı <span class="sub">(${esc(d.izinHakki.kazanilan)} kazanıldı, ${esc(d.izinHakki.kullanilan)} kullanıldı${d.izinHakki.sonrakiHak ? `; sonraki hak ${tarih(d.izinHakki.sonrakiHak)}` : ''})</span></p>
+          <table class="sade"><tbody>${d.izinler.length ? d.izinler.map(i => `<tr><td>${esc(TUR[i.tur] ?? i.tur)}</td><td class="num">${tarih(i.baslangic)} – ${tarih(i.bitis)}</td><td class="r">${i.tur === 'yillik' ? `${i.isGunu} iş günü` : `${i.takvimGunu} gün`}</td><td><button class="link" data-izin-sil="${i.no}">Sil</button></td></tr>`).join('') : '<tr><td class="empty">Kayıtlı izin yok</td></tr>'}</tbody></table>
+          <form id="izinFormu" class="grid two" style="margin-top:8px"><input type="hidden" name="personel" value="${esc(p.kod)}">
+            <label>Tür<select name="tur">${Object.entries(TUR).map(([k, a]) => `<option value="${k}">${a}</option>`).join('')}</select></label><label>Açıklama<input name="aciklama"></label>
+            <label>Başlangıç<input type="date" name="baslangic" required></label><label>Bitiş<input type="date" name="bitis" required></label><div><button class="btn sm pri">İzni kaydet</button></div></form>
+          <p class="sub">Ücretsiz izin, rapor ve devamsızlık o ayın bordrosunda gün düşürür ve eksik gün nedeniyle bildirilir.</p></div>
+        <div><h3>Avans</h3><table class="sade"><tbody>${d.avanslar.length ? d.avanslar.map(a => `<tr><td class="num">${tarih(a.tarih)}</td><td class="r num">${tl(a.tutar)}</td><td class="r num">${BigInt(a.kalan) ? `kalan ${tl(a.kalan)}` : 'mahsup edildi'}</td></tr>`).join('') : '<tr><td class="empty">Avans yok</td></tr>'}</tbody></table>
+          <form id="avansFormu" class="grid two" style="margin-top:8px"><input type="hidden" name="personel" value="${esc(p.kod)}">
+            <label>Tarih<input type="date" name="tarih" value="${esc(BUGUN)}" required></label><label>Tutar<input name="tutar" inputmode="decimal" placeholder="0,00" required></label>
+            <label>Ödendiği hesap<select name="odemeHesabi">${(h ?? []).map(x => `<option value="${esc(x.hesap)}">${esc(x.ad)} (${esc(x.hesap)})</option>`).join('')}</select></label><div><button class="btn sm pri">Avansı kaydet</button></div></form>
+          <p class="sub">Avans 196 hesabına yazılır; ay sonu bordroda netten düşülür (puantajdaki "Avans kesintisi" ile sınırlanabilir).</p></div></div>
+        <button type="button" class="btn" data-bordro-kapat>Kapat</button><div class="err" id="bordroHata" hidden></div></div>`;
+      $('#bordroPanel').dataset.kod = p.kod;
+    } catch (er) { $('#bordroPanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; }
+    return;
+  }
+  const iz = e.target.closest('[data-izin-sil]');
+  if (iz) { try { await api('/izin/sil', { no: Number(iz.dataset.izinSil) }); document.querySelector(`[data-personel-ayrinti="${$('#bordroPanel').dataset.kod}"]`)?.click(); } catch (er) { const x = $('#bordroHata'); x.hidden = false; x.textContent = er.message; } return; }
+  const tz = e.target.closest('[data-tazminat]');
+  if (tz) {
+    const p = BORDRO.son.personel.find(x => x.kod === tz.dataset.tazminat);
+    $('#bordroPanel').innerHTML = `<form class="card" id="tazminatFormu" style="margin-bottom:14px"><h2>${esc(p.ad)} · kıdem ve ihbar tazminatı</h2><input type="hidden" name="kod" value="${esc(p.kod)}">
+      <p class="sub">Çıkış ${tarih(p.cikis)} · neden ${esc(p.cikisNedeni ?? '')} ${esc(BORDRO.son.cikisNedenleri?.[p.cikisNedeni] ?? '')}</p><div class="grid two">
+      <label>Giydirilmiş brüt ücret (brüt + düzenli yemek, yol, ikramiye)<input name="giydirilmisBrut" inputmode="decimal" value="${esc(tl(p.brut).replace(/\s?₺/, ''))}" required></label>
+      <label>Yılın kümülatif GV matrahı (ihbarın vergisi için)<input name="kumulatifMatrah" inputmode="decimal" placeholder="0,00"></label>
+      <label><span><input type="checkbox" name="bildirimVerildi"> Bildirim süresine uyuldu (ihbar tazminatı yok)</span></label></div>
+      <div id="tazminatSonuc"></div><button class="btn" type="button" data-tazminat-hesapla>Hesapla</button> <button class="btn pri" type="submit">Kaydet (fiş yazılır)</button> <button type="button" class="btn" data-bordro-kapat>Vazgeç</button><div class="err" id="bordroHata" hidden></div></form>`;
+    return;
+  }
+  if (e.target.closest('[data-tazminat-hesapla]')) {
+    const v = Object.fromEntries(new FormData($('#tazminatFormu')));
+    try {
+      const q = new URLSearchParams({ kod: v.kod, giydirilmisBrut: String(kurusOku(v.giydirilmisBrut)), ...(v.kumulatifMatrah ? { kumulatifMatrah: String(kurusOku(v.kumulatifMatrah)) } : {}), ...(v.bildirimVerildi ? { bildirimVerildi: 'true' } : {}) });
+      const r = await api(`/tazminat?${q}`);
+      $('#tazminatSonuc').innerHTML = `<table class="sade"><tbody><tr><td>Hizmet süresi</td><td class="r">${esc(r.sure.yil)} yıl ${esc(r.sure.ay)} ay ${esc(r.sure.gun)} gün</td></tr>
+        <tr><td>Kıdem tazminatı ${r.kidem.hak ? '' : `<small class="sub">(${esc(r.kidem.gerekce)})</small>`}</td><td class="r num">${tl(r.kidem.brut)} brüt · <b>${tl(r.kidem.net)}</b> net${r.kidem.tavanUygulandi ? ' <small>tavan</small>' : ''}</td></tr>
+        <tr><td>İhbar tazminatı ${r.ihbar.hak ? `<small class="sub">(${esc(r.ihbar.hafta)} hafta)</small>` : `<small class="sub">(${esc(r.ihbar.gerekce)})</small>`}</td><td class="r num">${tl(r.ihbar.brut)} brüt · <b>${tl(r.ihbar.net)}</b> net</td></tr>
+        <tr><td><b>Toplam net</b></td><td class="r num"><b>${tl(r.toplamNet)}</b></td></tr></tbody></table>${r.uyarilar.length ? `<p class="sub">${r.uyarilar.map(esc).join('<br>')}</p>` : ''}`;
+    } catch (er) { $('#tazminatSonuc').innerHTML = `<div class="err">${esc(er.message)}</div>`; }
+  }
+});
+$('#sayfa').addEventListener('submit', async e => {
+  const id = e.target.id; if (!['izinFormu', 'avansFormu', 'tazminatFormu'].includes(id)) return;
+  e.preventDefault();
+  const v = Object.fromEntries(new FormData(e.target)), hata = m => { const x = $('#bordroHata'); x.hidden = false; x.textContent = m; };
+  try {
+    if (id === 'izinFormu') { const r = await api('/izin', v); if (r.uyarilar?.length) bilgiSatir(r.uyarilar.join(' · ')); document.querySelector(`[data-personel-ayrinti="${v.personel}"]`)?.click(); }
+    if (id === 'avansFormu') { const t = kurusOku(v.tutar); if (!t) return hata('Tutar okunamadı'); const r = await api('/avans', { ...v, tutar: t }); bilgiSatir(`Avans yevmiye ${r.yevmiyeNo} ile kaydedildi`); document.querySelector(`[data-personel-ayrinti="${v.personel}"]`)?.click(); }
+    if (id === 'tazminatFormu') { const r = await api('/tazminat', { kod: v.kod, giydirilmisBrut: kurusOku(v.giydirilmisBrut), ...(v.kumulatifMatrah ? { kumulatifMatrah: kurusOku(v.kumulatifMatrah) } : {}), bildirimVerildi: !!v.bildirimVerildi }); bilgiSatir(`Tazminat kaydedildi${r.yevmiyeNo ? ` · yevmiye ${r.yevmiyeNo}` : ''}; toplam net ${tl(r.toplamNet)}`); await git('bordro'); }
+  } catch (er) { hata(er.message); }
+});
+
+$('#sayfa').addEventListener('change', e => { if (e.target.id === 'bordroDonem' && e.target.value) { BORDRO.donem = e.target.value; BORDRO.ekler = {}; git('bordro'); } });
 $('#sayfa').addEventListener('click', async e => {
   if (e.target.closest('[data-personel-yeni]')) {
-    $('#bordroPanel').innerHTML = `<form class="card" id="personelFormu" style="margin-bottom:14px"><h2>Personel ekle</h2><div class="grid two">
+    $('#bordroPanel').innerHTML = `<form class="card" id="personelFormu" style="margin-bottom:14px"><h2>Personel ekle</h2>
+      <fieldset><legend>Kimlik</legend><div class="grid two">
       <label>Ad soyad<input name="ad" required></label><label>T.C. kimlik no<input name="tckn" inputmode="numeric" maxlength="11" required></label>
-      <label>İşe giriş<input name="giris" type="date" value="${esc(BUGUN)}" required></label><label>Aylık brüt ücret<input name="brut" inputmode="decimal" placeholder="0,00" required></label>
-      <label><span><input type="checkbox" name="imalat"> İmalat sektöründe çalışıyor (hazine indirimi 5 puan)</span></label><label><span><input type="checkbox" name="engelli"> Engelli</span></label></div>
-      <p class="sub">Kimlik numarası kişisel veridir; ekranlarda maskeli görünür.</p>
+      ${personelAlanlari({})}</div></fieldset>
+      <fieldset><legend>İş ve ücret</legend><div class="grid two">
+      <label>İşe giriş<input name="giris" type="date" value="${esc(BUGUN)}" required></label>
+      <label>Aylık ücret<span class="ikili-alan"><input name="brut" inputmode="decimal" placeholder="0,00" required><select name="ucretTuru"><option value="brut">brüt</option><option value="net">net (brütü program bulur)</option></select></span></label>
+      ${personelIsAlanlari({})}</div></fieldset>
+      ${personelBordroAlanlari({})}
+      <p class="sub">Kimlik numarası ve IBAN kişisel veridir; ekranlarda maskeli görünür.</p>
       <button class="btn pri" type="submit">Ekle</button> <button type="button" class="btn" data-bordro-kapat>Vazgeç</button><div class="err" id="bordroHata" hidden></div></form>`;
     return;
   }
@@ -2297,10 +2463,10 @@ $('#sayfa').addEventListener('click', async e => {
       <label>Soyadı (birden çok kelimeyse)<input name="soyad" value="${esc(p.soyad ?? '')}"></label><label>Meslek kodu (İŞKUR, 9999.99)<input name="meslekKodu" value="${esc(p.meslekKodu ?? '')}" placeholder="5223.08"></label>
       <label>Belge türü<input name="belgeTuru" value="${esc(p.belgeTuru)}" maxlength="2"></label><label>Kanun (teşvik) kodu<input name="kanun" value="${esc(p.kanun)}" maxlength="5"></label>
       <label>Öğrenim (0 bilinmiyor … 7 doktora)<input name="ogrenim" inputmode="numeric"></label><label>Görev (1 işveren/vekili, 2 işçi, 5 çırak/stajyer, 6 diğer)<input name="gorev" inputmode="numeric"></label></div>
+      <h2 style="margin-top:12px">Kimlik, iletişim ve iş</h2><div class="grid two">${personelAlanlari(p, true)}${personelIsAlanlari(p)}</div>
+      ${personelBordroAlanlari(p)}
       <h2 style="margin-top:12px">Teşvik için</h2><p class="sub">Bu bilgilerle program hangi SGK teşvikinin uygun olduğunu hesaplar. Bilmediğiniz alanı boş bırakın; o zaman teşvik önerilmez, sorulur.</p><div class="grid two">
-      <label>Doğum tarihi<input name="dogumTarihi" type="date" value="${esc(p.dogumTarihi ?? '')}"></label>
-      <label>Cinsiyet<select name="cinsiyet"><option value="">Belirtilmedi</option><option value="K"${p.cinsiyet === 'K' ? ' selected' : ''}>Kadın</option><option value="E"${p.cinsiyet === 'E' ? ' selected' : ''}>Erkek</option></select></label>
-      <label>Mesleki belge<select name="meslekiBelge"><option value="">Yok / bilinmiyor</option><option value="yeterlik"${p.meslekiBelge === 'yeterlik' ? ' selected' : ''}>Mesleki yeterlik belgesi</option><option value="teknik"${p.meslekiBelge === 'teknik' ? ' selected' : ''}>Meslek lisesi / meslek yüksekokulu</option></select></label>
+            <label>Mesleki belge<select name="meslekiBelge"><option value="">Yok / bilinmiyor</option><option value="yeterlik"${p.meslekiBelge === 'yeterlik' ? ' selected' : ''}>Mesleki yeterlik belgesi</option><option value="teknik"${p.meslekiBelge === 'teknik' ? ' selected' : ''}>Meslek lisesi / meslek yüksekokulu</option></select></label>
       ${[['issizAltiAy', 'İşe girmeden önceki 6 ay işsiz miydi?'], ['iskurKayitli', 'İŞKUR\'a kayıtlı işsiz miydi?'], ['tesvik6111Kullanildi', 'Daha önce 6111 teşvikinden yararlandı mı?'], ['ilaveIstihdam', 'İşe alındığında çalışan sayısı arttı mı? (program geçmiş bordrolardan kendisi de bakar)']].map(([k, a]) => `<label>${a}<select name="${k}"><option value="">Bilinmiyor</option><option value="evet"${p[k] === true ? ' selected' : ''}>Evet</option><option value="hayir"${p[k] === false ? ' selected' : ''}>Hayır</option></select></label>`).join('')}</div>
       <p class="sub">Belge türü çoğunlukla 01 (tüm sigorta kolları); emekli çalışan için 02. Kanun kodu 05510 beş puanlık hazine indirimidir; başka teşvikten yararlanılıyorsa mali müşaviriniz değiştirir.</p>
       <button class="btn pri" type="submit">Kaydet</button> <button type="button" class="btn" data-bordro-kapat>Vazgeç</button><div class="err" id="bordroHata" hidden></div></form>`;
@@ -2331,7 +2497,7 @@ $('#sayfa').addEventListener('click', async e => {
   const k = e.target.closest('[data-bordro-kaydet]');
   if (k) {
     k.disabled = true;
-    try { await api('/bordro', { donem: BORDRO.donem }); await git('bordro'); }
+    try { await api('/bordro', { donem: BORDRO.donem, ekler: BORDRO.ekler ?? {} }); BORDRO.ekler = {}; await git('bordro'); }
     catch (er) { $('#bordroPanel').innerHTML = `<div class="err" style="margin-bottom:14px">${esc(er.message)}</div>`; k.disabled = false; }
   }
 });
@@ -2342,13 +2508,17 @@ $('#sayfa').addEventListener('submit', async e => {
     const hata = m => { const h = $('#bordroHata'); h.hidden = false; h.textContent = m; };
     const brut = kurusOku(v.brut); if (!brut) return hata('Brüt ücret okunamadı (örnek: 33.030,00)');
     const d = f.querySelector('[type=submit]'); d.disabled = true;
-    try { await api('/personel', { ad: v.ad.trim(), tckn: v.tckn.trim(), giris: v.giris, brut, imalat: v.imalat === 'on', engelli: v.engelli === 'on' }); await git('bordro'); }
+    try {
+      const ucret = v.ucretTuru === 'net' ? (await api(`/bordro/netten-brute?net=${brut}&tarih=${v.giris}`)).brut : brut;
+      await api('/personel', { ad: v.ad.trim(), tckn: v.tckn.trim(), giris: v.giris, brut: ucret, ...personelVerisi(v) }); await git('bordro');
+    }
     catch (er) { hata(er.message); d.disabled = false; }
   }
   if (e.target.id === 'sgkBilgiFormu' || e.target.id === 'sgkCikisFormu') {
     e.preventDefault();
     const f = e.target, v = Object.fromEntries(new FormData(f));
     for (const [k, x] of Object.entries(v)) if (x === 'evet' || x === 'hayir') v[k] = x === 'evet'; else if (x === '' && ['issizAltiAy', 'iskurKayitli', 'tesvik6111Kullanildi', 'ilaveIstihdam'].includes(k)) delete v[k];
+    if (f.id === 'sgkBilgiFormu') { try { Object.assign(v, personelVerisi(v)); } catch (er) { const h = $('#bordroHata'); h.hidden = false; h.textContent = er.message; return; } }
     const d = f.querySelector('[type=submit]'); d.disabled = true;
     try { await api(f.id === 'sgkBilgiFormu' ? '/personel/guncelle' : '/personel/cikis', v); await git('bordro'); }
     catch (er) { const h = $('#bordroHata'); h.hidden = false; h.textContent = er.message; d.disabled = false; }
@@ -3250,8 +3420,8 @@ function bordroBuyuk(b, tam) {
     <div class="card tbl-wrap bk-genis"><h2>${ayYaz(b.donem)} bordrosu ${b.kayitli ? '<span class="pill p-ok">Kesinleşti</span>' : '<span class="pill p-warn">Önizleme</span>'}</h2>
       ${b.satirlar.length ? `<table><thead><tr><th>Personel</th>${S.map(([, ad]) => `<th class="r">${ad}</th>`).join('')}</tr></thead><tbody>
       ${b.satirlar.map(r => `<tr title="${esc(r.notlar.join(' · '))}"><td>${esc(r.ad)}</td>${S.map(([f]) => `<td class="r num ${f === 'net' || f === 'isverenMaliyeti' ? 'kalin' : ''}">${tl(r[f])}</td>`).join('')}</tr>`).join('')}
-      </tbody><tfoot><tr><td>Toplam</td>${S.map(([f]) => `<td class="r num">${tl(top(f))}</td>`).join('')}</tr></tfoot></table>${b.kayitli ? '' : '<button class="btn pri" data-bordro-kaydet style="margin-top:10px">Bordroyu kesinleştir (mali müşavir)</button>'}` : '<div class="empty">Bu ayda çalışan personel yok.</div>'}</div>
-    ${tam.slice(tam.indexOf('<div class="grid two" style="margin-top:14px">'))}`;
+      </tbody><tfoot><tr><td>Toplam</td>${S.map(([f]) => `<td class="r num">${tl(top(f))}</td>`).join('')}</tr></tfoot></table>${b.kayitli ? bordroCiktilari(b) : '<button class="btn pri" data-bordro-kaydet style="margin-top:10px">Bordroyu kesinleştir (mali müşavir)</button>'}` : '<div class="empty">Bu ayda çalışan personel yok.</div>'}</div>
+    ${b.kayitli ? '' : puantajKarti(b)}${tam.slice(tam.indexOf('<div class="personel-blok" style="margin-top:14px">'))}`;
 }
 
 // ── Büyük işletme: Mali Tablolar ──
