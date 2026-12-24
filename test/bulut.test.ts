@@ -49,7 +49,7 @@ test('günlük: her değişiklik aynı işlemde kaydolur; yerel kartlar buluta g
   d.donemKilitle('2026-10', selin, 'Ekim kapandı');
   a.kartYaz('cari', 'C1', { ad: 'Lezzet', bakiye: 5n });
   a.kartYaz('kullanici', 'u1', { parolaOzeti: 'gizli' });
-  a.seriSonraki('NZF'); a.seriSonraki('NZF');
+  a.seriSonraki('DNF'); a.seriSonraki('DNF');
   const l = bekleyenler(a.db, 0).map(x => `${x.degisiklik.t}:${x.degisiklik.o}`);
   assert.ok(l.includes('fis:guncelle') && l.includes('kilitli_donem:ekle') && l.includes('seri:guncelle'));
   assert.ok(!bekleyenler(a.db, 0).some(x => x.degisiklik.t === 'kart' && x.degisiklik.v.tur === 'kullanici'), 'parola özeti buluta gitmez');
@@ -61,7 +61,7 @@ test('günlük: her değişiklik aynı işlemde kaydolur; yerel kartlar buluta g
   goruntuYukle(b.db, goruntuAl(a.db));
   assert.deepEqual(b.fisler(), a.fisler());
   assert.equal(new Defter(b, saat).dogrula(), null, 'yevmiye zinciri kopyada da sağlam');
-  assert.equal(b.seriSon('NZF'), 2);
+  assert.equal(b.seriSon('DNF'), 2);
   assert.deepEqual(b.kart('cari', 'C1'), { ad: 'Lezzet', bakiye: 5n });
   assert.equal(b.kart('kullanici', 'u1'), undefined);
   assert.equal(bekleyenler(b.db, 0).length, 0, 'yüklenen görüntü geri gönderilmez');

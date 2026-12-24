@@ -48,7 +48,7 @@ import { asistanaSor, type YapayZekaIstemcisi } from '../asistan/asistan.ts';
 import { URUN } from '../urun.ts';
 import { Defter } from '../cekirdek/defter.ts';
 import { cariAc, type CariGirdisi } from '../kartlar/cari.ts';
-import { satisFaturasiKes, alisFaturasiKaydet, faturaIptalEt, faturalar, faturaIptali, alisAnahtari, type Fatura, type FaturaKalemi } from '../belge/fatura.ts';
+import { satisFaturasiKes, faturaNoDenetle, alisFaturasiKaydet, faturaIptalEt, faturalar, faturaIptali, alisAnahtari, type Fatura, type FaturaKalemi } from '../belge/fatura.ts';
 import { belgeOnayla } from '../belge/kuyruk.ts';
 import { belgeYukle } from '../belge/okuyucu.ts';
 import { ekstreDosyasiYukle } from '../banka/ekstreOku.ts';
@@ -68,7 +68,7 @@ import type { BulutYoneticisi } from '../bulut/yonetici.ts';
 import type { GeceZamanlayici } from '../ebelge/gece.ts';
 import type { BulutCalisaniBaglantisi } from '../bulut/calisanBaglanti.ts';
 import type { GorevKodu } from '../bulut/gorevler.ts';
-import type { Entegrator } from '../ebelge/entegrator.ts';
+import { ebelgeGonder, ebelgeOku, type Entegrator } from '../ebelge/entegrator.ts';
 import { ENTEGRATORLER, entegratorKur, postaKutulari, postaKutusuSec } from '../ebelge/entegratorler.ts';
 import { baglantilar, baglantiKaydet } from '../genel/baglanti.ts';
 import { mesajGonder, mesajlar, mesajlariOku, talepAc, talepKapat, talepler, talepYanitla, type TalepTuru } from '../musavir/talep.ts';
@@ -233,7 +233,7 @@ export function faturaListesi(depo: TamDepo, tur: 'satis' | 'alis') {
     return {
       anahtar: anahtar(f), no: f.no, tarih: f.tarih, vadeTarihi: f.vadeTarihi, cariKodu: f.cariKodu, cariUnvan: f.cariUnvan, belgeTuru: f.belgeTuru,
       paraBirimi: f.paraBirimi, matrah: f.toplam.matrahTL, kdv: f.toplam.kdvTL, tevkifat: f.toplam.tevkifatTL, odenecek: f.toplam.odenecekTL,
-      kalemSayisi: f.kalemler.length, yevmiyeNo: f.yevmiyeNo, ...(iptal ? { iptal: { tarih: iptal.tarih, gerekce: iptal.gerekce } } : {}),
+      kalemSayisi: f.kalemler.length, yevmiyeNo: f.yevmiyeNo, ...(f.tur === 'satis' ? { gonderim: ebelgeOku(depo, f.no)?.durum ?? 'taslak' } : {}), ...(iptal ? { iptal: { tarih: iptal.tarih, gerekce: iptal.gerekce } } : {}),
     };
   });
 }
@@ -243,7 +243,8 @@ export function faturaAyrintisi(depo: TamDepo, anahtar: string) {
   const f = faturalar(depo).find(x => (x.tur === 'alis' ? alisAnahtari(x) : x.no) === anahtar);
   if (!f) throw new DefterHatasi('BULUNAMADI', 'Fatura bulunamadı');
   const iptal = faturaIptali(depo, anahtar);
-  return { ...f, anahtar, ...(iptal ? { iptal: { tarih: iptal.tarih, gerekce: iptal.gerekce } } : {}) };
+  const eb = f.tur === 'satis' ? ebelgeOku(depo, f.no) : undefined;
+  return { ...f, anahtar, ...(f.tur === 'satis' ? { gonderim: eb?.durum ?? 'taslak', ...(eb ? { gonderimGecmisi: eb.gecmis } : {}) } : {}), ...(iptal ? { iptal: { tarih: iptal.tarih, gerekce: iptal.gerekce } } : {}) };
 }
 
 /** Fatura formu seçenekleri: o güne geçerli KDV oranları, tevkifat türleri, alışta sık kullanılan hesaplar, birimler. */
@@ -990,6 +991,19 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         if (!ent) throw new DefterHatasi('BAGLANTI', 'Açık bir entegratör bağlantısı yok');
         return gonder(200, await postaKutulari(depo, ent, metin(url.searchParams.get('kod'), 'Cari')));
       }
+      // Fatura numarası: sıradaki öneri ve elle yazılan numaranın denetimi (form yazdıkça sorar).
+      if (req.method === 'GET' && yol === '/fatura/no') {
+        const q = url.searchParams;
+        return gonder(200, faturaNoDenetle(depo, { tarih: metin(q.get('tarih'), 'Tarih'), ...(q.get('cari') ? { cariKodu: q.get('cari')! } : {}), ...(q.get('no') ? { no: q.get('no')! } : {}) }));
+      }
+      // Kesilen satış faturası entegratöre ancak kişi "Gönder" deyince gider (kullanıcı kararı 24 Ara: otomatik gönderim yok).
+      if (req.method === 'POST' && yol === '/ebelge/gonder') {
+        const x = await girdi();
+        const ent = await entegratorAl?.(depo);
+        if (!ent) throw new DefterHatasi('BAGLANTI', 'e-Fatura bağlantısı kurulmamış: Ayarlar > e-Belge bölümünden entegratörü bağlayın');
+        const k = await ebelgeGonder(depo, ent, metin(x.no, 'Fatura'), kim, simdi);
+        return gonder(200, { no: k.faturaNo, durum: k.durum, gecmis: k.gecmis });
+      }
       if (req.method === 'POST' && yol === '/asistan') {
         const { soru } = await girdi();
         if (typeof soru !== 'string' || !soru.trim()) throw new DefterHatasi('SORU', 'Soru boş');
@@ -1010,7 +1024,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
         const yaz = (): unknown => {
           if (yol === '/cari') return cariAc(depo, b as unknown as CariGirdisi, kim, simdi);
           if (yol === '/cari/posta-kutusu') return postaKutusuSec(depo, metin(b.kod, 'Cari'), metin(b.etiket, 'Posta kutusu'), kim, b.tur === 'e-irsaliye' ? 'e-irsaliye' : 'e-fatura');
-          if (yol === '/fatura/satis') return satisFaturasiKes(depo, defter, { cariKodu: metin(b.cariKodu, 'Müşteri'), tarih: metin(b.tarih, 'Tarih'), kalemler: kalemler(b.kalemler), ...(typeof b.teslimTarihi === 'string' ? { teslimTarihi: b.teslimTarihi } : {}), ...(typeof b.vadeTarihi === 'string' ? { vadeTarihi: b.vadeTarihi } : {}), ...(typeof b.not === 'string' ? { not: b.not } : {}) }, kim, simdi);
+          if (yol === '/fatura/satis') return satisFaturasiKes(depo, defter, { cariKodu: metin(b.cariKodu, 'Müşteri'), tarih: metin(b.tarih, 'Tarih'), kalemler: kalemler(b.kalemler), ...(typeof b.teslimTarihi === 'string' ? { teslimTarihi: b.teslimTarihi } : {}), ...(typeof b.vadeTarihi === 'string' ? { vadeTarihi: b.vadeTarihi } : {}), ...(typeof b.not === 'string' ? { not: b.not } : {}), ...(typeof b.no === 'string' && b.no.trim() ? { no: b.no.trim() } : {}) }, kim, simdi);
           if (yol === '/fatura/alis') { const r = alisFaturasiKaydet(depo, defter, { cariKodu: metin(b.cariKodu, 'Tedarikçi'), no: metin(b.no, 'Fatura numarası'), tarih: metin(b.tarih, 'Tarih'), kalemler: kalemler(b.kalemler), ...(typeof b.vadeTarihi === 'string' ? { vadeTarihi: b.vadeTarihi } : {}) }, kim, simdi); return { ...r, anahtar: alisAnahtari(r.fatura) }; }
           if (yol === '/fatura/plan') return planEkle(depo, { ad: metin(b.ad, 'Plan adı'), cariKodu: metin(b.cariKodu, 'Müşteri'), kalemler: kalemler(b.kalemler), siklik: metin(b.siklik, 'Sıklık') as Siklik, baslangic: metin(b.baslangic, 'Başlangıç'), ...(typeof b.bitis === 'string' && b.bitis ? { bitis: b.bitis } : {}), ...(typeof b.vadeGun === 'number' ? { vadeGun: b.vadeGun } : {}), ...(typeof b.not === 'string' && b.not ? { not: b.not } : {}), otomatik: b.otomatik === true }, kim, simdi);
           if (yol === '/fatura/plan/durum') return planDurumu(depo, metin(b.kod, 'Plan'), b.aktif === true, kim, simdi);

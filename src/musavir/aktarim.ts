@@ -2,6 +2,7 @@ import { DefterHatasi, type Fis, type Kullanici } from '../cekirdek/defter.ts';
 import { tlYaz } from '../cekirdek/para.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { csvYaz } from '../genel/excel.ts';
+import { faturaOku } from '../belge/fatura.ts';
 
 /**
  * Muhasebe programına aktarım (hizmet: musavir.aktarim). Mali müşavir kendi programını (Luca, Zirve, Logo, Mikro, ETA) kullanmaya
@@ -56,7 +57,7 @@ export function aktarimHazirla(depo: TamDepo, hedef: HedefProgram, bas: string, 
   if (eksik.length) return { hedef, dosya: '', fisler: [], atlanan, eksikHesaplar: eksik, uyarilar: [...uyarilar, `Hedef planda olmayan hesaplar: ${eksik.join(', ')}`] };
   const satirlar: unknown[][] = [sab.baslik];
   if (o.gunlukBirlestir) {
-    const satis = fisler.filter(f => /^NZ[FA]/.test(f.kaynakBelge ?? '') && !f.tersKayitOlduguFis);
+    const satis = fisler.filter(f => !!f.kaynakBelge && faturaOku(depo, f.kaynakBelge)?.tur === 'satis' && !f.tersKayitOlduguFis);
     const diger = fisler.filter(f => !satis.includes(f));
     const gunler = new Map<string, Fis[]>();
     for (const f of satis) gunler.set(f.tarih, [...(gunler.get(f.tarih) ?? []), f]);

@@ -1,6 +1,6 @@
 import { Defter, DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
-import { ebelgeGonder, gelenleriCek, durumlariGuncelle, type Entegrator } from './entegrator.ts';
+import { gelenleriCek, durumlariGuncelle, type Entegrator } from './entegrator.ts';
 import { kesilecekler, planliKes } from '../belge/planliFatura.ts';
 import { ekBelgeleriIsle, type EkBelgeEntegratoru } from './ekbelge.ts';
 import { belgeEkle } from '../belge/kuyruk.ts';
@@ -97,10 +97,9 @@ export async function geceIsiCalistir(depo: TamDepo, ent: Entegrator, zaman = ne
         let no: string;
         try { no = planliKes(depo, defter, plan.kod, bugun, SISTEM, zaman).fatura.no; }
         catch (e) { hata.push(`${plan.kod}: ${e instanceof Error ? e.message : String(e)}`); break; }
-        // Kesilen fatura gönderilemezse kesim geri alınmaz; e-Belge yeniden deneme kuyruğunda kalır.
-        let gonderildi = true;
-        try { await ebelgeGonder(depo, ent, no, SISTEM, zaman); } catch (e) { gonderildi = false; hata.push(`${no} gönderilemedi: ${e instanceof Error ? e.message : String(e)}`); }
-        kesilen.push({ plan: plan.kod, no, gonderildi });
+        // Kullanıcı kararı (24 Ara): fatura entegratöre kendiliğinden GÖNDERİLMEZ. Planlı fatura kesilir, Faturalar ekranında
+        // "Gönderilmedi" olarak bekler; kişi kontrol edip "Gönder" der.
+        kesilen.push({ plan: plan.kod, no, gonderildi: false });
       }
     }
     if (kesilen.length) sonuc.planli = kesilen;
