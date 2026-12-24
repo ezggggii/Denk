@@ -7,7 +7,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { DefterHatasi, type Kullanici } from '../cekirdek/defter.ts';
 import type { TamDepo } from '../depo/sqlite.ts';
 import { bakiyeleriCikar } from '../cekirdek/bakiyeler.ts';
-import { anaHesap } from '../cekirdek/hesapPlani.ts';
+import { anaHesap, ANA_HESAPLAR } from '../cekirdek/hesapPlani.ts';
 import { KDV_ORANLARI, TEVKIFAT_ORANLARI } from '../cekirdek/kurallar.ts';
 import { hesapBakiyesi } from '../cekirdek/ekstre.ts';
 import { firmaOku, firmaKaydet, type Firma } from '../kartlar/firma.ts';
@@ -253,6 +253,8 @@ export function faturaSecenekleri(tarih: string) {
     kdvOranlari: [...KDV_ORANLARI.gecerli(tarih).deger].sort((a, b) => Number(b - a)).map(Number).concat(0),
     tevkifat: [...TEVKIFAT_ORANLARI.gecerli(tarih).deger].map(([kod, oran]) => ({ kod, oran })),
     alisHesaplari: ALIS.map(kod => ({ kod, ad: anaHesap(kod)?.ad })).filter(h => h.ad),
+    // Tam hesap planı (nazım hesaplar hariç): sık kullanılanların altında "Tüm hesap planı" olarak seçilebilir.
+    tumHesaplar: ANA_HESAPLAR.filter(h => h.tur !== 'nazim').map(h => ({ kod: h.kod, ad: h.ad })),
     birimler: [['C62', 'Adet'], ['HUR', 'Saat'], ['DAY', 'Gün'], ['MON', 'Ay'], ['KGM', 'Kilogram'], ['LTR', 'Litre'], ['MTR', 'Metre'], ['MTK', 'Metrekare'], ['SET', 'Takım']].map(([kod, ad]) => ({ kod, ad })),
   };
 }

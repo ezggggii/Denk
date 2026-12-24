@@ -616,6 +616,16 @@ $('#sayfa').addEventListener('change', e => { if (e.target.id !== 'raporAralik')
 
 // ── Küçük işletme fatura formu: gerekli alanlar önde, tutar yazdıkça toplam görünür; tevkifat, istisna, teslim günü ve not "Gelişmiş" altında
 // (gizli değil, bir tıkla açılır). Örnek B kâğıt fatura görünümünde. Alanların adları büyük işletme formuyla aynı; kaydetme aynı yoldan. ──
+// Hesap seçimi: üstte sık kullanılanlar, altında tam hesap planı sınıflara göre (1 Dönen Varlıklar … 7 Maliyet Hesapları).
+const HESAP_SINIFI = { 1: '1 Dönen Varlıklar', 2: '2 Duran Varlıklar', 3: '3 Kısa Vadeli Yabancı Kaynaklar', 4: '4 Uzun Vadeli Yabancı Kaynaklar', 5: '5 Öz Kaynaklar', 6: '6 Gelir Tablosu Hesapları', 7: '7 Maliyet Hesapları' };
+function hesapSecenekleri(sik, secili, kodlu = true) {
+  const op = h => `<option value="${esc(h.kod)}" ${h.kod === secili ? 'selected' : ''}>${kodlu ? `${esc(h.kod)} ` : ''}${esc(h.ad)}</option>`;
+  const sikKod = new Set(sik.map(h => h.kod));
+  const tum = (SECENEK?.tumHesaplar ?? []).filter(h => !sikKod.has(h.kod));
+  if (!tum.length) return sik.map(op).join('');
+  const siniflar = Object.entries(HESAP_SINIFI).map(([n, ad]) => [ad, tum.filter(h => h.kod[0] === n)]).filter(([, l]) => l.length);
+  return `<optgroup label="Sık kullanılanlar">${sik.map(op).join('')}</optgroup>` + siniflar.map(([ad, l]) => `<optgroup label="${esc(ad)}">${l.map(h => `<option value="${esc(h.kod)}" ${h.kod === secili ? 'selected' : ''}>${esc(h.kod)} ${esc(h.ad)}</option>`).join('')}</optgroup>`).join('');
+}
 function kalemSatiriKucuk() {
   const s = SECENEK, alis = FATURA.tur === 'alis';
   const vt = !alis ? (FATURA.cariler ?? []).find(c => c.kod === $('#faturaFormu')?.cariKodu?.value)?.tevkifatIsTuru ?? '' : '';
@@ -625,7 +635,7 @@ function kalemSatiriKucuk() {
     <td><input name="birimFiyat" inputmode="decimal" placeholder="0,00" size="9" required></td>
     <td><select name="kdvOrani">${s.kdvOranlari.map(o => `<option value="${o}">%${o}</option>`).join('')}</select></td>
     <td class="gel"><select name="tevkifatIsTuru"><option value="">Yok</option>${s.tevkifat.map(t => `<option value="${t.kod}" ${t.kod === vt ? 'selected' : ''}>${esc(TEVKIFAT_ADI[t.kod] ?? t.kod)} (${t.oran}/10)</option>`).join('')}</select></td>
-    ${alis ? `<td><select name="hesap">${s.alisHesaplari.map(h => `<option value="${h.kod}">${esc(h.ad)}</option>`).join('')}</select></td>` : ''}
+    ${alis ? `<td><select name="hesap">${hesapSecenekleri(s.alisHesaplari, undefined, false)}</select></td>` : ''}
     <td class="gel"><input name="istisnaKodu" size="4" placeholder="KDV 0 ise" title="KDV %0 ise GİB istisna kodu (örn. 301 ihracat)"></td>
     <td class="r num kalem-tutar">0,00 ₺</td><td><button type="button" class="x" data-kalem-sil aria-label="Kalemi sil">×</button></td></tr>`;
 }
@@ -1256,7 +1266,7 @@ function kalemSatiri() {
     <td><input name="birimFiyat" inputmode="decimal" placeholder="0,00" size="10" required></td>
     <td><select name="kdvOrani">${s.kdvOranlari.map(o => `<option value="${o}">%${o}</option>`).join('')}</select></td>
     <td><select name="tevkifatIsTuru"><option value="">Yok</option>${s.tevkifat.map(t => `<option value="${t.kod}" ${t.kod === vt ? 'selected' : ''}>${esc(TEVKIFAT_ADI[t.kod] ?? t.kod)} (${t.oran}/10)</option>`).join('')}</select></td>
-    ${FATURA.tur === 'alis' ? `<td><select name="hesap">${s.alisHesaplari.map(h => `<option value="${h.kod}">${h.kod} ${esc(h.ad)}</option>`).join('')}</select></td>` : ''}
+    ${FATURA.tur === 'alis' ? `<td><select name="hesap">${hesapSecenekleri(s.alisHesaplari)}</select></td>` : ''}
     <td><input name="istisnaKodu" size="4" placeholder="KDV 0 ise" title="KDV %0 ise GİB istisna kodu (örn. 301 ihracat)"></td>
     <td><button type="button" class="x" data-kalem-sil aria-label="Kalemi sil">×</button></td></tr>`;
 }
@@ -1396,7 +1406,7 @@ async function belgeGoster(id) {
   const o = b.okunan;
   const zKart = o?.tur === 'z-raporu' && BigInt(o.zOdeme?.kart ?? 0) > 0n;
   const onaylanir = b.durum === 'okundu' && o && ['alis-faturasi', 'perakende-fis', 'z-raporu'].includes(o.tur);
-  const hesaplar = SECENEK.alisHesaplari.some(h => h.kod === b.oneri?.giderHesabi) || !b.oneri ? SECENEK.alisHesaplari : [{ kod: b.oneri.giderHesabi, ad: 'önerilen' }, ...SECENEK.alisHesaplari];
+  const hesaplar = SECENEK.alisHesaplari.some(h => h.kod === b.oneri?.giderHesabi) || !b.oneri ? SECENEK.alisHesaplari : [{ kod: b.oneri.giderHesabi, ad: SECENEK.tumHesaplar?.find(h => h.kod === b.oneri.giderHesabi)?.ad ?? 'önerilen' }, ...SECENEK.alisHesaplari];
   $('#belgePanel').innerHTML = `<div class="card" style="margin-bottom:14px"><h2>${esc(b.dosyaAdi)}</h2>
     ${o ? `<div class="list">
       <div class="row"><div>Belge türü</div><span>${esc(BELGE_TURU[o.tur] ?? o.tur)}</span></div>
@@ -1418,7 +1428,7 @@ async function belgeGoster(id) {
     ${b.durum === 'mukerrer' ? `<div class="err" style="margin-top:8px">Bu belge daha önce gelmiş (${esc(b.mukerrerOlan ?? '')}); ikinci kez kaydedilmez.</div>` : ''}
     ${b.durum === 'onaylandi' ? `<p class="sub">Kaydedildi: yevmiye ${esc(b.yevmiyeNo)}, onaylayan ${esc(b.onaylayan)}.</p>` : ''}
     ${onaylanir ? `<form id="belgeOnayFormu" data-id="${esc(b.id)}" class="grid two" style="margin-top:10px">
-      ${o.tur === 'z-raporu' ? '' : `<label>Gider ya da stok hesabı<select name="giderHesabi">${hesaplar.map(h => `<option value="${esc(h.kod)}" ${h.kod === b.oneri?.giderHesabi ? 'selected' : ''}>${esc(h.kod)} ${esc(h.ad)}</option>`).join('')}</select>${b.oneri ? `<small class="sub">Öneri: ${esc(b.oneri.neden)}</small>` : ''}</label>`}
+      ${o.tur === 'z-raporu' ? '' : `<label>Gider ya da stok hesabı<select name="giderHesabi">${hesapSecenekleri(hesaplar, b.oneri?.giderHesabi)}</select>${b.oneri ? `<small class="sub">Öneri: ${esc(b.oneri.neden)}</small>` : ''}</label>`}
       ${o.tur === 'alis-faturasi' ? '' : `<label>${o.tur === 'z-raporu' ? 'Tahsil edilen hesap' : 'Ödendiği hesap'}<select name="karsiHesap" ${zKart ? '' : 'required'}>${zKart ? '<option value="" selected>Nakit kasaya, kartlı satış POS\'a</option>' : karsiSecili || o.tur === 'z-raporu' || o.odeme !== 'kart' ? '' : '<option value="">Seçin (kartla ödenmiş)</option>'}${odeme.map(h => `<option value="${esc(h.hesap)}" ${h.hesap === karsiSecili ? 'selected' : ''}>${esc(h.ad)} (${esc(h.hesap)})</option>`).join('')}</select></label>`}
       ${zKart && b.poslar?.length > 1 ? `<label>Kartlı satışın POS'u<select name="posKodu">${b.poslar.map(p => `<option value="${esc(p.kod)}">${esc(p.ad)} (${esc(p.hesap)})</option>`).join('')}</select></label>` : ''}
       ${b.merkezler?.length ? `<label>Masraf merkezi<select name="merkez"><option value="">Yok</option>${b.merkezler.map(m => `<option value="${esc(m.kod)}" ${m.kod === b.oneri?.merkez ? 'selected' : ''}>${esc(m.kod)} ${esc(m.ad)}</option>`).join('')}</select></label>` : ''}
