@@ -768,8 +768,7 @@ h2 .sag{float:right;font-weight:700}
 
 /* Normal program ölçüleri (kullanıcı 24 Ara): yazılar küçük ve net, yan sütunlar dar,
    orta alan en çok 1160px; geniş ekranda orta boş kalabilir. */
-.body{grid-template-columns:200px minmax(0,1fr) 300px}
-.body.ai-closed{grid-template-columns:200px minmax(0,1fr) 0}
+@media (min-width:761px){.body.ai-closed{grid-template-columns:200px minmax(0,1fr) 0}}
 .content>*{max-width:1160px}
 [data-stil="b"] body{font-size:13px}
 [data-stil="b"] .titlebar{height:44px;font-size:12.5px}
@@ -792,3 +791,14 @@ h2 .sag{float:right;font-weight:700}
 [data-stil="b"] .hizli-dugme{min-height:40px}
 [data-stil="b"] th,[data-stil="b"] td{font-size:12.5px}
 [data-stil="b"] .pill{font-size:12px}
+
+/* Asistan genişliği sürüklenebilir (kullanıcı 24 Ara). */
+@media (min-width:761px){.body{grid-template-columns:200px minmax(0,1fr) var(--ai-w,300px)}.body.ai-closed{grid-template-columns:200px minmax(0,1fr) 0}}
+.ai-panel{position:relative}
+.ai-tutamak{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:5}
+.ai-tutamak::after{content:"";position:absolute;left:3px;top:0;bottom:0;width:2px;background:transparent;transition:background .15s}
+.ai-tutamak:hover::after,.ai-tutamak:focus-visible::after,.ai-suruklen .ai-tutamak::after{background:var(--ink)}
+.ai-tutamak:focus{outline:none}
+.ai-suruklen{cursor:col-resize;user-select:none}
+@media (max-width:900px){.ai-tutamak{display:none}}
+[data-stil="b"] .kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}

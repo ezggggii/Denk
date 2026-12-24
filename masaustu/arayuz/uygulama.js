@@ -2753,6 +2753,21 @@ $('#soruFormu').addEventListener('submit', async e => {
   try { const c = await api('/asistan', { soru }); mesaj('o', c.cevap, [c.kaynak === 'yerel' ? 'Kendi kayıtlarınızdan' : 'Yapay zekâ', ...c.notlar].join(' · ')); }
   catch (er) { mesaj('o', `Cevap alınamadı: ${er.message}`); }
 });
+// Asistan genişliği: sol kenardaki çubuktan sürüklenir, seçilen genişlik saklanır.
+const AI_EN = { min: 260, max: 680, varsayilan: 300 };
+const asistanGenislik = w => { const g = Math.round(Math.min(AI_EN.max, Math.max(AI_EN.min, w))); $('#govde').style.setProperty('--ai-w', g + 'px'); try { localStorage.setItem('denk.asistanGenislik', String(g)); } catch {} return g; };
+(() => {
+  const t = $('#asistanTutamak'), govde = $('#govde'); if (!t) return;
+  try { const k = +localStorage.getItem('denk.asistanGenislik'); if (k) asistanGenislik(k); } catch {}
+  t.addEventListener('pointerdown', e => {
+    e.preventDefault(); t.setPointerCapture(e.pointerId); document.body.classList.add('ai-suruklen');
+    const hareket = ev => { const r = govde.getBoundingClientRect(), olcek = r.width / govde.offsetWidth || 1; asistanGenislik((r.right - ev.clientX) / olcek); };
+    const birak = () => { t.removeEventListener('pointermove', hareket); document.body.classList.remove('ai-suruklen'); };
+    t.addEventListener('pointermove', hareket); t.addEventListener('pointerup', birak, { once: true }); t.addEventListener('pointercancel', birak, { once: true });
+  });
+  t.addEventListener('dblclick', () => asistanGenislik(AI_EN.varsayilan));
+  t.addEventListener('keydown', e => { const su = parseInt(getComputedStyle(govde).getPropertyValue('--ai-w')) || AI_EN.varsayilan; if (e.key === 'ArrowLeft') asistanGenislik(su + 20); else if (e.key === 'ArrowRight') asistanGenislik(su - 20); });
+})();
 const asistanGoster = a => { $('#govde').classList.toggle('ai-closed', !a); $('#asistan').hidden = !a; $('#asistanAc').setAttribute('aria-pressed', String(!!a)); $('#asistanYazi').textContent = a ? 'Asistanı gizle' : 'Asistana sor'; };
 $('#asistanKapat').addEventListener('click', () => asistanGoster(false));
 $('#asistanAc').addEventListener('click', () => asistanGoster($('#asistan').hidden));
