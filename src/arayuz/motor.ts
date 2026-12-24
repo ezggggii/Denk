@@ -60,7 +60,7 @@ import { vknSorgula } from '../kartlar/vknSorgu.ts';
 import { miktarOku, miktarYaz, stoklar, stokDurumu, stokHareketleri, stokKartiAc, stokKartiGuncelle, faturaAdiEkle, faturaAdindanBul, barkodSahibi, icBarkodUret, smmHesabi, envanterYontemi, type StokKarti } from '../stok/stok.ts';
 import { firmaKartlari, poslar } from '../banka/krediKarti.ts';
 import { acikTrendyol, dikkatKapat, pazaryeriAyarla, pazaryeriAyari, pazaryeriOzeti, trendyolCek, trendyolFaturala, trendyolFinansCek, trendyolKasaAdi, trendyolLinkBildir, trendyolOdemeKaydet, trendyolOtomatikFaturala } from '../pazaryeri/pazaryeri.ts';
-import { pazaryeriCek, pazaryeriFaturala } from '../pazaryeri/pazaryeri.ts';
+import { pazaryeriCek, pazaryeriFaturala, pazaryeriTaslak } from '../pazaryeri/pazaryeri.ts';
 import { DIGER_PAZARYERLERI, acikPazaryeri, pazaryeriKasaAdi, type DigerPazaryeri } from '../pazaryeri/baglanti.ts';
 import { butceKarsilastir, merkezAc, merkezler, merkezRaporu, satirEtiketle } from '../rapor/masrafMerkezi.ts';
 import { girisYap, kullaniciEkle, kurulumGerekli, hesaplar, hesapOzeti, hesapGuncelle } from '../guvenlik/kullanicilar.ts';
@@ -919,6 +919,7 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
           if (!i) throw new DefterHatasi('BAGLANTI', 'Trendyol bağlantısı kurulmadı (Ayarlar > Bağlantılar)');
           return i;
         };
+        if (req.method === 'GET' && yol === '/pazaryeri/taslak') return gonder(200, pazaryeriTaslak(depo, metin(url.searchParams.get('paket'), 'Paket'), simdi));
         if (req.method === 'GET' && yol === '/pazaryeri') {
           const b = baglantilar(depo).find(x => x.tur === 'pazaryeri' && x.ayarlar.saglayici === 'trendyol');
           const digerleri = Object.fromEntries(DIGER_PAZARYERLERI.map(pz => { const d = baglantilar(depo).find(x => x.tur === 'pazaryeri' && x.ayarlar.saglayici === pz); return [pz, d ? { acik: d.acik, ortam: d.ayarlar.ortam, sonDeneme: d.sonDeneme } : null]; }));
@@ -990,7 +991,9 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
             const r = await trendyolCek(depo, await tyIstemci(), bas, simdi, simdi);
             return gonder(200, { ...r, otomatik: trendyolOtomatikFaturala(depo, defter, simdi) });
           }
-          if (yol === '/pazaryeri/faturala') return gonder(200, pazaryeriFaturala(depo, defter, metin(x.paketId, 'Paket'), kim, simdi));
+          if (yol === '/pazaryeri/faturala') return gonder(200, pazaryeriFaturala(depo, defter, metin(x.paketId, 'Paket'), kim, simdi, {
+            ...(typeof x.no === 'string' && x.no.trim() ? { no: x.no.trim() } : {}), ...(Array.isArray(x.kalemler) && x.kalemler.length ? { kalemler: kalemler(x.kalemler) } : {}),
+            ...(typeof x.not === 'string' ? { not: x.not } : {}), ...(ekBilgiSuz(x.ekBilgi) ? { ekBilgi: ekBilgiSuz(x.ekBilgi) } : {}) }));
           if (yol === '/pazaryeri/ayar') return gonder(200, pazaryeriAyarla(depo, { otomatikFatura: x.otomatikFatura === true, ...(typeof x.trendyolVkn === 'string' && x.trendyolVkn.trim() ? { trendyolVkn: x.trendyolVkn.trim() } : {}) }, kim, simdi));
           if (yol === '/pazaryeri/dikkat-kapat') { dikkatKapat(depo, metin(x.paketId, 'Paket'), metin(x.not, 'Not'), kim, simdi); return gonder(200, { tamam: true }); }
           if (yol === '/pazaryeri/hakedis-cek') {

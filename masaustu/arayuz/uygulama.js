@@ -542,17 +542,15 @@ function stokKucuk(l, birimAdi) {
 
 function pazaryeriKucuk(p, baglantiFormu, siparisler) {
   const sira = ornek('pazaryeri'), b = p.baglanti;
-  const bas = `<div class="head"><div><h1>Pazaryeri</h1><div class="sub">Pazaryerindeki siparişleriniz faturaya, stoğa ve banka kaydına kendiliğinden çevrilir</div></div>${b?.acik ? '<button class="btn" data-py="hakedis">Ödemeleri çek</button><button class="btn pri" data-py="cek">Siparişleri çek</button>' : ''}</div><div id="pyPanel"></div>`;
+  const bas = `<div class="head"><div><h1>Pazaryeri</h1><div class="sub">Pazaryerindeki siparişleriniz faturaya, stoğa ve banka kaydına kendiliğinden çevrilir</div></div>${b?.acik ? '<button class="btn" data-py="hakedis">Ödemeleri çek</button>' : ''}${pyAciklar(p).length ? '<button class="btn pri" data-py="cek">↻ Siparişleri çek</button>' : ''}</div><div id="pyPanel">${PY.not ? `<p class="sub" style="margin-bottom:10px">${esc(PY.not)}</p>` : ''}</div>`;
   const otomatik = b?.acik ? `<div class="card" style="margin-bottom:14px"><label><input type="checkbox" data-py-otomatik ${p.ayar.otomatikFatura ? 'checked' : ''}> Hazırlanmaya başlanan siparişin faturasını kendiliğinden kes</label><p class="sub">Kapalıyken her fatura sizin onayınızla kesilir. Yalnız işletme sahibi açabilir.</p></div>` : '';
-  if (b?.acik) return `${bas}${otomatik}${siparisler}`;
+  if (pyAciklar(p).length) return `${bas}${pyMagazalar(p, baglantiFormu)}${otomatik}${siparisler}`;
   const akis = `<div class="py-akis">${['Sipariş gelir', 'Fatura kesilir', 'Stoktan düşer', 'Ödeme bankaya eşlenir'].map((x, i) => `<div><span>${i + 1}</span>${x}</div>`).join('<i>→</i>')}</div>`;
   if (sira === 1) return `${bas}<div class="card py-adim"><h2>Trendyol'u 3 adımda bağlayın</h2>
     <ol><li><b>Trendyol satıcı panelini açın.</b> Hesap Bilgilerim &gt; Entegrasyon Bilgileri sayfasına gidin (yalnız ana yönetici görür).</li>
     <li><b>Satıcı ID, API anahtarı ve gizli anahtarı kopyalayın.</b></li><li><b>Aşağıya yapıştırıp "Kaydet ve dene"ye basın.</b> Önce test ortamında deneyin.</li></ol>${baglantiFormu}</div>
-    <h2 class="bolum" style="margin-top:18px">Bağlanınca ne olur?</h2>${akis}<p class="sub">Hepsiburada, n11 ve Amazon sırada.</p>`;
-  const magaza = (ad, renk, durum, dugme) => `<div class="magaza"><span class="mg-logo" style="background:${renk}">${ad[0]}</span><div><b>${ad}</b><small class="sub">${durum}</small></div>${dugme}</div>`;
-  return `${bas}<div class="magazalar">${magaza('Trendyol', '#f27a1a', 'Bağlı değil', '<button class="btn sm pri" data-kanal-ac="pyBaglanti">Bağlan</button>')}${magaza('Hepsiburada', '#ff6000', 'Yakında', '<button class="btn sm" disabled>Yakında</button>')}${magaza('n11', '#7a2df5', 'Yakında', '<button class="btn sm" disabled>Yakında</button>')}${magaza('Amazon', '#232f3e', 'Yakında', '<button class="btn sm" disabled>Yakında</button>')}</div>
-    <details class="card kanal-ayar" id="pyBaglanti" hidden><summary><b>Trendyol bağlantısı</b></summary>${baglantiFormu}</details>
+    <h2 class="bolum" style="margin-top:18px">Bağlanınca ne olur?</h2>${akis}<h2 class="bolum" style="margin-top:18px">Diğer pazaryerleri</h2>${pyMagazalar(p, '<p class="sub">Trendyol için yukarıdaki formu kullanın.</p>')}`;
+  return `${bas}${pyMagazalar(p, baglantiFormu)}
     <h2 class="bolum" style="margin-top:18px">Bağlanınca ne olur?</h2>${akis}`;
 }
 
@@ -1089,6 +1087,8 @@ const SAYFALAR = {
 
   async cariler() {
     const c = await api('/cariler');
+    CARI_LISTE = c;
+    { const onceki = SONRA; SONRA = async () => { cariAramaYerlestir(); await onceki?.(); }; }
     if (GORUNUM === 'kucuk') return carilerKucuk(c);
     if (ornek('cariler')) return carilerBuyuk(ornek('cariler'), c);
     const TUR = { musteri: 'Müşteri', tedarikci: 'Tedarikçi', 'musteri-tedarikci': 'Müşteri ve tedarikçi' };
@@ -1129,7 +1129,13 @@ const SAYFALAR = {
   },
 
   async pazaryeri() {
-    const p = await api('/pazaryeri');
+    let p = await api('/pazaryeri');
+    // Kullanıcı kararı (24 Ara): 15 dakikalık kendiliğinden çekim yok; sayfa her açıldığında bağlı pazaryerlerinden siparişler çekilir.
+    if (!PY.cekiliyor && Date.now() - PY.son > 30_000 && pyAciklar(p).length) {
+      PY.cekiliyor = true; PY.son = Date.now();
+      PY.not = await pyHepsiniCek(p).finally(() => { PY.cekiliyor = false; });
+      p = await api('/pazaryeri');
+    }
     const DURUM = { bekliyor: ['Fatura bekliyor', 'p-warn'], faturalandi: ['Faturalandı', 'p-ok'], iptal: ['İptal', 'p-ink'], dikkat: ['Dikkat', 'p-bad'] };
     const b = p.baglanti;
     const baglantiFormu = `<form id="tyBaglanti" class="grid two">
@@ -1140,14 +1146,14 @@ const SAYFALAR = {
       <div><button class="btn pri" type="submit">Kaydet ve dene</button></div></form>
       <p class="sub">Trendyol satıcı panelinde Hesap Bilgilerim &gt; Entegrasyon Bilgileri'nde (yalnız ana yönetici görür). Anahtarlar bu bilgisayarın şifre kasasında saklanır.</p>`;
     const tam = `<div class="head"><div><h1>Pazaryeri</h1><div class="sub">Trendyol siparişleri faturaya, stoğa ve hakediş kaydına çevrilir.${b?.sonDeneme ? ` Son deneme: ${esc(b.sonDeneme.mesaj ?? '')}` : ''}</div></div>
-      <div class="sp"></div>${b?.acik ? '<button class="btn" data-py="hakedis">Hakedişi çek</button> <button class="btn ai" data-py="cek">Siparişleri çek</button>' : ''}</div>
-    <div id="pyPanel"></div>
-    ${b?.acik ? '' : `<div class="card" style="margin-bottom:14px"><h2>Trendyol'a bağlan</h2>${baglantiFormu}</div>`}
+      <div class="sp"></div>${b?.acik ? '<button class="btn" data-py="hakedis">Hakedişi çek</button> ' : ''}${pyAciklar(p).length ? '<button class="btn ai" data-py="cek" title="Bağlı bütün pazaryerlerinden son siparişleri çeker">↻ Siparişleri çek</button>' : ''}</div>
+    <div id="pyPanel">${PY.not ? `<p class="sub" style="margin-bottom:10px">${esc(PY.not)}</p>` : ''}</div>
+    ${pyMagazalar(p, baglantiFormu)}
     ${b?.acik ? `<div class="card" style="margin-bottom:14px"><label><input type="checkbox" data-py-otomatik ${p.ayar.otomatikFatura ? 'checked' : ''}> Hazırlanmaya başlanan siparişin faturasını kendiliğinden kes</label><p class="sub">Kapalıyken her fatura sizin onayınızla kesilir. Yalnız işletme sahibi açabilir.</p></div>` : ''}
-    <div class="card tbl-wrap"><table><thead><tr><th>Tarih</th><th>Sipariş</th><th>Alıcı</th><th class="r">Tutar</th><th>Trendyol</th><th>Durum</th><th></th></tr></thead><tbody>
-    ${p.paketler.length ? p.paketler.map(x => `<tr><td class="num">${tarih(x.tarih)}</td><td class="num">${esc(x.siparisNo)}</td><td>${esc(x.alici)}</td><td class="r num">${tl(x.tutar)}</td><td>${esc(x.trendyolDurumu)}</td>
+    <div class="card tbl-wrap"><table><thead><tr><th>Tarih</th><th>Pazaryeri</th><th>Sipariş</th><th>Alıcı</th><th class="r">Tutar</th><th>Pazaryeri durumu</th><th>Durum</th><th></th></tr></thead><tbody>
+    ${p.paketler.length ? p.paketler.map(x => `<tr><td class="num">${tarih(x.tarih)}</td><td>${pyRozet(x.pazaryeri)}</td><td class="num">${esc(x.siparisNo)}</td><td>${esc(x.alici)}</td><td class="r num">${tl(x.tutar)}</td><td>${esc(x.trendyolDurumu)}</td>
       <td><span class="pill ${(DURUM[x.durum] ?? ['', 'p-ink'])[1]}">${(DURUM[x.durum] ?? [esc(x.durum)])[0]}</span>${x.faturaNo ? ` <small class="num">${esc(x.faturaNo)}</small>` : ''}${x.dikkat ? `<small class="down" style="display:block">${esc(x.dikkat)}</small>` : ''}</td>
-      <td>${x.durum === 'bekliyor' ? `<button class="btn sm" data-py-faturala="${esc(x.paketId)}">Faturala</button>` : x.durum === 'dikkat' ? `<button class="btn sm" data-py-kapat="${esc(x.paketId)}">Yapıldı</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="7" class="empty">Sipariş yok.</td></tr>'}
+      <td>${x.durum === 'bekliyor' ? `<button class="btn sm pri" data-py-faturalandir="${esc(x.paketId)}" title="Fatura kesme ekranını sipariş bilgileriyle açar; kontrol edip siz kesersiniz">Faturalandır</button>` : x.durum === 'dikkat' ? `<button class="btn sm" data-py-kapat="${esc(x.paketId)}">Yapıldı</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="8" class="empty">Sipariş yok.</td></tr>'}
     </tbody></table></div>
     ${p.odemeler.length ? `<div class="card tbl-wrap" style="margin-top:14px"><h2>Trendyol ödemeleri</h2><table><thead><tr><th>Ödeme günü</th><th>No</th><th class="r">Satış</th><th class="r">Komisyon</th><th class="r">Kesinti</th><th class="r">Net</th><th></th></tr></thead><tbody>
       ${p.odemeler.map(o => `<tr><td class="num">${o.odemeGunu ? tarih(o.odemeGunu) : '–'}</td><td class="num">${esc(o.odemeNo)}</td><td class="r num">${tl(o.brut)}</td><td class="r num">${tl(o.komisyon)}</td><td class="r num">${tl(o.kesinti)}</td><td class="r num"><b>${tl(o.net)}</b></td><td>${o.islendi ? `<small class="sub">#${esc(o.islendi)}</small>` : `<button class="btn sm" data-py-odeme="${esc(o.odemeNo)}" data-net="${esc(o.net)}" data-gun="${esc(o.odemeGunu ?? '')}">Bankaya geldi</button>`}</td></tr>`).join('')}
@@ -1260,6 +1266,50 @@ $('#sayfa').addEventListener('click', async e => {
 });
 
 // ── Fatura ekranı: sekme, ayrıntı, iptal ve yeni fatura formu ──
+
+// ── Hesap Planı (kullanıcı 24 Ara): sol menüde kendi başlığı, altında sınıflar (1 Dönen Varlıklar ... 7 Maliyet). Bütün ana
+// hesaplar grup başlıklarıyla; altlarında alt hesaplar (elle açılan gruplar, cariler, kasa/banka). Kullanılan hesaplar ve
+// bakiyeleri görünür; "Yalnız kullanılanlar" süzgeci; her ana hesaptan alt hesap eklenir. ──
+const HESAP_PLANI = { sinif: '1', ara: '', kullanilan: false };
+
+const GRUP_ADI = { 10: 'Hazır Değerler', 11: 'Menkul Kıymetler', 12: 'Ticari Alacaklar', 13: 'Diğer Alacaklar', 15: 'Stoklar', 17: 'Yıllara Yaygın İnşaat ve Onarım Maliyetleri', 18: 'Gelecek Aylara Ait Giderler ve Gelir Tahakkukları', 19: 'Diğer Dönen Varlıklar',
+  22: 'Ticari Alacaklar', 23: 'Diğer Alacaklar', 24: 'Mali Duran Varlıklar', 25: 'Maddi Duran Varlıklar', 26: 'Maddi Olmayan Duran Varlıklar', 27: 'Özel Tükenmeye Tabi Varlıklar', 28: 'Gelecek Yıllara Ait Giderler ve Gelir Tahakkukları', 29: 'Diğer Duran Varlıklar',
+  30: 'Mali Borçlar', 32: 'Ticari Borçlar', 33: 'Diğer Borçlar', 34: 'Alınan Avanslar', 35: 'Yıllara Yaygın İnşaat ve Onarım Hakedişleri', 36: 'Ödenecek Vergi ve Diğer Yükümlülükler', 37: 'Borç ve Gider Karşılıkları', 38: 'Gelecek Aylara Ait Gelirler ve Gider Tahakkukları', 39: 'Diğer Kısa Vadeli Yabancı Kaynaklar',
+  40: 'Mali Borçlar', 42: 'Ticari Borçlar', 43: 'Diğer Borçlar', 44: 'Alınan Avanslar', 47: 'Borç ve Gider Karşılıkları', 48: 'Gelecek Yıllara Ait Gelirler ve Gider Tahakkukları', 49: 'Diğer Uzun Vadeli Yabancı Kaynaklar',
+  50: 'Ödenmiş Sermaye', 52: 'Sermaye Yedekleri', 54: 'Kâr Yedekleri', 57: 'Geçmiş Yıllar Kârları', 58: 'Geçmiş Yıllar Zararları', 59: 'Dönem Net Kârı (Zararı)',
+  60: 'Brüt Satışlar', 61: 'Satış İndirimleri', 62: 'Satışların Maliyeti', 63: 'Faaliyet Giderleri', 64: 'Diğer Faaliyetlerden Olağan Gelir ve Kârlar', 65: 'Diğer Faaliyetlerden Olağan Gider ve Zararlar', 66: 'Finansman Giderleri', 67: 'Olağandışı Gelir ve Kârlar', 68: 'Olağandışı Gider ve Zararlar', 69: 'Dönem Net Kârı veya Zararı',
+  70: 'Maliyet Muhasebesi Bağlantı Hesapları', 71: 'Direkt İlk Madde ve Malzeme Giderleri', 72: 'Direkt İşçilik Giderleri', 73: 'Genel Üretim Giderleri', 74: 'Hizmet Üretim Maliyeti', 75: 'Araştırma ve Geliştirme Giderleri', 76: 'Pazarlama, Satış ve Dağıtım Giderleri', 77: 'Genel Yönetim Giderleri', 78: 'Finansman Giderleri', 79: 'Gider Çeşitleri' };
+SAYFALAR.hesapPlani = async function () {
+  const { hesaplar } = await api('/hesap-plani');
+  HESAP_PLANI.liste = hesaplar;
+  const sinif = HESAP_PLANI.sinif, ara = kucukHarf(HESAP_PLANI.ara).trim();
+  const tut = h => !ara || h.kod.startsWith(ara) || kucukHarf(h.ad).includes(ara) || h.alt.some(a => a.kod.startsWith(ara) || kucukHarf(a.ad).includes(ara));
+  const l = hesaplar.filter(h => h.sinif === sinif && h.tur !== 'nazim' && (!HESAP_PLANI.kullanilan || h.kullanildi) && tut(h));
+  const gruplar = {}; for (const h of l) (gruplar[h.grup] ??= []).push(h);
+  const kullanilanSay = hesaplar.filter(h => h.kullanildi).length;
+  SONRA = hesapPlaniKaydir;
+  const bakiyeYaz = (b, n) => { const x = BigInt(b); return x === 0n ? '<span class="sub">–</span>' : `${tl(x < 0n ? -x : x)} <small class="sub">${(x > 0n) === (n === 'borc') ? '' : x > 0n ? 'B' : 'A'}</small>`; };
+  return `<div class="head"><div><h1>Hesap Planı</h1><div class="sub">Tekdüzen hesap planı · ${hesaplar.length} ana hesap · ${kullanilanSay} tanesi defterde kullanılıyor</div></div><div class="sp"></div>
+      <button class="btn ai" data-alt-hesap-ac="${sinif === '1' ? '153' : sinif === '6' ? '600' : sinif === '7' ? '770' : ''}">+ Alt hesap ekle</button></div>
+    <div class="arama-cubugu card"><div class="ac-satir"><label class="ac-ara"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg>
+      <input type="search" id="hpAra" value="${esc(HESAP_PLANI.ara)}" placeholder="Hesap kodu ya da adı (örn. 770 ya da kira)"></label>
+      <label class="yan"><input type="checkbox" id="hpKullanilan" ${HESAP_PLANI.kullanilan ? 'checked' : ''}> Yalnız kullanılanlar</label><span class="sp"></span>
+      <div class="segment">${Object.entries(HESAP_SINIFI).map(([k]) => `<button class="${k === sinif ? 'secili' : ''}" data-hp-sinif="${k}" title="${esc(HESAP_SINIFI[k])}">${k}</button>`).join('')}</div></div></div>
+    <div class="card tbl-wrap hesap-plani"><h2>${esc(HESAP_SINIFI[sinif])}</h2>
+      <table><thead><tr><th style="width:110px">Kod</th><th>Hesap adı</th><th class="r">Bakiye</th><th style="width:120px"></th></tr></thead><tbody>
+      ${Object.entries(gruplar).map(([g, hl]) => `<tr class="hp-grup" id="hp-${g}"><td class="num"><b>${g}</b></td><td colspan="3"><b>${esc(GRUP_ADI[g] ?? '')}</b></td></tr>
+        ${hl.map(h => `<tr class="${h.kullanildi ? '' : 'hp-bos'}"><td class="num">${h.kod}</td><td>${esc(h.ad)}</td><td class="r num">${bakiyeYaz(h.bakiye, h.normal)}</td><td class="r"><button class="link" data-alt-hesap-ac="${h.kod}">+ alt hesap</button></td></tr>
+          ${h.alt.map(a => `<tr class="hp-alt ${a.pasif ? 'hp-pasif' : ''}"><td class="num">${esc(a.kod)}</td><td>${esc(a.ad || '(adsız, defterde kullanılmış)')} <small class="sub">${{ elle: '', cari: 'cari', 'kasa-banka': 'kasa/banka', defter: '' }[a.kaynak]}${a.pasif ? ' · pasif' : ''}</small></td><td class="r num">${bakiyeYaz(a.bakiye, h.normal)}</td><td></td></tr>`).join('')}`).join('')}`).join('') || '<tr><td colspan="4" class="empty">Bu sınıfta aramaya uyan hesap yok.</td></tr>'}
+      </tbody></table></div>`;
+};
+function hesapPlaniKaydir() {
+  for (const b of document.querySelectorAll('[data-hp-sinif]')) b.classList.toggle('secili', b.dataset.hpSinif === HESAP_PLANI.sinif);
+  if (aktif === 'hesapPlani' && !$('.hesap-plani h2')?.textContent.startsWith(HESAP_SINIFI[HESAP_PLANI.sinif]?.slice(0, 3) ?? '')) git('hesapPlani');
+}
+$('#sayfa').addEventListener('click', e => { const b = e.target.closest('[data-hp-sinif]'); if (b) { HESAP_PLANI.sinif = b.dataset.hpSinif; git('hesapPlani'); } });
+$('#sayfa').addEventListener('change', e => { if (e.target.id === 'hpKullanilan') { HESAP_PLANI.kullanilan = e.target.checked; git('hesapPlani'); } });
+let HP_SAYAC; $('#sayfa').addEventListener('input', e => { if (e.target.id === 'hpAra') { HESAP_PLANI.ara = e.target.value; clearTimeout(HP_SAYAC); HP_SAYAC = setTimeout(async () => { await git('hesapPlani'); const i = $('#hpAra'); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); }, 250); } });
+
 const FATURA = { tur: 'satis' };
 const VERGI = { donem: '' };
 const BORDRO = { donem: '' };
@@ -1319,6 +1369,13 @@ async function faturaFormu(on) {
   if (kalemler?.length) $('#kalemler').innerHTML = kalemler.map(k => faturaKalemSatiri(k)).join('');
   if (FATURA.on?.cariKodu) cariSec(FATURA.on.cariKodu);
   if (FATURA.on?.not && $('#faturaFormu').not) $('#faturaFormu').not.value = FATURA.on.not;
+  if (FATURA.siparis && satis) {
+    const sp = FATURA.siparis;
+    $('#faturaKes').insertAdjacentHTML('afterbegin', `<div class="card siparis-bandi"><b>${esc(sp.pazaryeri)} siparişi ${esc(sp.siparisNo)}</b> · ${tl(sp.tutar)} · Alıcı: ${esc(sp.alici.ad)}${sp.alici.vkn ? ` (VKN ${esc(sp.alici.vkn)})` : ''}
+      <p class="sub">Satırlar siparişten geldi; kontrol edin, gerekirse düzeltin, sonra "Kes"e basın. Alıcı carisi kesimde kendiliğinden bulunur ya da açılır; alacak ${esc(sp.pazaryeri)} carisine geçer.</p>
+      ${sp.uyarilar?.length ? `<ul class="uyari-liste">${sp.uyarilar.map(u => `<li>${esc(u)}</li>`).join('')}</ul>` : ''}</div>`);
+    const c = $('#faturaFormu'); if (c?.cariAra) { c.cariAra.value = sp.alici.ad; c.cariAra.disabled = true; } if (c?.cariKodu?.tagName === 'SELECT') c.cariKodu.disabled = true;
+  }
   faturaToplamGuncelle(); faturaNoGuncelle();
 }
 function cariSec(kod) {
@@ -1344,21 +1401,21 @@ function faturaFormuLogo(satis) {
       <div class="lf-baslik">
         <fieldset><legend>Belge</legend>
           ${faturaNoAlani(satis)}
-          <div class="ikili-alan"><label>Tarih ${ip('Faturanın düzenlendiği gün. İleri tarih verilemez.')}<input name="tarih" type="date" value="${esc(BUGUN)}" required></label><label>Saat<input name="ek_saat" type="time" value="${saat}"></label></div>
-          <div class="ikili-alan"><label>Belge no ${ip('Kendi iç belge numaranız; faturada görünmez, aramada bulunur.')}<input name="ek_belgeNo" placeholder="Örn. SF-1024"></label><label>Özel kod ${ip('Raporlarda gruplamak için serbest kod (bölge, kampanya).')}<input name="ek_ozelKod" placeholder="Örn. İZMİR"></label></div>
+          <div class="ikili-alan"><label><span class="et">Tarih ${ip('Faturanın düzenlendiği gün. İleri tarih verilemez.')}</span><input name="tarih" type="date" value="${esc(BUGUN)}" required></label><label>Saat<input name="ek_saat" type="time" value="${saat}"></label></div>
+          <div class="ikili-alan"><label><span class="et">Belge no ${ip('Kendi iç belge numaranız; faturada görünmez, aramada bulunur.')}</span><input name="ek_belgeNo" placeholder="Örn. SF-1024"></label><label><span class="et">Özel kod ${ip('Raporlarda gruplamak için serbest kod (bölge, kampanya).')}</span><input name="ek_ozelKod" placeholder="Örn. İZMİR"></label></div>
         </fieldset>
         <fieldset><legend>${satis ? 'Müşteri' : 'Satıcı'}</legend>
-          <label>Cari hesap ${ip('Unvan, kod ya da vergi no yazın; listeden seçin.')}<input name="cariAra" list="cariListe" required placeholder="${satis ? 'Müşteri adı, kodu ya da vergi no' : 'Satıcı adı, kodu ya da vergi no'}"><input type="hidden" name="cariKodu"></label>
+          <label><span class="et">Cari hesap ${ip('Unvan, kod ya da vergi no yazın; listeden seçin.')}</span><input name="cariAra" list="cariListe" required placeholder="${satis ? 'Müşteri adı, kodu ya da vergi no' : 'Satıcı adı, kodu ya da vergi no'}"><input type="hidden" name="cariKodu"></label>
           <small class="sub" id="cariNot"></small>
-          <label>Vade ${ip('Son ödeme günü. Hızlı seçim düğmeleri fatura tarihine gün ekler.')}<input name="vadeTarihi" type="date"></label><div class="cipler">${vadeDugme}</div>
-          ${satis ? '<label>Teslim / hizmet günü ' + ip('Mal teslimi ya da hizmetin yapıldığı gün; 7 gün kuralı buna göre denetlenir.') + `<input name="teslimTarihi" type="date" value="${esc(BUGUN)}"></label>` : ''}
+          <label><span class="et">Vade ${ip('Son ödeme günü. Hızlı seçim düğmeleri fatura tarihine gün ekler.')}</span><input name="vadeTarihi" type="date"></label><div class="cipler">${vadeDugme}</div>
+          ${satis ? '<label><span class="et">Teslim / hizmet günü ' + ip('Mal teslimi ya da hizmetin yapıldığı gün; 7 gün kuralı buna göre denetlenir.') + `</span><input name="teslimTarihi" type="date" value="${esc(BUGUN)}"></label>` : ''}
         </fieldset>
         <fieldset><legend>İşlem</legend>
           <div class="ikili-alan"><label>Satış elemanı<input name="ek_satisElemani" list="elemanListe" placeholder="Seçin ya da yazın"></label><label>İşyeri / şube<input name="ek_isyeri" value="Merkez"></label></div>
-          <div class="ikili-alan"><label>Ambar ${ip('Malın çıktığı ya da girdiği depo. Satırda ayrı depo da seçilebilir.')}<select name="ek_ambar"><option value="">Merkez</option>${(FATURA.depolar ?? []).map(d => `<option value="${esc(d.kod)}">${esc(d.ad)}</option>`).join('')}</select></label>
+          <div class="ikili-alan"><label><span class="et">Ambar ${ip('Malın çıktığı ya da girdiği depo. Satırda ayrı depo da seçilebilir.')}</span><select name="ek_ambar"><option value="">Merkez</option>${(FATURA.depolar ?? []).map(d => `<option value="${esc(d.kod)}">${esc(d.ad)}</option>`).join('')}</select></label>
             <label>Ticari işlem grubu<input name="ek_ticariIslemGrubu" placeholder="Örn. Toptan"></label></div>
           <div class="ikili-alan"><label>Para birimi<select name="paraBirimi"><option value="TRY">TL</option><option value="USD">Dolar (USD)</option><option value="EUR">Euro (EUR)</option><option value="GBP">Sterlin (GBP)</option></select></label>
-            <label class="kur-alani" hidden>Kur ${ip('TCMB döviz satış kuru; fatura tarihinin bir önceki iş günü bülteni. Değiştirilebilir.')}<input name="kur" inputmode="decimal" placeholder="42,4280"></label></div>
+            <label class="kur-alani" hidden>Kur ${ip('TCMB döviz satış kuru; fatura tarihinin bir önceki iş günü bülteni. Değiştirilebilir.')}</span><input name="kur" inputmode="decimal" placeholder="42,4280"></label></div>
         </fieldset>
       </div>
     </div>
@@ -1368,7 +1425,7 @@ function faturaFormuLogo(satis) {
       <label class="span2">Sevk adresi<input name="ek_sevkAdresi" placeholder="Boşsa carinin adresi"></label><label>Genel iskonto %<input name="genelIskonto" inputmode="decimal" placeholder="0" title="Bütün satırlara uygulanır; satır iskontosuyla birlikte hesaplanır"></label>
       <label class="span3">Faturada görünecek not<input name="not" placeholder="Örn. IBAN TR.. · teslimat saat 10:00"></label></div></div>
     <div class="lf-panel" data-lf-panel="detay2" hidden><div class="grid three">
-      <label>Yetki kodu ${ip('Bu faturayı kimlerin görebileceğini sınırlamak için.')}<input name="ek_yetkiKodu"></label><label>Proje kodu<input name="ek_projeKodu"></label>
+      <label><span class="et">Yetki kodu ${ip('Bu faturayı kimlerin görebileceğini sınırlamak için.')}</span><input name="ek_yetkiKodu"></label><label>Proje kodu<input name="ek_projeKodu"></label>
       <label>Belge türü<input disabled value="${satis ? 'Cariye göre e-Fatura ya da e-Arşiv' : 'Alış faturası'}"></label></div>
       <p class="sub">Tevkifat, depo ve istisna sütunları tabloda açıldı. Bilmiyorsanız boş bırakın; mali müşaviriniz kontrol eder.</p></div>
     <div class="tbl-wrap"><table class="kalem-tablo logo-tablo gel-kapali"><thead><tr><th>Tür</th><th>Kod</th><th>Açıklama</th><th class="gel2">Açıklama 2</th><th>Miktar</th><th>Birim</th><th>Birim fiyat</th><th>İsk. %</th><th>KDV</th><th class="gel">Tevkifat</th>${satis ? '' : '<th>Hesap</th>'}<th class="gel">Depo</th><th class="gel">İstisna</th><th class="r">Tutar</th><th></th></tr></thead><tbody id="kalemler">${kalemSatiriLogo()}</tbody></table></div>
@@ -1462,7 +1519,7 @@ async function faturaKesimAc(on) {
   $('#faturaKes').scrollIntoView({ block: 'start' });
 }
 function faturaKesimKapat() {
-  FATURA.kesim = false; $('#faturaKes').innerHTML = '';
+  FATURA.kesim = false; FATURA.siparis = null; $('#faturaKes').innerHTML = '';
   $('#faturaListe').hidden = false; if ($('#faturaSekmeler')) $('#faturaSekmeler').hidden = false;
   const d = $('[data-fatura-yeni]'); if (d) { d.textContent = FATURA.tur === 'satis' ? '+ Yeni fatura kes' : '+ Alış faturası gir'; d.setAttribute('aria-pressed', 'false'); }
 }
@@ -1540,12 +1597,12 @@ const kucukHarf = x => String(x ?? '').toLocaleLowerCase('tr');
 const tutarMetni = k => tl(k).replace(/[^\d,]/g, ''); // "1.250,00 ₺" → "1250,00"
 function aramaEslesir(ne, x) {
   const a = ARA[ne], m = kucukHarf(a.metin).trim();
-  const tutar = BigInt(ne === 'fatura' ? x.odenecek : (x.bakiye?.net ?? 0));
+  const tutar = BigInt(ne === 'fatura' ? x.odenecek : (x.net ?? 0));
   const mutlak = tutar < 0n ? -tutar : tutar;
   if (m) {
     const sayi = kurusOku(a.metin);
     const alanlar = ne === 'fatura' ? { unvan: [x.cariUnvan], no: [x.no], tutar: [], aciklama: [x.cariKodu, x.cariVergiNo] } : { unvan: [x.unvan], kod: [x.kod], vergiNo: [x.vergiNo], tutar: [] };
-    const tutarTut = () => sayi !== null && sayi !== undefined ? [x.odenecek, x.matrah, x.kdv, x.bakiye?.net, x.bakiye?.alacak, x.bakiye?.borc].filter(v => v !== undefined).some(v => { const b = BigInt(v); return (b < 0n ? -b : b) === BigInt(sayi); }) || tutarMetni(mutlak).startsWith(m.replace(/\./g, '')) : false;
+    const tutarTut = () => sayi !== null && sayi !== undefined ? [x.odenecek, x.matrah, x.kdv, x.net, x.alacak, x.borc].filter(v => v !== undefined).some(v => { const b = BigInt(v); return (b < 0n ? -b : b) === BigInt(sayi); }) || tutarMetni(mutlak).startsWith(m.replace(/\./g, '')) : false;
     const metinTut = l => l.some(v => kucukHarf(v).includes(m));
     const tut = a.alan === 'hepsi' ? metinTut(Object.values(alanlar).flat()) || tutarTut() : a.alan === 'tutar' ? tutarTut() : metinTut(alanlar[a.alan] ?? []);
     if (!tut) return false;
@@ -1563,13 +1620,20 @@ function aramaEslesir(ne, x) {
     if (a.durum === 'gonderilmedi' && !(['taslak', 'hazir', 'hata'].includes(x.gonderim) && !x.iptal)) return false;
     if (a.durum === 'gonderildi' && !(x.gonderim && !['taslak', 'hazir', 'hata'].includes(x.gonderim))) return false;
   } else {
-    const net = BigInt(x.bakiye?.net ?? 0);
+    const net = BigInt(x.net ?? 0);
     if (a.tur && x.tur !== a.tur) return false;
     if (a.durum === 'alacak' && net <= 0n) return false;
     if (a.durum === 'borc' && net >= 0n) return false;
     if (a.durum === 'vadesi-gecen' && !BigInt(x.vadesiGecen ?? 0)) return false;
   }
   return true;
+}
+let CARI_LISTE = null;
+/** Cariler ekranına arama çubuğu: başlığın altına yerleşir; her görünümde (liste, kart, bölmeli) aynı. */
+function cariAramaYerlestir() {
+  const h = $('#sayfa .head'); if (!h || $('#sayfa .arama-cubugu')) return;
+  h.insertAdjacentHTML('afterend', aramaCubugu('cari'));
+  aramaUygula('cari');
 }
 function aramaSonuclari(ne) { return (ne === 'fatura' ? FATURA.liste : CARI_LISTE ?? []).filter(x => aramaEslesir(ne, x)); }
 function aramaUygula(ne) {
@@ -1578,7 +1642,8 @@ function aramaUygula(ne) {
   const nitelik = ne === 'fatura' ? 'data-fatura' : 'data-cari';
   for (const el of kok.querySelectorAll(`[${nitelik}]`)) {
     if (el.closest('.arama-cubugu')) continue;
-    const satir = el.closest('tr, .fatura-kart, .ay-satir, .bl-satir, .cari-kart, .bk-kart') ?? el;
+    if (el.classList.contains('fa-ad')) continue;
+    const satir = el.closest('tr, .fatura-kart, .ay-satir, .bl-satir, .cari-kart, .cari-satir, .borc-satir, .row, .bk-kart') ?? el;
     satir.hidden = !tutan.has(el.getAttribute(nitelik));
   }
   for (const g of kok.querySelectorAll('.ay-grup')) g.hidden = ![...g.querySelectorAll('.ay-satir')].some(x => !x.hidden);
@@ -1622,7 +1687,7 @@ function disaVeri(ne) {
       satirlar: [...f.kalemler.map(k => [k.aciklama, k.miktar, SECENEK.birimler.find(b => b.kod === k.birim)?.ad ?? k.birim, para(k.matrahTL), `%${k.kdvOrani}`, para(k.kdvTL), para(k.tevkifatTL)]), ['Toplam', '', '', para(f.toplam.matrahTL), '', para(f.toplam.kdvTL), para(f.toplam.tevkifatTL)], ['Ödenecek', '', '', para(f.toplam.odenecekTL), '', '', '']] };
   }
   return { baslik: 'Cari hesaplar', dosya: 'cariler', sutunlar: ['Kod', 'Unvan', 'Tür', 'Vergi / T.C. no', 'Alacak', 'Borç', 'Net bakiye', 'Vadesi geçen'], para: [4, 5, 6, 7],
-    satirlar: aramaSonuclari('cari').map(c => [c.kod, c.unvan, CARI_TUR[c.tur] ?? c.tur, c.vergiNo ?? '', para(c.bakiye?.alacak), para(c.bakiye?.borc), para(c.bakiye?.net), para(c.vadesiGecen)]) };
+    satirlar: aramaSonuclari('cari').map(c => [c.kod, c.unvan, CARI_TUR[c.tur] ?? c.tur, c.vergiNo ?? '', para(c.alacak), para(c.borc), para(c.net), para(c.vadesiGecen)]) };
 }
 const xmlKac = v => String(v ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]);
 const trSayi = v => typeof v === 'number' ? v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(v ?? '');
@@ -1729,19 +1794,20 @@ $('#sayfa').addEventListener('submit', async e => {
     if (!kalemler.length) return faturaHata('En az bir tutarlı satır girin');
     const g = { cariKodu: v.cariKodu, tarih: v.tarih, kalemler };
     for (const a of ['no', 'teslimTarihi', 'vadeTarihi', 'not']) if (v[a]) g[a] = v[a];
-    if (!g.cariKodu) return faturaHata(FATURA.tur === 'satis' ? 'Müşteriyi listeden seçin' : 'Satıcıyı listeden seçin');
+    if (!g.cariKodu && !FATURA.siparis) return faturaHata(FATURA.tur === 'satis' ? 'Müşteriyi listeden seçin' : 'Satıcıyı listeden seçin');
     const ek = Object.fromEntries(Object.entries(v).filter(([a, x]) => a.startsWith('ek_') && String(x).trim()).map(([a, x]) => [a.slice(3), String(x).trim()]));
     const aciklamaSatirlari = [...f.querySelectorAll('tr.kalem')].filter(tr => tr.querySelector('[name=tur]')?.value === 'aciklama').map(tr => tr.querySelector('[name=aciklama]').value.trim()).filter(Boolean);
     if (aciklamaSatirlari.length) g.not = [g.not, ...aciklamaSatirlari].filter(Boolean).join(' · ');
-    if (FATURA.siparis) ek.kaynak = FATURA.siparis;
     if (Object.keys(ek).length) g.ekBilgi = ek;
     if (v.paraBirimi && v.paraBirimi !== 'TRY') { g.paraBirimi = v.paraBirimi; g.kur = String(v.kur).replace(',', '.').trim(); }
     const d = f.querySelector('[type=submit]'); d.disabled = true; faturaHata(null);
     try {
-      const r = await api(`/fatura/${FATURA.tur}`, g);
+      const sp = FATURA.tur === 'satis' ? FATURA.siparis : null;
+      const r = sp ? await api('/pazaryeri/faturala', { paketId: sp.paketId, kalemler: g.kalemler, ...(g.no ? { no: g.no } : {}), ...(g.not ? { not: g.not } : {}), ...(g.ekBilgi ? { ekBilgi: g.ekBilgi } : {}) })
+        : await api(`/fatura/${FATURA.tur}`, g);
       FATURA.kesim = false; FATURA.siparis = null;
       await git('faturalar');
-      await faturaGoster(r.anahtar ?? r.fatura.no, r.uyarilar);
+      await faturaGoster(sp ? r.faturaNo : r.anahtar ?? r.fatura.no, r.uyarilar);
     } catch (er) { faturaHata(er.message); d.disabled = false; }
   }
   if (e.target.id === 'iptalFormu') {
@@ -1779,50 +1845,221 @@ function faturaNoAlani(satis) {
   return `<label class="no-alani">Fatura numarası<span class="no-satir"><input name="no" data-satis-no data-elle="0" class="num" maxlength="16" autocomplete="off" spellcheck="false" aria-describedby="noNot"><button type="button" class="link" data-no-otomatik hidden>Otomatik numaraya dön</button></span><small class="sub no-not" id="noNot">Numara geliyor…</small></label>`;
 }
 
-// ── Stok ekranı ──
-async function stokFormu() {
-  SECENEK ??= await api('/fatura-secenekleri');
-  $('#stokPanel').innerHTML = `<form class="card" id="stokFormu" style="margin-bottom:14px"><h2>Yeni stok kartı</h2>
-    <div class="grid two">
-      <label>Ad<input name="ad" required></label>
-      <label>Kod (boş bırakılırsa verilir)<input name="kod"></label>
-      <label>Birim<select name="birim">${SECENEK.birimler.map(b => `<option value="${b.kod}">${esc(b.ad)}</option>`).join('')}</select></label>
-      <label>KDV oranı<select name="kdvOrani">${SECENEK.kdvOranlari.filter(o => o).map(o => `<option value="${o}">%${o}</option>`).join('')}</select></label>
-      <label>Stok hesabı<select name="stokHesabi"><option value="153">153 Ticari Mallar</option><option value="150">150 İlk Madde ve Malzeme</option><option value="152">152 Mamuller</option><option value="151">151 Yarı Mamuller</option><option value="157">157 Diğer Stoklar</option></select></label>
-      <label>Barkod<input name="barkod" inputmode="numeric"></label>
-      <label>Kritik seviye<input name="kritikSeviye" inputmode="decimal" placeholder="Bu miktara inince uyarı"></label>
-      <label>Satış fiyatı (KDV hariç)<input name="satisFiyati" inputmode="decimal" placeholder="0,00"></label>
-      <label>Takip<select name="takip"><option value="">Yok</option><option value="lot">Lot / son kullanma tarihi</option><option value="seri">Seri numarası (adet)</option></select></label>
-    </div>
-    <button class="btn pri" type="submit">Kartı aç</button> <button type="button" class="btn" data-stok-kapat>Vazgeç</button>
+// ── Stok kartı (kullanıcı 24 Ara): ön muhasebe (kod, ad, birim, fiyat, takip) ve genel muhasebe (stok, satış, maliyet hesabı)
+// ayrı bölümlerde. Kod kendiliğinden verilir ama değiştirilebilir; barkod ayrı alan, birden çok barkod olabilir, barkodu
+// olmayana iç barkod üretilir. "Faturadaki adlar": tedarikçinin faturada yazdığı ad bu karta eşleşir. Muhasebe kodu elle
+// yazılmaz, plandan seçilir; alt hesap ürün başına değil grup başına (153.01 İçecekler). ──
+const STOK_HESAP = { stok: ['150', '151', '152', '153', '157'], satis: ['600', '601', '602'], maliyet: ['620', '621', '622', '623'] };
+function hesapSecici(ad, tur, secili) {
+  const l = (SECENEK?.tumHesaplar ?? []).filter(h => STOK_HESAP[tur].includes(h.kod.slice(0, 3)));
+  return `<select name="${ad}">${l.map(h => `<option value="${esc(h.kod)}" ${h.kod === secili ? 'selected' : ''}>${h.kod.includes('.') ? '\u00a0\u00a0' : ''}${esc(h.kod)} ${esc(h.ad)}</option>`).join('')}</select>`;
+}
+async function stokFormu(on = {}, mevcut = null, hedef = '#stokPanel') {
+  SECENEK = await api('/fatura-secenekleri');
+  const k = mevcut ?? {}, v = (a, d = '') => esc(k[a] ?? on[a] ?? d);
+  const fiyat = x => x ? esc(tl(x).replace(/\s?₺/, '')) : '';
+  const adlar = k.faturaAdlari ?? on.faturaAdlari ?? [];
+  const cariAdi = kod => (FATURA.cariler ?? []).find(c => c.kod === kod)?.unvan ?? kod ?? 'Her satıcı';
+  const hedefEl = $(hedef); if (!hedefEl) return;
+  hedefEl.innerHTML = `<form class="card stok-form" id="stokFormu" data-kod="${esc(k.kod ?? '')}"><div class="lf-bas"><h2>${mevcut ? `${esc(k.kod)} · ${esc(k.ad)}` : 'Yeni stok kartı'}</h2><span class="sp"></span>${on.kaynak ? `<span class="sub">${esc(on.kaynak)}</span>` : ''}</div>
+    <fieldset><legend>Ön muhasebe: ürünün kendisi</legend><div class="grid three">
+      <label>Stok kodu <small class="sub">(boşsa verilir)</small><input name="kod" value="${v('kod')}" ${mevcut ? 'readonly' : ''} placeholder="Örn. S00012 ya da KOLA330"></label>
+      <label class="span2">Stok adı<input name="ad" required value="${v('ad')}" placeholder="Örn. Kola 330 ml kutu"></label>
+      <label>Birim<select name="birim">${SECENEK.birimler.map(b => `<option value="${b.kod}" ${b.kod === (k.birim ?? on.birim) ? 'selected' : ''}>${esc(b.ad)}</option>`).join('')}</select></label>
+      <label>KDV oranı<select name="kdvOrani">${SECENEK.kdvOranlari.filter(o => o).map(o => `<option value="${o}" ${o === Number(k.kdvOrani ?? on.kdvOrani ?? 20) ? 'selected' : ''}>%${o}</option>`).join('')}</select></label>
+      <label>Takip<select name="takip"><option value="">Yok</option><option value="lot" ${(k.takip ?? on.takip) === 'lot' ? 'selected' : ''}>Lot / son kullanma tarihi</option><option value="seri" ${(k.takip ?? on.takip) === 'seri' ? 'selected' : ''}>Seri numarası (her adet)</option></select></label>
+      <label>Satış fiyatı <small class="sub">(KDV hariç)</small><input name="satisFiyati" inputmode="decimal" placeholder="0,00" value="${fiyat(k.satisFiyati ?? on.satisFiyati)}"></label>
+      <label>Alış fiyatı <small class="sub">(son)</small><input name="alisFiyati" inputmode="decimal" placeholder="0,00" value="${fiyat(k.alisFiyati ?? on.alisFiyati)}"></label>
+      <label>Kritik seviye<input name="kritikSeviye" inputmode="decimal" placeholder="Bu miktara inince uyarı" value="${v('kritikSeviye')}"></label>
+    </div><p class="sub takip-not">${(k.takip ?? on.takip) === 'seri' ? 'Seri numaralı üründe alışta her adetin numarası girilir; satışta hangi numaranın satıldığı seçilir.' : (k.takip ?? on.takip) === 'lot' ? 'Lotlu üründe alış faturası onaylanırken lot ve son kullanma tarihi girilir; satışta önce bitecek lot önerilir.' : 'Seri ya da lot takibi gerekmiyorsa "Yok" kalsın.'}</p></fieldset>
+    <fieldset><legend>Barkodlar</legend><div class="grid three">
+      <label>Ana barkod<span class="no-satir"><input name="barkod" value="${v('barkod')}" inputmode="numeric" placeholder="Okutun ya da yazın"><button type="button" class="link" data-ic-barkod>Barkodu yok, üret</button></span></label>
+      <label class="span2">Ek barkodlar <small class="sub">(koli, başka tedarikçi; virgülle ayırın)</small><input name="barkodlar" value="${esc((k.barkodlar ?? on.barkodlar ?? []).join(', '))}" placeholder="Örn. 8690000000001, 8690000000018"></label></div>
+      <p class="sub">Barkod okuyucu klavye gibi yazar: bu alana tıklayıp ürünü okutmanız yeter. 8 ve 13 haneli barkodların son hanesi denetlenir.</p></fieldset>
+    <fieldset><legend>Faturadaki adlar</legend><p class="sub">Tedarikçi faturada bu ürünü başka adla yazıyorsa ekleyin; o faturalar okunurken bu karta eşleşir.</p>
+      <div id="faturaAdlari">${adlar.map(a => `<div class="fa-ad" data-cari="${esc(a.cariKodu ?? '')}"><input name="faAd" value="${esc(a.ad)}"><span class="sub">${esc(cariAdi(a.cariKodu))}</span><button type="button" class="x" data-fa-sil aria-label="Kaldır">×</button></div>`).join('')}</div>
+      <button type="button" class="btn sm" data-fa-ekle>+ Faturadaki ad ekle</button></fieldset>
+    <fieldset><legend>Genel muhasebe: hangi hesaplara yazılır</legend><div class="grid three">
+      <label>Stok hesabı<span class="no-satir">${hesapSecici('stokHesabi', 'stok', k.stokHesabi ?? on.stokHesabi ?? '153')}</span></label>
+      <label>Satış hesabı${hesapSecici('satisHesabi', 'satis', k.satisHesabi ?? on.satisHesabi ?? '600')}</label>
+      <label>Satılan malın maliyeti${hesapSecici('maliyetHesabi', 'maliyet', k.maliyetHesabi ?? on.maliyetHesabi ?? '621')}</label></div>
+      <p class="sub">Alt hesap ürün başına değil grup başınadır (153.01 İçecekler gibi). <button type="button" class="link" data-alt-hesap-ac="153">Hesap planına grup ekle</button></p></fieldset>
+    <div class="form-dugme"><button class="btn pri" type="submit">${mevcut ? 'Kaydet' : 'Kartı aç'}</button><button type="button" class="btn" data-stok-kapat>Vazgeç</button></div>
     <div class="err" id="stokHata" hidden></div></form>`;
 }
 async function stokGoster(kod) {
   const [l, h] = await Promise.all([api('/stoklar'), api(`/stok/hareketler?kod=${encodeURIComponent(kod)}`)]);
   const s = l.stoklar.find(x => x.kod === kod);
-  $('#stokPanel').innerHTML = `<div class="card" style="margin-bottom:14px"><h2>${esc(s.kod)} · ${esc(s.ad)}</h2>
-    <div class="sub">Eldeki ${esc(s.miktar)} · ${tl(s.tutar)}${s.depolar.length > 1 ? ` · ${s.depolar.map(d => `${esc(d.depoKodu)}: ${esc(d.miktar)}`).join(', ')}` : ''}${s.barkod ? ` · barkod ${esc(s.barkod)}` : ''} · hesap ${esc(s.stokHesabi)} · KDV %${esc(s.kdvOrani)}</div>
-    <div class="tbl-wrap"><table><thead><tr><th>Tarih</th><th>Hareket</th><th class="r">Miktar</th><th class="r">Tutar</th><th>Belge</th><th>Depo</th><th>Açıklama</th></tr></thead><tbody>
-    ${h.length ? h.map(x => `<tr><td class="num">${tarih(x.tarih)}</td><td>${x.tur === 'giris' ? '<span class="pill p-ok">Giriş</span>' : '<span class="pill p-ink">Çıkış</span>'}</td><td class="r num">${esc(x.miktar)}</td><td class="r num">${tl(x.tutar)}</td><td class="num">${esc(x.belge)}</td><td>${esc(x.depoKodu ?? 'MERKEZ')}</td><td>${esc(x.aciklama)}${x.lotlar ? ` <small>${x.lotlar.map(lt => esc(lt.no)).join(', ')}</small>` : ''}</td></tr>`).join('') : '<tr><td colspan="7" class="empty">Hareket yok.</td></tr>'}
+  const lotlar = {};
+  for (const x of [...h].reverse()) for (const lt of x.lotlar ?? []) { const m = Number(String(lt.miktar).replace(',', '.')) * (x.tur === 'giris' ? 1 : -1); lotlar[lt.no] = { skt: lt.skt ?? lotlar[lt.no]?.skt, miktar: (lotlar[lt.no]?.miktar ?? 0) + m }; }
+  const eldekiLot = Object.entries(lotlar).filter(([, x]) => x.miktar > 0).sort((a, b) => (a[1].skt ?? '9').localeCompare(b[1].skt ?? '9'));
+  $('#stokPanel').innerHTML = `<div class="card" style="margin-bottom:14px"><div class="lf-bas"><h2>${esc(s.kod)} · ${esc(s.ad)}</h2><span class="sp"></span><button type="button" class="btn sm" data-stok-duzenle="${esc(s.kod)}">Kartı düzenle</button></div>
+    <div class="sub">Eldeki ${esc(s.miktar)} · ${tl(s.tutar)}${s.depolar.length > 1 ? ` · ${s.depolar.map(d => `${esc(d.depoKodu)}: ${esc(d.miktar)}`).join(', ')}` : ''}${s.barkod ? ` · barkod ${esc(s.barkod)}` : ''}${s.barkodlar?.length ? ` +${s.barkodlar.length}` : ''} · stok ${esc(s.stokHesabi)} · satış ${esc(s.satisHesabi)} · maliyet ${esc(s.maliyetHesabi)} · KDV %${esc(s.kdvOrani)}</div>
+    ${s.faturaAdlari?.length ? `<p class="sub">Faturadaki adları: ${s.faturaAdlari.map(a => esc(a.ad)).join(' · ')}</p>` : ''}
+    ${s.takip ? `<h3>${s.takip === 'seri' ? 'Eldeki seri numaraları' : 'Eldeki lotlar'} <small class="sub">${s.takip === 'lot' ? '(önce bitecek olan üstte; satışta bu sırayla önerilir)' : ''}</small></h3>
+      ${eldekiLot.length ? `<div class="tbl-wrap"><table><thead><tr><th>${s.takip === 'seri' ? 'Seri no' : 'Lot no'}</th>${s.takip === 'lot' ? '<th>Son kullanma</th>' : ''}<th class="r">Miktar</th></tr></thead><tbody>${eldekiLot.map(([no, x]) => `<tr><td class="num">${esc(no)}</td>${s.takip === 'lot' ? `<td class="num">${x.skt ? `${tarih(x.skt)}${gunKaldi(x.skt) <= 30 ? ` <span class="pill ${gunKaldi(x.skt) < 0 ? 'p-bad' : 'p-warn'}">${gunKaldi(x.skt) < 0 ? 'geçti' : `${gunKaldi(x.skt)} gün`}</span>` : ''}` : '–'}</td>` : ''}<td class="r num">${x.miktar.toLocaleString('tr-TR')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="sub">Eldeki lot ya da seri yok.</p>'}` : ''}
+    <h3>Hareketler</h3><div class="tbl-wrap"><table><thead><tr><th>Tarih</th><th>Hareket</th><th class="r">Miktar</th><th class="r">Tutar</th><th>Belge</th><th>Depo</th><th>Açıklama</th></tr></thead><tbody>
+    ${h.length ? h.map(x => `<tr><td class="num">${tarih(x.tarih)}</td><td>${x.tur === 'giris' ? '<span class="pill p-ok">Giriş</span>' : '<span class="pill p-ink">Çıkış</span>'}</td><td class="r num">${esc(x.miktar)}</td><td class="r num">${tl(x.tutar)}</td><td class="num">${esc(x.belge)}</td><td>${esc(x.depoKodu ?? 'MERKEZ')}</td><td>${esc(x.aciklama)}${x.lotlar ? ` <small>${x.lotlar.map(lt => `${esc(lt.no)}${lt.skt ? ` (SKT ${tarih(lt.skt)})` : ''}`).join(', ')}</small>` : ''}</td></tr>`).join('') : '<tr><td colspan="7" class="empty">Hareket yok.</td></tr>'}
     </tbody></table></div><button type="button" class="btn sm" data-stok-kapat>Kapat</button></div>`;
 }
 $('#sayfa').addEventListener('click', async e => {
   if (e.target.closest('[data-stok-yeni]')) { try { await stokFormu(); } catch (er) { $('#stokPanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; } return; }
-  if (e.target.closest('[data-stok-kapat]')) { $('#stokPanel').innerHTML = ''; return; }
+  if (e.target.closest('[data-stok-kapat]')) { const p = e.target.closest('#stokPanel, #pencereIc'); if (p?.id === 'pencereIc') pencereKapat(); else if (p) p.innerHTML = ''; return; }
+  const dz = e.target.closest('[data-stok-duzenle]'); if (dz) { const k = (await api('/stoklar')).stoklar.find(x => x.kod === dz.dataset.stokDuzenle); return stokFormu({}, k); }
+  if (e.target.closest('[data-ic-barkod]')) { try { const r = await api('/stok/ic-barkod', {}); $('#stokFormu').barkod.value = r.barkod; } catch (er) { stokHata(er.message); } return; }
+  if (e.target.closest('[data-fa-ekle]')) { $('#faturaAdlari').insertAdjacentHTML('beforeend', '<div class="fa-ad" data-cari=""><input name="faAd" placeholder="Faturada yazan ad"><span class="sub">Her satıcı</span><button type="button" class="x" data-fa-sil aria-label="Kaldır">×</button></div>'); return; }
+  if (e.target.closest('[data-fa-sil]')) { e.target.closest('.fa-ad').remove(); return; }
+  const ah = e.target.closest('[data-alt-hesap-ac]'); if (ah) { const f = ah.closest('form'); return altHesapPenceresi({ ust: f?.stokHesabi?.value?.slice(0, 3) ?? ah.dataset.altHesapAc }); }
   const r = e.target.closest('[data-stok]'); if (r) { try { await stokGoster(r.dataset.stok); } catch (er) { $('#stokPanel').innerHTML = `<div class="err">${esc(er.message)}</div>`; } }
 });
 $('#sayfa').addEventListener('keydown', e => { const r = e.target.closest?.('[data-stok]'); if (r && e.key === 'Enter') r.click(); });
-$('#sayfa').addEventListener('submit', async e => {
+const stokHata = m => { const h = $('#stokHata'); if (h) { h.hidden = !m; h.textContent = m ?? ''; } };
+document.addEventListener('submit', async e => {
   if (e.target.id !== 'stokFormu') return;
   e.preventDefault();
-  const f = e.target, v = Object.fromEntries([...new FormData(f)].map(([k, x]) => [k, String(x).trim()]).filter(([, x]) => x !== ''));
-  const hata = m => { const h = $('#stokHata'); h.hidden = false; h.textContent = m; };
-  if (v.satisFiyati) { const k = kurusOku(v.satisFiyati); if (!k) return hata('Satış fiyatı okunamadı (örnek: 125,50)'); v.satisFiyati = k; }
+  const f = e.target, v = Object.fromEntries([...new FormData(f)].filter(([k]) => k !== 'faAd').map(([k, x]) => [k, String(x).trim()]).filter(([, x]) => x !== ''));
+  for (const a of ['satisFiyati', 'alisFiyati']) if (v[a]) { const k = kurusOku(v[a]); if (!k) return stokHata(`${a === 'satisFiyati' ? 'Satış' : 'Alış'} fiyatı okunamadı (örnek: 125,50)`); v[a] = k; }
   if (v.kritikSeviye) v.kritikSeviye = v.kritikSeviye.replace(',', '.');
   v.kdvOrani = Number(v.kdvOrani);
+  v.barkodlar = (v.barkodlar ?? '').split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+  v.faturaAdlari = [...f.querySelectorAll('.fa-ad')].map(d => ({ ad: d.querySelector('input').value.trim(), ...(d.dataset.cari ? { cariKodu: d.dataset.cari } : {}) })).filter(a => a.ad);
+  const guncelle = !!f.dataset.kod;
+  if (guncelle) { v.kod = f.dataset.kod; if (!('takip' in v)) v.takip = ''; if (!('barkod' in v)) v.barkod = ''; }
   const d = f.querySelector('[type=submit]'); d.disabled = true;
-  try { const k = await api('/stok', v); await git('stok'); await stokGoster(k.kod); }
-  catch (er) { hata(er.message); d.disabled = false; }
+  try {
+    const k = await api(guncelle ? '/stok/guncelle' : '/stok', v);
+    if (f.closest('#pencereIc')) { pencereKapat(); FATURA.stoklar = (await api('/stoklar')).stoklar; const tr = PENCERE.satir; if (tr && tr.closest('#kalemler')) { const kod = tr.querySelector('[name=stokKodu]'); if (kod) { kod.value = k.kod; stokSatiriDoldur(tr, k.kod); } } bilgiSatir(`${k.kod} ${k.ad} stok kartı ${guncelle ? 'güncellendi' : 'açıldı'}.`); return; }
+    await git('stok'); await stokGoster(k.kod);
+  } catch (er) { stokHata(er.message); d.disabled = false; }
+});
+
+// ── Pencere (tek seferlik form kutusu): faturadan stok kartı ya da hesap ekleme gibi, bulunduğu ekrandan çıkmadan yapılan işler. ──
+const PENCERE = { satir: null };
+function pencereAc(html, etiket) {
+  pencereKapat();
+  const d = document.createElement('div'); d.className = 'pencere-zemin'; d.id = 'pencere';
+  d.innerHTML = `<div class="pencere" role="dialog" aria-modal="true" aria-label="${esc(etiket)}"><button type="button" class="x pencere-x" data-pencere-kapat aria-label="Kapat">×</button><div id="pencereIc">${html}</div></div>`;
+  document.body.append(d);
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-pencere-kapat]')) pencereKapat(); });
+  setTimeout(() => d.querySelector('input:not([readonly]), select')?.focus(), 30);
+  return d;
+}
+function pencereKapat() { $('#pencere')?.remove(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#pencere')) pencereKapat(); });
+function bilgiSatir(m) { const b = document.createElement('div'); b.className = 'bilgi-tost'; b.textContent = m; document.body.append(b); setTimeout(() => b.remove(), 4000); }
+
+async function altHesapPenceresi(on = {}) {
+  SECENEK ??= await api('/fatura-secenekleri');
+  const ustler = (SECENEK.tumHesaplar ?? []).filter(h => !h.kod.includes('.'));
+  pencereAc(`<form id="altHesapFormu" class="stok-form"><h2>Hesap planına alt hesap ekle</h2>
+    <p class="sub">Genel muhasebe içindir; stok kartından ayrıdır. Ürün başına değil grup başına açın (153.01 İçecekler gibi).</p>
+    <div class="grid two"><label>Üst hesap<select name="ust">${ustler.map(h => `<option value="${h.kod}" ${h.kod === (on.ust ?? '153') ? 'selected' : ''}>${h.kod} ${esc(h.ad)}</option>`).join('')}</select></label>
+      <label>Alt hesap kodu <small class="sub">(boşsa sıradaki)</small><input name="kod" placeholder="Örn. 153.01"></label>
+      <label class="span2">Adı<input name="ad" required value="${esc(on.ad ?? '')}" placeholder="Örn. İçecekler"></label>
+      <label class="span2">Açıklama <small class="sub">(isteğe bağlı)</small><input name="aciklama" value="${esc(on.aciklama ?? '')}"></label></div>
+    <div class="form-dugme"><button class="btn pri" type="submit">Ekle</button><button type="button" class="btn" data-pencere-kapat>Vazgeç</button></div><div class="err" id="altHata" hidden></div></form>`, 'Alt hesap ekle');
+}
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'altHesapFormu') return;
+  e.preventDefault();
+  const v = Object.fromEntries([...new FormData(e.target)].map(([k, x]) => [k, String(x).trim()]).filter(([, x]) => x));
+  try {
+    const h = await api('/hesap-plani/alt', v); pencereKapat(); SECENEK = await api('/fatura-secenekleri');
+    bilgiSatir(`${h.kod} ${h.ad} hesap planına eklendi.`);
+    for (const s of document.querySelectorAll('select[name=stokHesabi], select[name=satisHesabi], select[name=maliyetHesabi]')) { const t = Object.entries(STOK_HESAP).find(([, l]) => l.includes(h.ust))?.[0]; if (t && s.name.startsWith(t)) { s.outerHTML = hesapSecici(s.name, t, h.kod); } }
+    if (aktif === 'hesapPlani') git('hesapPlani');
+  } catch (er) { const x = $('#altHata'); x.hidden = false; x.textContent = er.message; }
+});
+
+// ── Faturada sağ tık (kullanıcı 24 Ara): satırdaki ürün adı "Stok kartı olarak ekle" ile normal stok kartına, "Hesap planına
+// ekle" ile (ayrı iş) alt hesap olarak eklenir. Var olan karta "faturadaki ad" olarak da bağlanabilir. ──
+function kalemBilgisi(tr) {
+  if (tr.closest('#kalemler')) {
+    const g = a => tr.querySelector(`[name=${a}]`)?.value?.trim() ?? '';
+    return { aciklama: g('aciklama'), birim: g('birim') || 'C62', kdvOrani: Number(g('kdvOrani') || 20), birimFiyat: kurusOku(g('birimFiyat')), hesap: g('hesap'), stokKodu: g('stokKodu'), cariKodu: $('#faturaFormu')?.cariKodu?.value, tur: FATURA.tur };
+  }
+  const f = FATURA.goster, k = f?.kalemler?.[Number(tr.dataset.kalemMenu)]; if (!k) return null;
+  return { aciklama: k.aciklama, birim: k.birim, kdvOrani: Number(k.kdvOrani), birimFiyat: k.birimFiyat, hesap: k.hesap, stokKodu: k.stokKodu, cariKodu: f.cariKodu, tur: f.tur };
+}
+document.addEventListener('contextmenu', e => {
+  const tr = e.target.closest?.('#faturaPanel tr[data-kalem-menu], #kalemler tr.kalem'); if (!tr) return;
+  const k = kalemBilgisi(tr); if (!k || !k.aciklama) return;
+  e.preventDefault(); sagMenuKapat();
+  PENCERE.satir = tr; PENCERE.kalem = k;
+  const m = document.createElement('div'); m.className = 'sag-menu'; m.id = 'sagMenu'; m.setAttribute('role', 'menu');
+  m.innerHTML = `<div class="sm-baslik">${esc(k.aciklama.slice(0, 40))}</div>
+    ${k.stokKodu ? `<button role="menuitem" data-sag="stok-ac">Stok kartını aç (${esc(k.stokKodu)})</button>` : '<button role="menuitem" data-sag="stok-ekle">Stok kartı olarak ekle</button>'}
+    ${k.stokKodu ? '' : '<button role="menuitem" data-sag="stok-bagla">Var olan stok kartına bağla</button>'}
+    <button role="menuitem" data-sag="hesap-ekle">Hesap planına ekle (alt hesap)</button>
+    ${tr.closest('#kalemler') ? '<button role="menuitem" data-sag="kopyala">Satırı çoğalt</button>' : ''}`;
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = `${Math.min(e.clientX, innerWidth - r.width - 8)}px`; m.style.top = `${Math.min(e.clientY, innerHeight - r.height - 8)}px`;
+  m.querySelector('button')?.focus();
+});
+function sagMenuKapat() { $('#sagMenu')?.remove(); }
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-sag]'); if (!e.target.closest('#sagMenu')) { sagMenuKapat(); return; }
+  if (!b) return; sagMenuKapat();
+  const k = PENCERE.kalem, tr = PENCERE.satir;
+  if (b.dataset.sag === 'kopyala') { tr.insertAdjacentHTML('afterend', tr.outerHTML); faturaToplamGuncelle(); return; }
+  if (b.dataset.sag === 'hesap-ekle') return altHesapPenceresi({ ust: (k.hesap || (k.tur === 'satis' ? '600' : '153')).slice(0, 3), ad: k.aciklama });
+  if (b.dataset.sag === 'stok-ac') { const s = (await api('/stoklar')).stoklar.find(x => x.kod === k.stokKodu); pencereAc('<div id="stokPencere"></div>', 'Stok kartı'); return stokFormu({}, s, '#stokPencere'); }
+  if (b.dataset.sag === 'stok-ekle') {
+    pencereAc('<div id="stokPencere"></div>', 'Stok kartı ekle');
+    const stokH = k.tur === 'alis' && k.hesap && /^15[0-37]/.test(k.hesap) ? k.hesap : '153';
+    return stokFormu({ ad: k.aciklama, birim: k.birim, kdvOrani: k.kdvOrani, stokHesabi: stokH, ...(k.tur === 'satis' ? { satisFiyati: k.birimFiyat } : { alisFiyati: k.birimFiyat }),
+      faturaAdlari: k.tur === 'alis' ? [{ ad: k.aciklama, ...(k.cariKodu ? { cariKodu: k.cariKodu } : {}) }] : [], kaynak: 'Faturadaki satırdan dolduruldu; kontrol edin.' }, null, '#stokPencere');
+  }
+  if (b.dataset.sag === 'stok-bagla') {
+    const l = (await api('/stoklar')).stoklar;
+    pencereAc(`<form id="stokBaglaFormu" class="stok-form"><h2>Var olan stok kartına bağla</h2><p class="sub">"${esc(k.aciklama)}" bundan sonra bu kartın faturadaki adı olarak tanınır.</p>
+      <label>Stok kartı<input name="kart" list="stokListe2" required placeholder="Kod ya da ad yazın"></label><datalist id="stokListe2">${l.map(s => `<option value="${esc(s.kod)}">${esc(s.ad)}</option>`).join('')}</datalist>
+      <div class="form-dugme"><button class="btn pri" type="submit">Bağla</button><button type="button" class="btn" data-pencere-kapat>Vazgeç</button></div><div class="err" id="baglaHata" hidden></div></form>`, 'Stok kartına bağla');
+  }
+});
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'stokBaglaFormu') return;
+  e.preventDefault();
+  const k = PENCERE.kalem, kart = e.target.kart.value.trim();
+  try {
+    const s = await api('/stok/fatura-adi', { kod: kart, ad: k.aciklama, ...(k.cariKodu && k.tur === 'alis' ? { cariKodu: k.cariKodu } : {}) });
+    pencereKapat(); bilgiSatir(`"${k.aciklama}" ${s.kod} ${s.ad} kartına bağlandı.`);
+    const tr = PENCERE.satir; if (tr?.closest('#kalemler')) { FATURA.stoklar = (await api('/stoklar')).stoklar; const i = tr.querySelector('[name=stokKodu]'); if (i) { i.value = s.kod; stokSatiriDoldur(tr, s.kod); } }
+  } catch (er) { const x = $('#baglaHata'); x.hidden = false; x.textContent = er.message; }
+});
+
+// ── Barkod okuyucu (kullanıcı 24 Ara): okuyucu klavye gibi hızlı yazıp Enter'a basar. Bir alan seçili değilken okutulan barkod
+// her ekranda yakalanır: fatura kesiliyorsa satır eklenir, değilse ürünün stok kartı açılır; bilinmeyen barkod için kart açma önerilir. ──
+const BARKOD = { tampon: '', son: 0 };
+document.addEventListener('keydown', async e => {
+  const yazi = e.target.closest?.('input, textarea, select, [contenteditable]');
+  if (yazi && !(e.target.name === 'stokKodu' && e.target.closest('#kalemler'))) return;
+  if (yazi) return; // fatura satırındaki kod alanı kendi Enter işleyicisiyle doldurur
+  const t = Date.now();
+  if (t - BARKOD.son > 60) BARKOD.tampon = '';
+  BARKOD.son = t;
+  if (e.key === 'Enter') {
+    const b = BARKOD.tampon; BARKOD.tampon = '';
+    if (b.length < 6) return;
+    e.preventDefault();
+    let k; try { k = (await api(`/stok/barkod?b=${encodeURIComponent(b)}`)).kart; } catch { return; }
+    if ($('#faturaFormu') && $('#kalemler')) {
+      if (!k) return faturaHata(`${b} barkodlu ürün yok. Satıra sağ tıklayıp stok kartı olarak ekleyebilirsiniz.`);
+      FATURA.stoklar ??= (await api('/stoklar')).stoklar;
+      let tr = [...$('#kalemler').querySelectorAll('tr.kalem')].find(x => x.querySelector('[name=stokKodu]')?.value === k.kod);
+      if (tr) { const m = tr.querySelector('[name=miktar]'); m.value = String((Number(String(m.value).replace(',', '.')) || 0) + 1).replace('.', ','); faturaToplamGuncelle(); return; }
+      tr = [...$('#kalemler').querySelectorAll('tr.kalem')].find(x => !x.querySelector('[name=aciklama]').value);
+      if (!tr) { $('#kalemler').insertAdjacentHTML('beforeend', faturaKalemSatiri()); tr = $('#kalemler').lastElementChild; }
+      const kod = tr.querySelector('[name=stokKodu]');
+      if (kod) { kod.value = k.kod; stokSatiriDoldur(tr, k.kod); } else { tr.querySelector('[name=aciklama]').value = k.ad; tr.insertAdjacentHTML('beforeend', `<input type="hidden" name="stokKodu" value="${esc(k.kod)}">`); }
+      return;
+    }
+    if (k) { await git('stok'); return stokGoster(k.kod); }
+    bilgiSatir(`${b} barkodlu ürün yok.`);
+    await git('stok'); return stokFormu({ barkod: b });
+  }
+  if (e.key.length === 1 && /[0-9A-Za-z\-]/.test(e.key)) BARKOD.tampon += e.key;
 });
 
 // ── Belge onayı ve yükleme ──
@@ -1957,6 +2194,71 @@ $('#sayfa').addEventListener('click', async e => {
     await git('pazaryeri');
     if (not) $('#pyPanel').innerHTML = `<p class="sub" style="margin-bottom:10px">${esc(not)}</p>`;
   } catch (er) { d.disabled = false; pyHata(er.message); }
+});
+
+// ── Pazaryeri: 4 mağaza, sayfa açılınca çekim, "Faturalandır" ──
+const PY = { son: 0, cekiliyor: false, not: '' };
+const PY_ADI = { trendyol: ['Trendyol', '#f27a1a'], hepsiburada: ['Hepsiburada', '#ff6000'], n11: ['n11', '#5d3ebc'], amazon: ['Amazon', '#232f3e'] };
+const PY_ALANLAR = {
+  hepsiburada: [['saticiId', 'Satıcı (merchant) ID', 'text'], ['entegratorAdi', 'Entegratör kullanıcı adı', 'text'], ['servisAnahtari', 'Servis anahtarı', 'password']],
+  n11: [['appKey', 'Uygulama anahtarı (appKey)', 'text'], ['appSecret', 'Uygulama gizli anahtarı (appSecret)', 'password']],
+  amazon: [['istemciKimligi', 'LWA istemci kimliği', 'text'], ['istemciSirri', 'LWA istemci sırrı', 'password'], ['yenilemeBelirteci', 'Yenileme belirteci (refresh token)', 'password']],
+};
+const PY_NEREDE = {
+  hepsiburada: 'Hepsiburada Satıcı Merkezi > Entegrasyonlar > Entegratör bilgileri.',
+  n11: 'n11 Mağaza Yönetimi > Hesabım > API hesapları.',
+  amazon: 'Amazon Seller Central > Uygulamalar ve hizmetler > Uygulama geliştir (SP-API).',
+};
+function pyAciklar(p) {
+  return [...(p.baglanti?.acik ? ['trendyol'] : []), ...Object.entries(p.digerBaglantilar ?? {}).filter(([, d]) => d?.acik).map(([k]) => k)];
+}
+async function pyHepsiniCek(p) {
+  const parca = [];
+  for (const pz of pyAciklar(p)) {
+    try {
+      const r = await api(pz === 'trendyol' ? '/pazaryeri/cek' : `/pazaryeri/${pz}/cek`, {});
+      parca.push(`${PY_ADI[pz][0]}: ${r.yeni} yeni${r.guncellenen ? `, ${r.guncellenen} güncellenen` : ''}${r.dikkat ? `, ${r.dikkat} dikkat` : ''}`);
+    } catch (er) { parca.push(`${PY_ADI[pz][0]}: çekilemedi (${er.message})`); }
+  }
+  return parca.length ? `Siparişler çekildi (${new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}). ${parca.join(' · ')}` : '';
+}
+function pyRozet(pz) { const [ad, renk] = PY_ADI[pz] ?? [pz, '#888']; return `<span class="py-rozet"><i style="background:${renk}"></i>${esc(ad)}</span>`; }
+function pyMagazalar(p, tyFormu) {
+  const kart = pz => {
+    const [ad, renk] = PY_ADI[pz];
+    const d = pz === 'trendyol' ? p.baglanti : p.digerBaglantilar?.[pz];
+    const durum = d?.acik ? `Bağlı${d.ortam === 'canli' ? '' : ' (test)'}${d.sonDeneme ? ` · ${esc(d.sonDeneme.mesaj ?? '')}` : ''}` : 'Bağlı değil';
+    const sayi = p.paketler.filter(x => x.pazaryeri === pz && x.durum === 'bekliyor').length;
+    return `<div class="magaza ${d?.acik ? 'bagli' : ''}"><span class="mg-logo" style="background:${renk}">${ad[0].toUpperCase()}</span><div><b>${ad}</b><small class="sub">${durum}${sayi ? ` · <b>${sayi} fatura bekliyor</b>` : ''}</small></div>
+      <button class="btn sm ${d?.acik ? '' : 'pri'}" data-kanal-ac="py-${pz}">${d?.acik ? 'Ayarlar' : 'Bağlan'}</button></div>`;
+  };
+  const form = pz => pz === 'trendyol' ? tyFormu : `<form class="grid two" data-py-baglanti="${pz}">
+      ${PY_ALANLAR[pz].map(([a, et, t]) => `<label>${et}<input name="${a}" type="${t}" autocomplete="off" ${t === 'password' && p.digerBaglantilar?.[pz] ? 'placeholder="değiştirmek için yazın"' : ''}></label>`).join('')}
+      <label>Ortam<select name="ortam"><option value="test">Test</option><option value="canli" ${p.digerBaglantilar?.[pz]?.ortam === 'canli' ? 'selected' : ''}>Canlı</option></select></label>
+      <div><button class="btn pri" type="submit">Kaydet ve dene</button>${p.digerBaglantilar?.[pz]?.acik ? ` <button class="btn" type="button" data-py-kapat-baglanti="${pz}">Bağlantıyı kapat</button>` : ''}</div></form>
+      <p class="sub">${PY_NEREDE[pz]} Anahtarlar bu bilgisayarın şifre kasasında saklanır.</p>`;
+  return `<div class="magazalar">${Object.keys(PY_ADI).map(kart).join('')}</div>
+    ${Object.keys(PY_ADI).map(pz => `<details class="card kanal-ayar" id="py-${pz}" hidden><summary><b>${PY_ADI[pz][0]} bağlantısı</b></summary>${form(pz)}</details>`).join('')}`;
+}
+$('#sayfa').addEventListener('submit', async e => {
+  const pz = e.target.dataset?.pyBaglanti; if (!pz) return;
+  e.preventDefault();
+  const d = e.target.querySelector('[type=submit]'); d.disabled = true;
+  try { const r = await api(`/pazaryeri/${pz}/baglanti`, Object.fromEntries(new FormData(e.target))); PY.not = `${PY_ADI[pz][0]}: ${r.mesaj ?? (r.basarili ? 'bağlandı' : 'bağlanamadı')}`; PY.son = 0; await git('pazaryeri'); }
+  catch (er) { d.disabled = false; pyHata(er.message); }
+});
+$('#sayfa').addEventListener('click', async e => {
+  const k = e.target.closest('[data-py-kapat-baglanti]');
+  if (k) { try { await api(`/pazaryeri/${k.dataset.pyKapatBaglanti}/baglanti`, { kapat: true }); await git('pazaryeri'); } catch (er) { pyHata(er.message); } return; }
+  const f = e.target.closest('[data-py-faturalandir]'); if (!f) return;
+  f.disabled = true;
+  try {
+    const t = await api(`/pazaryeri/taslak?paket=${encodeURIComponent(f.dataset.pyFaturalandir)}`);
+    FATURA.tur = 'satis'; FATURA.kesim = false;
+    FATURA.siparis = { paketId: t.paketId, pazaryeri: t.pazaryeri, siparisNo: t.siparisNo, alici: t.alici, uyarilar: t.uyarilar, tutar: t.tutar };
+    await git('faturalar');
+    await faturaKesimAc({ kalemler: t.kalemler, not: t.not });
+  } catch (er) { f.disabled = false; pyHata(er.message); }
 });
 
 // ── Personel & Bordro ──
@@ -2855,7 +3157,7 @@ async function carilerBuyuk(s, c) {
   }
   if (c.length) SONRA = async () => { await cariGoster(c[0].kod); document.querySelector('.bl-satir')?.classList.add('secili'); };
   return `<div class="head"><div><h1>${sayfaAdi('cariler')}</h1><div class="sub">${c.length} kayıt</div></div><div class="sp"></div><button class="btn ai" data-cari-yeni>Yeni cari</button></div>
-    <div class="bk-bolmeli"><div class="card bl-liste"><input class="bk-ara" placeholder="Unvan ya da vergi no ara" data-liste-ara="bl-satir">
+    <div class="bk-bolmeli"><div class="card bl-liste">
       ${c.map(x => `<div class="bl-satir tikla" data-cari="${esc(x.kod)}" data-ara="${esc((x.unvan + ' ' + (x.vergiNo ?? '')).toLocaleLowerCase('tr'))}" tabindex="0"><div><b>${esc(x.unvan)}</b><small class="sub">${TUR[x.tur] ?? esc(x.tur)} · ${x.eFatura ? 'e-Fatura' : 'e-Arşiv'}</small></div><div class="r"><b class="num ${BigInt(x.net) < 0n ? 'down' : ''}">${tl(x.net)}</b>${BigInt(x.vadesiGecen) ? '<span class="pill p-warn">Vadesi geçen</span>' : ''}</div></div>`).join('')}</div>
     <div id="cariPanel" class="bl-detay"></div></div>`;
 }

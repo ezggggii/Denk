@@ -379,7 +379,7 @@ export function faturaNoDenetle(depo: TamDepo, g: { cariKodu?: string; tarih: st
   if (seri !== varsayilanSeri) uyarilar.push(`Bu müşteri için kullanılan seri ${varsayilanSeri}; ${seri} serisiyle kesilecek`);
   // Kullanılmış seride numara atlayamaz ve geri gidemez (VUK 230, GİB kesintisiz sıra; depo tetikleyicisi de engeller).
   if (son > 0) return sonuc(`${seri} serisinde sıradaki numara ${siradakiOf(seri)}. Kesilmiş faturası olan seride numara atlanamaz ve geri gidilemez; başka bir numara dizisi için seri harflerini değiştirin`);
-  if (sira > 1) uyarilar.push(`${seri} serisi ${yil} yılında ilk kez kullanılıyor ve ${sira}'den başlayacak. Bu, önceki programınızdaki son numaranın devamı olmalı; sonradan geri alınamaz`);
+  if (sira > 1) uyarilar.push(`${seri} serisi ${yil} yılında ilk kez kullanılıyor ve ${sira} numarasından başlayacak. Bu, önceki programınızdaki son numaranın devamı olmalı; sonradan geri alınamaz`);
   return sonuc();
 }
 

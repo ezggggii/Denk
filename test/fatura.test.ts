@@ -140,7 +140,7 @@ test('fatura numarası: öneri, elle numara, tekrar ve boşluk denetimi (kullan�
   assert.equal(faturaNoDenetle(depo, { cariKodu: cari, tarih: '2026-11-11', no: 'DNA2026000000002' }).hata, undefined, 'sıradaki numara geçer');
   // Yeni seri önceki programın devamından başlatılabilir (uyarıyla); sonra o seriden devam eder.
   const yeni = faturaNoDenetle(depo, { cariKodu: cari, tarih: '2026-11-11', no: 'ESK2026000000146' });
-  assert.equal(yeni.hata, undefined); assert.ok(yeni.uyarilar.some(u => /146'den başlayacak/.test(u)));
+  assert.equal(yeni.hata, undefined); assert.ok(yeni.uyarilar.some(u => /146 numarasından başlayacak/.test(u)));
   assert.equal(satisFaturasiKes(depo, defter, { cariKodu: cari, tarih: '2026-11-11', no: 'ESK2026000000146', kalemler: k1 }, kim, simdiN).fatura.no, 'ESK2026000000146');
   assert.match(faturaNoDenetle(depo, { cariKodu: cari, tarih: '2026-11-11', no: 'ESK2026000000149' }).hata!, /ESK2026000000147/);
   assert.equal(satisFaturasiKes(depo, defter, { cariKodu: cari, tarih: '2026-11-12', seri: 'ESK', kalemler: k1 }, kim, simdiN).fatura.no, 'ESK2026000000147');

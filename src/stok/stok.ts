@@ -74,7 +74,7 @@ export function faturaAdindanBul(depo: TamDepo, ad: string, cariKodu?: string): 
 function stokAlanKontrol(depo: TamDepo, g: Partial<StokKarti>, kod?: string) {
   for (const b of [g.barkod, ...(g.barkodlar ?? [])].filter((x): x is string => !!x)) {
     if (!/^[A-Za-z0-9\-]{3,40}$/.test(b)) throw new DefterHatasi('BARKOD', `Barkod hatalı: ${b}`);
-    if (!barkodGecerliMi(b)) throw new DefterHatasi('BARKOD', `${b} barkodunun son hanesi (kontrol hanesi) tutmuyor; okutmayı tekrarlayın`);
+    // Kontrol hanesi tutmayan sayısal barkod engellenmez (pazaryeri/tedarikçi kendi kodunu EAN biçiminde verebiliyor); ekran uyarır (barkodGecerliMi).
     const sahip = barkodSahibi(depo, b);
     if (sahip && sahip.kod !== kod) throw new DefterHatasi('TEKRAR', `${b} barkodu ${sahip.kod} ${sahip.ad} kartında kayıtlı`);
   }

@@ -915,3 +915,110 @@ kbd{font:500 11px/1 var(--f-ui);padding:3px 5px;border:1px solid var(--line);bor
 .gn-serit b{color:var(--ink)}.gn-serit>span:first-child{flex:1}
 .gn-mini{width:160px}.gn-mini .gn-cubuk{height:4px}
 .gn-x{border:0;background:none;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer}
+
+/* ── 24-25 Ara gece işleri: menü alt başlıkları, faturalar (kesme ekranı, sekmeler, arama, dışa aktarma), Logo düzeni form,
+   stok kartı, pencere, sağ tık menüsü, hesap planı ── */
+.nav-alt{display:flex;flex-direction:column;gap:1px;margin:2px 0 6px 14px;padding-left:8px;border-left:1px solid var(--line)}
+.nav.alt{padding:5px 10px;font-size:12.5px;color:var(--muted)}
+.nav.alt[aria-current="true"]{color:var(--ink);background:var(--ink-soft);font-weight:600}
+.nav.alt:hover{color:var(--fg)}
+#faturaKes:empty{display:none}
+#faturaKes{margin-bottom:14px}
+.f-sekmeler-kutu{margin-top:16px}
+.f-sekmeler{display:flex;align-items:flex-end;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto;padding-top:4px}
+.f-sekme{display:flex;align-items:center;gap:6px;max-width:280px;padding:7px 8px 7px 12px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;background:var(--side);font-size:12.5px;cursor:pointer;color:var(--muted);white-space:nowrap}
+.f-sekme span{overflow:hidden;text-overflow:ellipsis}
+.f-sekme.secili{background:var(--panel);color:var(--fg);font-weight:600;position:relative;top:1px;border-color:var(--line)}
+.f-sekme .x{border:0;background:none;color:var(--muted);font-size:15px;line-height:1;padding:0 2px;cursor:pointer}
+.f-sekme .x:hover{color:var(--bad)}
+.f-sekmeler .btn{margin:0 0 4px auto}
+#faturaSekmeler #faturaPanel .card{border-top-left-radius:0;border-top:0}
+.fatura-ayrinti .fa-ust{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.fatura-ayrinti h2{margin:2px 0 4px}
+.fa-no{text-align:right}.fa-no b{display:block;font-size:15px;letter-spacing:.02em}
+.fa-alt{display:flex;align-items:center;gap:8px;margin:8px 0}
+.gonderim-kutu{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--side)}
+.gonderim-kutu.bekliyor{border-color:var(--warn);background:var(--warn-bg)}
+.gonderim-kutu small{display:block;margin-top:2px}
+.ipucu{font-size:12px;margin:6px 0 0}
+/* Arama çubuğu */
+.arama-cubugu{padding:10px 12px;margin-bottom:12px}
+.ac-satir{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ac-ara{position:relative;display:flex;align-items:center;flex:1 1 280px;max-width:440px}
+.ac-ara svg{position:absolute;left:9px;color:var(--muted)}
+.card .ac-ara input{width:100%;padding-left:30px}
+.ac-ayrinti{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.ac-ayrinti label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.ikili{display:flex;gap:4px}.ikili input{width:110px}
+/* Dışa aktar menüsü */
+.disa-aktar{position:relative}
+.disa-aktar summary{list-style:none;cursor:pointer}.disa-aktar summary::-webkit-details-marker{display:none}
+.da-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:30;min-width:200px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(15,20,27,.14);padding:4px;display:flex;flex-direction:column}
+.da-menu button{border:0;background:none;text-align:left;padding:7px 10px;border-radius:6px;font-size:13px}
+.da-menu button:hover{background:var(--ink-soft);color:var(--ink)}
+.da-menu small{padding:6px 10px 4px;font-size:11.5px;line-height:1.35}
+/* Fatura numarası alanı */
+.no-satir{display:flex;align-items:center;gap:8px}
+.no-satir input{flex:1;letter-spacing:.03em}
+.no-not{font-size:11.5px}.no-not.uyari{color:var(--warn)}.no-not.down{color:var(--bad)}
+.link{border:0;background:none;color:var(--ink);padding:0;cursor:pointer;font-size:12.5px;text-decoration:underline;text-underline-offset:2px}
+/* Logo düzeni fatura formu */
+.lf-bas{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.lf-bas h2{margin:0}
+.lf-sekmeler{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.lf-sekmeler button{border:0;background:none;padding:8px 14px;color:var(--muted);font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}
+.lf-sekmeler button.secili{color:var(--ink);border-bottom-color:var(--ink)}
+.lf-baslik{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.logo-form fieldset,.stok-form fieldset{border:1px solid var(--line);border-radius:8px;padding:8px 12px 12px;margin:0 0 10px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.logo-form legend,.stok-form legend{font-size:12px;font-weight:600;color:var(--muted);padding:0 4px}
+.ikili-alan{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cipler{display:flex;flex-wrap:wrap;gap:4px}.cipler .cip{padding:3px 9px;font-size:12px}
+.ipucu-i{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:var(--side);border:1px solid var(--line);font-size:10px;color:var(--muted);cursor:help;margin-left:3px;vertical-align:1px}
+.logo-tablo th{font-size:12px;white-space:nowrap}
+.logo-tablo td{padding:4px 4px}
+.logo-tablo input,.logo-tablo select{font-size:12.5px;padding:4px 6px!important}
+.logo-tablo input[name=aciklama]{min-width:200px!important}
+.kalem-tablo.gel-kapali .gel2{display:none}
+tr.aciklama-satiri td{background:var(--side)}
+tr.aciklama-satiri [name=miktar],tr.aciklama-satiri [name=birimFiyat],tr.aciklama-satiri [name=iskonto],tr.aciklama-satiri [name=kdvOrani],tr.aciklama-satiri [name=birim]{visibility:hidden}
+.fatura-toplam [data-t=brut],.fatura-toplam [data-t=iskonto]{font-weight:500}
+.grid.three .span2{grid-column:span 2}.grid.three .span3{grid-column:span 3}.grid.two .span2{grid-column:span 2}
+@media (max-width:1100px){.lf-baslik{grid-template-columns:1fr 1fr}}
+/* Stok kartı formu */
+.stok-form .grid{gap:10px}
+.fa-ad{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.fa-ad input{flex:1}
+.fa-ad .x,.pencere-x{border:0;background:none;font-size:18px;color:var(--muted);cursor:pointer}
+.takip-not{margin:0;font-size:12px}
+#altHesapFormu label,#stokBaglaFormu label,#stokPencere label{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+/* Pencere */
+.pencere-zemin{position:fixed;inset:0;z-index:90;background:rgba(15,20,27,.38);display:grid;place-items:center;padding:20px}
+.pencere{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.25);width:min(860px,100%);max-height:90vh;overflow:auto;padding:18px}
+.pencere-x{position:absolute;right:10px;top:8px}
+.pencere input:not([type=checkbox]),.pencere select{border:1px solid var(--line);border-radius:7px;padding:6px 9px;background:var(--panel)}
+.pencere .card{border:0;padding:0}
+.bilgi-tost{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:95;background:var(--fg);color:var(--panel);padding:9px 16px;border-radius:8px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+/* Sağ tık menüsü */
+.sag-menu{position:fixed;z-index:95;min-width:230px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(15,20,27,.18);padding:4px;display:flex;flex-direction:column}
+.sag-menu button{border:0;background:none;text-align:left;padding:7px 10px;border-radius:6px;font-size:13px}
+.sag-menu button:hover,.sag-menu button:focus{background:var(--ink-soft);color:var(--ink);outline:0}
+.sm-baslik{padding:6px 10px;font-size:11.5px;color:var(--muted);border-bottom:1px solid var(--line);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+tr[data-kalem-menu]{cursor:context-menu}
+/* Hesap planı */
+.hesap-plani h2{margin-bottom:8px}
+.hesap-plani tr.hp-grup td{background:var(--side);font-size:12.5px;padding-top:9px}
+.hesap-plani tr.hp-bos td{color:var(--muted)}
+.hesap-plani tr.hp-alt td:nth-child(1),.hesap-plani tr.hp-alt td:nth-child(2){padding-left:26px}
+.hesap-plani tr.hp-alt td{font-size:12.5px}
+.hesap-plani tr.hp-pasif td{opacity:.55}
+label.yan{display:inline-flex;align-items:center;gap:6px;font-size:12.5px}
+.logo-form label>.et{display:flex;align-items:center;gap:2px}
+.logo-form fieldset input:not([type=checkbox]),.logo-form fieldset select{width:100%;min-width:0}
+.logo-tablo select[name=tur]{min-width:104px}
+.logo-tablo input[name=stokKodu]{min-width:96px}
+/* Pazaryeri: 4 mağaza, rozet, sipariş bandı (24 Ara) */
+.magazalar{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.magaza.bagli{border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
+.py-rozet{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.py-rozet i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.siparis-bandi{border-left:3px solid var(--ink);margin-bottom:12px}.siparis-bandi .sub{margin:4px 0 0}
+.uyari-liste{margin:8px 0 0;padding-left:18px;color:var(--warn)}

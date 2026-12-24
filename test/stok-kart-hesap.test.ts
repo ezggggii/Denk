@@ -34,7 +34,7 @@ test('stok kartı: barkod kontrol hanesi, ek barkodlar tekrar etmez, iç barkod,
   assert.equal(barkodGecerliMi('4006381333931'), true);
   assert.equal(barkodGecerliMi('ICKOD-12'), true, 'sayısal olmayan iç kod serbest');
   altHesapAc(depo, { ust: '153', ad: 'İçecekler' }, mert);
-  assert.throws(() => stokKartiAc(depo, { ad: 'Kola', birim: 'C62', kdvOrani: 20n, barkod: '4006381333932' }, mert), hata('BARKOD'));
+  assert.doesNotThrow(() => stokKartiAc(depo, { ad: 'Kola eski', birim: 'C62', kdvOrani: 20n, barkod: '4006381333932' }, mert), 'kontrol hanesi tutmayan barkod engellenmez, ekran uyarır');
   const kola = stokKartiAc(depo, { ad: 'Kola 330 ml', birim: 'C62', kdvOrani: 20n, stokHesabi: '153.01', barkod: '4006381333931', barkodlar: ['96385074'], satisHesabi: '600', maliyetHesabi: '621' }, mert);
   assert.equal(barkodSahibi(depo, '96385074')!.kod, kola.kod);
   assert.throws(() => stokKartiAc(depo, { ad: 'Başka', birim: 'C62', kdvOrani: 20n, barkodlar: ['96385074'] }, mert), hata('TEKRAR'));
