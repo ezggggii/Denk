@@ -27,7 +27,8 @@ button{cursor:pointer}
 .titlebar{height:54px;display:flex;align-items:center;gap:14px;padding:0 16px;background:var(--side);border-bottom:1px solid var(--line);font-size:13.5px;color:var(--muted)}
 .brand{display:flex;align-items:center;gap:8px;color:var(--fg);font-weight:600}
 #urun{font:700 24px "Denk Ad",var(--f-ui);letter-spacing:-.01em;color:var(--ink);line-height:1;text-transform:lowercase}
-.logo{width:28px;height:28px;border-radius:7px;background:var(--ink);display:grid;place-items:center;color:var(--panel);font-size:15px;font-weight:700}
+/* Logo: "d nokta" (kullanıcı seçimi 24 Ara, öneri 12): siyah kare, beyaz d, kobalt nokta. */
+.logo{width:28px;height:28px;display:grid;place-items:center}.logo svg{display:block}
 .company{padding:5px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
 .sp{flex:1}
 .ghost{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:13px}
@@ -762,3 +763,5 @@ h2 .sag{float:right;font-weight:700}
 [data-stil="b"] .ozet-serit b{font-weight:500;letter-spacing:-.02em}
 [data-stil="b"] .pill+.pill{margin-left:10px}
 [data-stil="b"][data-theme="dark"] .btn.pri,[data-stil="b"][data-theme="dark"] .hizli.cip .birinci,[data-stil="b"][data-theme="dark"] .hizli.cip .birinci svg{color:var(--panel)}
+:root[data-theme="dark"] .logo svg rect{fill:#2a2d33}
+:root[data-theme="dark"] .logo svg circle[fill="#2348c4"]{fill:#8ea8f5}
