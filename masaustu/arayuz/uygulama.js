@@ -200,7 +200,7 @@ const ornekAnahtar = s => GORUNUM === 'kucuk' ? s : `${GORUNUM}.${s}`;
 const ornek = s => ORNEK[ornekAnahtar(s)] ?? 0;
 let SONRA = null; // sayfa çizildikten sonra çalışacak iş (örneğin ilk belgeyi açmak)
 // Bir sayfada birden çok seçim grubu olabilir (ör. Faturalar sayfası ve fatura kesme formu).
-const EK_ORNEKLER = { ana: [['doviz', 'Döviz köşesi', [['Başlıkta', 'Selamın sağında küçük bir şerit: dolar ve euro, önceki güne göre değişim, kurun tarihi.'], ['Kart', 'Vergi günlerinin üstünde küçük bir kart; alış ve satış ayrı görünür.'], ['Üst çubukta', 'Tarihin yanında; her ekranda görünür, ana sayfaya yer kaplamaz.']]]], faturalar: [['faturaFormu', 'Fatura kesme formu', [['Sade form', 'Sayfanın içinde açılır; yalnız gerekli alanlar, tutar yazdıkça toplam görünür; tevkifat ve istisna "Gelişmiş" altında.'], ['Kâğıt fatura gibi', 'Form, basılı bir faturaya benzer: üstte siz ve müşteri, ortada kalemler, sağ altta toplam.']]]] };
+const EK_ORNEKLER = { ana: [['doviz', 'Döviz köşesi', [['Başlıkta', 'Selamın sağında küçük bir şerit: dolar ve euro, önceki güne göre değişim, kurun tarihi.'], ['Kart', 'Vergi günlerinin üstünde küçük bir kart; alış ve satış ayrı görünür.'], ['Üst çubukta', 'Tarihin yanında; her ekranda görünür, ana sayfaya yer kaplamaz.'], ['Sol menüde', 'Menünün altında liste: dolar ve euro alt alta, değişim ve kurun tarihi; her ekranda görünür.']]]], faturalar: [['faturaFormu', 'Fatura kesme formu', [['Sade form', 'Sayfanın içinde açılır; yalnız gerekli alanlar, tutar yazdıkça toplam görünür; tevkifat ve istisna "Gelişmiş" altında.'], ['Kâğıt fatura gibi', 'Form, basılı bir faturaya benzer: üstte siz ve müşteri, ortada kalemler, sağ altta toplam.']]]] };
 window.denkOrnek = {
   durum: () => { const [O, E] = ornekListe(); return { gorunum: GORUNUM, sayfa: aktif, sayfaAdi: sayfaAdi(aktif), gruplar: [...(O[aktif] ? [[aktif, null, O[aktif]]] : []), ...(E[aktif] ?? [])].map(([k, ad, o]) => ({ anahtar: k, ad, ornekler: o, secili: ornek(k) })) }; },
   sec: async (k, i) => { ORNEK[ornekAnahtar(k)] = i; if (k === 'menu') { menuCiz(aktif); window.dispatchEvent(new Event('denk-sayfa')); return; } if (k === 'doviz') { await dovizYerlestir(); window.dispatchEvent(new Event('denk-sayfa')); return; } if (k === aktif) return git(aktif); if (k === 'faturaFormu') { await git('faturalar'); await faturaFormu(); } window.dispatchEvent(new Event('denk-sayfa')); },
@@ -218,7 +218,7 @@ function menuCiz(aktif) {
   $('#menu').classList.toggle('simgeli', simgeli());
   $('#menu').innerHTML = mukellefSecici() + menuGruplari().map(([g, ogeler]) => `<div class="grp">${g}</div>` + ogeler.map(([k, ad, sirada]) =>
     `<button class="nav" data-git="${k}" ${sirada ? 'disabled' : ''} ${k === aktif ? 'aria-current="page"' : ''}>${simgeli() ? `<span class="simge">${MENU_SIMGE[k] ?? ''}</span>` : ''}<span class="ad">${ad}</span>${sirada ? `<span class="soon">${typeof sirada === 'string' ? sirada : 'sırada'}</span>` : rozet[k] ? `<span class="badge">${rozet[k]}</span>` : ''}</button>`).join('')).join('')
-    + `<div class="foot">${WEB ? 'Kayıtlar Türkiye\'deki Denk sunucusunda, şifreli.' : 'Kayıtlar bu bilgisayarda.'}<br>Tutarlar doğrulanmamış kural tablolarına dayanır; mali müşavir incelemesi bekleniyor.</div>`;
+    + menuDoviz() + `<div class="foot">${WEB ? 'Kayıtlar Türkiye\'deki Denk sunucusunda, şifreli.' : 'Kayıtlar bu bilgisayarda.'}<br>Tutarlar doğrulanmamış kural tablolarına dayanır; mali müşavir incelemesi bekleniyor.</div>`;
 }
 $('#menu').addEventListener('click', e => { const b = e.target.closest('[data-git]'); if (b && !b.disabled) git(b.dataset.git); });
 // Sayfa içindeki kısayollar (ana sayfa kutuları gibi) da aynı yolla açılır.
@@ -746,10 +746,18 @@ $('#sayfa').addEventListener('click', e => { const b = e.target.closest('[data-f
 const kurYaz = v => { const [t, k = ''] = String(v).split('.'); return `${Number(t).toLocaleString('tr-TR')},${k.padEnd(4, '0').slice(0, 4)}`; };
 const DOVIZ_IMI = { USD: ['$', 'Dolar'], EUR: ['€', 'Euro'] };
 let KUR = null;
+// Sol menüde liste (örnek D): menü her çizildiğinde saklı kurla yeniden yazılır.
+function menuDoviz() {
+  if (ornek('doviz') !== 3 || !KUR) return '';
+  const satir = r => { const n = Number(r.yuzde ?? 0); return `<div class="dv-menu-satir" title="${DOVIZ_IMI[r.kod]?.[1] ?? r.ad}"><span><b>${DOVIZ_IMI[r.kod]?.[0] ?? r.kod}</b>${kurYaz(r.satis)}</span>${r.yuzde ? `<small>${n > 0 ? '▲' : n < 0 ? '▼' : '•'} %${Math.abs(n).toFixed(2).replace('.', ',')}</small>` : ''}</div>`; };
+  return `<div class="dv-menu" title="TCMB döviz satış kuru, günde bir yayımlanır (15:30). Anlık piyasa kuru değildir."><div class="grp">Döviz</div>${KUR.kurlar.map(satir).join('')}<div class="dv-menu-tarih">TCMB · ${tarih(KUR.tarih)}</div></div>`;
+}
 async function dovizYerlestir() {
   document.querySelectorAll('[data-doviz]').forEach(x => x.remove());
   const sec = ornek('doviz');
   try { KUR = (await api('/kurlar')).kur; } catch { KUR = null; }
+  menuCiz(aktif);
+  if (sec === 3) return;
   const k = KUR;
   const degisim = r => { if (!r.yuzde) return ''; const n = Number(r.yuzde); const yon = n > 0 ? '▲' : n < 0 ? '▼' : '•';
     return `<span class="dv-fark" title="Önceki bültene göre ${r.fark.startsWith('-') ? '' : '+'}${kurYaz(r.fark.replace('-', ''))} TL">${yon} %${Math.abs(n).toFixed(2).replace('.', ',')}</span>`; };
@@ -2230,7 +2238,7 @@ const ORNEKLER_MUSAVIR = {
   isTakvimi: [['Güne göre', 'Son günler sırayla; her günün altında o gün verilecek beyannameler mükellef mükellef.'], ['Izgara', 'Mükellefler satırda, beyannameler sütunda; her hücrede durum.']],
   ofisIstekler: [['Gelen kutusu', 'Bütün mükelleflerden gelen talepler, mesajlar ve okunamayan belgeler tek listede, en yenisi üstte.'], ['Mükellefe göre', 'Her mükellef bir kart: açık talepleri, son mesajı, okunamayan belgeleri.']],
 };
-const EK_BUYUK = { ana: [['doviz', 'Döviz köşesi', [['Başlıkta', 'Selamın sağında küçük bir şerit: dolar ve euro, önceki güne göre değişim, kurun tarihi.'], ['Kart', 'Vergi günlerinin üstünde küçük bir kart; alış ve satış ayrı görünür.'], ['Üst çubukta', 'Tarihin yanında; her ekranda görünür, ana sayfaya yer kaplamaz.']]], ['menu', 'Menü düzeni', [['Modüllere göre', 'Genel, Satış ve alış, Finans, Muhasebe, Personel, Sistem.'], ['Departmanlara göre', 'Satış, Satın alma ve gider, Finans, Vergi ve muhasebe, İnsan kaynakları: her departman kendi başlığında.'], ['Simgeli', 'Modüllere göre, her satırın başında kobalt simge.']]]] };
+const EK_BUYUK = { ana: [['doviz', 'Döviz köşesi', [['Başlıkta', 'Selamın sağında küçük bir şerit: dolar ve euro, önceki güne göre değişim, kurun tarihi.'], ['Kart', 'Vergi günlerinin üstünde küçük bir kart; alış ve satış ayrı görünür.'], ['Üst çubukta', 'Tarihin yanında; her ekranda görünür, ana sayfaya yer kaplamaz.'], ['Sol menüde', 'Menünün altında liste: dolar ve euro alt alta, değişim ve kurun tarihi; her ekranda görünür.']]], ['menu', 'Menü düzeni', [['Modüllere göre', 'Genel, Satış ve alış, Finans, Muhasebe, Personel, Sistem.'], ['Departmanlara göre', 'Satış, Satın alma ve gider, Finans, Vergi ve muhasebe, İnsan kaynakları: her departman kendi başlığında.'], ['Simgeli', 'Modüllere göre, her satırın başında kobalt simge.']]]] };
 const EK_MUSAVIR = { ofisAna: [['menu', 'Menü düzeni', [['Önce ofis', 'Üstte ofis ekranları; bir mükellefin defteri açılınca onun ekranları altta belirir.'], ['Mükellef seçici', 'Menünün en üstünde mükellef seçme kutusu; defter ekranları hep görünür, mükellef seçilince açılır.'], ['Simgeli', 'Önce ofis düzeni, her satırın başında kobalt simge.']]]] };
 const ornekListe = () => GORUNUM === 'kucuk' ? [ORNEKLER, EK_ORNEKLER] : GORUNUM === 'buyuk' ? [ORNEKLER_BUYUK, EK_BUYUK] : [ORNEKLER_MUSAVIR, EK_MUSAVIR];
 const MENU_DEPARTMAN = [
