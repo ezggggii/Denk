@@ -1029,3 +1029,7 @@ label.yan{display:inline-flex;align-items:center;gap:6px;font-size:12.5px}
 .bordro-cikti{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--ok-bg)}
 #personelFormu fieldset,#sgkBilgiFormu fieldset{margin-bottom:12px}label.tam{grid-column:1/-1}
 .ay-secici{min-width:140px}
+/* Lot / seri düğmesi ve penceresi */
+.lot-dugme{display:block;width:max-content;max-width:100%;margin-top:4px;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.lot-dugme.eksik{border-color:var(--warn);color:var(--warn)}.lot-dugme.tamam{border-color:var(--ok);color:var(--ok)}
+.lot-tablo input{width:auto}.seri-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px;max-height:260px;overflow:auto;margin:8px 0}

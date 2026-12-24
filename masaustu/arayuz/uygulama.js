@@ -1369,7 +1369,7 @@ async function faturaFormu(on) {
   if (on) FATURA.on = on; else FATURA.on = null;
   $('#faturaKes').innerHTML = (kucuk && !FATURA.ayrintili ? faturaFormuKucuk(FATURA.cariler, satis) : faturaFormuLogo(satis)) + stokDatalist();
   const kalemler = FATURA.on?.kalemler;
-  if (kalemler?.length) $('#kalemler').innerHTML = kalemler.map(k => faturaKalemSatiri(k)).join('');
+  if (kalemler?.length) { $('#kalemler').innerHTML = kalemler.map(k => faturaKalemSatiri(k)).join(''); for (const tr of $('#kalemler').querySelectorAll('tr.kalem')) { const kod = tr.querySelector('[name=stokKodu]')?.value; if (kod) lotDugmesi(tr, (FATURA.stoklar ?? []).find(s => s.kod === kod)); } }
   if (FATURA.on?.cariKodu) cariSec(FATURA.on.cariKodu);
   if (FATURA.on?.not && $('#faturaFormu').not) $('#faturaFormu').not.value = FATURA.on.not;
   if (FATURA.siparis && satis) {
@@ -1480,8 +1480,65 @@ function stokSatiriDoldur(tr, deger) {
   set('kdvOrani', String(k.kdvOrani));
   if (FATURA.tur === 'satis' && k.satisFiyati) set('birimFiyat', tl(k.satisFiyati).replace(/\s?₺/, ''));
   if (FATURA.tur === 'alis' && k.stokHesabi) set('hesap', k.stokHesabi);
+  lotDugmesi(tr, k);
   faturaToplamGuncelle(); return true;
 }
+// ── Lot / seri (kullanıcı 24 Ara): alışta lot no + SKT ya da seri numaraları girilir; satışta eldekilerden FEFO önerilir ──
+function lotDugmesi(tr, k) {
+  tr.querySelector('.lot-dugme')?.remove();
+  if (!k?.takip) { delete tr.dataset.takip; delete tr.dataset.lotlar; return; }
+  tr.dataset.takip = k.takip; tr.dataset.lotStok = k.kod;
+  const hucre = tr.querySelector('[name=aciklama]')?.parentElement; if (!hucre) return;
+  const l = tr.dataset.lotlar ? JSON.parse(tr.dataset.lotlar) : [];
+  hucre.insertAdjacentHTML('beforeend', `<button type="button" class="lot-dugme ${l.length ? 'tamam' : FATURA.tur === 'alis' ? 'eksik' : ''}" data-lot-ac title="${k.takip === 'seri' ? 'Seri numaraları' : 'Lot ve son kullanma tarihi'}">${k.takip === 'seri' ? 'Seri no' : 'Lot'}${l.length ? ` · ${l.length} ✓` : FATURA.tur === 'alis' ? ' gir' : ' (FEFO)'}</button>`);
+}
+$('#sayfa').addEventListener('click', async e => {
+  const b = e.target.closest('[data-lot-ac]'); if (!b) return;
+  const tr = b.closest('tr'), takip = tr.dataset.takip, seri = takip === 'seri', alis = FATURA.tur === 'alis';
+  const miktar = Number(String(tr.querySelector('[name=miktar]')?.value ?? '1').replace(',', '.')) || 1;
+  const mevcut = tr.dataset.lotlar ? JSON.parse(tr.dataset.lotlar) : [];
+  const ad = tr.querySelector('[name=aciklama]')?.value ?? '';
+  let govde;
+  if (alis && seri) govde = `<label>Seri numaraları (her satıra bir numara; ${miktar} adet)<textarea name="seriler" rows="${Math.min(10, Math.max(3, miktar))}">${esc(mevcut.map(x => x.no).join('\n'))}</textarea></label><p class="sub">Barkod okuyucuyla arka arkaya okutabilirsiniz.</p>`;
+  else if (alis) govde = `<table class="sade lot-tablo"><thead><tr><th>Lot no</th><th>Son kullanma</th><th class="r">Miktar</th></tr></thead><tbody>${(mevcut.length ? mevcut : [{ no: '', miktar: String(miktar) }]).map(x => `<tr><td><input name="no" value="${esc(x.no)}" placeholder="L2026-11"></td><td><input name="skt" type="date" value="${esc(x.skt ?? '')}"></td><td class="r"><input name="miktar" value="${esc(x.miktar)}" size="5" inputmode="decimal"></td></tr>`).join('')}</tbody></table><button type="button" class="btn sm" data-lot-satir>+ Lot ekle</button>`;
+  else {
+    let eldeki = [];
+    try { eldeki = await api(`/stok/lotlar?kod=${encodeURIComponent(tr.dataset.lotStok)}${tr.querySelector('[name=depoKodu]')?.value ? `&depo=${encodeURIComponent(tr.querySelector('[name=depoKodu]').value)}` : ''}`); } catch (er) { return bilgiSatir(er.message); }
+    if (!eldeki.length) return bilgiSatir('Bu üründen elde lot/seri yok');
+    // FEFO önerisi: son kullanma tarihi en yakın olandan başlayarak satır miktarını karşıla
+    let kalan = miktar; const oneri = {};
+    for (const x of eldeki) { if (kalan <= 0) break; const al = Math.min(kalan, Number(x.miktar)); oneri[x.no] = al; kalan -= al; }
+    const sec = Object.fromEntries((mevcut.length ? mevcut : Object.entries(oneri).map(([no, m]) => ({ no, miktar: String(m) }))).map(x => [x.no, x.miktar]));
+    govde = seri ? `<p class="sub">${miktar} numara seçin.</p><div class="seri-liste">${eldeki.map(x => `<label><input type="checkbox" name="seri" value="${esc(x.no)}" ${sec[x.no] ? 'checked' : ''}> ${esc(x.no)}</label>`).join('')}</div>`
+      : `<table class="sade lot-tablo"><thead><tr><th>Lot</th><th>Son kullanma</th><th class="r">Eldeki</th><th class="r">Bu satışta</th></tr></thead><tbody>${eldeki.map((x, i) => `<tr><td>${esc(x.no)}${i === 0 ? ' <small class="pill p-warn">önce bitecek</small>' : ''}</td><td class="num">${x.skt ? tarih(x.skt) : '–'}</td><td class="r num">${esc(x.miktar)}</td><td class="r"><input name="miktar" data-no="${esc(x.no)}" value="${esc(sec[x.no] ?? '')}" size="5" inputmode="decimal"></td></tr>`).join('')}</tbody></table><p class="sub">Öneri: son kullanma tarihi en yakın lottan başlanır (FEFO). İsterseniz değiştirin.</p>`;
+  }
+  pencereAc(`<form id="lotFormu"><h2>${esc(ad)} · ${seri ? 'seri numaraları' : 'lot'}</h2>${govde}<div class="err" id="lotHata" hidden></div><button class="btn pri">Tamam</button> <button type="button" class="btn" data-pencere-kapat>Vazgeç</button></form>`);
+  FATURA.lotSatiri = tr;
+});
+document.addEventListener('click', e => { if (e.target.closest('[data-lot-satir]')) { const tb = document.querySelector('#lotFormu tbody'); tb.insertAdjacentHTML('beforeend', tb.lastElementChild.outerHTML); tb.lastElementChild.querySelectorAll('input').forEach(i => { i.value = ''; }); } });
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'lotFormu') return;
+  e.preventDefault();
+  const f = e.target, tr = FATURA.lotSatiri, seri = tr.dataset.takip === 'seri', alis = FATURA.tur === 'alis';
+  const miktar = Number(String(tr.querySelector('[name=miktar]')?.value ?? '1').replace(',', '.')) || 1;
+  const hata = m => { const h = f.querySelector('#lotHata'); h.hidden = false; h.textContent = m; };
+  let l = [];
+  if (seri) {
+    const nolar = alis ? f.seriler.value.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean) : [...f.querySelectorAll('[name=seri]:checked')].map(x => x.value);
+    if (new Set(nolar).size !== nolar.length) return hata('Aynı seri numarası iki kez yazılmış');
+    if (nolar.length !== miktar) return hata(`${miktar} adet için ${miktar} seri numarası gerekli (${nolar.length} girildi)`);
+    l = nolar.map(no => ({ no, miktar: '1' }));
+  } else if (alis) {
+    l = [...f.querySelectorAll('tbody tr')].map(r => ({ no: r.querySelector('[name=no]').value.trim(), skt: r.querySelector('[name=skt]').value, miktar: r.querySelector('[name=miktar]').value.replace(',', '.').trim() })).filter(x => x.no);
+    if (!l.length) return hata('En az bir lot numarası girin');
+    l = l.map(x => x.skt ? x : { no: x.no, miktar: x.miktar });
+  } else l = [...f.querySelectorAll('[name=miktar]')].filter(i => i.value.trim() && Number(i.value.replace(',', '.')) > 0).map(i => ({ no: i.dataset.no, miktar: i.value.replace(',', '.').trim() }));
+  const top = l.reduce((t, x) => t + Number(x.miktar), 0);
+  if (Math.abs(top - miktar) > 1e-9) return hata(`Lot miktarlarının toplamı (${top}) satır miktarına (${miktar}) eşit olmalı`);
+  tr.dataset.lotlar = JSON.stringify(l);
+  lotDugmesi(tr, { takip: tr.dataset.takip, kod: tr.dataset.lotStok });
+  pencereKapat();
+});
 // Enter sonraki hücreye geçer; son satırın son hücresinde yeni satır açar (Logo'daki gibi klavyeyle hızlı giriş).
 $('#sayfa').addEventListener('keydown', e => {
   if (e.key !== 'Enter' || !e.target.closest?.('#kalemler') || e.target.tagName === 'BUTTON') return;
@@ -1795,6 +1852,8 @@ $('#sayfa').addEventListener('submit', async e => {
         ...(tr.dataset.lotlar ? { lotlar: JSON.parse(tr.dataset.lotlar) } : {}) });
     }
     if (!kalemler.length) return faturaHata('En az bir tutarlı satır girin');
+    const lotsuz = [...f.querySelectorAll('tr.kalem')].findIndex(tr => FATURA.tur === 'alis' && tr.dataset.takip && !tr.dataset.lotlar);
+    if (lotsuz >= 0) return faturaHata(`${lotsuz + 1}. satırdaki ürün ${f.querySelectorAll('tr.kalem')[lotsuz].dataset.takip === 'seri' ? 'seri numaralı' : 'lot takipli'}: "Lot gir" düğmesiyle numaraları yazın`);
     const g = { cariKodu: v.cariKodu, tarih: v.tarih, kalemler };
     for (const a of ['no', 'teslimTarihi', 'vadeTarihi', 'not']) if (v[a]) g[a] = v[a];
     if (!g.cariKodu && !FATURA.siparis) return faturaHata(FATURA.tur === 'satis' ? 'Müşteriyi listeden seçin' : 'Satıcıyı listeden seçin');

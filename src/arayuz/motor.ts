@@ -60,7 +60,7 @@ import { depoAc, depolar, depoStoklari, depoTransferi } from '../stok/depolar.ts
 import { fiyatBul } from '../stok/fiyat.ts';
 import { mcpAc, mcpAnahtariGecerli, mcpErisimi, mcpKapat, MCP_KULLANICISI } from '../mcp/sunucu.ts';
 import { vknSorgula } from '../kartlar/vknSorgu.ts';
-import { miktarOku, miktarYaz, stoklar, stokDurumu, stokHareketleri, stokKartiAc, stokKartiGuncelle, faturaAdiEkle, faturaAdindanBul, barkodSahibi, icBarkodUret, smmHesabi, envanterYontemi, type StokKarti } from '../stok/stok.ts';
+import { lotDurumu, miktarOku, miktarYaz, stoklar, stokDurumu, stokHareketleri, stokKartiAc, stokKartiGuncelle, faturaAdiEkle, faturaAdindanBul, barkodSahibi, icBarkodUret, smmHesabi, envanterYontemi, type StokKarti } from '../stok/stok.ts';
 import { firmaKartlari, poslar } from '../banka/krediKarti.ts';
 import { acikTrendyol, dikkatKapat, pazaryeriAyarla, pazaryeriAyari, pazaryeriOzeti, trendyolCek, trendyolFaturala, trendyolFinansCek, trendyolKasaAdi, trendyolLinkBildir, trendyolOdemeKaydet, trendyolOtomatikFaturala } from '../pazaryeri/pazaryeri.ts';
 import { pazaryeriCek, pazaryeriFaturala, pazaryeriTaslak } from '../pazaryeri/pazaryeri.ts';
@@ -640,6 +640,11 @@ export function motorBaslat(kaynak: TamDepo | GuvenliVeritabani, a: MotorAyari):
       if (req.method === 'GET' && yol === '/fatura-secenekleri') return gonder(200, faturaSecenekleri(g, depo));
       if (req.method === 'GET' && yol === '/stoklar') return gonder(200, stokListesi(depo, g));
       if (req.method === 'GET' && yol === '/hesap-plani') return gonder(200, { hesaplar: hesapPlaniListesi(depo) });
+      if (req.method === 'GET' && yol === '/stok/lotlar') {
+        // Eldeki lot / seri numaraları, son kullanma tarihi en yakın olan önde (FEFO; satışta bu sırayla önerilir)
+        const l = lotDurumu(depo, metin(url.searchParams.get('kod'), 'Stok kodu'), url.searchParams.get('depo') || undefined, url.searchParams.get('tarih') || undefined);
+        return gonder(200, l.sort((a, b) => (a.skt ?? '9999').localeCompare(b.skt ?? '9999') || a.no.localeCompare(b.no)).map(x => ({ no: x.no, miktar: miktarYaz(x.miktar), ...(x.skt ? { skt: x.skt } : {}) })));
+      }
       if (req.method === 'GET' && yol === '/stok/barkod') { const k = barkodSahibi(depo, metin(url.searchParams.get('b'), 'Barkod').trim()); return gonder(200, { kart: k ?? null }); }
       if (req.method === 'GET' && yol === '/stok/fatura-adi') { const k = faturaAdindanBul(depo, metin(url.searchParams.get('ad'), 'Ad'), url.searchParams.get('cari') ?? undefined); return gonder(200, { kart: k ?? null }); }
       if (req.method === 'GET' && yol === '/stok/hareketler') return gonder(200, stokHareketListesi(depo, metin(url.searchParams.get('kod'), 'Stok')));
