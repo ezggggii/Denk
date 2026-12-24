@@ -12,8 +12,6 @@ import { calisanAta, calisanEkle, mukellefEkle, type Mukellef } from '../musavir
 import { SqliteDepo } from '../depo/sqlite.ts';
 import { ekstreYukle } from '../banka/hareket.ts';
 import { bulteniSakla } from '../kur/tcmb.ts';
-import { baglantiKaydet } from './baglanti.ts';
-import { paketAnahtari } from '../pazaryeri/pazaryeri.ts';
 
 /**
  * Ücretsiz deneme ve canlı demo (hizmet: genel.deneme). Örnek işletme "Lezzet Durağı Kafe" ile dolu bir veritabanı kurar:
@@ -60,18 +58,6 @@ export function denemeVerisiKur(depo: TamDepo, simdi = new Date('2026-11-30T09:0
       kurlar: { USD: { kod: 'USD', ad: 'ABD DOLARI', birim: 1, dovizAlis: usd[0], dovizSatis: usd[1] }, EUR: { kod: 'EUR', ad: 'EURO', birim: 1, dovizAlis: eur[0], dovizSatis: eur[1] } } });
     bulten('2026-11-26', '2026/229', ['42.3105', '42.3868'], ['49.0112', '49.0995']);
     bulten('2026-11-27', '2026/230', ['42.3517', '42.4280'], ['48.9230', '49.0112']);
-    // Pazaryeri ekranı boş kalmasın: Trendyol bağlantısı (anahtarsız, test ortamı) ve fatura bekleyen siparişler (uydurma).
-    baglantiKaydet(depo, { kod: 'trendyol', tur: 'pazaryeri', ad: 'Trendyol', acik: true, ayarlar: { saglayici: 'trendyol', saticiId: '123456', ortam: 'test' }, gizliAnahtar: 'denk-trendyol-test' }, SISTEM, simdi);
-    const siparis = (pz: 'trendyol' | 'hepsiburada', id: number, gun: string, ad: string, soyad: string, satirlar: { productName: string; quantity: number; lineGrossAmount: number; vatRate: number; barcode?: string }[]) => {
-      const ham = { shipmentPackageId: id, orderNumber: `${pz === 'trendyol' ? 'TY' : 'HB'}${id}`, orderDate: Date.parse(`${gun}T10:00:00Z`), status: pz === 'trendyol' ? 'Picking' : 'Open', customerFirstName: ad, customerLastName: soyad,
-        currencyCode: 'TRY', invoiceAddress: { fullName: `${ad} ${soyad}`, fullAddress: 'Moda Cd. 1 Kadıköy İstanbul', city: 'İstanbul', district: 'Kadıköy', countryCode: 'TR' }, lines: satirlar.map((x, i) => ({ lineId: i + 1, lineUnitPrice: x.lineGrossAmount / x.quantity, ...x })) };
-      const anahtar = paketAnahtari(pz, id);
-      depo.kartYaz('pazaryeri-paket', anahtar, { pazaryeri: pz, paketId: anahtar, siparisNo: ham.orderNumber, tarih: gun, trendyolDurumu: ham.status, durum: 'bekliyor',
-        tutar: BigInt(Math.round(satirlar.reduce((a, x) => a + x.lineGrossAmount, 0) * 100)), ham, cekildi: simdi.toISOString() });
-    };
-    siparis('trendyol', 7001, '2026-11-29', 'Elif', 'Şahin', [{ productName: 'Filtre kahve 1 kg', quantity: 2, lineGrossAmount: 1_010, vatRate: 1 }]);
-    siparis('trendyol', 7002, '2026-11-29', 'Can', 'Öztürk', [{ productName: 'Filtre kahve 1 kg', quantity: 1, lineGrossAmount: 505, vatRate: 1 }, { productName: 'Kahve kupası', quantity: 2, lineGrossAmount: 360, vatRate: 20 }]);
-    siparis('hepsiburada', 8801, '2026-11-30', 'Zeynep', 'Arslan', [{ productName: 'Kahve kupası', quantity: 1, lineGrossAmount: 180, vatRate: 20 }]);
     return { cariler: 3, faturalar, belgeler: 3 };
   });
 }
